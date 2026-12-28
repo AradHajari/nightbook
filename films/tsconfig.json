@@ -1,0 +1,10 @@
+{
+  "extends": "../web/tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": [
+    "stage",
+    "../web/node_modules/vite/client.d.ts"
+  ]
+}

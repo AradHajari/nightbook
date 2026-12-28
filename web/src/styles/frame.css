@@ -1,0 +1,331 @@
+/* Wide: the sky fills the window, the list lies over its left edge and the details over its right. For the keyboard and a
+   screen reader the sky comes last. */
+
+.frame {
+  --list: 380px;
+  --details: 440px;
+  /* A line that ends softly where the sky begins. */
+  --divider: linear-gradient(90deg, var(--line) calc(100% - 28px), transparent) 1;
+  --top: calc(4.625rem + 1.5 * var(--target));
+
+  position: relative;
+  height: 100%;
+  /* Not `hidden`, which a script or the focus can still scroll. */
+  overflow: clip;
+}
+
+.frame[data-details="session"] {
+  --details: clamp(440px, 42vw, 640px);
+}
+
+.frame[data-away] > :not(.sky) {
+  visibility: hidden;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 60% 46%, light-dark(#fbfbf9, #10121e), var(--sky) 72%);
+}
+
+.sky-map,
+.sky canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The star that the keys have reached has a ring. */
+.sky-map:focus-visible {
+  outline: none;
+}
+
+.sky canvas {
+  touch-action: none;
+  transition: opacity 0.28s;
+}
+
+/* Behind one of the pages the sky is only a sky. */
+.sky[data-bare] canvas {
+  opacity: 0.85;
+}
+
+[data-theme="light"] .sky[data-bare] canvas {
+  opacity: 0.5;
+}
+
+.sky canvas[data-dragging] {
+  cursor: grabbing;
+}
+
+.sky[data-pointing] canvas:not([data-dragging]) {
+  cursor: pointer;
+}
+
+.sky-missing {
+  position: absolute;
+  inset: auto 20% 50%;
+  text-align: center;
+}
+
+.hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  max-width: 300px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  pointer-events: none;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 6px 24px #0003;
+  animation: appear 0.15s 0.12s both;
+}
+
+.hint > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+}
+
+/* Below the names around an open star, where it hides none of them. */
+.hint.caption {
+  display: grid;
+  place-content: center;
+  max-width: none;
+  padding: 0;
+  font-size: 1rem;
+  text-align: center;
+  text-wrap: balance;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+
+  > span {
+    -webkit-line-clamp: 3;
+  }
+}
+
+.sky-tools {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1;
+  display: grid;
+  transition: translate 0.2s var(--calm);
+}
+
+.frame[data-details]:not([data-over]) .sky-tools {
+  translate: calc(-1 * var(--details));
+}
+
+.column {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--list);
+  background: linear-gradient(90deg, var(--sky) calc(100% - 28px), transparent);
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  align-items: center;
+  height: var(--top);
+  padding: 16px 28px 16px 20px;
+}
+
+.name {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 1.125rem;
+  letter-spacing: -0.015em;
+}
+
+.top-tools {
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  margin-right: -7px;
+}
+
+.help-button {
+  font-size: 1rem;
+  font-weight: 520;
+  line-height: 1;
+}
+
+.top .search {
+  grid-column: 1 / -1;
+}
+
+.list-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.details {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 2;
+  width: var(--details);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--raised);
+  border-left: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* Where all three do not fit, the details take the place of the list. The search and the map stay. */
+
+.frame[data-over] {
+  &[data-details] .list-area {
+    visibility: hidden;
+  }
+
+  .details {
+    --covers-list: 1;
+
+    inset: var(--top) auto 0 0;
+    width: var(--list);
+    border-top: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  /* A conversation is read, and long lines are easier to read than short ones. */
+  &[data-details="session"] .details {
+    width: clamp(var(--list), 58vw, 640px);
+  }
+
+  .details-body {
+    padding-inline: 20px;
+  }
+
+  .window:has(.toast) & .details {
+    padding-bottom: var(--told);
+  }
+
+  /* All four in one row. */
+  .details-body .button {
+    padding: 0 12px;
+  }
+}
+
+/* The line below the list, and what lies over it stands above that line. */
+
+.window:has(.status) {
+  --status: calc(var(--target) + 1.25rem);
+}
+
+.window:has([data-over][data-details], [data-away]) {
+  --status: 0px;
+}
+
+@media (max-width: 1239px) {
+  .frame:not([data-card]) {
+    --list: clamp(340px, 42vw, 440px);
+  }
+}
+
+/* Narrow: the map stands above the list, and leaves it more than half of the height. */
+
+@media (max-width: 719px) {
+  .frame:not([data-card]) {
+    --divider: linear-gradient(var(--line), var(--line)) 1;
+
+    display: grid;
+    grid-template: "top" auto "sky" min(45dvh - 62px, 380px) "list" minmax(0, 1fr) / minmax(0, 1fr);
+
+    &[data-details="session"] {
+      grid-template-rows: auto clamp(120px, 20dvh, 200px) minmax(0, 1fr);
+    }
+
+    .sky {
+      position: relative;
+      grid-area: sky;
+    }
+
+    /* Behind the first steps there is nothing but sky. */
+    &[data-away] .sky[data-bare] {
+      position: absolute;
+      grid-area: auto;
+    }
+
+    .column {
+      display: contents;
+    }
+
+    .top {
+      grid-area: top;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 10px;
+      height: auto;
+      padding: 10px 6px 6px 14px;
+    }
+
+    .name {
+      width: 22px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .top .search {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .top-tools {
+      grid-column: 3;
+      margin: 0;
+    }
+
+    .list-area {
+      grid-area: list;
+      border-top: 1px solid var(--line);
+    }
+
+    &[data-details] .details {
+      position: relative;
+      inset: auto;
+      grid-area: list;
+      width: 100%;
+      border-right: 0;
+    }
+
+    .sky-tools {
+      right: 6px;
+      bottom: 6px;
+    }
+  }
+}
+
+/* Too low for both. */
+
+@media (max-width: 719px) and (max-height: 480px) {
+  .frame:not([data-card]) {
+    &,
+    &[data-details="session"] {
+      grid-template-rows: auto 0 minmax(0, 1fr);
+    }
+
+    > .sky {
+      visibility: hidden;
+    }
+  }
+}

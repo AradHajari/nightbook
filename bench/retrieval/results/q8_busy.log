@@ -1,0 +1,41 @@
+20 questions, 24 passages each, 2 rounds, load average 50 to 95
+
+| setting | ms, median of the best round of each question | ms, median of all | against as shipped |
+|---|---|---|---|
+| as shipped | 1322 | 1949 | 1.00 |
+| groups of 1 | 967 | 1577 | 0.81 |
+| groups of 2 | 1008 | 1872 | 0.78 |
+| groups of 4 | 1112 | 1765 | 0.86 |
+| groups of 12 | 1273 | 2174 | 1.00 |
+| groups of 24 | 1677 | 2172 | 1.24 |
+| 2 threads | 1268 | 2202 | 1.02 |
+| 3 threads | 1368 | 1921 | 1.01 |
+| 6 threads | 1197 | 1876 | 0.88 |
+| 8 threads | 1354 | 1901 | 0.95 |
+| at most 384 tokens | 1090 | 1689 | 0.83 |
+| at most 256 tokens | 879 | 1554 | 0.72 |
+| at most 192 tokens | 635 | 1264 | 0.57 |
+| threads sleep at once | 900 | 1175 | 0.68 |
+| int8 | 976 | 1819 | 0.83 |
+| int8 by channel | 994 | 1606 | 0.75 |
+| 8 bits, blocks | 1438 | 2198 | 1.07 |
+| 4 bits, blocks | 1266 | 1941 | 1.05 |
+| fp16 | 2648 | 3846 | 1.97 |
+ 8:34  up 2 days,  9:28, 2 users, load averages: 49.69 52.97 66.26
+
+[exited with code 0]
+
+20 questions, 24 passages each, 2 rounds, load average 64 to 92
+
+| setting | ms, median of the best round of each question | ms, median of all | against as shipped |
+|---|---|---|---|
+| as shipped | 2269 | 2854 | 1.00 |
+| groups of 1 | 1917 | 2314 | 0.91 |
+| sleep | 1508 | 1654 | 0.67 |
+| one at a time, sleep | 1556 | 1956 | 0.70 |
+| groups of 2, sleep | 1525 | 1737 | 0.68 |
+| groups of 4, sleep | 1481 | 1850 | 0.68 |
+| one at a time, sleep, 6 threads | 1644 | 1875 | 0.69 |
+| one for each of 4 threads | 435 | 559 | 0.20 |
+| one at a time, sleep, int8 | 1252 | 1650 | 0.59 |
+| one at a time, sleep, int8 by channel | 1394 | 1785 | 0.62 |

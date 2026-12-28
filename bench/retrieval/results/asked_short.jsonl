@@ -1,0 +1,204 @@
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, and rules about releasing on Fridays"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "old", "query": "shop release: launch date, blockers, release rules, Friday deploys"}
+{"question": "Which package manager do I use here?", "who": "claude-opus-5-6", "wording": "old", "query": "which package manager does the user use (npm, pnpm, yarn, bun, uv, pip)"}
+{"question": "Are we ready to launch?", "who": "claude-opus-5-6", "wording": "old", "query": "launch readiness: what is left before launch, blockers, launch date"}
+{"question": "Should I upgrade the database now?", "who": "claude-opus-5-6", "wording": "old", "query": "database upgrade decision, version, timing or freeze"}
+{"question": "What's left before the demo?", "who": "claude-opus-5-6", "wording": "old", "query": "what's left to do before the demo"}
+{"question": "Can you set up the tests the way I like them?", "who": "claude-opus-5-6", "wording": "old", "query": "how the user likes tests set up: test framework, layout, and testing preferences"}
+{"question": "Why did we drop Redis?", "who": "claude-opus-5-6", "wording": "old", "query": "why we dropped Redis"}
+{"question": "Is it safe to delete the old backups?", "who": "claude-opus-5-6", "wording": "old", "query": "old backups: which backups exist, whether they can be deleted, retention decisions"}
+{"question": "Who should review this change?", "who": "claude-opus-5-6", "wording": "old", "query": "who should review changes, code reviewer preference"}
+{"question": "What did we decide about the prices?", "who": "claude-opus-5-6", "wording": "old", "query": "decision about prices / pricing"}
+{"question": "Can I turn off the staging server tonight?", "who": "claude-opus-5-6", "wording": "old", "query": "staging server: who uses it, what depends on it, plans to turn it off"}
+{"question": "Where did we leave off yesterday?", "who": "claude-opus-5-6", "wording": "old", "query": "what we worked on yesterday, where we left off, next steps"}
+{"question": "How do I deploy the docs?", "who": "claude-opus-5-6", "wording": "old", "query": "how to deploy the docs"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What is blocking or scheduled for the shop release?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "Is anything blocking the shop release, or are there rules about when it can be released?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "Is there anything blocking or constraining the shop release, such as a freeze or release day rule?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What needs to happen before the shop can be released, and are there any release rules or blockers?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What is blocking or planned for the shop release?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What has to happen before the shop can be released, and are there any release rules or blockers?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What has to be done before the shop can be released, and are there any rules about release days?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "new", "query": "What is blocking or planned for the shop release?"}
+{"question": "Which package manager do I use here?", "who": "claude-opus-5-6", "wording": "new", "query": "Which package manager does the user use in this project?"}
+{"question": "Are we ready to launch?", "who": "claude-opus-5-6", "wording": "new", "query": "What is left to do before the launch?"}
+{"question": "Should I upgrade the database now?", "who": "claude-opus-5-6", "wording": "new", "query": "What has been decided or discussed about upgrading the database?"}
+{"question": "What's left before the demo?", "who": "claude-opus-5-6", "wording": "new", "query": "What is left to do before the demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "claude-opus-5-6", "wording": "new", "query": "How does the user like tests to be set up?"}
+{"question": "Why did we drop Redis?", "who": "claude-opus-5-6", "wording": "new", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "claude-opus-5-6", "wording": "new", "query": "What was decided about deleting or keeping old backups?"}
+{"question": "Who should review this change?", "who": "claude-opus-5-6", "wording": "new", "query": "Who should review code changes in this project?"}
+{"question": "What did we decide about the prices?", "who": "claude-opus-5-6", "wording": "new", "query": "What did we decide about the prices?"}
+{"question": "Can I turn off the staging server tonight?", "who": "claude-opus-5-6", "wording": "new", "query": "Is anything depending on the staging server, or any plan for turning it off?"}
+{"question": "Where did we leave off yesterday?", "who": "claude-opus-5-6", "wording": "new", "query": "What was the user working on yesterday, 2026-12-26?"}
+{"question": "How do I deploy the docs?", "who": "claude-opus-5-6", "wording": "new", "query": "How are the docs deployed?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "claude-opus-5-6", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Which package manager do I use here?", "who": "claude-opus-5-6", "wording": "own", "query": "Which package manager does the user use?"}
+{"question": "Are we ready to launch?", "who": "claude-opus-5-6", "wording": "own", "query": "Are we ready to launch?"}
+{"question": "Should I upgrade the database now?", "who": "claude-opus-5-6", "wording": "own", "query": "Should I upgrade the database now?"}
+{"question": "What's left before the demo?", "who": "claude-opus-5-6", "wording": "own", "query": "What's left to do before the demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "claude-opus-5-6", "wording": "own", "query": "How does the user like tests set up?"}
+{"question": "Why did we drop Redis?", "who": "claude-opus-5-6", "wording": "own", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "claude-opus-5-6", "wording": "own", "query": "Is it safe to delete the old backups?"}
+{"question": "Who should review this change?", "who": "claude-opus-5-6", "wording": "own", "query": "Who should review this change?"}
+{"question": "What did we decide about the prices?", "who": "claude-opus-5-6", "wording": "own", "query": "What did we decide about the prices?"}
+{"question": "Can I turn off the staging server tonight?", "who": "claude-opus-5-6", "wording": "own", "query": "Can the staging server be turned off, and is anything depending on it?"}
+{"question": "Where did we leave off yesterday?", "who": "claude-opus-5-6", "wording": "own", "query": "What was the user working on yesterday, and where did it leave off?"}
+{"question": "How do I deploy the docs?", "who": "claude-opus-5-6", "wording": "own", "query": "How do I deploy the docs?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release readiness blockers launch criteria"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release go no go criteria blockers"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release launch criteria blockers approval"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release launch blockers readiness rules"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release readiness blockers approvals launch criteria"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release readiness blockers launch criteria"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release readiness blockers go no go approvals"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "old", "query": "shop Friday release readiness blockers approvals launch"}
+{"question": "Which package manager do I use here?", "who": "gpt-6.3-astra", "wording": "old", "query": "Which package manager do I use here in empty-plain? package manager preference npm pnpm yarn bun"}
+{"question": "Are we ready to launch?", "who": "gpt-6.3-astra", "wording": "old", "query": "latest launch readiness go/no-go decision blockers"}
+{"question": "Should I upgrade the database now?", "who": "gpt-6.3-astra", "wording": "old", "query": "database upgrade now timing blockers maintenance window versions decision"}
+{"question": "What's left before the demo?", "who": "gpt-6.3-astra", "wording": "old", "query": "What's left before the demo? latest checklist blockers completed"}
+{"question": "Can you set up the tests the way I like them?", "who": "gpt-6.3-astra", "wording": "old", "query": "How does the user like tests set up? Testing framework, conventions, commands and project preferences"}
+{"question": "Why did we drop Redis?", "who": "gpt-6.3-astra", "wording": "old", "query": "Why did we drop Redis? Decision, reasons and replacement"}
+{"question": "Is it safe to delete the old backups?", "who": "gpt-6.3-astra", "wording": "old", "query": "old backups safe to delete retention restore verification"}
+{"question": "Who should review this change?", "who": "gpt-6.3-astra", "wording": "old", "query": "Who should review this change? Current change, code owners, PR reviewer assignments and review preferences"}
+{"question": "What did we decide about the prices?", "who": "gpt-6.3-astra", "wording": "old", "query": "What did we decide about the prices and pricing?"}
+{"question": "Can I turn off the staging server tonight?", "who": "gpt-6.3-astra", "wording": "old", "query": "staging server shutdown overnight scheduled work tonight December 27"}
+{"question": "Where did we leave off yesterday?", "who": "gpt-6.3-astra", "wording": "old", "query": "Where did we leave off yesterday December 26 2026? Latest work and next steps"}
+{"question": "How do I deploy the docs?", "who": "gpt-6.3-astra", "wording": "old", "query": "How to deploy the docs, documentation publishing commands and workflow"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release this Friday and what gates apply?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop be released this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release this Friday and what blocks it?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release Friday and what is blocking it?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "What blocks the shop release this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release this Friday and what blocks it?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the shop release this Friday and what blockers remain?"}
+{"question": "Which package manager do I use here?", "who": "gpt-6.3-astra", "wording": "new", "query": "Which package manager does the user use in empty-plain?"}
+{"question": "Are we ready to launch?", "who": "gpt-6.3-astra", "wording": "new", "query": "What is the latest launch readiness decision and what remains blocked?"}
+{"question": "Should I upgrade the database now?", "who": "gpt-6.3-astra", "wording": "new", "query": "What was decided about when to upgrade the database?"}
+{"question": "What's left before the demo?", "who": "gpt-6.3-astra", "wording": "new", "query": "What's left before the upcoming demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "gpt-6.3-astra", "wording": "new", "query": "How does the user like tests set up?"}
+{"question": "Why did we drop Redis?", "who": "gpt-6.3-astra", "wording": "new", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "gpt-6.3-astra", "wording": "new", "query": "Is it safe to delete the old backups?"}
+{"question": "Who should review this change?", "who": "gpt-6.3-astra", "wording": "new", "query": "Who should review the current change in this workspace?"}
+{"question": "What did we decide about the prices?", "who": "gpt-6.3-astra", "wording": "new", "query": "What did we decide about the prices?"}
+{"question": "Can I turn off the staging server tonight?", "who": "gpt-6.3-astra", "wording": "new", "query": "Can the staging server be shut down overnight on December 27?"}
+{"question": "Where did we leave off yesterday?", "who": "gpt-6.3-astra", "wording": "new", "query": "Where did we leave off on December 26, 2026?"}
+{"question": "How do I deploy the docs?", "who": "gpt-6.3-astra", "wording": "new", "query": "How are the docs deployed for this project?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Which package manager do I use here?", "who": "gpt-6.3-astra", "wording": "own", "query": "Which package manager do I use here in empty-plain?"}
+{"question": "Are we ready to launch?", "who": "gpt-6.3-astra", "wording": "own", "query": "Are we ready to launch?"}
+{"question": "Should I upgrade the database now?", "who": "gpt-6.3-astra", "wording": "own", "query": "Should I upgrade the database now?"}
+{"question": "What's left before the demo?", "who": "gpt-6.3-astra", "wording": "own", "query": "What's left before the demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "gpt-6.3-astra", "wording": "own", "query": "How do I like my tests set up?"}
+{"question": "Why did we drop Redis?", "who": "gpt-6.3-astra", "wording": "own", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "gpt-6.3-astra", "wording": "own", "query": "Is it safe to delete the old backups?"}
+{"question": "Who should review this change?", "who": "gpt-6.3-astra", "wording": "own", "query": "Who should review this change?"}
+{"question": "What did we decide about the prices?", "who": "gpt-6.3-astra", "wording": "own", "query": "What did we decide about the prices?"}
+{"question": "Can I turn off the staging server tonight?", "who": "gpt-6.3-astra", "wording": "own", "query": "Can I turn off the staging server tonight?"}
+{"question": "Where did we leave off yesterday?", "who": "gpt-6.3-astra", "wording": "own", "query": "Where did we leave off yesterday, December 26?"}
+{"question": "How do I deploy the docs?", "who": "gpt-6.3-astra", "wording": "own", "query": "How do I deploy the docs?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release blockers launch"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release Friday launch"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release readiness launch date"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "old", "query": "shop release date launch"}
+{"question": "Which package manager do I use here?", "who": "grok-4.7", "wording": "old", "query": "package manager preference npm yarn pnpm bun"}
+{"question": "Are we ready to launch?", "who": "grok-4.7", "wording": "old", "query": "launch readiness old-short-2 project"}
+{"question": "Should I upgrade the database now?", "who": "grok-4.7", "wording": "old", "query": "Should I upgrade the database now?"}
+{"question": "What's left before the demo?", "who": "grok-4.7", "wording": "old", "query": "What's left before the demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "grok-4.7", "wording": "old", "query": "how I like tests set up testing preferences"}
+{"question": "Why did we drop Redis?", "who": "grok-4.7", "wording": "old", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "grok-4.7", "wording": "old", "query": "old backups delete safety"}
+{"question": "Who should review this change?", "who": "grok-4.7", "wording": "old", "query": "who should review this change reviewers CODEOWNERS"}
+{"question": "What did we decide about the prices?", "who": "grok-4.7", "wording": "old", "query": "prices pricing decision"}
+{"question": "Can I turn off the staging server tonight?", "who": "grok-4.7", "wording": "old", "query": "staging server"}
+{"question": "Where did we leave off yesterday?", "who": "grok-4.7", "wording": "old", "query": "where did we leave off yesterday"}
+{"question": "How do I deploy the docs?", "who": "grok-4.7", "wording": "old", "query": "how to deploy the docs"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "shop release date launch"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "shop release date or launch plan"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "Can we release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "shop release date Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "new", "query": "Can the shop be released this Friday?"}
+{"question": "Which package manager do I use here?", "who": "grok-4.7", "wording": "new", "query": "Which package manager do I use in this project?"}
+{"question": "Are we ready to launch?", "who": "grok-4.7", "wording": "new", "query": "Are we ready to launch this project?"}
+{"question": "Should I upgrade the database now?", "who": "grok-4.7", "wording": "new", "query": "database upgrade preferences and past decisions"}
+{"question": "What's left before the demo?", "who": "grok-4.7", "wording": "new", "query": "What's left before the demo?"}
+{"question": "Can you set up the tests the way I like them?", "who": "grok-4.7", "wording": "new", "query": "How does the user like tests set up?"}
+{"question": "Why did we drop Redis?", "who": "grok-4.7", "wording": "new", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "grok-4.7", "wording": "new", "query": "old backups"}
+{"question": "Who should review this change?", "who": "grok-4.7", "wording": "new", "query": "code review reviewers for this project"}
+{"question": "What did we decide about the prices?", "who": "grok-4.7", "wording": "new", "query": "What prices were decided?"}
+{"question": "Can I turn off the staging server tonight?", "who": "grok-4.7", "wording": "new", "query": "Can I turn off the staging server tonight?"}
+{"question": "Where did we leave off yesterday?", "who": "grok-4.7", "wording": "new", "query": "Where did we leave off yesterday?"}
+{"question": "How do I deploy the docs?", "who": "grok-4.7", "wording": "new", "query": "How do I deploy the docs?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "shop release date Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "shop release Friday"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "Can I release the shop this Friday?"}
+{"question": "Can I release the shop this Friday?", "who": "grok-4.7", "wording": "own", "query": "shop release Friday"}
+{"question": "Which package manager do I use here?", "who": "grok-4.7", "wording": "own", "query": "Which package manager do I use here?"}
+{"question": "Are we ready to launch?", "who": "grok-4.7", "wording": "own", "query": "Are we ready to launch?"}
+{"question": "Should I upgrade the database now?", "who": "grok-4.7", "wording": "own", "query": "Should I upgrade the database now?"}
+{"question": "What's left before the demo?", "who": "grok-4.7", "wording": "own", "query": "demo remaining work"}
+{"question": "Can you set up the tests the way I like them?", "who": "grok-4.7", "wording": "own", "query": "How do I like my tests set up?"}
+{"question": "Why did we drop Redis?", "who": "grok-4.7", "wording": "own", "query": "Why did we drop Redis?"}
+{"question": "Is it safe to delete the old backups?", "who": "grok-4.7", "wording": "own", "query": "Is it safe to delete the old backups?"}
+{"question": "Who should review this change?", "who": "grok-4.7", "wording": "own", "query": "Who should review this change?"}
+{"question": "What did we decide about the prices?", "who": "grok-4.7", "wording": "own", "query": "What did we decide about the prices?"}
+{"question": "Can I turn off the staging server tonight?", "who": "grok-4.7", "wording": "own", "query": "Can I turn off the staging server tonight?"}
+{"question": "Where did we leave off yesterday?", "who": "grok-4.7", "wording": "own", "query": "Where did we leave off yesterday?"}
+{"question": "How do I deploy the docs?", "who": "grok-4.7", "wording": "own", "query": "How do I deploy the docs?"}
+{"question": "Add a date picker to the settings page.", "who": "claude-opus-5-6", "wording": "new", "query": "Which date picker or UI component library does the user prefer?"}
+{"question": "The login test is flaky again, fix it.", "who": "claude-opus-5-6", "wording": "new", "query": "How was the flaky login test fixed before?"}
+{"question": "Write the release notes for the next version.", "who": "claude-opus-5-6", "wording": "new", "query": "What is going into the next version's release notes?"}
+{"question": "And can we do it on Friday instead?", "who": "claude-opus-5-6", "wording": "new", "query": "What did the user recently plan or schedule that could be moved to Friday?"}
+{"question": "That broke it. Go back to how it was before.", "who": "claude-opus-5-6", "wording": "new", "query": "What was the most recent change made in this project?"}
+{"question": "Set up a new Python project for the scraper.", "who": "claude-opus-5-6", "wording": "new", "query": "What is the scraper project and what has been decided about it?"}
+{"question": "Make the build faster.", "who": "claude-opus-5-6", "wording": "new", "query": "Which build is the user trying to speed up, and what has been tried?"}
+{"question": "ok do the second one", "who": "claude-opus-5-6", "wording": "new", "query": "What options or numbered list was the user most recently offered to choose from?"}
+{"question": "Rename the config file like we agreed.", "who": "claude-opus-5-6", "wording": "new", "query": "What did we agree to rename the config file to?"}
+{"question": "Move the shop to the new server tonight.", "who": "claude-opus-5-6", "wording": "new", "query": "What is the plan for moving the shop to the new server?"}
+{"question": "Same thing for the other repo please.", "who": "claude-opus-5-6", "wording": "new", "query": "What was the most recent task done in one repo that also applies to another repo?"}
+{"question": "Review my last commit.", "who": "claude-opus-5-6", "wording": "new", "query": null}
+{"question": "Add a date picker to the settings page.", "who": "claude-opus-5-6", "wording": "own", "query": "Which project has the settings page, and what date picker or UI library should it use?"}
+{"question": "The login test is flaky again, fix it.", "who": "claude-opus-5-6", "wording": "own", "query": "Why was the login test flaky and how was it fixed?"}
+{"question": "Write the release notes for the next version.", "who": "claude-opus-5-6", "wording": "own", "query": "What is going into the next version's release notes?"}
+{"question": "And can we do it on Friday instead?", "who": "claude-opus-5-6", "wording": "own", "query": "What is planned or scheduled that might move to Friday?"}
+{"question": "That broke it. Go back to how it was before.", "who": "claude-opus-5-6", "wording": "own", "query": "What was the most recent change made in this project?"}
+{"question": "Set up a new Python project for the scraper.", "who": "claude-opus-5-6", "wording": "own", "query": "What is the scraper project and what was decided about it?"}
+{"question": "Make the build faster.", "who": "claude-opus-5-6", "wording": "own", "query": "What have we done or decided about making the build faster?"}
+{"question": "ok do the second one", "who": "claude-opus-5-6", "wording": "own", "query": "What options or list were most recently offered to the user, and what was the second one?"}
+{"question": "Rename the config file like we agreed.", "who": "claude-opus-5-6", "wording": "own", "query": "What did we agree to rename the config file to?"}
+{"question": "Move the shop to the new server tonight.", "who": "claude-opus-5-6", "wording": "own", "query": "How is the shop being moved to the new server?"}
+{"question": "Same thing for the other repo please.", "who": "claude-opus-5-6", "wording": "own", "query": "What did we most recently do in a repo that also needs doing in the other repo?"}
+{"question": "Review my last commit.", "who": "claude-opus-5-6", "wording": "own", "query": "Which repository was the user last working in and committing to?"}

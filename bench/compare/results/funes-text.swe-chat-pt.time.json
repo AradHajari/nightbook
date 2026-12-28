@@ -1,0 +1,11 @@
+{
+ "tool": "funes-text",
+ "version": "1.15.0",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 86.5, "ms_p95": 213.0, "started_mb": 19, "answering_mb": 2008, "idle_mb": 2008, "load_before": 3.6, "load_after": 3.5, "cpu_percent_of_mac": 12.9},
+  {"ms_median": 91.9, "ms_p95": 227.8, "started_mb": 19, "answering_mb": 2031, "idle_mb": 2031, "load_before": 4.2, "load_after": 4.6, "cpu_percent_of_mac": 30.6},
+  {"ms_median": 94.7, "ms_p95": 243.8, "started_mb": 19, "answering_mb": 2060, "idle_mb": 2060, "load_before": 4.8, "load_after": 5.4, "cpu_percent_of_mac": 33.2}
+ ]
+}

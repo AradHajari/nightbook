@@ -1,0 +1,14 @@
+| | queries | characters, median | words, median | most words | more than one sentence | a question mark | as asked |
+|---|---|---|---|---|---|---|---|
+| the question | 390 | 71 | 16 | 40 | 0.05 | 1.00 | 1.00 |
+| claude-opus-5-6, old | 377 | 56 | 10 | 31 | 0.01 | 0.04 | 0.01 |
+| gpt-6.3-astra, old | 255 | 59 | 10 | 27 | 0.01 | 0.04 | 0.02 |
+| grok-4.7, old | 389 | 43 | 7 | 35 | 0.01 | 0.07 | 0.06 |
+| claude-opus-5-6, new | 377 | 66 | 14 | 39 | 0.01 | 1.00 | 0.14 |
+| gpt-6.3-astra, new | 255 | 68 | 14 | 35 | 0.00 | 1.00 | 0.12 |
+| grok-4.7, new | 390 | 58 | 11 | 31 | 0.01 | 0.72 | 0.33 |
+| claude-opus-5-6, own | 378 | 63 | 14 | 39 | 0.01 | 1.00 | 0.47 |
+| gpt-6.3-astra, own | 68 | 58 | 14 | 29 | 0.00 | 1.00 | 0.54 |
+| grok-4.7, own | 390 | 56 | 13 | 40 | 0.01 | 0.72 | 0.59 |
+| question + its keywords | 377 | 128 | 26 | 70 | 1.00 | 1.00 | 0.00 |
+| question + a general list | 390 | 156 | 26 | 50 | 1.00 | 1.00 | 0.00 |

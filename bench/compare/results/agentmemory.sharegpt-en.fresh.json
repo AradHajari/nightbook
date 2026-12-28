@@ -1,0 +1,10 @@
+{
+ "tool": "agentmemory",
+ "version": "0.9.40",
+ "set": "sharegpt-en",
+ "repeats": [
+  {"seconds": 13.7, "disk_mb": 47.8, "memory_mb": 645, "asked_storing": [], "past_the_proxy_storing": ["iii → 172.64.80.1:443", "iii → api.workers.iii.dev:443"], "load_before": 3.1, "load_after": 3.2, "said": "XT \u001b[22m In-conversation context injection │ │ │ │ Followup rate: 0/0 (0%) within 30s — directional, may overcount on │ │ refinement │ │ │ │ Compose workers: │ │ state: ready │ │ http: ready │ │ agentmemory: ready │ │ │ ├──────────────────────────────────────────────────────────────────────────────╯", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 14.4, "disk_mb": 47.8, "memory_mb": 649, "asked_storing": [], "past_the_proxy_storing": ["iii → 172.64.80.1:443", "iii → api.workers.iii.dev:443"], "load_before": 5.3, "load_after": 5.0, "said": "XT \u001b[22m In-conversation context injection │ │ │ │ Followup rate: 0/0 (0%) within 30s — directional, may overcount on │ │ refinement │ │ │ │ Compose workers: │ │ state: ready │ │ http: ready │ │ agentmemory: ready │ │ │ ├──────────────────────────────────────────────────────────────────────────────╯", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 13.8, "disk_mb": 47.8, "memory_mb": 647, "asked_storing": [], "past_the_proxy_storing": ["iii → 172.64.80.1:443", "iii → api.workers.iii.dev:443"], "load_before": 4.2, "load_after": 4.1, "said": "XT \u001b[22m In-conversation context injection │ │ │ │ Followup rate: 0/0 (0%) within 30s — directional, may overcount on │ │ refinement │ │ │ │ Compose workers: │ │ state: ready │ │ http: ready │ │ agentmemory: ready │ │ │ ├──────────────────────────────────────────────────────────────────────────────╯", "asked_searching": [], "past_the_proxy_searching": []}
+ ]
+}

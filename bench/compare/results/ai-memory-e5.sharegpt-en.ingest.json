@@ -1,0 +1,9 @@
+{
+ "tool": "ai-memory-e5",
+ "version": "3.8.3",
+ "set": "sharegpt-en",
+ "given": {"sessions": 2000, "lines": 6738},
+ "said": "{\"imported_sessions\": 2000, \"imported_events\": 6738, \"skipped_for_cap\": 0, \"failed_sessions\": 0} | ai-memory 3.8.3 (server) ai-memory 3.8.3 (client) server: http://127.0.0.1:49511 data-dir: ~/nbc/h/ai-memory-e5-se/Library/Application Support/ai-memory db: ~/nbc/h/ai-memory-e5-se/Library/Application Support/ai-memory/db/memory.sqlite bind: 127.0.0.1:49511 auth: bearer token pages: 2000 (all versions: 2000) sessions: 2000 observations: 10738 fts: pages 2000/2000; observations 10738/10738 embeddings: 2000 rows; 0 latest pages missing local/intfloat/multilingual-e5-small dim 384: 2000 rows storage: 35.3 MiB on disk, 300.0 KiB reclaimable (0.8%) filesystem free: 9",
+ "seconds": 1160.6,
+ "disk_mb": 597.0
+}

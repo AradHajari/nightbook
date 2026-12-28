@@ -1,0 +1,9 @@
+{"sessionId":"gem","projectHash":"x","startTime":"2026-03-01T10:00:00.000Z","lastUpdated":"2026-03-01T10:00:00.000Z","kind":"main"}
+{"id":"g1","timestamp":"2026-03-01T10:00:01.000Z","type":"user","content":[{"text":"<session_context>\nx</session_context>"}]}
+{"id":"g2","timestamp":"2026-03-01T10:00:02.000Z","type":"user","content":[{"text":"Explain @a.rs with the file in it"}],"displayContent":[{"text":"Explain @a.rs"}]}
+{"id":"g3","timestamp":"2026-03-01T10:00:03.000Z","type":"gemini","content":[{"text":"thinking","thought":true},{"text":"It parses."}],"thoughts":[{"subject":"secret"}],"toolCalls":[{"id":"c","name":"read","result":[{"text":"tool output"}]}]}
+{"id":"g4","timestamp":"2026-03-01T10:00:04.000Z","type":"info","content":"notice"}
+{"id":"g5","timestamp":"2026-03-01T10:00:05.000Z","type":"user","content":"/clear"}
+{"$rewindTo":"g3"}
+{"$patch":{"id":"g3","content":"masked"}}
+{"$set":{"summary":"Parsing","messages":[{"id":"g6","timestamp":"2026-03-01T10:00:06.000Z","type":"user","content":"From an older version"}]}}

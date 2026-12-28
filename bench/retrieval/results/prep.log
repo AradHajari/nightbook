@@ -1,0 +1,5 @@
+funes-memory 139 {'system': 146, 'user': 1983, 'assistant': 21678, 'tool': 14896} {'system': 0.49, 'think': 0.55, 'calls': 10.86, 'user': 0.97, 'assistant': 3.34, 'tool': 31.05}
+sharegpt-en 2000 {'user': 3370, 'assistant': 3368} {'user': 0.66, 'think': 0.0, 'calls': 0.0, 'assistant': 4.5}
+sharegpt-zh 2000 {'user': 3370, 'assistant': 3368} {'user': 0.37, 'think': 0.0, 'calls': 0.0, 'assistant': 2.78}
+swe-chat-zh 527 {'user': 4659, 'assistant': 56807, 'tool': 29627, 'system': 887} {'user': 5.09, 'think': 5.72, 'calls': 19.01, 'assistant': 4.79, 'tool': 47.47, 'system': 2.45}
+swe-chat-pt 153 {'system': 459, 'user': 1242, 'assistant': 22852, 'tool': 14861} {'system': 1.85, 'think': 1.56, 'calls': 13.72, 'user': 1.83, 'assistant': 2.18, 'tool': 25.53}

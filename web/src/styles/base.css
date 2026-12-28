@@ -1,0 +1,646 @@
+:root {
+  color-scheme: dark light;
+
+  --sky: light-dark(#f4f4f0, #080910);
+  --raised: light-dark(#fafaf7, #0d0e17);
+  --text: light-dark(#171c38, #ebeaf2);
+  --quiet: light-dark(#565b78, #a0a0b5);
+  --line: light-dark(#171c3821, #ffffff17);
+  --soft: light-dark(#171c380f, #ffffff12);
+  --softer: light-dark(#171c3808, #ffffff0a);
+  --button: light-dark(#171c3817, #ffffff1f);
+  --button-over: light-dark(#171c3826, #ffffff30);
+  --accent: light-dark(#5b4ff5, #9d90ff);
+  --mark: light-dark(#5b4ff529, #9d90ff40);
+  --danger: light-dark(#a3202d, #ff9d9d);
+
+  --body: "Inter Variable", system-ui, sans-serif;
+  --title: "Inter Tight Variable", "Inter Variable", system-ui, sans-serif;
+  --calm: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* What can be pressed is so large, also where less of it is to be seen. */
+  --target: 32px;
+  /* What can be pressed and has no shape of its own. */
+  --underlined: underline 1px color-mix(in srgb, currentcolor 40%, transparent);
+
+  /* Every size is told as a part of what the person has chosen in the browser. */
+  font: 400 100%/1.5 var(--body);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target: 44px;
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+#root {
+  position: relative;
+}
+
+body {
+  font-size: 0.9375rem;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--sky);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--title);
+  font-weight: 560;
+  text-wrap: balance;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+small {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+mark {
+  color: inherit;
+  background: light-dark(#171c381f, #ffffff29);
+  border-radius: 3px;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 1.375rem;
+  padding: 0 6px;
+  font: 500 0.75rem/1 var(--body);
+  color: var(--quiet);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--mark);
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Small parts */
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(34px, var(--target));
+  height: max(34px, var(--target));
+  border-radius: 9px;
+  color: var(--quiet);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.icon-button:hover {
+  color: var(--text);
+  background: var(--soft);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: max(2.25rem, var(--target));
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 540;
+  white-space: nowrap;
+  background: var(--button);
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.button:hover {
+  background: var(--button-over);
+}
+
+.button.strong {
+  color: var(--sky);
+  background: var(--text);
+}
+
+.button.strong:hover {
+  background: color-mix(in srgb, var(--text) 86%, var(--sky));
+}
+
+.button.danger {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+
+/* Quiet, but still to be read. */
+.button:disabled,
+.button.strong:disabled,
+[inert] > .button,
+[inert] > .button.strong {
+  color: var(--quiet);
+  background: var(--soft);
+}
+
+[inert] > .link {
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.button.small {
+  height: var(--target);
+  padding: 0 12px;
+  border-radius: 9px;
+}
+
+.button.big {
+  height: 2.875rem;
+  padding: 0 20px;
+  font-size: 1rem;
+  border-radius: 13px;
+}
+
+/* One that says much takes two lines on a phone. */
+.button.big.strong {
+  height: auto;
+  min-height: 2.875rem;
+  padding-block: 10px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.link {
+  position: relative;
+  min-height: 1.5rem;
+  font-weight: 540;
+  border-radius: 4px;
+  text-decoration: var(--underlined);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.15s;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+.link::before,
+.switch::before {
+  position: absolute;
+  inset: calc((100% - var(--target)) / 2) min(-6px, (100% - var(--target)) / 2);
+  content: "";
+}
+
+.shortened {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  background: light-dark(#6b708c, #70708a);
+  border-radius: 13px;
+  transition: background 0.2s;
+}
+
+.switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  content: "";
+  background: #fff;
+  border-radius: 50%;
+  transition: translate 0.2s var(--calm);
+}
+
+.switch[aria-checked="true"] {
+  background: light-dark(#5b4ff5, #7364ec);
+}
+
+.switch[aria-checked="true"]::after {
+  translate: 18px 0;
+}
+
+.progress {
+  height: 3px;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 2px;
+}
+
+.progress::after {
+  display: block;
+  height: 100%;
+  content: "";
+  background: var(--text);
+  border-radius: inherit;
+  transform: scaleX(var(--part));
+  transform-origin: left;
+  transition: transform 0.28s linear;
+}
+
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  border-radius: 12px;
+}
+
+.failed .button {
+  margin-top: 8px;
+}
+
+.loading {
+  animation: appear 0.15s 0.25s both;
+}
+
+.empty {
+  display: grid;
+  gap: 6px;
+  padding: 28px 0;
+  color: var(--quiet);
+}
+
+.empty h2 {
+  font-size: 1.3125rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.command,
+.copy {
+  position: relative;
+}
+
+.command {
+  padding: 2px 7px;
+  font:
+    500 0.92em/1.4 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--text);
+  background: var(--soft);
+  border-radius: 6px;
+}
+
+.copy-ask,
+.copy-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.copy-done {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+}
+
+.copy[data-copied] .copy-ask {
+  visibility: hidden;
+}
+
+.mark-dot {
+  fill: var(--text);
+}
+
+.mark-talk {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.mark-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+
+.logo {
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+}
+
+.logo path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: var(--target);
+}
+
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* What was just done. It has a place of its own between the list and the line below it. */
+
+.toaster {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--status, 0px) + 6px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: start;
+  padding: 0 8px;
+  pointer-events: none;
+}
+
+:has([data-away]) > .toaster {
+  bottom: 24px;
+  justify-items: center;
+}
+
+.toast {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 264px;
+  max-width: 324px;
+  padding: 4px 4px 4px 16px;
+  color: var(--sky);
+  pointer-events: auto;
+  background: var(--text);
+  border-radius: 13px;
+  box-shadow: 0 8px 30px #0005;
+  animation: rise 0.25s var(--calm);
+}
+
+.toast p {
+  flex: 1;
+}
+
+.toast small {
+  display: block;
+  color: inherit;
+}
+
+.toast .icon-button {
+  color: inherit;
+}
+
+.toast .icon-button:hover {
+  background: color-mix(in srgb, var(--sky) 14%, transparent);
+}
+
+.toast :focus-visible {
+  outline-color: var(--sky);
+}
+
+/* The window, and above it the line that says that nothing in it is new. */
+
+.window {
+  /* The height of what was just done, with room around it. */
+  --told: calc(var(--toast, 0px) + 12px);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.inside {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.offline {
+  padding: 9px 20px;
+  font-size: 0.875rem;
+  text-align: center;
+  text-wrap: balance;
+  background: color-mix(in srgb, var(--danger) 14%, var(--sky));
+}
+
+/* Dialogs */
+
+.dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: inherit;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 30px 90px #0007;
+  animation: rise 0.22s var(--calm);
+}
+
+.dialog.wide {
+  width: min(560px, calc(100vw - 24px));
+}
+
+.dialog::backdrop {
+  background: light-dark(#d9dad699, #03040899);
+}
+
+.dialog-body {
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+}
+
+.dialog h2 {
+  font-size: 1.4375rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.dialog .actions {
+  margin-top: 8px;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 40px;
+  margin-bottom: 12px;
+}
+
+.keys div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.keys dt {
+  display: flex;
+  order: 1;
+  gap: 4px;
+}
+
+.signs {
+  display: grid;
+  gap: 8px;
+}
+
+.signs li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.signs svg {
+  flex: none;
+  width: 24px;
+  fill: var(--text);
+}
+
+.signs .open circle {
+  fill: none;
+  stroke: currentcolor;
+}
+
+.signs .ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

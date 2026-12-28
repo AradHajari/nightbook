@@ -1,0 +1,11 @@
+{
+ "tool": "agentmemory-smart",
+ "version": "0.9.40",
+ "set": "funes-memory",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 14.5, "ms_p95": 26.0, "started_mb": 1330, "answering_mb": 1363, "idle_mb": 1365, "load_before": 5.8, "load_after": 5.5, "cpu_percent_of_mac": 10.1},
+  {"ms_median": 13.9, "ms_p95": 26.0, "started_mb": 1297, "answering_mb": 1326, "idle_mb": 1328, "load_before": 5.5, "load_after": 5.6, "cpu_percent_of_mac": 19.9},
+  {"ms_median": 14.9, "ms_p95": 28.7, "started_mb": 1296, "answering_mb": 1378, "idle_mb": 1380, "load_before": 5.6, "load_after": 5.8, "cpu_percent_of_mac": 14.5}
+ ]
+}

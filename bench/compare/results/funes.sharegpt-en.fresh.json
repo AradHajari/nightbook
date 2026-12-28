@@ -1,0 +1,10 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "sharegpt-en",
+ "repeats": [
+  {"seconds": 20.1, "disk_mb": 331.0, "memory_mb": 1234, "asked_storing": ["huggingface.co (refused by us)"], "past_the_proxy_storing": [], "load_before": 4.0, "load_after": 3.8, "said": "indexed sessions=2000 skipped=0 chunks=9173 embedded=9173 | memory: ~/nbc/h/funes-t-se/.funes/memory chunks: 9173 languages: eng 100% sessions: 2000 last indexed: 2026-12-28 06:01 UTC (just now)", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 20.1, "disk_mb": 331.0, "memory_mb": 1214, "asked_storing": ["huggingface.co (refused by us)"], "past_the_proxy_storing": [], "load_before": 6.8, "load_after": 6.6, "said": "indexed sessions=2000 skipped=0 chunks=9173 embedded=9173 | memory: ~/nbc/h/funes-t-se/.funes/memory chunks: 9173 languages: eng 100% sessions: 2000 last indexed: 2026-12-28 06:14 UTC (just now)", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 20.9, "disk_mb": 331.0, "memory_mb": 1206, "asked_storing": ["huggingface.co (refused by us)"], "past_the_proxy_storing": [], "load_before": 5.6, "load_after": 5.2, "said": "indexed sessions=2000 skipped=0 chunks=9173 embedded=9173 | memory: ~/nbc/h/funes-t-se/.funes/memory chunks: 9173 languages: eng 100% sessions: 2000 last indexed: 2026-12-28 06:28 UTC (just now)", "asked_searching": [], "past_the_proxy_searching": []}
+ ]
+}

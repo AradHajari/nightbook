@@ -1,0 +1,10 @@
+{
+ "tool": "mempalace",
+ "version": "3.12.1",
+ "set": "sharegpt-en",
+ "repeats": [
+  {"seconds": 102.1, "disk_mb": 90.6, "memory_mb": 893, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 3.4, "load_after": 7.0, "said": "s processed: 2000 Files skipped (already filed): 0 Drawers filed: 8778 By room: technical 1688 files architecture 119 files planning 86 files general 71 files decisions 24 files problems 12 files Next: mempalace search \"what you're looking for\" =======================================================", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 104.2, "disk_mb": 90.8, "memory_mb": 868, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 4.3, "load_after": 8.8, "said": "s processed: 2000 Files skipped (already filed): 0 Drawers filed: 8778 By room: technical 1688 files architecture 119 files planning 86 files general 71 files decisions 24 files problems 12 files Next: mempalace search \"what you're looking for\" =======================================================", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 110.8, "disk_mb": 90.6, "memory_mb": 910, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 4.0, "load_after": 8.4, "said": "s processed: 2000 Files skipped (already filed): 0 Drawers filed: 8778 By room: technical 1688 files architecture 119 files planning 86 files general 71 files decisions 24 files problems 12 files Next: mempalace search \"what you're looking for\" =======================================================", "asked_searching": [], "past_the_proxy_searching": []}
+ ]
+}

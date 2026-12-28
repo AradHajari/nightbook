@@ -1,0 +1,9 @@
+{
+ "tool": "longhand",
+ "version": "1.3.2",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "file(s) Ingesting 4eeb239a-3b50-5743-8bf3-4d11abfbd1f7.jso 139/139 0:51:51 Ingested 139 sessions, 39210 events (0 skipped, 0 errors) Next: longhand recall \"what was I working on last week\"",
+ "seconds": 3116.2,
+ "disk_mb": 703.9
+}

@@ -1,0 +1,9 @@
+{
+ "tool": "rg-best",
+ "version": "16.0.0",
+ "set": "sharegpt-en",
+ "given": {"sessions": 2000, "lines": 6738},
+ "said": "nothing to do",
+ "seconds": 0.0,
+ "disk_mb": 0.0
+}

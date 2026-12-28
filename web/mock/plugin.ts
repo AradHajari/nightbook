@@ -1,0 +1,103 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
+import type { Plugin } from "vite"
+import { tellClock } from "./clock.ts"
+import { showInChat } from "./host.ts"
+import { Refusal, World, type Scenario } from "./world.ts"
+
+const SCENARIOS: Scenario[] = [
+  "demo",
+  "fresh",
+  "pair",
+  "new",
+  "empty",
+  "huge",
+  "brought",
+  "trouble",
+  "broken",
+  "member",
+  "stranger",
+  "odd",
+  "stopped",
+  "restored",
+  "restored-member",
+  "troubles",
+]
+
+/** Answers /api in `npm run dev` and `npm run demo` as the program would. It is never part of the build. */
+export function madeUpProgram(): Plugin {
+  const worlds = new Map<string, World>()
+  const answer = (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    if (!request.url?.startsWith("/api/")) return next()
+    respond(worlds, request, response).catch((error: unknown) => {
+      const refusal = error instanceof Refusal ? error : new Refusal(String(error), null, 500)
+      send(response, refusal.status, { error: refusal.message, help: refusal.help, needs: refusal.needs })
+    })
+  }
+  const tell = (address: string | undefined) => {
+    if (!address) return
+    const other = address.replace("localhost", "127.0.0.1")
+    console.log(`\n  Mara's memory  ${address}#ticket=demo`)
+    console.log(`  The first run  ${address}#ticket=fresh`)
+    console.log(`  Two computers  ${address}#ticket=pair and ${other}#ticket=new\n`)
+  }
+  return {
+    name: "made-up-program",
+    configureServer(server) {
+      server.middlewares.use(showInChat)
+      server.middlewares.use(answer)
+      server.httpServer?.once("listening", () => setImmediate(() => tell(server.resolvedUrls?.local[0])))
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(tellClock)
+      server.middlewares.use(showInChat)
+      server.middlewares.use(answer)
+    },
+  }
+}
+
+async function respond(worlds: Map<string, World>, request: IncomingMessage, response: ServerResponse) {
+  const url = new URL(request.url!, "http://localhost")
+  const path = url.pathname.slice("/api/".length)
+  const body = await read(request)
+
+  if (path === "session") {
+    const scenario = SCENARIOS.find((name) => name === body.ticket)
+    if (!scenario) throw new Refusal("This link was already used or is too old", "Run: nightbook open", 401)
+    const token = `${scenario}.${crypto.randomUUID()}`
+    worlds.set(token, new World(scenario))
+    return send(response, 200, { token })
+  }
+
+  const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
+  // A window that was open before this server started goes on with a new world.
+  const scenario = SCENARIOS.find((name) => token.startsWith(`${name}.`))
+  if (!scenario) throw new Refusal("This window is not signed in", "Run: nightbook open", 401)
+  const world = worlds.get(token) ?? new World(scenario)
+  worlds.set(token, world)
+
+  if (path === "changes") return stream(world, response)
+  if (path === "search" && url.searchParams.get("typing") !== "true") await pause(450)
+  // Sharing asks other programs on this computer, or the network.
+  if (["sharing", "sharing/routes", "sharing/recover"].includes(path)) await pause(700)
+  send(response, 200, world.handle(request.method!, path, url.searchParams, body))
+}
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+async function read(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = ""
+  for await (const part of request) text += part
+  return text ? JSON.parse(text) : {}
+}
+
+function send(response: ServerResponse, status: number, value: unknown) {
+  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" })
+  response.end(JSON.stringify(value))
+}
+
+function stream(world: World, response: ServerResponse) {
+  response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" })
+  response.write(": hello\n\n")
+  const stop = world.listen((what) => response.write(`data: ${JSON.stringify({ what })}\n\n`))
+  response.on("close", stop)
+}

@@ -1,0 +1,11 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "sharegpt-en",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 82.6, "ms_p95": 92.4, "started_mb": 19, "answering_mb": 1282, "idle_mb": 1282, "load_before": 2.3, "load_after": 2.4, "cpu_percent_of_mac": 9.1},
+  {"ms_median": 80.9, "ms_p95": 91.2, "started_mb": 18, "answering_mb": 1040, "idle_mb": 1040, "load_before": 2.6, "load_after": 2.9, "cpu_percent_of_mac": 10.5},
+  {"ms_median": 80.7, "ms_p95": 89.9, "started_mb": 18, "answering_mb": 1264, "idle_mb": 1264, "load_before": 2.7, "load_after": 2.8, "cpu_percent_of_mac": 6.8}
+ ]
+}

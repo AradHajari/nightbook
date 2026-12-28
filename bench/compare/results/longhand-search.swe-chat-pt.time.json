@@ -1,0 +1,11 @@
+{
+ "tool": "longhand-search",
+ "version": "1.3.2",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 24.0, "ms_p95": 127.8, "started_mb": 138, "answering_mb": 1420, "idle_mb": 428, "load_before": 4.1, "load_after": 4.6, "cpu_percent_of_mac": 11.4},
+  {"ms_median": 28.1, "ms_p95": 128.5, "started_mb": 138, "answering_mb": 1583, "idle_mb": 428, "load_before": 5.9, "load_after": 7.0, "cpu_percent_of_mac": 11.2},
+  {"ms_median": 22.8, "ms_p95": 134.5, "started_mb": 138, "answering_mb": 1562, "idle_mb": 428, "load_before": 7.2, "load_after": 7.3, "cpu_percent_of_mac": 14.1}
+ ]
+}

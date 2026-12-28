@@ -1,0 +1,10 @@
+The program itself (recall_eval) on the same queries: queries, hit@8, MRR, within 500, within 1000, nothing
+the question, six sets 240 0.783 0.609 0.713 0.771 0.000
+claude-opus-5-6, new 228 0.746 0.586 0.654 0.715 0.004
+question + a general list 240 0.779 0.603 0.713 0.750 0.000
+the question, 30 rules 30 0.433 0.392 0.433 0.433 0.333
+question + a general list, 30 rules 30 0.267 0.250 0.267 0.267 0.367
+
+milliseconds for the 30 rules and the reported query, two runs in turn, quiet machine
+the question: median 106, 102; p95 178, 172
+question + a general list: median 143, 168; p95 205, 213

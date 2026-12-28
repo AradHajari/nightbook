@@ -1,0 +1,111 @@
+# Builds the program for a tag, checks that each build works, and drafts a release with checksums and provenance.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  licenses:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix web
+      - run: cargo install --locked --features cli cargo-about@0.9.3
+      - run: packaging/third-party.sh > THIRD-PARTY.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licenses
+          path: THIRD-PARTY.txt
+          if-no-files-found: error
+  build:
+    needs: licenses
+    strategy:
+      matrix:
+        include:
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licenses
+      - name: Pack
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir out
+          cp LICENSE THIRD-PARTY.txt out/
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/nightbook.exe out/
+            # A fresh Windows has no C++ runtime from Microsoft, and others may have one that is too old.
+            studio="$(cygpath "$PROGRAMFILES")/Microsoft Visual Studio"
+            newest=$(cd "$studio" && ls -d */*/VC/Redist/MSVC/*/"${RUNNER_ARCH,,}"/Microsoft.VC*.CRT | sort -t / -k 6V | tail -1)
+            cd "$studio/$newest"
+            cp msvcp140.dll msvcp140_1.dll vcruntime140.dll vcruntime140_1.dll "$GITHUB_WORKSPACE/out/"
+            cd "$GITHUB_WORKSPACE"
+            powershell -NoProfile -Command "Compress-Archive out/* nightbook-$TARGET.zip"
+          else
+            cp target/release/nightbook out/
+            tar -czf "nightbook-$TARGET.tar.gz" -C out .
+          fi
+      - name: Install
+        if: runner.os != 'Windows'
+        run: |
+          shasum -a 256 nightbook-* > SHA256SUMS
+          NIGHTBOOK_RELEASES="file://$PWD" sh install.sh
+      - name: Install without the C++ runtime of this Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($name in 'msvcp140', 'msvcp140_1', 'vcruntime140', 'vcruntime140_1') {
+            $file = "$env:SystemRoot\System32\$name.dll"
+            if (Test-Path $file) { Rename-Item $file "$name.away" }
+          }
+          $zip = Get-Item nightbook-*.zip
+          Set-Content SHA256SUMS "$((Get-FileHash $zip).Hash)  $($zip.Name)"
+          $env:NIGHTBOOK_RELEASES = $PWD
+          ./install.ps1
+          & "$env:LOCALAPPDATA\Programs\Nightbook\nightbook.exe" status
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: nightbook-*
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-*"
+          merge-multiple: true
+      - run: sha256sum nightbook-* > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: nightbook-*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Nightbook ${TAG#v}" --generate-notes nightbook-* SHA256SUMS

@@ -1,0 +1,9 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "indexed sessions=139 skipped=0 chunks=71429 embedded=71429 | memory: ~/nbc/h/funes-fm/.funes/memory chunks: 71429 languages: eng 100% sessions: 139 last indexed: 2026-12-27 12:58 UTC (just now)",
+ "seconds": 112.5,
+ "disk_mb": 1363.5
+}

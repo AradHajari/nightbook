@@ -1,0 +1,12 @@
+load average (8.20751953125, 8.611328125, 7.994140625)
+hotchpotch/bekko-embedding-v1-a8m: 578 passages/s at 400 characters
+hotchpotch/bekko-embedding-v1-a25m: 180 passages/s at 400 characters
+hotchpotch/bekko-embedding-v1-a8m: 407 passages/s at 700 characters
+hotchpotch/bekko-embedding-v1-a25m: 146 passages/s at 700 characters
+hotchpotch/bekko-embedding-v1-a8m: 333 passages/s at 1200 characters
+hotchpotch/bekko-embedding-v1-a25m: 105 passages/s at 1200 characters
+hindsight-ai/hs-rerank-1: 143 ms to rerank 16 passages (median of 10 questions)
+hindsight-ai/hs-rerank-1: 206 ms to rerank 24 passages (median of 10 questions)
+hindsight-ai/hs-rerank-1: 300 ms to rerank 32 passages (median of 10 questions)
+hindsight-ai/hs-rerank-1: 433 ms to rerank 50 passages (median of 10 questions)
+hindsight-ai/hs-rerank-1: ONNX against PyTorch on 320 pairs: mean difference -0.007, largest 0.081, correlation 1.0000

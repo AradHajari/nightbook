@@ -1,0 +1,226 @@
+/* The floating window. The window itself is clear: its shape is the card, and the system adds the shadow. */
+
+body {
+  background: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.float {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: var(--sky);
+  border-radius: 16px;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+.float[data-visible] {
+  opacity: 1;
+}
+
+.float::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: inherit;
+}
+
+/* Its height is asked for, so it holds the margins of what is in it. */
+.card {
+  display: flow-root;
+  animation: appear 0.16s;
+}
+
+.float .fan {
+  margin: 14px 12px 8px 19px;
+}
+
+/* The menu stands beside the first name, and over nothing. */
+.float .fan li:first-child {
+  right: 30px;
+}
+
+.words {
+  padding: 0 20px 20px;
+}
+
+.caption,
+.small {
+  display: flex;
+  gap: 12px;
+  font: 500 0.875rem/1.125rem var(--body);
+  letter-spacing: 0;
+  color: var(--quiet);
+}
+
+.caption bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.small {
+  justify-content: space-between;
+  min-height: 1.125rem;
+  margin-top: 6px;
+  white-space: nowrap;
+
+  > [data-answer] {
+    color: var(--text);
+  }
+
+  > .link {
+    min-height: 0;
+    color: var(--text);
+  }
+
+  > .link[data-over] {
+    text-decoration-color: currentcolor;
+  }
+}
+
+/* What a star says stands in the place of the sentence, and takes no other room. */
+.large {
+  display: grid;
+  align-items: start;
+  min-height: 4.3125rem;
+  margin-top: 4px;
+  font: 600 1.0625rem/1.4375rem var(--title);
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+}
+
+.large > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.large [data-away] {
+  visibility: hidden;
+}
+
+[data-dense] {
+  letter-spacing: 0;
+}
+
+.float .fan button,
+.float .actions button,
+.large button,
+.small button {
+  position: relative;
+  z-index: 1;
+}
+
+.float .actions {
+  align-items: center;
+  min-height: 2.25rem;
+  margin-top: 12px;
+}
+
+/* At the lower edge nothing moves when a sentence is longer, so the arrows stay under the pointer. */
+.float .fan-steps {
+  margin-inline: auto -8px;
+}
+
+/* The time that is left until a note is approved by itself. */
+.time {
+  position: absolute;
+  right: 20px;
+  bottom: 10px;
+  left: 20px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  transform-origin: left;
+  animation: run-out var(--time) linear both paused;
+}
+
+[dir="rtl"] .time {
+  transform-origin: right;
+}
+
+.time[data-runs] {
+  animation-play-state: running;
+}
+
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.float .more {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: 6px;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+
+.float[data-over] .more,
+.more[aria-expanded="true"],
+.more:focus-visible {
+  opacity: 1;
+}
+
+.menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 12px 8px;
+  background: var(--sky);
+}
+
+.menu button {
+  flex: 0 1 40px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+  font-weight: 540;
+  border-radius: 10px;
+}
+
+/* Marked by the window, which hears of the pointer where the page does not. */
+.float [data-over]:is(.menu button, .icon-button) {
+  color: var(--text);
+  background: light-dark(#ecece9, #1a1b22);
+}
+
+.float .button[data-over]:not(.strong) {
+  background: var(--button-over);
+}
+
+.float .button.strong[data-over] {
+  background: color-mix(in srgb, var(--text) 86%, var(--sky));
+}
+
+/* The page itself hears of the pointer only with a click, and never that it left. */
+.float .button:hover:not(.strong, [data-over]) {
+  background: var(--button);
+}
+
+.float .button.strong:hover:not([data-over]) {
+  background: var(--text);
+}
+
+.float .icon-button:hover:not([data-over]) {
+  color: var(--quiet);
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* How much time is left has to be seen. It steps instead of moving. */
+  .time {
+    animation-duration: var(--time) !important;
+    animation-timing-function: steps(4);
+  }
+}

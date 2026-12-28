@@ -1,0 +1,23 @@
+//! Nightbook: one memory for all your coding agents, on all your computers. Start with docs/DESIGN.md.
+
+pub mod agents;
+pub mod api;
+pub mod app;
+pub mod browser;
+pub mod client;
+pub mod cuts;
+pub mod float;
+pub mod home;
+pub mod login;
+pub mod mcp;
+pub mod model;
+pub mod project;
+pub mod reader;
+pub mod recall;
+pub mod record;
+pub mod redact;
+pub mod server;
+pub mod share;
+pub mod sources;
+pub mod store;
+pub mod text;

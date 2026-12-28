@@ -1,0 +1,411 @@
+.details-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 3.75rem;
+  padding: 0 22px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+}
+
+/* What goes on below ends softly, and not in the middle of a word. */
+.details::after {
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 24px;
+  margin-top: -24px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(transparent, var(--raised));
+}
+
+.details-bar .icon-button:last-child {
+  margin-left: auto;
+}
+
+.details-body {
+  padding: 22px 32px 36px;
+  animation: appear 0.2s;
+}
+
+.details-body > .failed {
+  margin-top: 22px;
+}
+
+.details > .failed,
+.details > .empty,
+.details > .loading {
+  margin: 22px 32px 0;
+}
+
+.sentence {
+  font-size: 1.75rem;
+  font-weight: 540;
+  line-height: 1.22;
+  letter-spacing: -0.018em;
+  text-wrap: pretty;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+/* A whole paragraph is read, not looked at. */
+.sentence[data-long] {
+  font-size: 1.125rem;
+  font-weight: 460;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.said-by {
+  margin-top: 14px;
+  color: var(--quiet);
+}
+
+.said-by .link {
+  color: var(--text);
+}
+
+.needs-text {
+  color: var(--accent);
+}
+
+.details-body > .actions {
+  margin-top: 22px;
+}
+
+/* The choice stands in a line of its own, above what else can be done. */
+.actions:has(.choose) {
+  > :not(.choose) {
+    order: 2;
+  }
+
+  &::after {
+    flex-basis: 100%;
+    order: 1;
+    margin-top: -8px;
+    content: "";
+  }
+}
+
+.details-body > .actions.last {
+  padding-top: 22px;
+  margin-top: 30px;
+  border-top: 1px solid var(--line);
+}
+
+.elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+  margin-top: 14px;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.elsewhere .link {
+  color: var(--text);
+}
+
+/* Its icon makes the words a box of their own, which no line from outside goes under. */
+.elsewhere .copy-ask {
+  text-decoration: inherit;
+  text-underline-offset: 4px;
+}
+
+.elsewhere .copy-ask .icon,
+.elsewhere .copy-done .icon {
+  display: none;
+}
+
+.note-form {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.note-form textarea {
+  width: calc(100% + 28px);
+  padding: 10px 14px;
+  margin: -11px -14px 0;
+  font-family: var(--title);
+  resize: none;
+  background: var(--softer);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  field-sizing: content;
+  min-height: 3.2em;
+}
+
+.part {
+  padding-top: 22px;
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.part h3 {
+  margin-bottom: 10px;
+  font: 540 0.875rem/1.5 var(--body);
+  color: var(--quiet);
+}
+
+.part blockquote {
+  margin-bottom: 14px;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.part mark {
+  padding: 1px 0;
+  background: var(--mark);
+}
+
+/* Only the words that say what a click does are underlined, not where it leads. */
+.talk-link {
+  display: grid;
+  gap: 1px;
+  text-decoration: none;
+
+  > span {
+    text-decoration: var(--underlined);
+  }
+
+  &:hover > span {
+    text-decoration-color: currentcolor;
+  }
+
+  > small {
+    font-weight: 400;
+  }
+}
+
+.part.rows ul {
+  margin-top: -6px;
+}
+
+.history {
+  display: grid;
+  gap: 14px;
+}
+
+.history p {
+  color: var(--quiet);
+}
+
+.other-side small {
+  display: block;
+  margin: 10px 0 16px;
+}
+
+.forgotten-why {
+  margin-top: 14px;
+}
+
+.erased-words {
+  max-height: 30dvh;
+  padding-inline-start: 14px;
+  overflow-y: auto;
+  border-inline-start: 2px solid var(--line);
+}
+
+.erased-words li + li {
+  margin-top: 8px;
+}
+
+/* A conversation reads like a page, not like a chat. */
+
+.talk {
+  /* The window keeps the place itself, also in browsers that do not. */
+  overflow-anchor: none;
+}
+
+.talk > header {
+  padding-bottom: 14px;
+}
+
+.talk > header .actions {
+  margin-top: 18px;
+}
+
+/* On the bar, between the buttons, once the title itself is out of sight. */
+.bar-title {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 0;
+}
+
+.bar-title button {
+  position: relative;
+  max-width: calc(100% - 32px);
+  height: 3.75rem;
+  overflow: hidden;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: appear 0.15s;
+}
+
+.details-bar:has(.icon-button + .icon-button) ~ .talk .bar-title button {
+  max-width: calc(100% - 2 * var(--target) - 4px);
+  margin-left: calc(var(--target) + 4px);
+}
+
+.talk .sentence {
+  font-size: 1.5625rem;
+}
+
+.messages > li {
+  padding: 14px 32px;
+  margin: 0 -32px;
+}
+
+.messages > li[data-chosen] {
+  background: var(--softer);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.speaker {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 3px;
+  font-size: 0.875rem;
+  font-weight: 560;
+  color: var(--quiet);
+}
+
+.speaker time {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.messages > li[data-forgotten] .prose {
+  font-style: italic;
+  color: var(--quiet);
+}
+
+.said-by-person .speaker {
+  color: var(--text);
+}
+
+.prose {
+  display: grid;
+  gap: 10px;
+  max-width: 66ch;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.said-by-agent .prose {
+  color: light-dark(#3a3f5e, #c4c3d2);
+}
+
+.said-by-person .prose {
+  font-weight: 460;
+}
+
+.prose p {
+  white-space: pre-line;
+}
+
+.prose li {
+  position: relative;
+  padding-inline-start: 16px;
+}
+
+.prose li::before {
+  position: absolute;
+  inset-inline-start: 2px;
+  content: "·";
+  font-weight: 700;
+}
+
+.prose code,
+.prose pre {
+  font:
+    450 13px/1.55 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.prose code {
+  padding: 1px 5px;
+  background: var(--soft);
+  border-radius: 5px;
+}
+
+/* As large as the words around it, which letters of one width look larger than. */
+.sentence code,
+.newer code,
+.history code,
+.erased-words code {
+  padding: 0 0.22em;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.84em;
+  font-weight: 500;
+  letter-spacing: 0;
+  background: var(--soft);
+  border-radius: 0.2em;
+}
+
+.prose pre {
+  padding: 12px 14px;
+  margin: 0;
+  overflow-x: auto;
+  color: var(--text);
+  background: var(--softer);
+  border-radius: 10px;
+}
+
+.load-more {
+  display: block;
+  margin: 10px auto;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+@media (max-width: 719px) {
+  .details-body {
+    padding: 16px 18px 28px;
+  }
+
+  .details > .failed,
+  .details > .empty,
+  .details > .loading {
+    margin: 16px 18px 0;
+  }
+
+  .details-bar {
+    height: 3rem;
+    padding: 0 8px;
+  }
+
+  .bar-title button {
+    height: 3rem;
+  }
+
+  .sentence {
+    font-size: 1.5rem;
+  }
+
+  .note-form textarea {
+    width: calc(100% + 20px);
+    padding: 10px 10px;
+    margin: -11px -10px 0;
+  }
+
+  .talk .sentence {
+    font-size: 1.3125rem;
+  }
+
+  .messages > li {
+    padding: 12px 18px;
+    margin: 0 -18px;
+  }
+}

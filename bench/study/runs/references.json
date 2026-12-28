@@ -1,0 +1,43 @@
+{
+ "main": {
+  "asked": 1200,
+  "same as another": 3,
+  "answerable": 1143,
+  "not answerable": 32,
+  "dropped": {
+   "refused by the reference writer's provider": 20,
+   "unclear": 1,
+   "no exact place": 1
+  },
+  "labels": {
+   "tool text only": 363,
+   "conversation only": 298,
+   "more than one": 262,
+   "several together": 212,
+   "not answerable": 32,
+   "reasoning only": 8
+  },
+  "decided": {
+   "agreed": 1030,
+   "decided for the second": 142,
+   "decided for the first": 3
+  },
+  "labels of the dropped": {
+   "none": 21,
+   "tool text only": 1
+  }
+ },
+ "stress": {
+  "asked": 300,
+  "labels": {
+   "tool text only": 223,
+   "more than one": 68,
+   "conversation only": 3,
+   "several together": 1
+  },
+  "dropped": {
+   "refused by the reference writer's provider": 5
+  },
+  "taken": 150
+ }
+}

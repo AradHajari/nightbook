@@ -1,0 +1,9 @@
+{
+ "tool": "mempalace",
+ "version": "3.12.1",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "56f9-4eac-a6e5-7469ae80cd34.jsonl +23 + [ 152/153] 0bb126a6-d671-4774-9cc1-fb6df384e371.jsonl +48 + [ 153/153] 11d817d1-bac7-4743-a1dc-58d1170edf72.jsonl +84 ======================================================= Done. Files processed: 153 Files skipped (already filed): 0 Drawers filed: 19723 By room: technical 110 files architecture 37 files planning 4 files general 1 files problems 1 files Next: mempalace search \"what you're looking for\" =======================================================",
+ "seconds": 936.1,
+ "disk_mb": 442.5
+}

@@ -1,0 +1,99 @@
+# before: the merged program with the bar at -2 (b6dba35); after: and up to 3 from -6
+
+hit@1 / hit@5 / hit@8 / MRR / 250 / 500 / 1000 / 2000 / 4000, mean over questions; last column: mean of the sets
+| setting | funes-memory | sharegpt-en | sharegpt-zh | swe-chat-zh | swe-chat-pt | thomasmustier | mean |
+|---|---|---|---|---|---|---|---|
+| before | 0.300/0.629/0.671/0.436/0.379/0.567/0.600/0.692/0.721 | 0.750/0.960/0.960/0.850/0.840/0.960/0.960/0.960/0.960 | 0.820/0.980/0.980/0.892/0.860/0.960/0.970/0.980/0.980 | 0.500/0.780/0.830/0.620/0.550/0.680/0.770/0.840/0.870 | 0.472/0.861/0.889/0.633/0.583/0.861/0.889/0.889/0.889 | 0.530/0.770/0.780/0.629/0.580/0.720/0.740/0.810/0.850 | 0.562/0.830/0.852/0.677/0.632/0.791/0.821/0.862/0.878 |
+| after | 0.304/0.637/0.683/0.441/0.375/0.567/0.592/0.704/0.738 | 0.750/0.970/0.970/0.853/0.830/0.970/0.970/0.970/0.970 | 0.820/0.980/0.980/0.892/0.840/0.940/0.970/0.980/0.980 | 0.500/0.780/0.830/0.620/0.540/0.680/0.780/0.840/0.870 | 0.472/0.861/0.889/0.633/0.583/0.861/0.889/0.889/0.889 | 0.530/0.770/0.780/0.629/0.580/0.710/0.750/0.820/0.850 | 0.563/0.833/0.855/0.678/0.625/0.788/0.825/0.867/0.883 |
+
+against 'before', all questions of all sets: hit@1 | hit@5 | hit@8 | MRR | 250 | 500 | 1000 | 2000 | 4000
+| setting | hit@1 | hit@5 | hit@8 | MRR | 250 | 500 | 1000 | 2000 | 4000 |
+|---|---|---|---|---|---|---|---|---|---|
+| before | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] p=1.000 |
+| after | +0.001 [+0.000, +0.004] p=1.000 | +0.004 [+0.000, +0.010] p=0.250 | +0.006 [+0.001, +0.012] p=0.125 | +0.003 [+0.000, +0.006] | -0.007 [-0.016, +0.001] p=0.180 | -0.003 [-0.012, +0.004] p=0.727 | +0.001 [-0.007, +0.010] p=1.000 | +0.007 [+0.000, +0.016] p=0.125 | +0.007 [+0.001, +0.015] p=0.062 |
+
+| LongMemEval, 470 | before | now | difference |
+|---|---|---|---|
+| hit@1 | 0.555 | 0.643 | +0.087 [+0.062, +0.115] p=0.000 |
+| hit@8 | 0.715 | 0.889 | +0.174 [+0.140, +0.209] p=0.000 |
+| MRR | 0.627 | 0.750 | +0.123 [+0.097, +0.150] |
+| 500 | 0.713 | 0.881 | +0.168 [+0.134, +0.202] p=0.000 |
+| 1000 | 0.715 | 0.885 | +0.170 [+0.136, +0.204] p=0.000 |
+| 2000 | 0.715 | 0.891 | +0.177 [+0.143, +0.211] p=0.000 |
+| shown | 0.777 | 0.970 | +0.194 [+0.157, +0.230] p=0.000 |
+| sure | 0.572 | 0.572 | +0.000 [+0.000, +0.000] p=1.000 |
+
+| rules, 30 | before | now | difference |
+|---|---|---|---|
+| hit@1 | 0.367 | 0.400 | +0.033 [+0.000, +0.100] p=1.000 |
+| hit@8 | 0.433 | 0.533 | +0.100 [+0.000, +0.201] p=0.250 |
+| MRR | 0.392 | 0.453 | +0.061 [+0.000, +0.144] |
+| 500 | 0.433 | 0.533 | +0.100 [+0.000, +0.201] p=0.250 |
+| 1000 | 0.400 | 0.500 | +0.100 [+0.000, +0.201] p=0.250 |
+| 2000 | 0.433 | 0.533 | +0.100 [+0.000, +0.201] p=0.250 |
+| shown | 0.667 | 1.000 | +0.333 [+0.167, +0.500] p=0.002 |
+| sure | 0.367 | 0.367 | +0.000 [+0.000, +0.000] p=1.000 |
+
+| LongMemEval, no answer, 30 | before | now | difference |
+|---|---|---|---|
+| shown | 0.433 | 0.833 | +0.400 [+0.233, +0.567] p=0.000 |
+| sure | 0.267 | 0.267 | +0.000 [+0.000, +0.000] p=1.000 |
+
+| about something else, 800 | before | now | difference |
+|---|---|---|---|
+| shown | 0.204 | 0.666 | +0.463 [+0.429, +0.499] p=0.000 |
+| sure | 0.043 | 0.043 | +0.000 [+0.000, +0.000] p=1.000 |
+
+## what the program printed, before, then after
+{"set":"foreign-funes-memory","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":468,"ms_p95":707,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-sharegpt-en","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":422,"ms_p95":670,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-sharegpt-zh","questions":100,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":515,"ms_p95":824,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-swe-chat-zh","questions":100,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":430,"ms_p95":706,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-thomasmustier","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":437,"ms_p95":664,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"funes-memory","questions":240,"hit@1":72,"hit@5":151,"hit@8":161,"mrr":0.436,"budgets":[250,500,1000,2000,4000],"evidence_within":[91,136,144,166,173],"whole":[71,125,139,161,173],"tokens_median":[240,491,989,1984,2912],"ms_median":447,"ms_p95":743,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-a","questions":167,"hit@1":84,"hit@5":102,"hit@8":102,"mrr":0.55,"budgets":[250,500,1000,2000,4000],"evidence_within":[99,102,102,102,102],"whole":[97,102,102,102,102],"tokens_median":[162,162,214,214,214],"ms_median":330,"ms_p95":442,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-b","questions":167,"hit@1":74,"hit@5":99,"hit@8":99,"mrr":0.514,"budgets":[250,500,1000,2000,4000],"evidence_within":[88,99,99,99,99],"whole":[84,99,99,99,99],"tokens_median":[194,205,261,261,261],"ms_median":352,"ms_p95":475,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-c","questions":166,"hit@1":105,"hit@5":138,"hit@8":138,"mrr":0.72,"budgets":[250,500,1000,2000,4000],"evidence_within":[126,137,138,138,138],"whole":[117,136,138,138,138],"tokens_median":[235,401,565,565,565],"ms_median":360,"ms_p95":496,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"rules","questions":31,"hit@1":12,"hit@5":14,"hit@8":14,"mrr":0.411,"budgets":[250,500,1000,2000,4000],"evidence_within":[13,14,13,14,14],"whole":[13,14,13,14,14],"tokens_median":[84,84,84,84,84],"ms_median":183,"ms_p95":349,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-en","questions":100,"hit@1":75,"hit@5":96,"hit@8":96,"mrr":0.85,"budgets":[250,500,1000,2000,4000],"evidence_within":[84,96,96,96,96],"whole":[68,96,96,96,96],"tokens_median":[239,429,737,741,741],"ms_median":467,"ms_p95":706,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-zh","questions":100,"hit@1":82,"hit@5":98,"hit@8":98,"mrr":0.893,"budgets":[250,500,1000,2000,4000],"evidence_within":[86,96,97,98,98],"whole":[22,91,97,98,98],"tokens_median":[242,489,973,1145,1145],"ms_median":342,"ms_p95":780,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-pt","questions":36,"hit@1":17,"hit@5":31,"hit@8":32,"mrr":0.633,"budgets":[250,500,1000,2000,4000],"evidence_within":[21,31,32,32,32],"whole":[18,31,32,32,32],"tokens_median":[242,492,991,1970,2112],"ms_median":307,"ms_p95":473,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-zh","questions":100,"hit@1":50,"hit@5":78,"hit@8":83,"mrr":0.62,"budgets":[250,500,1000,2000,4000],"evidence_within":[55,68,77,84,87],"whole":[19,65,77,84,87],"tokens_median":[242,491,994,1990,3113],"ms_median":518,"ms_p95":962,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"thomasmustier","questions":100,"hit@1":53,"hit@5":77,"hit@8":78,"mrr":0.629,"budgets":[250,500,1000,2000,4000],"evidence_within":[58,72,74,81,85],"whole":[36,69,74,81,85],"tokens_median":[242,493,990,1988,2852],"ms_median":581,"ms_p95":882,"passages_embedded":0,"embedding_seconds":0.0}
+
+{"set":"foreign-funes-memory","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[212,372,632,632,632],"ms_median":458,"ms_p95":711,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-sharegpt-en","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[10,10,10,10,10],"ms_median":409,"ms_p95":630,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-sharegpt-zh","questions":100,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[236,396,616,616,616],"ms_median":517,"ms_p95":859,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-swe-chat-zh","questions":100,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[232,394,488,488,488],"ms_median":407,"ms_p95":716,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"foreign-thomasmustier","questions":200,"hit@1":0,"hit@5":0,"hit@8":0,"mrr":0.0,"budgets":[250,500,1000,2000,4000],"evidence_within":[0,0,0,0,0],"whole":[0,0,0,0,0],"tokens_median":[218,281,454,454,454],"ms_median":449,"ms_p95":708,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"funes-memory","questions":240,"hit@1":73,"hit@5":153,"hit@8":164,"mrr":0.441,"budgets":[250,500,1000,2000,4000],"evidence_within":[90,136,142,169,177],"whole":[71,126,141,165,177],"tokens_median":[240,491,991,1987,3246],"ms_median":406,"ms_p95":626,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-a","questions":167,"hit@1":104,"hit@5":133,"hit@8":133,"mrr":0.697,"budgets":[250,500,1000,2000,4000],"evidence_within":[124,133,132,134,134],"whole":[121,133,132,134,134],"tokens_median":[233,399,601,601,601],"ms_median":334,"ms_p95":463,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-b","questions":167,"hit@1":92,"hit@5":140,"hit@8":140,"mrr":0.676,"budgets":[250,500,1000,2000,4000],"evidence_within":[116,138,139,140,140],"whole":[108,138,139,140,140],"tokens_median":[236,455,646,646,646],"ms_median":367,"ms_p95":477,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"longmemeval-c","questions":166,"hit@1":111,"hit@5":154,"hit@8":154,"mrr":0.782,"budgets":[250,500,1000,2000,4000],"evidence_within":[134,152,154,154,154],"whole":[128,150,154,154,154],"tokens_median":[239,486,773,773,773],"ms_median":359,"ms_p95":484,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"rules","questions":31,"hit@1":13,"hit@5":17,"hit@8":17,"mrr":0.47,"budgets":[250,500,1000,2000,4000],"evidence_within":[15,17,16,17,17],"whole":[15,17,16,17,17],"tokens_median":[226,293,559,559,559],"ms_median":92,"ms_p95":155,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-en","questions":100,"hit@1":75,"hit@5":97,"hit@8":97,"mrr":0.853,"budgets":[250,500,1000,2000,4000],"evidence_within":[83,97,97,97,97],"whole":[68,97,97,97,97],"tokens_median":[241,485,973,1034,1034],"ms_median":475,"ms_p95":737,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-zh","questions":100,"hit@1":82,"hit@5":98,"hit@8":98,"mrr":0.893,"budgets":[250,500,1000,2000,4000],"evidence_within":[84,94,97,98,98],"whole":[22,91,97,98,98],"tokens_median":[242,491,990,1630,1630],"ms_median":448,"ms_p95":881,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-pt","questions":36,"hit@1":17,"hit@5":31,"hit@8":32,"mrr":0.633,"budgets":[250,500,1000,2000,4000],"evidence_within":[21,31,32,32,32],"whole":[18,31,32,32,32],"tokens_median":[242,493,991,1983,2595],"ms_median":382,"ms_p95":813,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-zh","questions":100,"hit@1":50,"hit@5":78,"hit@8":83,"mrr":0.62,"budgets":[250,500,1000,2000,4000],"evidence_within":[54,68,78,84,87],"whole":[19,65,77,84,87],"tokens_median":[243,492,993,1991,3551],"ms_median":531,"ms_p95":960,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"thomasmustier","questions":100,"hit@1":53,"hit@5":77,"hit@8":78,"mrr":0.629,"budgets":[250,500,1000,2000,4000],"evidence_within":[58,71,75,82,85],"whole":[36,69,74,81,85],"tokens_median":[242,492,993,1988,3207],"ms_median":590,"ms_p95":920,"passages_embedded":0,"embedding_seconds":0.0}
+
+# words alone, after (an empty models folder)
+{"set":"funes-memory","questions":240,"hit@1":54,"hit@5":124,"hit@8":144,"mrr":0.345,"budgets":[250,500,1000,2000,4000],"evidence_within":[75,107,124,160,173],"whole":[56,97,121,159,172],"tokens_median":[240,490,990,1989,3775],"ms_median":38,"ms_p95":57,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-en","questions":100,"hit@1":27,"hit@5":91,"hit@8":96,"mrr":0.538,"budgets":[250,500,1000,2000,4000],"evidence_within":[54,87,94,97,97],"whole":[35,80,91,97,97],"tokens_median":[240,491,988,1986,3003],"ms_median":44,"ms_p95":61,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"sharegpt-zh","questions":100,"hit@1":14,"hit@5":77,"hit@8":82,"mrr":0.404,"budgets":[250,500,1000,2000,4000],"evidence_within":[34,60,75,86,88],"whole":[3,50,67,84,88],"tokens_median":[242,490,986,1981,2550],"ms_median":47,"ms_p95":103,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-pt","questions":36,"hit@1":10,"hit@5":26,"hit@8":30,"mrr":0.479,"budgets":[250,500,1000,2000,4000],"evidence_within":[19,23,28,30,30],"whole":[12,22,27,30,30],"tokens_median":[242,490,989,1988,3623],"ms_median":51,"ms_p95":81,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"swe-chat-zh","questions":100,"hit@1":19,"hit@5":63,"hit@8":72,"mrr":0.368,"budgets":[250,500,1000,2000,4000],"evidence_within":[29,50,62,77,82],"whole":[14,43,57,75,82],"tokens_median":[240,490,991,1988,2879],"ms_median":61,"ms_p95":110,"passages_embedded":0,"embedding_seconds":0.0}
+{"set":"thomasmustier","questions":100,"hit@1":21,"hit@5":68,"hit@8":73,"mrr":0.395,"budgets":[250,500,1000,2000,4000],"evidence_within":[36,65,69,77,81],"whole":[20,60,65,77,81],"tokens_median":[241,490,989,1989,3876],"ms_median":48,"ms_p95":67,"passages_embedded":0,"embedding_seconds":0.0}
+
+# LongMemEval by sessions, after
+| questions | n | any @5 | all @5 | any @10 | all @10 | 250 | 500 | 1000 | 2000 | 4000 | nothing | weak |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all | 470 | 0.949 | 0.770 | 0.951 | 0.772 | 0.781 | 0.881 | 0.885 | 0.891 | 0.891 | 0.030 | 0.398 |
+| single-session-user | 64 | 1.000 | 1.000 | 1.000 | 1.000 | 0.969 | 0.984 | 0.984 | 0.984 | 0.984 | 0.000 | 0.188 |
+| multi-session | 121 | 0.959 | 0.562 | 0.959 | 0.562 | 0.760 | 0.884 | 0.884 | 0.884 | 0.884 | 0.025 | 0.512 |
+| single-session-preference | 30 | 0.833 | 0.833 | 0.867 | 0.867 | 0.600 | 0.667 | 0.633 | 0.700 | 0.700 | 0.067 | 0.600 |
+| temporal-reasoning | 127 | 0.890 | 0.614 | 0.890 | 0.614 | 0.661 | 0.803 | 0.811 | 0.819 | 0.819 | 0.071 | 0.669 |
+| knowledge-update | 72 | 1.000 | 0.986 | 1.000 | 0.986 | 0.875 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 0.083 |
+| single-session-assistant | 56 | 1.000 | 1.000 | 1.000 | 1.000 | 0.857 | 0.893 | 0.929 | 0.929 | 0.929 | 0.000 | 0.071 |
+
+the 30 without an answer: nothing 0.17, a weak match 0.57

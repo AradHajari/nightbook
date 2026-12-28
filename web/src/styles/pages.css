@@ -1,0 +1,680 @@
+/* One thing at a time, over the sky */
+
+.stage {
+  --above: clamp(20px, 8dvh, 72px);
+  --beside: 24px;
+
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden auto;
+}
+
+.stage > * {
+  grid-area: 1 / 1;
+}
+
+/* At the edge of what it closes, and it stays there when the rest is scrolled. */
+.stage-close {
+  position: sticky;
+  top: 14px;
+  z-index: 1;
+  display: grid;
+  justify-items: end;
+  place-self: start center;
+  width: min(100% - 28px, 578px);
+  margin-top: 14px;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.stage-body {
+  width: min(100% - 2 * var(--beside), 560px);
+  padding: var(--above) 0;
+  margin: auto;
+  animation: rise 0.25s var(--calm);
+}
+
+.stage .name {
+  margin-bottom: 26px;
+}
+
+/* Most of the time the answer is there before anybody could read this. */
+.connecting {
+  text-align: center;
+  animation: appear 0.15s 0.3s both;
+}
+
+.connecting .name {
+  justify-content: center;
+  margin: 0;
+}
+
+.connecting .lead {
+  margin-top: 10px;
+}
+
+.stage h1 {
+  font-size: clamp(1.75rem, min(7vw, 8.5dvh), 3.5rem);
+  font-weight: 560;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+}
+
+.lead {
+  margin-top: 16px;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+
+.lead.small {
+  margin-top: 26px;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.stage .actions {
+  gap: 10px;
+  margin-top: 34px;
+}
+
+/* The way on stays under the pointer from step to step. */
+.steps ~ .actions .button.big {
+  min-width: 120px;
+}
+
+.links {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 20px;
+}
+
+.stage .failed {
+  margin-top: 20px;
+}
+
+.stage .loading {
+  margin-top: 28px;
+  font-size: 1.0625rem;
+}
+
+/* All there is, for a moment. */
+.stage > .loading {
+  margin: var(--above) auto auto;
+}
+
+.steps {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-bottom: 26px;
+}
+
+.steps span {
+  width: 6px;
+  height: 6px;
+  background: var(--text);
+  border-radius: 50%;
+  opacity: 0.45;
+}
+
+.steps [data-on] {
+  opacity: 1;
+}
+
+.stage .lines {
+  margin-top: 26px;
+}
+
+.reading {
+  display: grid;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+.code {
+  padding: 18px 20px;
+  word-break: break-all;
+  margin-top: 28px;
+  font:
+    500 16px/1.6 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  background: var(--soft);
+  border-radius: 16px;
+}
+
+/* Nobody reads the code. In a low window the button that copies it is more important. */
+@media (max-height: 620px) {
+  .code {
+    max-height: 124px;
+    overflow: auto;
+  }
+}
+
+.code + .actions {
+  margin-top: 16px;
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px clamp(16px, 5vw, 34px);
+  margin-top: 34px;
+  font: 520 clamp(2.375rem, 10.5vw, 4.125rem) / 1.1 var(--title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.join {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  margin-top: 28px;
+}
+
+.join textarea {
+  width: 100%;
+  padding: 16px 18px;
+  font:
+    500 16px/1.6 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  resize: none;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.stage .join .failed {
+  width: 100%;
+  margin: 0;
+}
+
+.recovery-words {
+  margin-top: 30px;
+  font: 520 1.125rem/1.4 var(--title);
+  columns: 3 128px;
+  list-style: none;
+  counter-reset: word;
+}
+
+.recovery-words li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 0;
+  break-inside: avoid;
+  counter-increment: word;
+}
+
+.recovery-words li::before {
+  width: 20px;
+  font: 400 0.8125rem/1 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  text-align: right;
+  content: counter(word);
+}
+
+.keep {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin-top: 30px;
+  border: 0;
+}
+
+.keep legend {
+  padding: 0;
+  margin-bottom: 14px;
+  font-weight: 540;
+}
+
+.keep .check small {
+  display: block;
+}
+
+.stage .attention {
+  margin-top: 26px;
+}
+
+.choices-big {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.choices-big button {
+  display: grid;
+  gap: 3px;
+  padding: 18px 20px;
+  font-size: 1.0625rem;
+  font-weight: 540;
+  background: var(--soft);
+  border-radius: 16px;
+  transition: background 0.15s;
+}
+
+.choices-big button:hover {
+  background: light-dark(#171c381c, #ffffff20);
+}
+
+.choices-big small {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* Lines: a name, something small below it, and one control */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 13px 0;
+}
+
+.line + .line {
+  border-top: 1px solid var(--line);
+}
+
+.line[data-inside] {
+  margin-left: 24px;
+}
+
+.line > .icon {
+  color: var(--quiet);
+}
+
+.line-text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  font-weight: 520;
+}
+
+.line-text small {
+  text-wrap: pretty;
+  font-weight: 400;
+}
+
+.line > .failed,
+.line > .progress,
+.line > .attention {
+  flex-basis: 100%;
+  margin-top: 8px;
+}
+
+/* Ways */
+
+.ways {
+  margin-top: 26px;
+}
+
+.way + .way {
+  border-top: 1px solid var(--line);
+}
+
+.way-pick {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: calc(100% + 28px);
+  padding: 15px 14px;
+  margin: 0 -14px;
+  font-size: 1.0625rem;
+  border-radius: 14px;
+  transition: background 0.15s;
+}
+
+.way-pick .line-text small {
+  font-size: 0.875rem;
+}
+
+.way-pick .icon {
+  color: var(--quiet);
+}
+
+.way-pick > .icon:last-child {
+  transition: rotate 0.15s;
+}
+
+.way-pick[aria-expanded="true"] > .icon:last-child {
+  rotate: 90deg;
+}
+
+button.way-pick:hover:enabled {
+  background: var(--soft);
+}
+
+.way:not([data-ready]) .line-text {
+  color: var(--quiet);
+}
+
+.way-more {
+  padding: 6px 0 20px 38px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .button {
+    height: auto;
+    min-height: max(2.25rem, var(--target));
+    padding-block: 6px;
+    line-height: 1.3;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
+.fields {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.fields label {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.fields input,
+.ask-one input {
+  width: 100%;
+  height: max(2.375rem, var(--target));
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.fields input::placeholder,
+.ask-one input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.fields .button {
+  margin: 4px 0 0 88px;
+}
+
+.ask-one {
+  display: flex;
+  gap: 8px;
+}
+
+.way > .failed {
+  margin: 0 0 20px;
+}
+
+.link.below {
+  margin-top: 18px;
+}
+
+.join .fields {
+  width: 100%;
+}
+
+/* Settings */
+
+.page {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden auto;
+  scroll-padding-top: 64px;
+  background: var(--sky);
+  animation: appear 0.18s;
+}
+
+.page-body {
+  max-width: 640px;
+  padding: 64px 28px 96px;
+  margin: 0 auto;
+}
+
+.page-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  margin: -14px 0;
+  background: var(--sky);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The sign itself ends where the line ends. */
+.page-top .icon-button {
+  margin-right: calc((18px - max(34px, var(--target))) / 2);
+}
+
+.page-top h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.026em;
+}
+
+.section {
+  padding-top: 48px;
+}
+
+.section > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+/* The part that somebody came for does not begin at the very edge. */
+.section h2 {
+  scroll-margin-top: 40px;
+  margin-bottom: 2px;
+  font-size: 1.3125rem;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+
+.section > .failed {
+  margin: 10px 0 14px;
+}
+
+.section .lines {
+  margin-top: 4px;
+}
+
+.missing {
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+
+.lines + .quiet:not(.missing) {
+  margin-top: 10px;
+}
+
+.section .actions {
+  margin-top: 14px;
+}
+
+.attention {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 14px 16px;
+  margin-top: 12px;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border-radius: 14px;
+}
+
+/* Each is something else to know. */
+.attention > p + p:not(.quiet) {
+  margin-top: 6px;
+}
+
+.attention > .button,
+.attention > .actions {
+  margin-top: 6px;
+}
+
+.add-way {
+  margin-top: 8px;
+}
+
+/* Names and places somebody has to go to */
+.places {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  font-weight: 520;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border-radius: 12px;
+}
+
+.left-there {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.looks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.looks span {
+  display: grid;
+  place-items: center;
+  height: max(2.25rem, var(--target));
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 540;
+  cursor: pointer;
+  background: var(--soft);
+  border-radius: 10px;
+}
+
+.looks input:checked + span {
+  color: var(--sky);
+  background: var(--text);
+}
+
+.looks input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kept {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.kept code {
+  font:
+    450 14px/1.5 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+@media (max-width: 719px) {
+  .stage {
+    --above: clamp(20px, 7dvh, 60px);
+    --beside: 20px;
+  }
+
+  .lead {
+    font-size: 1.0625rem;
+  }
+
+  .page-body {
+    padding: 28px 20px 64px;
+  }
+
+  .page-top h1 {
+    font-size: 2rem;
+  }
+
+  .section {
+    padding-top: 36px;
+  }
+
+  .fields label {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .way-more {
+    padding-left: 0;
+  }
+
+  .fields .button {
+    margin-left: 0;
+  }
+}
+
+/* In a low window what comes next is always there, while the rest is scrolled. */
+
+@media (max-height: 700px) {
+  .stage {
+    background: var(--sky);
+  }
+
+  .stage-body > .actions:last-child {
+    position: sticky;
+    bottom: 0;
+    padding: 14px 0;
+    margin: 20px 0 calc(-1 * var(--above));
+    background: linear-gradient(transparent, var(--sky) 14px);
+  }
+
+  .recovery-words {
+    margin-top: 18px;
+    columns: 4 110px;
+  }
+
+  .recovery-words li {
+    padding: 3px 0;
+  }
+
+  /* Nobody says that the words are written down before the last one was in view. */
+  .recovery-words ~ .actions:last-child {
+    position: static;
+    margin-bottom: 0;
+  }
+}

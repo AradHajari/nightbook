@@ -1,0 +1,7 @@
+{"type":"session","version":3,"id":"three","timestamp":"2026-03-01T10:00:30.000Z","cwd":"/work/app","parentSession":"2026_two.jsonl"}
+{"type":"message","id":"e1","parentId":null,"timestamp":"2026-03-01T10:00:01.000Z","message":{"role":"system","content":"prompt"}}
+{"type":"message","id":"e2","parentId":null,"timestamp":"2026-03-01T10:00:02.000Z","message":{"role":"user","content":"Hello Pi"}}
+{"type":"message","id":"e3","parentId":null,"timestamp":"2026-03-01T10:00:03.000Z","message":{"role":"assistant","content":[{"type":"thinking","thinking":"secret"},{"type":"text","text":"Hello."},{"type":"toolCall","id":"c","name":"bash","arguments":{}}]}}
+{"type":"message","id":"e4","parentId":null,"timestamp":"2026-03-01T10:00:04.000Z","message":{"role":"toolResult","content":[{"type":"text","text":"tool output"}]}}
+{"type":"message","id":"g1","parentId":null,"timestamp":"2026-03-01T10:00:21.000Z","message":{"role":"user","content":"In the fork"}}
+{"type":"message","id":"h1","parentId":null,"timestamp":"2026-03-01T10:00:31.000Z","message":{"role":"user","content":"In the fork of the fork"}}

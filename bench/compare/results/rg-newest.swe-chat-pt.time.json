@@ -1,0 +1,11 @@
+{
+ "tool": "rg-newest",
+ "version": "16.0.0",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 1617.2, "ms_p95": 2126.4, "started_mb": 0, "answering_mb": 0, "idle_mb": 0, "load_before": 2.7, "load_after": 2.3, "cpu_percent_of_mac": 13.2},
+  {"ms_median": 1629.3, "ms_p95": 2094.6, "started_mb": 0, "answering_mb": 0, "idle_mb": 0, "load_before": 2.2, "load_after": 2.3, "cpu_percent_of_mac": 8.0},
+  {"ms_median": 1629.1, "ms_p95": 2079.5, "started_mb": 0, "answering_mb": 0, "idle_mb": 0, "load_before": 2.5, "load_after": 2.3, "cpu_percent_of_mac": 5.8}
+ ]
+}
