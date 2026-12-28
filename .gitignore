@@ -1,0 +1,9 @@
+/target
+node_modules
+/web/dist
+.venv
+__pycache__
+.DS_Store
+bench/**/cache
+bench/**/data
+bench/**/sets

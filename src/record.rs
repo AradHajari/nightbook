@@ -1,0 +1,282 @@
+//! Records and the one rule that merges them. See docs/DESIGN.md, section 2.
+
+use crate::redact::redact;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fmt;
+
+/// An identity: 128 bits as 26 lower-case letters and digits. Agents see the first [`Id::SHORT`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Id(String);
+
+impl TryFrom<String> for Id {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Id, String> {
+        Id::parse(&text).ok_or_else(|| format!("{text:?} is not an id"))
+    }
+}
+
+impl Id {
+    pub const SHORT: usize = 8;
+
+    /// The same parts always give the same id, on every computer.
+    pub fn of(parts: &[&str]) -> Id {
+        let mut hash = Sha256::new();
+        for part in parts {
+            hash.update((part.len() as u64).to_be_bytes());
+            hash.update(part.as_bytes());
+        }
+        Id::from_bytes(&hash.finalize()[..16])
+    }
+
+    pub fn random() -> Id {
+        Id::from_bytes(&rand::random::<[u8; 16]>())
+    }
+
+    /// Accepts only what this type itself writes, so an id is always safe in a query or a file name.
+    pub fn parse(text: &str) -> Option<Id> {
+        let bytes = data_encoding::BASE32_DNSSEC.decode(text.as_bytes()).ok()?;
+        (bytes.len() == 16 && text.len() == 26).then(|| Id(text.to_ascii_lowercase()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn short(&self) -> &str {
+        self.0.get(..Id::SHORT).unwrap_or(&self.0)
+    }
+
+    fn from_bytes(bytes: &[u8]) -> Id {
+        Id(data_encoding::BASE32_DNSSEC.encode(bytes))
+    }
+}
+
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Who wrote a message. Only what a person wrote can confirm a note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Who {
+    Person,
+    Agent,
+    /// The prompt came from another agent or a program, not from a person.
+    Program,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Field {
+    /// Left out of every answer. On a project: its sessions are no longer read either.
+    Hidden,
+    /// The person said it, or agreed to it.
+    Confirmed,
+    /// The person was shown it and said nothing, with automatic approval on.
+    Accepted,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum Body {
+    Session(Session),
+    Message(Message),
+    Note(Note),
+    Link(Link),
+    Mark { target: Id, field: Field, on: bool },
+    Erased { target: Id },
+}
+
+/// Two records with the same identity are versions of one thing, and the later one stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Identity<'a> {
+    Thing(&'a Id),
+    Link(&'a Link),
+    Mark(&'a Id, Field),
+    Erased(&'a Id),
+}
+
+impl Body {
+    pub fn identity(&self) -> Identity<'_> {
+        match self {
+            Body::Session(Session { id, .. }) | Body::Message(Message { id, .. }) | Body::Note(Note { id, .. }) => {
+                Identity::Thing(id)
+            }
+            Body::Link(link) => Identity::Link(link),
+            Body::Mark { target, field, .. } => Identity::Mark(target, *field),
+            Body::Erased { target } => Identity::Erased(target),
+        }
+    }
+
+    /// Whether its own date is one that every program can show.
+    pub fn is_possible(&self) -> bool {
+        let date = match self {
+            Body::Session(session) => session.started,
+            Body::Message(message) => message.said,
+            Body::Note(note) => note.made,
+            Body::Link(_) | Body::Mark { .. } | Body::Erased { .. } => 0,
+        };
+        (0..=Stamp::LAST).contains(&date)
+    }
+
+    /// The same without secrets. Everything passes here before it is stored, whoever wrote it.
+    pub fn clean(mut self) -> Body {
+        let clean = |text: &mut String| {
+            if let std::borrow::Cow::Owned(safe) = redact(text) {
+                *text = safe;
+            }
+        };
+        match &mut self {
+            Body::Session(session) => [&mut session.title, &mut session.project].into_iter().for_each(clean),
+            Body::Message(message) => clean(&mut message.text),
+            Body::Note(note) => {
+                [&mut note.text].into_iter().chain(&mut note.about).chain(&mut note.project).for_each(clean);
+                note.quote.iter_mut().chain(&mut note.agent).for_each(clean);
+            }
+            Body::Link(_) | Body::Mark { .. } | Body::Erased { .. } => {}
+        }
+        self
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Session {
+    pub id: Id,
+    /// The agent's short name, such as `claude` or `codex`.
+    pub agent: String,
+    /// The agent's own id for the session, to open or resume it there.
+    pub native: String,
+    pub project: String,
+    /// The name the agent gave it, if any. Without one, the window shows how the conversation begins.
+    pub title: String,
+    /// Milliseconds since 1970, like every time in this program.
+    pub started: i64,
+}
+
+impl Session {
+    pub fn id(agent: &str, native: &str) -> Id {
+        Id::of(&["session", agent, native])
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub id: Id,
+    pub session: Id,
+    /// Order within the session.
+    pub seq: i64,
+    pub who: Who,
+    pub said: i64,
+    pub text: String,
+}
+
+impl Message {
+    pub fn id(session: &Id, native: &str) -> Id {
+        Id::of(&["message", session.as_str(), native])
+    }
+}
+
+/// Never changed once it is written: a correction is a new note.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Note {
+    pub id: Id,
+    pub text: String,
+    /// The people, projects, tools or subjects it is about.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<String>,
+    /// Where it holds. `None` is everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// The words it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
+    /// The note it corrects, and all that one replaced.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<Id>,
+    /// The agent that saved it. `None` is the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    pub made: i64,
+}
+
+impl Note {
+    /// What a correction of this note replaces. The whole line, so that it holds when a part of it is erased.
+    pub fn line(&self) -> Vec<Id> {
+        std::iter::once(&self.id).chain(&self.replaces).take(50).cloned().collect()
+    }
+}
+
+/// A note was taken from this message. Links are only ever added: two computers can find the words of a note in two
+/// messages, and erasing either has to find the note.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Link {
+    pub note: Id,
+    pub source: Id,
+    pub session: Id,
+}
+
+/// When a record was written and by which computer. The order of stamps is the merge rule: the larger one stays.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Stamp {
+    pub at: i64,
+    pub by: Id,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    #[serde(flatten)]
+    pub stamp: Stamp,
+    #[serde(flatten)]
+    pub body: Body,
+}
+
+impl Stamp {
+    /// The end of the year 9999. A time after it is a mistake, and nothing could ever be newer.
+    pub const LAST: i64 = 253_402_300_799_999;
+}
+
+pub fn now() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+/// What is erased when the notes taken from a message or session go with it. It is a target of its own, so that a note
+/// that comes later, from a computer that was off, goes too.
+pub fn notes_of(target: &Id) -> Id {
+    Id::of(&["notes", target.as_str()])
+}
+
+/// The mark target that stands for a whole project.
+pub fn project_id(name: &str) -> Id {
+    Id::of(&["project", name])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_stable_and_parts_do_not_run_together() {
+        assert_eq!(Id::of(&["a", "b"]), Id::of(&["a", "b"]));
+        assert_ne!(Id::of(&["ab", ""]), Id::of(&["a", "b"]));
+        let id = Id::random();
+        assert_eq!(Id::parse(id.as_str()), Some(id));
+        assert_eq!(Id::parse("../../etc/passwd"), None);
+        assert!(serde_json::from_str::<Id>("\"../../etc/passwd\"").is_err());
+    }
+
+    #[test]
+    fn a_record_is_one_flat_line() {
+        let record = Record {
+            stamp: Stamp { at: 5, by: Id::of(&["me"]) },
+            body: Body::Mark { target: Id::of(&["x"]), field: Field::Hidden, on: true },
+        };
+        let line = serde_json::to_string(&record).unwrap();
+        assert!(line.starts_with(r#"{"at":5,"by":""#) && line.contains(r#""is":"mark""#), "{line}");
+        assert_eq!(serde_json::from_str::<Record>(&line).unwrap(), record);
+    }
+}
