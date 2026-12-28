@@ -1,0 +1,9 @@
+{
+ "tool": "longhand",
+ "version": "1.3.2",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "file(s) Ingesting 11d817d1-bac7-4743-a1dc-58d1170edf72.jso ━━━━━━━━━ 153/153 • 0:36:45 Ingested 153 sessions, 39494 events (0 skipped, 0 errors) Next: longhand recall \"what was I working on last week\"",
+ "seconds": 2209.4,
+ "disk_mb": 669.3
+}

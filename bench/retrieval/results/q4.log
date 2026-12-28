@@ -1,0 +1,46 @@
+funes-memory share of messages with a header {'no header': 0.0, 'header per turn': 0.15, 'header per message': 0.52}
+sharegpt-en share of messages with a header {'no header': 0.0, 'header per turn': 0.0, 'header per message': 0.0}
+sharegpt-zh share of messages with a header {'no header': 0.0, 'header per turn': 0.0, 'header per message': 0.0}
+swe-chat-zh share of messages with a header {'no header': 0.0, 'header per turn': 0.11, 'header per message': 0.44}
+swe-chat-pt share of messages with a header {'no header': 0.0, 'header per turn': 0.08, 'header per message': 0.61}
+thomasmustier share of messages with a header {'no header': 0.0, 'header per turn': 0.2, 'header per message': 0.55}
+hit@8 / MRR / 1000, mean over questions; last column: mean of the sets
+| setting | funes-memory | sharegpt-en | sharegpt-zh | swe-chat-zh | swe-chat-pt | thomasmustier | mean |
+|---|---|---|---|---|---|---|---|
+| no header, whole | 0.592/0.346/0.588 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.700/0.361/0.640 | 0.806/0.475/0.806 | 0.710/0.391/0.690 | 0.765/0.424/0.749 |
+| no header, whole+dense | 0.604/0.366/0.600 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.790/0.404/0.720 | 0.861/0.641/0.889 | 0.740/0.451/0.730 | 0.821/0.488/0.811 |
+| header per turn, whole | 0.613/0.351/0.600 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.720/0.366/0.640 | 0.778/0.487/0.806 | 0.710/0.430/0.730 | 0.767/0.434/0.758 |
+| header per turn, whole+dense | 0.608/0.364/0.596 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.770/0.403/0.720 | 0.833/0.647/0.889 | 0.740/0.466/0.750 | 0.814/0.491/0.814 |
+| header per message, whole | 0.600/0.345/0.579 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.730/0.373/0.660 | 0.778/0.460/0.806 | 0.730/0.421/0.730 | 0.770/0.428/0.757 |
+| header per message, whole+dense | 0.600/0.365/0.579 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.780/0.401/0.740 | 0.861/0.624/0.889 | 0.730/0.451/0.740 | 0.817/0.485/0.813 |
+
+against 'no header, whole', all questions of all sets: hit@8 | MRR | 1000
+| setting | hit@8 | MRR | 1000 |
+|---|---|---|---|
+| no header, whole | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] p=1.000 |
+| no header, whole+dense | +0.047 [+0.021, +0.074] p=0.001 | +0.045 [+0.023, +0.068] | +0.050 [+0.022, +0.078] p=0.001 |
+| header per turn, whole | +0.009 [-0.001, +0.021] p=0.210 | +0.009 [+0.002, +0.016] | +0.010 [+0.000, +0.022] p=0.118 |
+| header per turn, whole+dense | +0.044 [+0.018, +0.072] p=0.003 | +0.047 [+0.024, +0.070] | +0.052 [+0.022, +0.081] p=0.001 |
+| header per message, whole | +0.009 [-0.001, +0.019] p=0.146 | +0.005 [-0.003, +0.012] | +0.006 [-0.004, +0.016] p=0.424 |
+| header per message, whole+dense | +0.043 [+0.016, +0.070] p=0.003 | +0.044 [+0.021, +0.067] | +0.047 [+0.019, +0.075] p=0.002 |
+
+hit@8 / MRR / 1000, mean over questions; last column: mean of the sets
+| setting | funes-memory | sharegpt-en | sharegpt-zh | swe-chat-zh | swe-chat-pt | thomasmustier | mean |
+|---|---|---|---|---|---|---|---|
+| no header, whole | 0.592/0.346/0.588 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.700/0.361/0.640 | 0.806/0.475/0.806 | 0.710/0.391/0.690 | 0.765/0.424/0.749 |
+| no header, whole+dense | 0.604/0.366/0.600 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.790/0.404/0.720 | 0.861/0.641/0.889 | 0.740/0.451/0.730 | 0.821/0.488/0.811 |
+| header per turn, whole | 0.613/0.351/0.600 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.720/0.366/0.640 | 0.778/0.487/0.806 | 0.710/0.430/0.730 | 0.767/0.434/0.758 |
+| header per turn, whole+dense | 0.608/0.364/0.596 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.770/0.403/0.720 | 0.833/0.647/0.889 | 0.740/0.466/0.750 | 0.814/0.491/0.814 |
+| header per message, whole | 0.600/0.345/0.579 | 0.930/0.564/0.940 | 0.850/0.407/0.830 | 0.730/0.373/0.660 | 0.778/0.460/0.806 | 0.730/0.421/0.730 | 0.770/0.428/0.757 |
+| header per message, whole+dense | 0.600/0.365/0.579 | 0.970/0.572/0.970 | 0.960/0.496/0.960 | 0.780/0.401/0.740 | 0.861/0.624/0.889 | 0.730/0.451/0.740 | 0.817/0.485/0.813 |
+
+against 'no header, whole+dense', all questions of all sets: hit@8 | MRR | 1000
+| setting | hit@8 | MRR | 1000 |
+|---|---|---|---|
+| no header, whole | -0.047 [-0.074, -0.021] p=0.001 | -0.045 [-0.068, -0.023] | -0.050 [-0.078, -0.022] p=0.001 |
+| no header, whole+dense | +0.000 [+0.000, +0.000] p=1.000 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] p=1.000 |
+| header per turn, whole | -0.038 [-0.065, -0.010] p=0.008 | -0.037 [-0.060, -0.013] | -0.040 [-0.070, -0.010] p=0.010 |
+| header per turn, whole+dense | -0.003 [-0.016, +0.010] p=0.824 | +0.002 [-0.006, +0.010] | +0.001 [-0.015, +0.018] p=1.000 |
+| header per message, whole | -0.038 [-0.065, -0.012] p=0.007 | -0.041 [-0.063, -0.018] | -0.044 [-0.072, -0.016] p=0.003 |
+| header per message, whole+dense | -0.004 [-0.016, +0.007] p=0.629 | -0.001 [-0.010, +0.007] | -0.003 [-0.018, +0.012] p=0.851 |
+

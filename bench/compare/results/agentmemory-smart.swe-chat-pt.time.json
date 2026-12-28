@@ -1,0 +1,11 @@
+{
+ "tool": "agentmemory-smart",
+ "version": "0.9.40",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 17.4, "ms_p95": 25.1, "started_mb": 1201, "answering_mb": 1223, "idle_mb": 1224, "load_before": 4.4, "load_after": 4.6, "cpu_percent_of_mac": 16.0},
+  {"ms_median": 16.4, "ms_p95": 24.3, "started_mb": 1216, "answering_mb": 1246, "idle_mb": 1247, "load_before": 4.4, "load_after": 4.1, "cpu_percent_of_mac": 10.2},
+  {"ms_median": 16.8, "ms_p95": 24.2, "started_mb": 1217, "answering_mb": 1242, "idle_mb": 1243, "load_before": 3.7, "load_after": 3.6, "cpu_percent_of_mac": 13.3}
+ ]
+}

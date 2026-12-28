@@ -1,0 +1,11 @@
+{
+ "tool": "ai-memory",
+ "version": "3.8.3",
+ "set": "sharegpt-en",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 22.5, "ms_p95": 24.5, "started_mb": 333, "answering_mb": 365, "idle_mb": 367, "load_before": 3.5, "load_after": 3.3, "cpu_percent_of_mac": 13.2},
+  {"ms_median": 20.8, "ms_p95": 24.6, "started_mb": 334, "answering_mb": 367, "idle_mb": 367, "load_before": 3.1, "load_after": 3.2, "cpu_percent_of_mac": 11.2},
+  {"ms_median": 20.6, "ms_p95": 23.6, "started_mb": 333, "answering_mb": 367, "idle_mb": 367, "load_before": 3.3, "load_after": 3.6, "cpu_percent_of_mac": 15.2}
+ ]
+}

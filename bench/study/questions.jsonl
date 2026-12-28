@@ -1,0 +1,1200 @@
+{"id": "p01q01", "question": "docker compose 里的 mysql 映射到本机哪个端口？数据是用 volume 持久化的吗？"}
+{"id": "p01q02", "question": "mysql 改成 docker compose 之后，本地启动数据库和跑 migration 分别用哪个 make 命令？"}
+{"id": "p01q03", "question": "scripts/manual_connector_check.go 这个手动测试脚本怎么跑？要带哪些参数或环境变量？"}
+{"id": "p01q04", "question": "当时测 connector/ 里的交易所 client，bitget 最后测通到哪一步了，有没有哪个接口没测过？"}
+{"id": "p01q05", "question": "测 connector 的时候 binance 的 connector.go 也改了，当时是为了修什么问题？"}
+{"id": "p01q06", "question": "最早写 AGENTS.md 那天还动了 connector/bitget 的 parsers.go 和 models.go，当时主要是加了什么功能？"}
+{"id": "p01q07", "question": "价差监控页面的数据是怎么刷新的，后端多久拉一次交易所行情？"}
+{"id": "p01q08", "question": "价差页面里的开差价和清差价，我们最后定的计算公式分别是什么？"}
+{"id": "p01q09", "question": "当时写了个 check_hl_spread 的临时脚本查 hyperliquid 的价差，是在查什么问题，结论是什么？"}
+{"id": "p01q10", "question": "关注列表（卡片）最后是直接沿用 hedge_plans 表，还是另外建了新表？"}
+{"id": "p01q11", "question": "对冲平仓后的已实现利润现在存在哪张表的哪个字段？如果还没有字段，当时的结论是什么？"}
+{"id": "p01q12", "question": "套利计划模板的 migration 后来又补了一个 unique key，这个唯一键是哪几个字段，为什么要加？"}
+{"id": "p01q13", "question": "计划页里的实时开清差价和年化，当时查下来是走 websocket 还是轮询？"}
+{"id": "p01q14", "question": "对标 astro 做新建卡片页面的时候，分析出来 astro 有哪些功能是我们当时没做的？"}
+{"id": "p01q15", "question": "之前价差/费率套利看板没有数据，最后查出来的原因是什么？"}
+{"id": "p01q16", "question": "套利计划卡片当时查出来有哪些字段是只存了但没有实际生效的？"}
+{"id": "p01q17", "question": "hedge plan 新加的 pause reason 是在什么情况下写入的，计划会被自动暂停吗？"}
+{"id": "p01q18", "question": "ARBITRAGE_PLAN_FIELD_COMPLETION.md 里列的套利计划字段，还有哪些是没做完的？"}
+{"id": "p01q19", "question": "之前你教我看行情判断套利机会，说一条机会值不值得做最先要看哪几个指标？"}
+{"id": "p01q20", "question": "配置完 bitget 的 api key 一直显示错误，当时只读检查代码得出的原因是什么？"}
+{"id": "p02q01", "question": "jd.txt 里老板那个活，当时分析下来到底是要我做一个什么系统？一两句话说清楚"}
+{"id": "p02q02", "question": "compete.txt 里列的那几个竞品网站，当时分析说哪一个最值得我重点模仿，理由是什么？"}
+{"id": "p02q03", "question": "当时分析 jd.txt 的时候，有没有给出建议的技术栈？具体是哪些？"}
+{"id": "p02q04", "question": "分析 jd 和竞品那次，建议我第一版 MVP 先做哪些功能？"}
+{"id": "p02q05", "question": "我完全不懂币圈，当时分析竞品网站时说我最先要搞懂的概念是哪几个？"}
+{"id": "p02q06", "question": "当时分析 jd 和竞品时，提到这个活最大的风险或者最难的地方是什么？"}
+{"id": "p02q07", "question": "compete.txt 里的竞品网站当时都成功打开看了吗？有没有哪个是访问不了、只能靠推测分析的？"}
+{"id": "p02q08", "question": "astro 顶部的「借币」tab 是干什么用的？当时用大白话是怎么解释的？"}
+{"id": "p02q09", "question": "astro 的「交易」页面里，一条交易对或者策略要填哪些关键参数？当时结合截图是怎么说的？"}
+{"id": "p02q10", "question": "astro 的「利润」tab 里显示的利润是怎么算出来的，有没有把手续费和资金费算进去？"}
+{"id": "p02q11", "question": "astro 的「事件」和「日志」这两个 tab 有什么区别？"}
+{"id": "p02q12", "question": "astro 的「交易所」和「账户」两个 tab 分别管什么？API 是在哪一个里面配置的？"}
+{"id": "p02q13", "question": "用「项目拷打prompt.md」拷打那份28届后端开发实习简历的时候，第一个被追问的问题是什么？"}
+{"id": "p02q14", "question": "拷打那份28届后端开发、六个月以上的简历时，指出的最大的漏洞或者最容易被面试官问穿的点是哪个？"}
+{"id": "p02q15", "question": "拷打 cv/woshidageda.png 这份简历时，主要是盯着哪个项目问的？"}
+{"id": "p02q16", "question": "cv/zth.png 这份简历拷打完，给出的最重要的一条修改建议是什么？"}
+{"id": "p02q17", "question": "cv/cyz.png 这份简历拷打的时候，简历上哪个技术点或者数据被质疑得最厉害？"}
+{"id": "p02q18", "question": "拷打 cv/cyz.png 那次有没有走完整个流程给出最终评价？还是停在了某个问题等我回答？"}
+{"id": "p02q19", "question": "之前让你找市场上和 astro 相似的项目，最后找到了哪几个？"}
+{"id": "p02q20", "question": "找 astro 同类产品看 ui 设计那次，最推荐我参考哪一个的界面，为什么？"}
+{"id": "p03q01", "question": "Como foi resolvido o erro \"Module not found: Can't resolve '@/components/assistant-ui/markdown-text'\" que o app/MyThread.tsx dava em abril no ChatGRM?"}
+{"id": "p03q02", "question": "O que mudou no app/page.tsx quando arrumamos o erro de build do MyThread.tsx em 19/04?"}
+{"id": "p03q03", "question": "O aviso do Next.js sobre vários lockfiles e workspace root errado foi resolvido no ChatGRM? Se sim, foi com turbopack.root ou removendo um package-lock.json?"}
+{"id": "p03q04", "question": "O app/MyThread.tsx ainda é usado em algum lugar ou foi substituído pelo components/assistant-ui/thread.tsx?"}
+{"id": "p03q05", "question": "Por que o erro do markdown-text não encontrado voltou a aparecer em 11/05, qual foi a causa?"}
+{"id": "p03q06", "question": "Na correção do erro do markdown-text em 11/05, quais comandos foram rodados ou quais componentes foram instalados?"}
+{"id": "p03q07", "question": "Como ficou o parse de thinking no chat: o raciocínio vem separado pela API ou é extraído de tags tipo <think> no texto?"}
+{"id": "p03q08", "question": "Qual provedor e modelo o api/chat/route.ts usava quando o assistant-ui foi montado em 23/04, antes de entrar o Qwen do OpenRouter?"}
+{"id": "p03q09", "question": "Quais variáveis de ambiente eu preciso preencher no .env.local pra rodar o ChatGRM? Só os nomes, sem os valores"}
+{"id": "p03q10", "question": "O que o start-chatgrm.bat faz exatamente e por que ele foi criado?"}
+{"id": "p03q11", "question": "Quais pacotes do assistant-ui e do AI SDK foram colocados no package.json quando montamos o chat com style Shadcn?"}
+{"id": "p03q12", "question": "Qual a função do components/assistant-ui/chat.tsx e qual a do thread.tsx na interface que foi criada em abril?"}
+{"id": "p03q13", "question": "O build e o lint passaram depois que o assistant-ui com Shadcn foi colocado, ou ficou algum erro pendente?"}
+{"id": "p03q14", "question": "Quando pedi pra pesquisar como colocar o assistant-ui com Shadcn e suporte a thinking, qual foi a abordagem recomendada?"}
+{"id": "p03q15", "question": "Aquele pedido de 23/04 em que mandei pesquisar como colocar o assistant-ui chegou a ser concluído ou parou no meio? Não vi nenhum arquivo alterado"}
+{"id": "p03q16", "question": "Qual é o ID exato do modelo do OpenRouter que ficou configurado pro \"GRM-2.6-Plus\" no api/chat/route.ts?"}
+{"id": "p03q17", "question": "Quais itens foram removidos da interface quando pedi pra tirar os destacados na mesma tarefa do GRM-2.6-Plus?"}
+{"id": "p03q18", "question": "O que foi alterado no next.config.ts em 11/05, quando adicionamos o GRM-2.6-Plus, e por quê?"}
+{"id": "p03q19", "question": "O GRM-2.6-Plus foi testado no navegador com uma mensagem de verdade e respondeu certo, ou deu algum erro?"}
+{"id": "p03q20", "question": "A chave do OpenRouter ficou só no .env.local ou foi parar também no .env.example ou em algum arquivo do código?"}
+{"id": "p04q01", "question": "Quando coloquei a seleção de modelo Ollama por role no comeco de fevereiro, como o codigo lia os modelos locais: pela API do Ollama ou pelo comando ollama list?"}
+{"id": "p04q02", "question": "O que o iniciar_ollama.bat faz passo a passo antes de abrir o jogo da mafia?"}
+{"id": "p04q03", "question": "Qual foi a causa do erro 'charmap' codec can't encode characters que quebrava o jogo no Windows, e o que foi mudado no logger.py pra resolver?"}
+{"id": "p04q04", "question": "No dia 9 de fevereiro o src/config.py foi alterado pra seleção de modelos por role, quais configurações novas entraram nele?"}
+{"id": "p04q05", "question": "O que o run_simulation.bat executa, e ele precisa de venv ou de alguma dependencia instalada antes?"}
+{"id": "p04q06", "question": "O que foi atualizado no README.md quando entrou a seleção de modelos Ollama locais?"}
+{"id": "p04q07", "question": "Na versao de 21 de fevereiro em que eu escolho um modelo Ollama pra cada player, o que acontece se eu nao escolher nada pra um deles?"}
+{"id": "p04q08", "question": "Qual comando o agente me passou pra executar o jogo depois que fez a seleção de modelo por player?"}
+{"id": "p04q09", "question": "Quando pedi pra converter completamente pra Ollama no fim de fevereiro, sobrou alguma coisa do OpenRouter no codigo ou foi tudo removido?"}
+{"id": "p04q10", "question": "Qual .bat foi criado quando pedi a conversao completa pra Ollama com multimodelo, e ele substitui os .bat antigos?"}
+{"id": "p04q11", "question": "Como foi resolvido o erro do Firebase quando nao existe o firebase_credentials.json, o jogo agora roda normal sem ele?"}
+{"id": "p04q12", "question": "Sem o Firebase, os resultados dos jogos ficam salvos em algum lugar local? Em qual pasta ou arquivo?"}
+{"id": "p04q13", "question": "Que problema o agente achou no log da simulação de 20 jogos com orion:30b, qwen3.5, gpt-oss e glm-5, e qual foi a correção?"}
+{"id": "p04q14", "question": "Na partida com orion:30b, glm-5:cloud e gpt-oss:120b-cloud, qual foi o problema encontrado que levou a mexer no player.py e no ollama_client.py?"}
+{"id": "p04q15", "question": "O que o src/ollama_client.py faz hoje quando um modelo devolve resposta vazia ou da timeout?"}
+{"id": "p04q16", "question": "Na partida em que coloquei o Baguettotron junto com orion:30b, gpt-oss:120b e glm-5, o agente apontou algum problema especifico com o Baguettotron?"}
+{"id": "p04q17", "question": "Quando perguntei se o jogo usava mesmo todos os modelos Ollama selecionados ou so 1, qual foi a conclusao?"}
+{"id": "p04q18", "question": "Qual context length o jogo esta usando nas chamadas pro Ollama, e em qual variavel eu mudo isso?"}
+{"id": "p04q19", "question": "O que foi mudado nos prompts do src/game_templates.py no dia 5 de março, e por qual motivo?"}
+{"id": "p04q20", "question": "As ultimas mudanças de 5 de março no game.py, player.py e start_ollama_game.bat foram testadas com uma partida completa ou ficou algo pendente?"}
+{"id": "p05q01", "question": "Qual era a causa do bug do kickoff em que o bot ficava parado a partida inteira quando não era ele que ia na bola?"}
+{"id": "p05q02", "question": "No conserto do kickoff de fevereiro, qual condição ficou no codigo pra o bot sair do kickoff mesmo se ele n encostar na bola?"}
+{"id": "p05q03", "question": "O que o bot faz agr no kickoff quando n é ele que vai na bola, pra onde ele vai?"}
+{"id": "p05q04", "question": "O bug do kickoff precisou ser mexido de novo no bot.py no dia 13/02, o que ainda tava errado depois da primeira correção?"}
+{"id": "p05q05", "question": "O que foi mudado no routines.py pra arrumar o kickoff, e em qual classe ou função?"}
+{"id": "p05q06", "question": "Pq o wallshot n funcionava e o bot n subia na parede, qual foi o motivo encontrado?"}
+{"id": "p05q07", "question": "Qndo a previsão da bola muda no meio do aereo, como o bot decide se continua com outro ponto ou se cancela?"}
+{"id": "p05q08", "question": "Quais condições o bot checa pra fazer um aerial clear qndo a bola ta no ar na area de clear?"}
+{"id": "p05q09", "question": "O aereo saindo da parede chegou a ser implementado? Se sim, em qual função ou rotina ficou?"}
+{"id": "p05q10", "question": "Quais são os limites (altura da bola, boost, posição do carro) pra o bot tentar um gol aereo?"}
+{"id": "p05q11", "question": "O que foi alterado no tools.py quando mexemos nos aereos e no wallshot em fevereiro?"}
+{"id": "p05q12", "question": "As mudanças de aereo e wallshot de 22/02 foram testadas em partida no RLBot ou ficou só no codigo sem testar?"}
+{"id": "p05q13", "question": "Qual foi a nova estrategia escolhida pro bot em março, resumindo a ideia principal de como ele se posiciona e toma decisão?"}
+{"id": "p05q14", "question": "Qual era o principal problema apontado na estrategia antiga do bot antes de refazer ela em março?"}
+{"id": "p05q15", "question": "Na estrategia nova, como o bot decide se vai na bola, se volta pra defesa ou se vai pegar boost?"}
+{"id": "p05q16", "question": "Em quais arquivos e funções ficou a logica da estrategia nova de 10/03?"}
+{"id": "p05q17", "question": "Quais arquivos e campos foram alterados pra trocar o nome do bot pra MadeByChatGPT, e sobrou algum lugar com o nome antigo?"}
+{"id": "p05q18", "question": "Como é calculada a linha arredondada do jump shot em relação ao gol do oponente, e quando o bot vai reto em vez de fazer a curva?"}
+{"id": "p05q19", "question": "Como o bot escolhe a direção do flick no jump shot pra mandar a bola no gol, e ele leva em conta a velocidade angular da bola?"}
+{"id": "p05q20", "question": "Qual regra foi colocada pra o bot n fazer aereo quando a bola ta no chão e da pra fazer um jump shot?"}
+{"id": "p06q01", "question": "Qual biblioteca gráfica foi usada no remake 3D de Minecraft que tem os arquivos perlin.py, hud.py e time_cycle.py?"}
+{"id": "p06q02", "question": "Na versão do Minecraft em python com a pasta src/, qual engine ou biblioteca 3D o agente escolheu e por quê?"}
+{"id": "p06q03", "question": "Como eu inicio o remake que tem o iniciar_jogo.bat, e o que esse .bat faz antes de abrir o jogo?"}
+{"id": "p06q04", "question": "O primeiro pedido de Minecraft em python numa janela, com multi-arquivos e modo survival, saiu em 2D ou em 3D?"}
+{"id": "p06q05", "question": "O primeiro remake de Minecraft em janela python chegou a ser executado e testado sem erro, ou a sessão terminou com algo pendente?"}
+{"id": "p06q06", "question": "Quando pedi pra analisar a cópia de Minecraft em python e listar 10 coisas pra adicionar, sem mudar nenhum arquivo, quais foram as 10 sugestões?"}
+{"id": "p06q07", "question": "Na análise do remake de Minecraft em que o world.py acabou sendo alterado, o que exatamente mudou nesse arquivo?"}
+{"id": "p06q08", "question": "Por que foi preciso mexer no F:/Minecraft/world.py depois da lista de 10 melhorias, foi por causa de um bug, de desempenho ou de função nova?"}
+{"id": "p06q09", "question": "Das 10 coisas listadas pra deixar o remake de Minecraft mais igual ao original, quais foram realmente implementadas no código e quais ficaram só na lista?"}
+{"id": "p06q10", "question": "Quais mobs pacíficos e hostis existem no mobs.py do remake 3D que usa perlin.py?"}
+{"id": "p06q11", "question": "Quais receitas de crafting foram colocadas no crafting.py do remake 3D de Minecraft?"}
+{"id": "p06q12", "question": "Quanto tempo dura um dia completo no time_cycle.py, e o que muda no jogo quando fica de noite?"}
+{"id": "p06q13", "question": "Como o terreno é gerado no world.py do remake 3D que usa o perlin.py: tem biomas, cavernas e minérios ou só relevo?"}
+{"id": "p06q14", "question": "Quais são os controles pra quebrar bloco, colocar bloco e abrir o inventário no remake 3D que tem menu.py e hud.py?"}
+{"id": "p06q15", "question": "O que o src/systems.py faz na versão do Minecraft com a pasta src/, quais sistemas ficaram dentro dele?"}
+{"id": "p06q16", "question": "A versão do Minecraft com a pasta src/ salva o mundo e o inventário quando fecho o jogo, ou perde tudo?"}
+{"id": "p06q17", "question": "Quais dependências estão no requirements.txt do remake com a pasta src/, e foi definida alguma versão específica do python?"}
+{"id": "p06q18", "question": "Quais mecânicas de sobrevivência, tipo vida, fome e dano de queda, foram implementadas no src/player.py?"}
+{"id": "p06q19", "question": "Qual é a distância de renderização e o tamanho dos chunks no src/config.py, e onde eu mudo se o jogo ficar travando?"}
+{"id": "p06q20", "question": "Apareceu algum erro ao rodar o Minecraft da pasta src/ durante o desenvolvimento, e como ele foi corrigido?"}
+{"id": "p07q01", "question": "pq os botões do mouse n eram reconhecidos quando eu clicava pra mudar um controle no menu de controles? qual era a causa do bug?"}
+{"id": "p07q02", "question": "em qual arquivo e função ficou a correção pra aceitar botão do mouse na hora de remapear os controles?"}
+{"id": "p07q03", "question": "a correção dos botões do mouse nos controles chegou a ser testada e confirmada, ou ficou só a mudança no código?"}
+{"id": "p07q04", "question": "como o jogo salva um controle mapeado pra botão do mouse, que nome ou valor ele usa pra diferenciar de uma tecla do teclado?"}
+{"id": "p07q05", "question": "quais botões do mouse dá pra usar nos controles agora, só esquerdo/direito/meio ou os laterais e o scroll tb?"}
+{"id": "p07q06", "question": "o clique que eu uso pra selecionar o controle no menu podia ser capturado sem querer como o novo botão? isso foi tratado na correção?"}
+{"id": "p07q07", "question": "o problema de mapear botão do mouse precisou de mais de uma tentativa de correção? se sim, o que faltava na primeira?"}
+{"id": "p07q08", "question": "na comparação do menu principal da minha cópia com o do Rocket League original, quais foram as principais diferenças encontradas?"}
+{"id": "p07q09", "question": "depois de comparar o menu principal com o do Rocket League original, alguma mudança foi feita no código do menu ou ficou só na análise?"}
+{"id": "p07q10", "question": "o que foi sugerido pro menu principal ficar mais parecido com o Rocket League original e ainda n foi implementado?"}
+{"id": "p07q11", "question": "na análise geral da minha cópia de Rocket League, qual foi o problema mais grave apontado?"}
+{"id": "p07q12", "question": "o que foi mudado no src/lan_party.py e por qual motivo?"}
+{"id": "p07q13", "question": "qual a diferença entre o game_main.py e o src/main.py, qual dos dois eu tenho que rodar pra abrir o jogo?"}
+{"id": "p07q14", "question": "o que mudou no src/run.bat e qual comando ele executa agora?"}
+{"id": "p07q15", "question": "que mudanças foram feitas no src/ui.py quando a gente mexeu na cópia de Rocket League em fevereiro?"}
+{"id": "p07q16", "question": "ficou algum erro ou pendência sem resolver no modo lan party da última vez que mexemos nele?"}
+{"id": "p07q17", "question": "quais melhorias foram sugeridas na análise da minha cópia de Rocket League e ficaram pra fazer depois?"}
+{"id": "p07q18", "question": "no opencode.jsonc, o que exatamente foi renomeado quando pedi pra trocar gpt55_plan e lunar_plan, foi nome de agente, de modelo ou de outra coisa?"}
+{"id": "p07q19", "question": "qual modelo ficou configurado pro gpt e qual pro lunarcoder no opencode.jsonc?"}
+{"id": "p07q20", "question": "sobrou alguma referência aos nomes antigos gpt55_plan ou lunar_plan em prompt, permissão ou outro arquivo de config depois da troca?"}
+{"id": "p08q01", "question": "what did we find as the root cause of issue 743?"}
+{"id": "p08q02", "question": "for issue 743, what test scenario did we come up with that would show all the problems at once?"}
+{"id": "p08q03", "question": "what does PR 736 actually change? i only remember checking it out with the github cli"}
+{"id": "p08q04", "question": "when we renamed the files in internal_documentation/micro_features to camelCase, were there any we left alone, and why?"}
+{"id": "p08q05", "question": "what does toString on FirstWorkingReporter print now? give me an example of the output"}
+{"id": "p08q06", "question": "why did we have to touch ReporterForTesting when we implemented the FirstWorkingReporter toString feature?"}
+{"id": "p08q07", "question": "what behaviour did the DateScrubber.md micro feature ask for that DateScrubber didn't have before?"}
+{"id": "p08q08", "question": "how did we test the DateScrubber micro feature in DateScrubberTest, what does the test check?"}
+{"id": "p08q09", "question": "we had a failing test that didn't create the received file. what did you say was the most likely reason FileUtils.writeFile could fail there?"}
+{"id": "p08q10", "question": "how did we fix the IllegalAccessException in PackageLevelSettings when PackageSettings has a private constructor?"}
+{"id": "p08q11", "question": "what did we change in ClassUtils when we were working on the PackageSettings private constructor problem?"}
+{"id": "p08q12", "question": "what did we find out with ReflectionExplorer.kt about how kotlin classes or objects look through java reflection?"}
+{"id": "p08q13", "question": "which package had the `_` in its name after we merged PR #748, and what did we rename it to?"}
+{"id": "p08q14", "question": "what is the Labels class in the combinations package for, and how do you use it with CombinationApprovals?"}
+{"id": "p08q15", "question": "which comments on issue 112 were still not addressed when we went through them in january?"}
+{"id": "p08q16", "question": "which date formats did we add or change in DateScrubber because of the comments on issue 112?"}
+{"id": "p08q17", "question": "why does JsonApprovals.verifyJson drop null values when Approvals.verify with a serializeNulls gson keeps them?"}
+{"id": "p08q18", "question": "did we actually fix the bug with missing nulls in JsonApprovals.verifyJson, or did we only write the failing test testVerifyJsonPreservesNullValues?"}
+{"id": "p08q19", "question": "what broke in the StarterProject when we tried it without the gson dependency for issue 768?"}
+{"id": "p08q20", "question": "can we use pi-share-hf to share the sessions that already exist for ApprovalTests.Java, or does it only support a session format we don't have?"}
+{"id": "p09q01", "question": "what was our final verdict on the introspection paper (2511.08579), did its main claim survive the controls we added?"}
+{"id": "p09q02", "question": "for the PAIR repro (2605.17877), what was the main number we got and how does it compare to the one in the paper?"}
+{"id": "p09q03", "question": "what did the RSP killtest.py show, did the paper's effect hold up or not?"}
+{"id": "p09q04", "question": "what pass/fail threshold did we write in the RSP PREREG.md before running anything?"}
+{"id": "p09q05", "question": "what was the final AutoTTS verdict on the Space, and which result was it based on?"}
+{"id": "p09q06", "question": "how many HMMT25 chunks from the lab GPUs finished in time and made it into the AutoTTS Space?"}
+{"id": "p09q07", "question": "how many problems and how many samples per problem are in the autotts-fresh-pool-qwen3-1.7b dataset?"}
+{"id": "p09q08", "question": "what did compare_pool.py compare our AutoTTS pool against, and did the two match?"}
+{"id": "p09q09", "question": "what was check_parallel_probe.py in autotts written to check, and what did it find?"}
+{"id": "p09q10", "question": "why did we make a rule to use spawn and not remote on Modal, what went wrong?"}
+{"id": "p09q11", "question": "how much of the Modal budget did we end up spending in total across the repros?"}
+{"id": "p09q12", "question": "which model and which layers does modal_extract.py pull activations from for the PAIR repro, if it does that at all?"}
+{"id": "p09q13", "question": "did we change the PAIR PREREG.md after seeing any results, and if yes is that change disclosed in the Space?"}
+{"id": "p09q14", "question": "what does falsify.py in the introspection Space test, and what result does it give when you run it?"}
+{"id": "p09q15", "question": "which controls did we implement in controls.py for the introspection experiments?"}
+{"id": "p09q16", "question": "what kinds of private info do scrub.py and trace_scrub.py remove before the agent trace gets uploaded?"}
+{"id": "p09q17", "question": "what is fresh_text.py in the spaces folder for, and which Spaces does it touch?"}
+{"id": "p09q18", "question": "what did we change in the autotts verdict.py on 12 Dec, and did it change the verdict shown on the Space?"}
+{"id": "p09q19", "question": "did the submission form actually go through for all 4 Spaces before the deadline, or was any left unsubmitted?"}
+{"id": "p09q20", "question": "what does HANDOFF.md list as still not done or known weak points after the last update on 13 Dec?"}
+{"id": "p10q01", "question": "bdlm 从 Hugging Face 的 hku-dllm-reproduction 拉下来以后，放在服务器哪个目录，文件有没有拉全？"}
+{"id": "p10q02", "question": "配置 bdlm/hku-dllm-reproduction 环境的时候，pyproject.toml 具体改了什么，为什么要改？"}
+{"id": "p10q03", "question": "hku-dllm-reproduction 最后固定的是哪个 Python 版本，torch 装的是哪个版本？"}
+{"id": "p10q04", "question": "hku-dllm-reproduction 的环境配好之后有没有跑过测试或者验证，结果是什么？"}
+{"id": "p10q05", "question": "上传到 Hugging Face 的 hku-dllm-reproduction 里没有带模型权重，要在新机器上接着跑的话，需要重新下载哪些模型和数据集？"}
+{"id": "p10q06", "question": "7 月 26 号看 bdlm/dmax 这个目录的时候，里面的实验做到哪一步了，还差什么没做完？"}
+{"id": "p10q07", "question": "project.md 里对目录、环境和下载位置有哪些要求是我后面继续做实验必须遵守的？"}
+{"id": "p10q08", "question": "复现 TokenDrift 论文（2605.19470）时最后选了哪个 base code，选它的理由是什么？"}
+{"id": "p10q09", "question": "TokenDrift 复现用的 OpenWebText 数据处理好之后存在哪个路径？"}
+{"id": "p10q10", "question": "tokendrift 里 MDLM 的训练最后跑到了多少 step，最新的 checkpoint 存在哪里？"}
+{"id": "p10q11", "question": "MDLM_TRAINING_DYNAMICS.md 里对 MDLM 训练过程的主要结论是什么？"}
+{"id": "p10q12", "question": "MDLM 换外部 encoder（比如 GPT-2）的消融实验结果怎么样，和原来的设置比是变好还是变差？"}
+{"id": "p10q13", "question": "LLaDA2 上做 TokenDrift 的可行性分析最后结论是能做还是不能做，主要卡在哪里？"}
+{"id": "p10q14", "question": "dreamreasoner_tokendrift 的 smoke 训练跑通了没有，显存峰值大概是多少？"}
+{"id": "p10q15", "question": "我们复现的 TokenDrift 的 Gen PPL 和 entropy 是多少，和论文里报的数差多少？"}
+{"id": "p10q16", "question": "src/tokendrift/queue.py 里的特征队列是怎么实现的，队列大小设的是多少？"}
+{"id": "p10q17", "question": "DMax 复现在 GSM8K 上测出来的准确率是多少，用的是哪个模型和多少条样本？"}
+{"id": "p10q18", "question": "dInfer 的 generate_uniform.py 和 diffusion_runner.py 当时为什么要改，修的是什么问题？"}
+{"id": "p10q19", "question": "DMax 用 dInfer 推理时开 compile 和不开 compile 的速度差多少，结果有没有变化？"}
+{"id": "p10q20", "question": "DMax 的 REPRODUCTION.md 里写的下一阶段要做什么，现在有没有什么东西卡着没法开始？"}
+{"id": "p11q01", "question": "after we moved the neurips repro repo into wsl, did the old windows copy get deleted or is it still sitting there?"}
+{"id": "p11q02", "question": "when we ran preprocess.py at the start, did it finish cleanly and what did it output?"}
+{"id": "p11q03", "question": "what criteria did triage.py use to filter or rank the papers for SHORTLIST.md?"}
+{"id": "p11q04", "question": "did the smoke_qlora.py test for the CoT-OOD atom task actually pass, and on what gpu?"}
+{"id": "p11q05", "question": "when i asked for a second opinion on SHORTLIST.md, what was the biggest claim that turned out wrong or needed changing?"}
+{"id": "p11q06", "question": "what priority order did we settle on for the papers in PREP_PLAN.md?"}
+{"id": "p11q07", "question": "what exactly does tools/scrub.py remove, and am i supposed to run it before publishing logs?"}
+{"id": "p11q08", "question": "which paper did we end up going with for the 5th pick and what was the main reason?"}
+{"id": "p11q09", "question": "what did prep/sensory_probe.py show, was that paper feasible to reproduce or not?"}
+{"id": "p11q10", "question": "the competition page didn't give a specific start date, so what did we decide about launching runs around nov 30?"}
+{"id": "p11q11", "question": "for the kgo space there's both job.sh and hf_job.sh, which one is the one we actually used for the final runs?"}
+{"id": "p11q12", "question": "why did we need a separate eval_ckpt.py for cfgrl instead of just using the eval in run.sh?"}
+{"id": "p11q13", "question": "what was the final result for the dplora repro, did it support the paper's main claim?"}
+{"id": "p11q14", "question": "which model did we run in the gambling repro with run_vllm.py?"}
+{"id": "p11q15", "question": "which claims did CLAIM_REVIEW.md flag as not properly backed by our results?"}
+{"id": "p11q16", "question": "at the dec 2 progress check, which runs were still unfinished or had failed?"}
+{"id": "p11q17", "question": "when the competition page details got updated around dec 7, was there any change that affected what we have to submit?"}
+{"id": "p11q18", "question": "in LOR_TRIAGE.md which candidate came out as the most worth pursuing after the cheap checks?"}
+{"id": "p11q19", "question": "what went wrong with the first rapo probe attempt on the h100 and how was it fixed?"}
+{"id": "p11q20", "question": "did the rapo grpo run for s1990 finish, and what success rate did it end up with?"}
+{"id": "p12q01", "question": "what was causing the \"empty string passed to the src attribute\" warning on the album art img in App.tsx, and how did we fix it?"}
+{"id": "p12q02", "question": "when we did the big simplification refactor of music-test-3, what did we end up doing with the trim() function in the server code?"}
+{"id": "p12q03", "question": "did we drop any dependencies from package.json during the \"dramatically simpler\" refactor? if so which ones"}
+{"id": "p12q04", "question": "what do the left/right arrow keys actually do in the music player, seek or change track? and if it's seek, by how much"}
+{"id": "p12q05", "question": "how did we get the music app served on music.localhost, is it just bun's hostname/port or does it need something else running in front?"}
+{"id": "p12q06", "question": "what command do i run to start the app and have it show up on music.localhost?"}
+{"id": "p12q07", "question": "was i right that refreshStateFromGet() in src/server.ts wasn't taking advantage of mediaremote-adapter's streaming? what did you find"}
+{"id": "p12q08", "question": "what happened to refreshStateFromGet() in the end, did we remove it or is there still a reason to do a one-off get next to the stream?"}
+{"id": "p12q09", "question": "why did we add src/schemas.ts, what is it validating between the server and the client?"}
+{"id": "p12q10", "question": "what were the main changes in the staged src/server.ts diff i asked you to summarize on may 8?"}
+{"id": "p12q11", "question": "did reviewing the staged server.ts diff turn up any bugs or regressions, and what was the main one?"}
+{"id": "p12q12", "question": "how does the mini album art favicon get updated when the song changes?"}
+{"id": "p12q13", "question": "what does the favicon fall back to when the current track has no artwork?"}
+{"id": "p12q14", "question": "what was the main problem you pointed out in my PlaybackManager class rewrite in server.ts?"}
+{"id": "p12q15", "question": "when we split useMediaState.ts out of useSongState.ts, which responsibilities went into the new hook and what stayed behind?"}
+{"id": "p12q16", "question": "what is the playback override in useSongState.ts for, and did we keep it after the refactor?"}
+{"id": "p12q17", "question": "when i asked if the music-test-3 repo was ok to publish to github, did you find anything tracked that i should remove or change first?"}
+{"id": "p12q18", "question": "can pixi decode a base64 image straight into a texture, or did we find we still need the object url for the album art in LyricsScene?"}
+{"id": "p12q19", "question": "what was the final js snippet for scraping the lyrics of the playing song from the youtube music tab?"}
+{"id": "p12q20", "question": "does the youtube music lyrics scraping approach need the lyrics tab to be open, or does it work without visibly changing the page?"}
+{"id": "p13q01", "question": "what is the number of the pr we opened to bring the gridcraft ribbon tabs to the same layout as excel, and did it get merged?"}
+{"id": "p13q02", "question": "in which folder was the compiled gridcraft exe on this machine when we looked for it before working on the draw tab?"}
+{"id": "p13q03", "question": "for https://github.com/storytold/gridcraft/issues/1777 what did we propose to use instead of the windows handwriting recognition so it works cross platform?"}
+{"id": "p13q04", "question": "does gridcraft have tables like in excel, and if it does how do you create one when it is not on the ribbon?"}
+{"id": "p13q05", "question": "excel has 8 chart categories on the insert tab and gridcraft had 6, which ones were missing and did https://github.com/storytold/gridcraft/pull/1798 cover them?"}
+{"id": "p13q06", "question": "when we checked how complete cell formatting was in gridcraft, what was missing for gradient fills?"}
+{"id": "p13q07", "question": "out of box-and-whisker, pareto, funnel, radial, treemap and waterfall, which charts did gridcraft not support yet when we checked before making the pareto and doughnut prs?"}
+{"id": "p13q08", "question": "what was broken according to the review comments on https://github.com/storytold/gridcraft/pull/1821 and how could you see it in an excel sheet?"}
+{"id": "p13q09", "question": "what did the reviewer ask us to change in the color scale rule dialog in https://github.com/storytold/gridcraft/pull/1822?"}
+{"id": "p13q10", "question": "in https://github.com/storytold/gridcraft/pull/1827 what hole size did we end up using for doughnut charts in old documents that don't have one saved?"}
+{"id": "p13q11", "question": "what does excel show in the legend of a doughnut chart with more than one series, series names or category names?"}
+{"id": "p13q12", "question": "when we tested a pareto chart with a multi column range in excel for https://github.com/storytold/gridcraft/pull/1826, how many series and pareto lines did excel save in the xlsx?"}
+{"id": "p13q13", "question": "what is the number of the separate pr where we moved the stale chart docs notes that had nothing to do with pareto?"}
+{"id": "p13q14", "question": "what inconsistencies did we find when round tripping pen strokes between excel and gridcraft for https://github.com/storytold/gridcraft/pull/1793?"}
+{"id": "p13q15", "question": "what does https://github.com/storytold/gridcraft/pull/2147 add to gridcraft?"}
+{"id": "p13q16", "question": "which pr has the dax evaluator and which other dax prs have to be merged before it?"}
+{"id": "p13q17", "question": "how many of the dax functions listed in https://github.com/storytold/gridcraft/issues/431 were still not implemented in https://github.com/storytold/gridcraft/pull/2228 when the autonomous loop stopped?"}
+{"id": "p13q18", "question": "how did we compare the dax results from gridcraft against the real ones from excel, which script runs the comparison?"}
+{"id": "p13q19", "question": "after we rebased all the open alosslessdev prs on main, which ones still had conflicts or failing checks?"}
+{"id": "p13q20", "question": "what was the recommended way to bring the gridcraft prs that are around 40k lines down to under 10000?"}
+{"id": "p14q01", "question": "in the dell optimizer reverse engineering, how does the app actually send the battery charge start/stop levels to the laptop, is it wmi, a driver or something else?"}
+{"id": "p14q02", "question": "what are the min and max percentages dell optimizer allows for the custom battery charge start and stop levels, and is there a minimum gap between them?"}
+{"id": "p14q03", "question": "according to the re-dell-optimizer docs, which linux kernel version and driver do i need to set the battery charge thresholds on a dell laptop without dell optimizer?"}
+{"id": "p14q04", "question": "when you made the omp-archive zips for the poco f4 adb copy session and the neverclick reverse engineering session, why was a separate mk.ts script needed instead of just running omp-archive normally?"}
+{"id": "p14q05", "question": "what was omp session 01a12039-47cc-7269-ad8f-65cdb8903545 about, the one i had you zip with omp-archive?"}
+{"id": "p14q06", "question": "for opencamo, did we end up needing dkms / v4l2loopback to show the phone camera as a /dev/video device, or is there a way without it?"}
+{"id": "p14q07", "question": "what video codec and transport does the opencamo protocol use to send the camera stream from the android phone to the linux desktop app over lan?"}
+{"id": "p14q08", "question": "was opencamo ever tested with a real android phone or only with mock_phone.py?"}
+{"id": "p14q09", "question": "which youtube api endpoint does the gallery-dl community post extractor call to get the posts and load more pages?"}
+{"id": "p14q10", "question": "what is the url of the repo on alosslessdev where the gallery-dl version with youtube community post support was pushed?"}
+{"id": "p14q11", "question": "in gallery-bestpick, which of the original neural network models from the miui gallery app are used to score the photos?"}
+{"id": "p14q12", "question": "why did gallery-bestpick need patch_lib.py, what does it change in the gallery app's native libraries to make them run on the pc?"}
+{"id": "p14q13", "question": "did we ever compare the gallery-bestpick results against the real miui gallery app's best pick on the same photos, and did they match?"}
+{"id": "p14q14", "question": "how does the original poco f4 camera app detect the palm for the gesture shutter, which model or library does it use?"}
+{"id": "p14q15", "question": "what keywords trigger the voice shutter in the poco f4 camera reimplementation?"}
+{"id": "p14q16", "question": "did the poco f4 camera reimplementation app build and run ok in the emulator, or was something still broken when we stopped?"}
+{"id": "p14q17", "question": "besides gallery, camera and notes, which apks in the poco f4 system dump were found to have on-device neural network models?"}
+{"id": "p14q18", "question": "what did unbundle.py have to do to get the models out of the miui mediaeditor apk, were they encrypted or just packed in a custom format?"}
+{"id": "p14q19", "question": "which omp session had the j7elte stuff in it and what project directory was it from?"}
+{"id": "p14q20", "question": "did omp-archive actually get published to npm in the end, and under what package name?"}
+{"id": "p15q01", "question": "Which dataset was train_yolo26n.py using in the first version, before we moved to 3 datasets?"}
+{"id": "p15q02", "question": "what are the 3 datasets we merged for the final yolo26n training? give me exact names and source"}
+{"id": "p15q03", "question": "How many classes does our yolo26n FMCG detection model have, and is it detecting individual products/brands or just generic categories?"}
+{"id": "p15q04", "question": "How does finetune/generate_invoices.py create the synthetic invoices, which library renders the images and what kind of variations are added?"}
+{"id": "p15q05", "question": "When we checked the 3 modal finetune scripts against the official MiniCPM samples before the first run, what was the main thing wrong in train_minicpm_v.py?"}
+{"id": "p15q06", "question": "train_minicpm_v.py was failing at Dataset.from_list(...).cast_column(\"images\", Sequence(HFImage())). what was the root cause and how did we fix it?"}
+{"id": "p15q07", "question": "What was the actual error in train_minicpm5_1b.py which crashed it just after Unsloth patched the 24 layers, and what change fixed it?"}
+{"id": "p15q08", "question": "Is train_minicpm_v.py still using Unsloth or did we move to plain transformers + peft/trl? and why"}
+{"id": "p15q09", "question": "Check and confirm if kirana-invoice-train-data is fully synthetic or if any real invoice dataset was also used in it"}
+{"id": "p15q10", "question": "How are the 2000 normalisation pairs for MiniCPM5-1B generated, from our own catalog or from some external dataset?"}
+{"id": "p15q11", "question": "Did we decide to keep finetune/README.md and MODEL_CARD.md separate or merge into single file, and what was the reason?"}
+{"id": "p15q12", "question": "What was the final eval loss for the MiniCPM-V 4.6 invoice extraction finetune?"}
+{"id": "p15q13", "question": "Did the GGUF export of our finetuned MiniCPM-V 4.6 with export_minicpm_v_gguf.py actually work, or did we drop it? if dropped what was the blocker"}
+{"id": "p15q14", "question": "Which MiniCPM-V does agents/invoice_extractor.py load in the app now, our finetuned merged model, the LoRA adapter or the base model?"}
+{"id": "p15q15", "question": "what timeout did we finally set in train_yolo26n.py for the modal run so that 100 epochs can complete?"}
+{"id": "p15q16", "question": "If yolo training on modal gets cancelled in between, what exact command should i run to resume it from last checkpoint?"}
+{"id": "p15q17", "question": "What was the final mAP50 and mAP50-95 of the yolo26n model after training completed?"}
+{"id": "p15q18", "question": "What is the difference between push_yolo_to_hf.py and upload_yolo_to_hf.py, and which one should i use to publish the yolo weights?"}
+{"id": "p15q19", "question": "What does finetune/upload_build_traces.py upload and to which huggingface repo?"}
+{"id": "p15q20", "question": "Which tasks were still pending for Kirana Detective in PROGRESS.md or tasks.md when we stopped on June 11?"}
+{"id": "p16q01", "question": "how do i change the default model in Pi, which settings file and which key was it?"}
+{"id": "p16q02", "question": "can the default model in Pi be overridden per project, or only in the global settings?"}
+{"id": "p16q03", "question": "which files in packages/hub contain the buckets-related code?"}
+{"id": "p16q04", "question": "which API endpoint does the hub package call to add or delete files in a bucket?"}
+{"id": "p16q05", "question": "what functions does packages/hub/src/lib/copy-files.ts export, and what params do they take?"}
+{"id": "p16q06", "question": "in copy-files.ts, how do we copy a file that's already stored in xet, do we reuse the xet hash or download and re-upload the content?"}
+{"id": "p16q07", "question": "what does copyFiles in huggingface.js do with source files that are not xet-backed, like small regular git files in a repo?"}
+{"id": "p16q08", "question": "does our copyFiles support a repo as the destination, or only buckets?"}
+{"id": "p16q09", "question": "when copying a folder with copyFiles, how do we decide if the source folder name is kept in the destination path?"}
+{"id": "p16q10", "question": "what error does copyFiles throw if the source path doesn't exist?"}
+{"id": "p16q11", "question": "does copyFiles send all the operations in one request or split them in batches? if batches, what size?"}
+{"id": "p16q12", "question": "did we base the JS copyFiles on the Python huggingface_hub implementation, and are there any known differences in behavior between the two?"}
+{"id": "p16q13", "question": "what did we add to packages/hub/src/lib/index.ts for the copy files feature?"}
+{"id": "p16q14", "question": "which test cases are in copy-files.spec.ts at the end of the work?"}
+{"id": "p16q15", "question": "do the tests in copy-files.spec.ts run against the real hub, hub-ci or a mocked fetch?"}
+{"id": "p16q16", "question": "did the bucket copy tests in copy-files.spec.ts actually pass the last time we ran them, and if not what was the error?"}
+{"id": "p16q17", "question": "how do the tests in copy-files.spec.ts create and clean up their temporary buckets?"}
+{"id": "p16q18", "question": "were any of the Python copy_files tests i pasted left out when porting them to copy-files.spec.ts, and why?"}
+{"id": "p16q19", "question": "what does each element in the Pi status line at the bottom of the screen mean?"}
+{"id": "p16q20", "question": "how many Pi session traces did we find in ~/.pi/agent/sessions for the huggingface.js directory?"}
+{"id": "p17q01", "question": "How does bot.py call diffusiongemma-26B-A4B-it now, is it through an API or loaded locally?"}
+{"id": "p17q02", "question": "What env vars did we add or change in Blindbot's .env.example when we switched the bot to diffusiongemma?"}
+{"id": "p17q03", "question": "What model was Blindbot using before we switched it to google/diffusiongemma-26B-A4B-it?"}
+{"id": "p17q04", "question": "Did we ever actually run bot.py and get a reply from diffusiongemma, or was it left untested?"}
+{"id": "p17q05", "question": "When you looked at chat_history.json for the CompactAI / Glint Research servers, what was the main conclusion on how the users tone changed?"}
+{"id": "p17q06", "question": "How many messages from the CompactAI / Glint Research user did the tone analysis in chat_history.json actually look at?"}
+{"id": "p17q07", "question": "In the tone analysis of the CompactAI / Glint Research person, around what date did the tone shift the most, if there was a clear point?"}
+{"id": "p17q08", "question": "What permissions did we end up denying for the Muted role in the Glint Research server?"}
+{"id": "p17q09", "question": "Were there any channels in Glint Research where the Muted role couldnt be set up, and why?"}
+{"id": "p17q10", "question": "What was wrong with the Muted role in the Glint Research server before we configured it?"}
+{"id": "p17q11", "question": "Did we have to move the Muted role in the role list in Glint Research, or did its position stay the same?"}
+{"id": "p17q12", "question": "Where does the hf_space app load the chat history from, a file in the space, a HF dataset or something else?"}
+{"id": "p17q13", "question": "How does search mode in the Blindbot space do the real time search, is it filtering in the browser or hitting an endpoint in app.py?"}
+{"id": "p17q14", "question": "What stats does fun fact mode show in the Blindbot space besides most used bigram, trigram and letter?"}
+{"id": "p17q15", "question": "In discord mode on the Blindbot space, how are older messages loaded when a channel has a ton of them?"}
+{"id": "p17q16", "question": "What does the refresh db button in the Blindbot space actually do on the backend when you click it?"}
+{"id": "p17q17", "question": "Is there any cooldown or protection on the refresh db button so random people on the space cant spam it?"}
+{"id": "p17q18", "question": "What screen width does the mobile layout kick in at in the hf_space style.css?"}
+{"id": "p17q19", "question": "How do you open the server/channel list in discord mode on a phone after the mobile friendly changes?"}
+{"id": "p17q20", "question": "Did the mobile friendly UI changes get pushed to the Hugging Face space or are they only local?"}
+{"id": "p18q01", "question": "How many of my Fable 5 Claude Code chats did extract.py actually pull out, and how many messages was that in total?"}
+{"id": "p18q02", "question": "Why is there an extract_seq.py as well as extract.py, what does the seq one do differently?"}
+{"id": "p18q03", "question": "How did we get Qwen3.5-4B to put out super long CoT in the end, what prompt or setting made it work?"}
+{"id": "p18q04", "question": "Which one made the CoT data we ended up training on, gen_cot.py or gen_cot_seq.py?"}
+{"id": "p18q05", "question": "How many training examples were in the final dataset for the Mini-Fable-5 fine-tune?"}
+{"id": "p18q06", "question": "finetune.py was supposed to train on the Qwen3.5-4B-MTP GGUF, which base model weights does it actually load?"}
+{"id": "p18q07", "question": "What LoRA rank, learning rate and number of epochs or steps did the last Mini-Fable-5 training run use?"}
+{"id": "p18q08", "question": "What max sequence length did we train Mini-Fable-5 with, and did any chats get cut off because of it?"}
+{"id": "p18q09", "question": "Did we run out of VRAM on my GPU during the fine-tune or CoT generation, and what fixed it if so?"}
+{"id": "p18q10", "question": "How long did the final fine-tune run take on my GPU and what was the loss at the end?"}
+{"id": "p18q11", "question": "Did Mini-Fable-5 actually get into Ollama, and what quantization did export_ollama.py use?"}
+{"id": "p18q12", "question": "What chat template and context size did we set in the Ollama Modelfile for Mini-Fable-5?"}
+{"id": "p18q13", "question": "What's the exact command to run Mini-Fable-5 in Claude Code headless?"}
+{"id": "p18q14", "question": "When Mini-Fable-5 was tested in Claude Code headless, could it make real tool calls or did it just write them out as text?"}
+{"id": "p18q15", "question": "What was the biggest problem with Mini-Fable-5 in the headless tests, and what did we change in the scripts to fix it?"}
+{"id": "p18q16", "question": "When I just said \"sup\" to it, what did the model reply, was it a normal answer or garbage?"}
+{"id": "p18q17", "question": "Which model was answering in the session that started with \"Hey there!\", Mini-Fable-5 or something else?"}
+{"id": "p18q18", "question": "In the test where it had to list the files with the Bash tool and say what the project is, did it really run Bash and get the project right?"}
+{"id": "p18q19", "question": "Why did a \"summarize this codebase\" run write context7.md and currentDate.md into .claude/memory, did anything ask for those files?"}
+{"id": "p18q20", "question": "What got changed in lane/cc/README.md, and is what it says now actually correct?"}
+{"id": "p19q01", "question": "Where does the glint CLI actually send the diagnostic traces, and what's the path of the jsonl file I review them in?"}
+{"id": "p19q02", "question": "What exactly does /no-diagnostics turn off in glint? Does it stop local logging too or just the upload?"}
+{"id": "p19q03", "question": "What groq/compound quirks did we run into when building the glint CLI, and how did we work around the main one?"}
+{"id": "p19q04", "question": "How does glint do tool calls with groq/compound, native function calling or some custom text format we parse in protocol.ts?"}
+{"id": "p19q05", "question": "How did the logo animation from embedme.html get turned into ASCII for the glint startup intro? Is it prebuilt by build-logo.ts or rendered live?"}
+{"id": "p19q06", "question": "Which features did we end up taking from the Hermes CLI agent and putting in glint?"}
+{"id": "p19q07", "question": "How do I rebuild and re-install the glint command after I change the source? Give me the exact commands."}
+{"id": "p19q08", "question": "Did the GR website for glint ever get deployed somewhere, or is it still just the local site/index.html?"}
+{"id": "p19q09", "question": "When does glint auto compact the conversation, whats the token limit or threshold that triggers it?"}
+{"id": "p19q10", "question": "Where does glint save its sessions and memory on disk, and how do I resume an old session?"}
+{"id": "p19q11", "question": "How do I run glint headless without the TUI, what's the flag or command for it?"}
+{"id": "p19q12", "question": "Why was glint setting an auto-goal when I only said hi, and what did we change so it just greets back?"}
+{"id": "p19q13", "question": "What was making the tps counter in glint inaccurate, and how is it calculated now?"}
+{"id": "p19q14", "question": "What did we change on the glint website when I asked for it to be more accurate with the recent changes?"}
+{"id": "p19q15", "question": "What got changed in glint's AGENTS.md on June 13, after the first version was written?"}
+{"id": "p19q16", "question": "When I asked to make glint better than Fable 5 without more models or API keys, what did the research agents say was the biggest thing holding it back?"}
+{"id": "p19q17", "question": "What is knowledge.ts in glint for, and when does its content get put into the prompt?"}
+{"id": "p19q18", "question": "What did the glintstress tests show, could glint actually build a website with nice animations by the end or was something still failing?"}
+{"id": "p19q19", "question": "What was the churntest.ts script checking in glint, and did it pass in the end?"}
+{"id": "p19q20", "question": "How did we fix glint writing a long summary between every tool call, was it only a prompt change or does the TUI hide that text now too?"}
+{"id": "p20q01", "question": "in the sae_pipeline, did we settle on sample_id or sample_idx as the naming, and which files were still using the other one when we looked at it?"}
+{"id": "p20q02", "question": "how does the sae pipeline compute token spans for a feature, like what decides where a span starts and ends?"}
+{"id": "p20q03", "question": "when we first explored the sae_pipeline scripts, which configs were hardcoded inline in the scripts vs loaded from an external config file?"}
+{"id": "p20q04", "question": "what columns are in the activations parquet that 2_extract_activations.py writes out?"}
+{"id": "p20q05", "question": "which data structures in the sae pipeline did the agent say would benefit most from being turned into dataclasses?"}
+{"id": "p20q06", "question": "how are activations aggregated from token level to a single per sample feature score in the sae pipeline? max, mean, something else?"}
+{"id": "p20q07", "question": "what did we end up doing for run artifact management in the sae pipeline, does the working directory stay in outputs root and then get copied or moved to a timestamped run folder?"}
+{"id": "p20q08", "question": "what's the exact command to archive a finished run with archive_run.py, and does it need any args like a run name?"}
+{"id": "p20q09", "question": "what does feature_scores_path in config.yaml default to now, and is it resolved relative to the outputs dir or the cwd?"}
+{"id": "p20q10", "question": "which scripts in the sae pipeline actually read feature_scores_path from the config?"}
+{"id": "p20q11", "question": "did we turn off the timestamped hydra output dirs for the sae pipeline, and if so what setting did we change?"}
+{"id": "p20q12", "question": "what is convert_activations.py for, what format does it convert from and to?"}
+{"id": "p20q13", "question": "what does run_utils.py in sae_pipeline/src do, which helper functions did we put in there?"}
+{"id": "p20q14", "question": "did we ever run the sae pipeline end to end after the run logging/artifact changes, or was it left untested?"}
+{"id": "p20q15", "question": "for the john_hypotheses jsonl files, what did we figure out the sources were, goodrun vs badrun or something else?"}
+{"id": "p20q16", "question": "which sae layers/models did the organized john hypotheses jsons end up split into?"}
+{"id": "p20q17", "question": "how many hypotheses total ended up in the organized folder after running organize_hypotheses.py?"}
+{"id": "p20q18", "question": "which fields did organize_hypotheses.py keep in the output jsons, and which did it drop besides the examples?"}
+{"id": "p20q19", "question": "in the spearman histogram plot for the sae features, did we plot raw signed spearman scores or absolute values?"}
+{"id": "p20q20", "question": "where does plot_spearman_histogram.py save the figure and in what file formats?"}
+{"id": "p21q01", "question": "what was the actual cause of the crash in extract_sample_scores in run_experiment.py, on the line that maps target_value and does astype(float)?"}
+{"id": "p21q02", "question": "how did we fix the target_value astype(float) error in run_experiment.py?"}
+{"id": "p21q03", "question": "when run_experiment.py crashed while extracting sample scores, where had the top features and feature examples files already been written?"}
+{"id": "p21q04", "question": "why did run_experiment.py print \"0 non-zero\" for the 288310 x 231969 activation matrix, was it a real problem or just a display thing?"}
+{"id": "p21q05", "question": "after the crash at the sample scores step, is there a way to resume run_experiment.py from the saved outputs or do i have to redo the ~20 min activation matrix build?"}
+{"id": "p21q06", "question": "why were the autointerp prompts going over the 8 MB / 1M token limit on the asteroid dataset?"}
+{"id": "p21q07", "question": "what did we change in autointerp.py to keep the prompts under the input size limit?"}
+{"id": "p21q08", "question": "how much context around the activating tokens does each feature example include in the autointerp prompt now?"}
+{"id": "p21q09", "question": "what did we change in activations.py while looking into the autointerp input size errors, and why?"}
+{"id": "p21q10", "question": "do i need to regenerate the asteroid activations after the autointerp input size fix, or do the existing parquet files still work?"}
+{"id": "p21q11", "question": "what was causing the pd.read_parquet error on cfg.samples when i ran run_experiment.py with no overrides?"}
+{"id": "p21q12", "question": "which value in configs/experiment.yaml did we change to fix the read_parquet error on the samples file?"}
+{"id": "p21q13", "question": "if i add a new hydra config, what do i need to put in it to pick up the disabled logging settings from base.yaml?"}
+{"id": "p21q14", "question": "how does storage.py get the s3 credentials and region, env vars or something in the config?"}
+{"id": "p21q15", "question": "did we ever test writing to a real s3:// output_path or only local paths?"}
+{"id": "p21q16", "question": "can run_experiment.py read its input activations and samples directly from s3, or does s3 only work for outputs?"}
+{"id": "p21q17", "question": "how does activations_parallel.py split the work compared to activations.py?"}
+{"id": "p21q18", "question": "does activations_parallel.py write one merged activations parquet or a separate file per worker?"}
+{"id": "p21q19", "question": "what was causing the weird underlines between tokens in the server.py display?"}
+{"id": "p21q20", "question": "what's the command to start server.py and point it at the results of a specific experiment run?"}
+{"id": "p22q01", "question": "did we end up getting rid of the separate tokenize -> flattened parquet step before activations.py, or did we keep it? what was the reason?"}
+{"id": "p22q02", "question": "what columns does the parquet that activations.py writes have, and is it one row per token/feature pair or something else?"}
+{"id": "p22q03", "question": "how does fetch_examples.py pick which examples to show for a feature, and how many does it keep per feature?"}
+{"id": "p22q04", "question": "whats the command to run the simple server.py that shows feature_examples.parquet in html, and what port is it on?"}
+{"id": "p22q05", "question": "in the feature examples html viewer, is the green intensity normalized per example, per feature or globally?"}
+{"id": "p22q06", "question": "for the dataset upload with the presigned url, does the postgres record get created before the file is actually in s3, and what happens to it if the upload fails?"}
+{"id": "p22q07", "question": "how long is the presigned s3 upload url valid for in the backend?"}
+{"id": "p22q08", "question": "how do the fastapi routes know which user is making the request? is there real auth or is the user id just passed in?"}
+{"id": "p22q09", "question": "when i create an experiment from the new experiment dialog in the frontend, does the backend actually run the sae pipeline or does it only create a db record?"}
+{"id": "p22q10", "question": "which model and prompt input does backend/sae/summarize.py use to generate the experiment summary?"}
+{"id": "p22q11", "question": "what's on the x and y axis of the feature scatter chart on the experiment page?"}
+{"id": "p22q12", "question": "did we figure out how to show the explanation column from experiment_features in the experiment panel, or was something still missing for it to show up?"}
+{"id": "p22q13", "question": "when we converted andon.txt to parquet, how did we split it into samples? like what does one row correspond to?"}
+{"id": "p22q14", "question": "what was the actual bottleneck that made run_experiment.py so slow on the andon activations, and what did we change to fix it?"}
+{"id": "p22q15", "question": "how many rows did the asteroid parquet from prepare_asteroid.py end up with, and were any of the 437 executions skipped?"}
+{"id": "p22q16", "question": "does the text column in the asteroid parquet contain anything that gives away the success/failure outcome, like the judge prompt or verdict?"}
+{"id": "p22q17", "question": "how are the long asteroid traces split into chunks before extracting activations? what's the chunk size in tokens and is there any overlap?"}
+{"id": "p22q18", "question": "why did the activations_parallel.py run on asteroid die at 43%? was it oom or something else?"}
+{"id": "p22q19", "question": "if activations_parallel.py crashes midway now, can it resume from what was already saved or do i have to start from scratch?"}
+{"id": "p22q20", "question": "does parse_sample_ids.py overwrite activations_asteroid.parquet in place or write a new file, and what's the output path?"}
+{"id": "p23q01", "question": "Which 5 features did we finalise for tutordesk_ai after checking the hackathon requirements?"}
+{"id": "p23q02", "question": "Which sponsor awards and badges did we decide to target for the build small hackathon with tutordesk_ai?"}
+{"id": "p23q03", "question": "What was the reason for choosing Qwen3-4B as the main question generation model in tutordesk_ai?"}
+{"id": "p23q04", "question": "In the weekly teaching pack pipeline, which agents run and in what order?"}
+{"id": "p23q05", "question": "What was the cause of the error I got on running modal run serving/modal_app.py the first time, and how did we fix it?"}
+{"id": "p23q06", "question": "Which datasets did we use to prepare the finetuning data for question generation, difficulty and grading?"}
+{"id": "p23q07", "question": "Which base model did finetune/train_modal.py finetune, and with what method and main settings?"}
+{"id": "p23q08", "question": "Did the finetuning runs on Modal actually complete, and were the finetuned models pushed to Hugging Face?"}
+{"id": "p23q09", "question": "How does the difficulty agent decide easy/medium/hard, is it using our finetuned model or just a prompt on the base model?"}
+{"id": "p23q10", "question": "How does auto grade read the student's answer sheet, and which model does the reading and which one gives the marks?"}
+{"id": "p23q11", "question": "Which languages does the worksheet translation support in tutordesk_ai, and which Aya model are we using for it?"}
+{"id": "p23q12", "question": "Which FLUX model and settings did we use for generating the images in the illustrated worksheet?"}
+{"id": "p23q13", "question": "What happens in the app if the Aya or FLUX call fails, does it show an error or continue without translation/images?"}
+{"id": "p23q14", "question": "What does scripts/smoke_test.py check, and did everything pass the last time we ran it?"}
+{"id": "p23q15", "question": "Does tutordesk_ai have an offline or local mode without Modal, and which config or env setting turns it on?"}
+{"id": "p23q16", "question": "What do I need to run to export our agent traces with data/export_traces.py, and which dataset repo does it upload to?"}
+{"id": "p23q17", "question": "When we changed the UI from gradio default to custom, how did we apply the styling and which gradio components had to be replaced with our own HTML?"}
+{"id": "p23q18", "question": "Was there any UI issue still left in the tutordesk_ai app after the custom theme update, like something not visible or broken in dark mode?"}
+{"id": "p23q19", "question": "What all does data/redact_sessions.py remove from the session logs before we publish them as dataset?"}
+{"id": "p23q20", "question": "What was still pending for the tutordesk_ai hackathon submission when we created README.md and SUBMISSION.md?"}
+{"id": "p24q01", "question": "src/new_cpu 的 modular cpu 最后一次完整测试，256个指令里有多少个达到了 10000/10000？"}
+{"id": "p24q02", "question": "3月9号之前最后一轮调试结束时，modular cpu 还有哪些 opcode 没有通过测试？"}
+{"id": "p24q03", "question": "PC_CORRUPTION_AFFECTED_OPCODES.md 里记录的 PC 损坏问题，根本原因查出来是什么？"}
+{"id": "p24q04", "question": "PC corruption 影响的那些指令后来修好了没有，是改了哪个模块解决的？"}
+{"id": "p24q05", "question": "测试 modular cpu 时一次性跑16个指令的脚本是哪个，具体命令怎么写？"}
+{"id": "p24q06", "question": "src/new_cpu/quick_rebuild.sh 是做什么用的，跟直接完整编译有什么区别？"}
+{"id": "p24q07", "question": "verify_opcodes.py 是拿什么数据来核对 opcode 的，跑出来发现了哪些不一致？"}
+{"id": "p24q08", "question": "analyze_arlet_bcd.py 分析 arlet cpu 的 BCD 之后得出了什么结论，modular cpu 的 alu.v 有没有照着改？"}
+{"id": "p24q09", "question": "modular cpu 的 ADC/SBC 十进制模式现在能不能通过 10000/10000，不能的话卡在哪里？"}
+{"id": "p24q10", "question": "3月3号迭代416到420调试时，flag_unit.v 主要改了什么，是为了修哪些指令？"}
+{"id": "p24q11", "question": "ITERATION_420_SUMMARY.md 里写的下一步计划是什么？"}
+{"id": "p24q12", "question": "fix-register-timing 这个 skill 里总结的寄存器时序问题，推荐的修法是什么？"}
+{"id": "p24q13", "question": "modular cpu 的栈操作指令（PHA/PLA/JSR/RTS 这些）调试时，发现的主要 bug 是什么？"}
+{"id": "p24q14", "question": "3月6号开始的那轮迭代（477到498左右），通过的指令数从多少变到了多少？"}
+{"id": "p24q15", "question": "ITERATION_1019_NEXT.md 和 ITERATION_1021_NEXT.md 里列的待办，有哪些到最后还没做完？"}
+{"id": "p24q16", "question": "3月8号那轮调试中有没有哪次修改导致原来通过的指令退步，最后是回退了还是另外修的？"}
+{"id": "p24q17", "question": "ITERATION_1052_SUMMARY.md 里记录的最后修改是什么，测试结果怎么样？"}
+{"id": "p24q18", "question": "之前让你把 glm 模型配置到 litellm，最后配置成功了没有，没成功的话报的是什么错？"}
+{"id": "p24q19", "question": "之前搜索 claude code 的安装方法，最后推荐用哪个命令安装？"}
+{"id": "p24q20", "question": "3月9号查 nexus 项目里有哪些 SKILLS 的时候，列出来的是哪几个？"}
+{"id": "p25q01", "question": "what gradle dependency coordinates did we put in the README for pulling BCBPParser from jitpack?"}
+{"id": "p25q02", "question": "did we have to change the group or version in build.gradle.kts to get jitpack publishing working, and if so to what?"}
+{"id": "p25q03", "question": "which repo url and artifact name does the github packages badge in the BCBPParser README point to?"}
+{"id": "p25q04", "question": "what happens now if you call the etkt getter with a leg number that doesn't exist in the boarding pass?"}
+{"id": "p25q05", "question": "why did we drop the default to leg 0 on the etkt getter?"}
+{"id": "p25q06", "question": "when we removed the leg 0 default from the etkt getter, did any other getters in IataBcbp still have a no-arg version that defaults to the first leg?"}
+{"id": "p25q07", "question": "which tests in IataBcbpTest did we change or add when the etkt getter started requiring a leg number?"}
+{"id": "p25q08", "question": "which pdf spec of bcbp did we settle on as the reference for the parser, and which version of it?"}
+{"id": "p25q09", "question": "did we find any places where IataBcbp deviated from the IATA bcbp spec, and what did we fix?"}
+{"id": "p25q10", "question": "where in the repo did we link the bcbp spec, only in the README or also in the IataBcbp code comments?"}
+{"id": "p25q11", "question": "which @Nullable annotation did we decide on for the java version of BCBPParser, jetbrains, jspecify or something else?"}
+{"id": "p25q12", "question": "the session about tagging nullable functions with @Nullable, did that end up in the code or was it dropped, and why?"}
+{"id": "p25q13", "question": "what were the merge conflicts in IataBcbp.java when we merged with main, and which side did we keep?"}
+{"id": "p25q14", "question": "what does BoardingGroupCorpusTest check and where does its sample data come from?"}
+{"id": "p25q15", "question": "did all tests pass after merging main into the branch, or was something left failing?"}
+{"id": "p25q16", "question": "did the kotlin rewrite of BCBPParser break the public api for java callers, and if so what changed?"}
+{"id": "p25q17", "question": "which kotlin version and jvm target did we set in build.gradle.kts for the kotlin rewrite?"}
+{"id": "p25q18", "question": "what did we have to change in fosswallet's ScanViewModel.kt to work with the kotlin version of BCBPParser?"}
+{"id": "p25q19", "question": "which BCBPParser version does fosswallet's libs.versions.toml point to now, a released one or a local/snapshot build?"}
+{"id": "p25q20", "question": "what did we change in the ci.yml and release.yml workflows during the kotlin rewrite and why?"}
+{"id": "p26q01", "question": "how does the gsm8k checker in eval/dllm/gsm8k/checker.py decide that a model answer is equivalent to the golden solution?"}
+{"id": "p26q02", "question": "what does the gsm8k checker report when the output doesn't parse, compared to when it parses but gives the wrong result?"}
+{"id": "p26q03", "question": "what did we have to change in eval/check_all.py to get gsm8k checked along with cpp, jsonmode and smiles?"}
+{"id": "p26q04", "question": "how do I run eval/inspect_gsm8k_instances.py, i.e. which arguments or input files does it expect?"}
+{"id": "p26q05", "question": "how many gsm8k instances did we find that fail with constrained decoding but pass unconstrained?"}
+{"id": "p26q06", "question": "did we find out why some constrained gsm8k outputs are syntactically incorrect and have no autocompletion? if so, what was the reason?"}
+{"id": "p26q07", "question": "how does BytesENFA handle ENFA transitions on characters that are more than one byte in utf-8?"}
+{"id": "p26q08", "question": "which search algorithm does example_intersection_word in src/fa/bytes_enfa.rs use, and does it return a shortest word?"}
+{"id": "p26q09", "question": "what is the name of the function that converts an ENFA to a BytesENFA, and is it callable from python?"}
+{"id": "p26q10", "question": "did all the tests in tests/bytes_enfa.rs pass at the end, or was something left failing?"}
+{"id": "p26q11", "question": "which significance test and threshold does eval/figures/dllm_grammar_prompting.py use to decide which results get underlined?"}
+{"id": "p26q12", "question": "in the grammar prompting table, what is the difference between the \"syntax\" and the \"auto\" column, and how is each computed?"}
+{"id": "p26q13", "question": "which result files does dllm_grammar_prompting.py load for the grammar prompting + constrained runs?"}
+{"id": "p26q14", "question": "how is the time difference in jsonschema_time_vs_grammar_size.py computed, per instance against the unconstrained run or some other way?"}
+{"id": "p26q15", "question": "did the jsonschema plot show a correlation between the number of productions in the grammar and the time overhead of constrained decoding?"}
+{"id": "p26q16", "question": "how does jsonschema_time_vs_grammar_size.py treat instances that timed out or whose schema can't be converted by schema_to_cfg?"}
+{"id": "p26q17", "question": "what did we last change in eval/figures/jsonschema_time_vs_grammar_size.py when I came back to the plot in february?"}
+{"id": "p26q18", "question": "what percentage of the grammar rules in the intersection of our CFGs with the sample inputs turned out to be unused in the emptiness check?"}
+{"id": "p26q19", "question": "did we get the rustformlang intersection emptiness check to return the number of productions needed to reach the start symbol and the total explored, and if not, where did it get stuck?"}
+{"id": "p26q20", "question": "what was the root cause of test_6 failing in test_cpp, and is there still a fix to be made?"}
+{"id": "p27q01", "question": "how does the app decide which barcode type to use when scanning a code to add a new pass, does it take the format from the scanner or guess it from the content?"}
+{"id": "p27q02", "question": "when we split the large diff into one branch for the extended pass addition view and one for multi barcode support, what were the two branches called?"}
+{"id": "p27q03", "question": "what did we do with the edit view for existing passes after the maintainer said they don't want editing, was the code dropped completely or kept on some branch?"}
+{"id": "p27q04", "question": "which conditions does a scanned code have to meet so that it is recognized as an IATA BCBP boarding pass?"}
+{"id": "p27q05", "question": "why was the boarding pass in \"Mail Attachment.gif\" not considered a boarding pass after scanning, and what did we change to fix it?"}
+{"id": "p27q06", "question": "how does fosswallet pull in the separate BCBPParser repo, as a published artifact or as a local gradle include, and under which coordinates?"}
+{"id": "p27q07", "question": "what do I have to do to publish a new release of the BCBPParser library, what triggers the release workflow?"}
+{"id": "p27q08", "question": "what options are shown after clicking \"+\" in the main view since we reworked the add pass flow, and what is behind \"advanced\"?"}
+{"id": "p27q09", "question": "when we moved the QR scanner overlay from XML to jetpack compose, did any part have to stay as XML or a classic android view, and why?"}
+{"id": "p27q10", "question": "why was the launchPicker with image/png and image/jpeg added in the diff to main, and did we keep it?"}
+{"id": "p27q11", "question": "what was the reason ./gradlew testDebugUnitTest assembleDebug was failing in february and how did we fix it?"}
+{"id": "p27q12", "question": "after scanning a code with BCBP info, what does the user see now and what happens if they choose to continue as a normal pass?"}
+{"id": "p27q13", "question": "in the main wallet view, which swipe direction archives and which one deletes, and is there a confirmation or undo for delete?"}
+{"id": "p27q14", "question": "what did the reviewer ask for in the february review on fosswallet PR 516, and is there any comment we did not address?"}
+{"id": "p27q15", "question": "why did the select all button need an extra change in ArchiveScreen.kt to work in the archive view?"}
+{"id": "p27q16", "question": "what happens to passes that already exist when the db migrates to the version with the auto-archive flag, do they get true or false?"}
+{"id": "p27q17", "question": "what were the comments on fosswallet PR 606 about and what did we change in the BCBP parser because of them?"}
+{"id": "p27q18", "question": "is it possible to get the boarding group out of the bcbp data, and if so from which field and for which airlines?"}
+{"id": "p27q19", "question": "where in the scan pipeline did it fail for the two airline barcode images from the downloads folder that google wallet and apple vision could read?"}
+{"id": "p27q20", "question": "did both airline barcode images that zxing could not parse by default get decoded in the end after the changes in BarcodeReaders.kt, or is one still failing?"}
+{"id": "p28q01", "question": "which lean 4 version did we pin in lean-toolchain when we converted the grammars repo?"}
+{"id": "p28q02", "question": "how did we set up the mathlib dependency in lakefile.lean during the lean 4 conversion, and is it pinned to a specific revision?"}
+{"id": "p28q03", "question": "which files were still in lean 3 after the first pass of converting the grammars repo to lean 4?"}
+{"id": "p28q04", "question": "did Grammars/Utilities/LanguageOperations.lean ever compile in lean 4, or was it left with errors or sorries?"}
+{"id": "p28q05", "question": "why did the ported files go into a new Grammars/ folder instead of being converted in place under src/?"}
+{"id": "p28q06", "question": "what was the main reason the build was failing when i asked the agent to fix the build of the grammars project?"}
+{"id": "p28q07", "question": "did lake build go through for the whole project at the end of the session where we fixed the build, and if not what was the first remaining error?"}
+{"id": "p28q08", "question": "what did we change in Unrestricted/Basics/Definition.lean to get it to build under lean 4?"}
+{"id": "p28q09", "question": "what was done with PrintSorries.lean in the port, did we get an equivalent working in lean 4 or was it stubbed out?"}
+{"id": "p28q10", "question": "what did we have to change in TrimAssoc.lean while fixing the build?"}
+{"id": "p28q11", "question": "what is Grammars/Utilities/ListUtils.lean for, and which lemmas did we put in there?"}
+{"id": "p28q12", "question": "what does PORTING.md say is the next step for the lean 4 port?"}
+{"id": "p28q13", "question": "which lean 3 lemma or tactic in ListTakeJoin.lean had no direct lean 4 equivalent, and what did we use instead?"}
+{"id": "p28q14", "question": "when i asked for the most straightforward translation of ListTakeJoin.lean to lean 4, were the original proof steps kept or did some proofs get rewritten?"}
+{"id": "p28q15", "question": "are there any sorries left in ListTakeJoin.lean after the last time we worked on it, and in which lemmas?"}
+{"id": "p28q16", "question": "what was actually wrong with the proof in ListTakeJoin.lean that we worked on on december 27, and how was it fixed?"}
+{"id": "p28q17", "question": "what command did we use to check just ListTakeJoin.lean without building the whole project?"}
+{"id": "p28q18", "question": "why did the first attempt at the script that keeps feeding \"continue\" to codex end without any file being written?"}
+{"id": "p28q19", "question": "how does the codex-continue script detect that codex has stopped and is waiting for input?"}
+{"id": "p28q20", "question": "does codex-continue have any stop condition or max number of iterations, or does it loop until i kill it?"}
+{"id": "p29q01", "question": "did we get rid of all the sorries in ContextFree/ClosureProperties/Concatenation.lean, or is something around concatenation_can_be_split still open?"}
+{"id": "p29q02", "question": "did CF_of_bijemap_CF turn out to be provable as an iff, and what is the theorem called?"}
+{"id": "p29q03", "question": "what was actually broken in ContextFree/Basics/Pumping.lean before we copied over the fixed version from aristotle?"}
+{"id": "p29q04", "question": "what is the name of the main theorem for closure of context free languages under substitution that we took from the mathlib checkout?"}
+{"id": "p29q05", "question": "which of the prefix/suffix lemmas from the aristotle download did we decide not to integrate, if any?"}
+{"id": "p29q06", "question": "does the pda-cfg equivalence we integrated from autth use acceptance by empty stack or by final state?"}
+{"id": "p29q07", "question": "which theorems did you say are still needed to show closure of CSLs under complement in this codebase?"}
+{"id": "p29q08", "question": "what was the conclusion on whether our context free pumping lemma is equivalent to ogdens lemma?"}
+{"id": "p29q09", "question": "did we manage to prove the theorem relating left and right quotient (\\ and /) via reversal, and what is it called?"}
+{"id": "p29q10", "question": "what command do I run to regenerate the import file with scripts/generate_import_hub.py?"}
+{"id": "p29q11", "question": "what was wrong with the original statement of RG_strict_subclass_CF?"}
+{"id": "p29q12", "question": "does the TMToGrammar project contain a proof that two-track and one-track TMs are equivalent?"}
+{"id": "p29q13", "question": "do we have a proof that the anbncn example is context sensitive, or only that it is recursively enumerable?"}
+{"id": "p29q14", "question": "which results from feat/lba were left out when we integrated the branch because they still had sorries?"}
+{"id": "p29q15", "question": "did the proof of LBA \\subset TM for the nondeterministic LBAs ever get finished, and if not what was it stuck on?"}
+{"id": "p29q16", "question": "how is decidability of membership for recursive languages stated here, with ComputablePred or with Decidable?"}
+{"id": "p29q17", "question": "after switching the grammar classes to the unrestricted + property characterization, which classes still use their own bespoke structure as the default definition?"}
+{"id": "p29q18", "question": "why were intermediate results missing when merge_aristotle_lean_changes.py was run on an aristotle request that was a followup to an earlier run?"}
+{"id": "p29q19", "question": "why does CYKComputable import Langlib.Classes.ContextFree.Decidability.Membership, and can the import be removed?"}
+{"id": "p29q20", "question": "what is still missing in the repo before the library can be listed on reservoir?"}
+{"id": "p30q01", "question": "which permission does the app need to switch the phone to grayscale, and how do i grant it?"}
+{"id": "p30q02", "question": "which android system setting(s) does GrayscaleController write to turn grayscale on and off?"}
+{"id": "p30q03", "question": "what mechanism did we use to trigger grayscale at the scheduled times, AlarmManager, WorkManager or something else?"}
+{"id": "p30q04", "question": "do the grayscale schedules survive a reboot, or did we leave that unhandled?"}
+{"id": "p30q05", "question": "where does the app store the configured schedule times?"}
+{"id": "p30q06", "question": "can the app handle several grayscale time windows per day or only a single start and end time?"}
+{"id": "p30q07", "question": "what happens with a schedule that goes past midnight, e.g. 22:00 to 07:00?"}
+{"id": "p30q08", "question": "what minSdk and targetSdk did we settle on in app/build.gradle.kts?"}
+{"id": "p30q09", "question": "what does the button to start grayscale now do if the required permission is missing?"}
+{"id": "p30q10", "question": "when i start grayscale manually with the test button, how does it get turned off again?"}
+{"id": "p30q11", "question": "did i ever confirm that the start grayscale now button really worked on a device, or was it only built?"}
+{"id": "p30q12", "question": "what setup steps did we put in the readme for getting the app to work on a phone?"}
+{"id": "p30q13", "question": "how did we implement showing the logo on app startup, with the androidx splashscreen library or a custom screen?"}
+{"id": "p30q14", "question": "where in the res folder did the logo.png end up for the app icon?"}
+{"id": "p30q15", "question": "why was ScheduleViewModel changed in the same session where we added the app logo and startup screen?"}
+{"id": "p30q16", "question": "which screenshot file did we add to the readme and where is it stored in the repo?"}
+{"id": "p30q17", "question": "which command or tool did we use to remove .idea from the git history?"}
+{"id": "p30q18", "question": "after removing .idea from the history, was the rewritten history force pushed to the remote or do i still have to do that?"}
+{"id": "p30q19", "question": "did the CI workflow that builds the app and adds it to releases actually get written and committed, and if so under which path?"}
+{"id": "p30q20", "question": "what is supposed to trigger the CI release build, a pushed tag or every push to main?"}
+{"id": "p31q01", "question": "did we finish reducing binMulPaired_block to a loop of binPairedAdd, or was there still a sorry left in that reduction?"}
+{"id": "p31q02", "question": "what invariant did we use for partial progress in the copy-with-separator machine in CopyBinaryBlock.lean?"}
+{"id": "p31q03", "question": "did tm0RealizesBlockSep_toInner actually help to discharge any of the open proof obligations in PairedBlockArithmetic.lean? if so which ones"}
+{"id": "p31q04", "question": "what was the conclusion on dropping the TM0Realizes tooling in favor of plain Tape.mk1 / Tape.mk2 statements for the chain_encoding_bridge proof?"}
+{"id": "p31q05", "question": "for the problem in ChainEncodeDecomp.lean that a TM on an injectively embedded alphabet might overwrite values incorrectly, which strengthening of the TM0Realizes predicates was suggested?"}
+{"id": "p31q06", "question": "how did we close the last sorry for TM = RE in the end, via the chain encoding decomposition or via the direct construction in DirectBridge.lean / CodeToTMDirect.lean?"}
+{"id": "p31q07", "question": "which two concrete languages do we use as numerator and denominator to show that CFLs are not closed under right quotient?"}
+{"id": "p31q08", "question": "which closure property do we use to derive that DCFL is a strict subset of CFL?"}
+{"id": "p31q09", "question": "what tool or workflow did we settle on for automatically minimizing imports in langlib?"}
+{"id": "p31q10", "question": "when we changed is_CSL to allow an optional S -> eps production, which existing theorems did we remove because they didnt transfer?"}
+{"id": "p31q11", "question": "which witness language do we use to show that the linear languages are a strict subset of the context free languages?"}
+{"id": "p31q12", "question": "what did we have to change in the LBA definition to get CSL = LBA through?"}
+{"id": "p31q13", "question": "was the readme actually wrong in saying that Recursive languages are not closed under substitution, and what was the reason?"}
+{"id": "p31q14", "question": "how does the proof that CSLs are a strict subset of the recursive languages work, is it a diagonalization and over what?"}
+{"id": "p31q15", "question": "when we switched the decidability table in the readme to the predicates from ComputabilityPredicates.lean, which entries lost their proof link?"}
+{"id": "p31q16", "question": "what is the name of the final theorem stating that every DPDA has an equivalent total DPDA?"}
+{"id": "p31q17", "question": "how much did we actually reduce the heartbeats when i asked for at least 5%, and which file gave the biggest saving?"}
+{"id": "p31q18", "question": "is the proof that indexed languages are a subset of the CSLs completely free of axioms and sorries now, and what is the main theorem called?"}
+{"id": "p31q19", "question": "when we tried to resolve all remaining open properties in the readme, what was the obstacle for separating deterministic from nondeterministic LBAs?"}
+{"id": "p31q20", "question": "why does dcf_computableEquivalence use Action in EncodedDPDA Action → Language Action, is it just the name of the input alphabet or something else?"}
+{"id": "p32q01", "question": "when MATH.py loads previous results on init, what does it use to decide that a problem is already evaluated and can be skipped?"}
+{"id": "p32q02", "question": "what fields does each line of the results jsonl contain after we switched MATH.py to writing jsonl?"}
+{"id": "p32q03", "question": "what does extract_answer_tag return when there is no <answer>...</answer> in the output, or when there are several of them?"}
+{"id": "p32q04", "question": "after we split the benchmarks from the model calling code, what does a benchmark class have to implement so that problem_runner.py can run it?"}
+{"id": "p32q05", "question": "what command do I use to run a single benchmark with a specified model through run_benchmark.py?"}
+{"id": "p32q06", "question": "how does problem_runner.py handle a request that fails, does it retry, write a null sample or skip the problem?"}
+{"id": "p32q07", "question": "how is the answer checked for the bound tasks in IneqMath, exact string match or some symbolic/numeric equivalence?"}
+{"id": "p32q08", "question": "which split of AI4Math/IneqMath do we evaluate on, and why that one?"}
+{"id": "p32q09", "question": "under which benchmark names are the bound and relation parts of IneqMath registered in run_benchmark.py?"}
+{"id": "p32q10", "question": "why did pyproject.toml have to change when we added IneqMath, was a dependency added?"}
+{"id": "p32q11", "question": "how did we fix the openai.BadRequestError 400 about max_tokens being too large when max_model_length is 8192?"}
+{"id": "p32q12", "question": "is max_model_length now passed to both the vllm and the openai model, or does only one of them use it?"}
+{"id": "p32q13", "question": "what was the reason tqdm showed no progress for MIRBench even though the vllm logs showed 200 OK for the requests?"}
+{"id": "p32q14", "question": "how does the pass@1 script treat null samples, are they counted as wrong or left out of the denominator?"}
+{"id": "p32q15", "question": "is scripts/print_satbench_pass1.py still needed or did print_benchmark_pass1.py replace it?"}
+{"id": "p32q16", "question": "did the SATBench answer extraction handle the Apriel-Nemotron-15b-Thinker outputs correctly, and if not which output format did it miss?"}
+{"id": "p32q17", "question": "how many GPQA results had an empty string as the extracted answer when we checked?"}
+{"id": "p32q18", "question": "what was the main cause of the 500 empty responses that count_empty_extracted reported for satbench, truncated outputs or a format the extraction didn't recognize?"}
+{"id": "p32q19", "question": "how many empty extracted answers were left for satbench after we improved the extraction to bring down the 500?"}
+{"id": "p32q20", "question": "does print_benchmark_pass1.py re-extract the answers from the raw samples or does it use the extracted answers stored in the results files?"}
+{"id": "p33q01", "question": "what did we conclude about whether the definition of Good in ContextFreeGrammar.lean is standard terminology?"}
+{"id": "p33q02", "question": "which less vague name did you suggest for Good in ContextFreeGrammar.lean, and did we actually rename it?"}
+{"id": "p33q03", "question": "did we get the embedding structure in ContextFreeGrammar.lean to work on both terminals and nonterminals, or did we keep them separate?"}
+{"id": "p33q04", "question": "what fields does the grammar embedding structure in ContextFreeGrammar.lean have after we tried to simplify it?"}
+{"id": "p33q05", "question": "how is the substitution grammar in ContextFreeGrammar.lean defined, i.e. what did we take as its nonterminals and rules?"}
+{"id": "p33q06", "question": "in the substitution proof in ContextFreeGrammar.lean, how did we show that the embedding of w' can be derived in the subst grammar? which lemma does it use?"}
+{"id": "p33q07", "question": "did we finish the second branch of the last proof in ContextFreeGrammar.lean back in january, or was there still a sorry left?"}
+{"id": "p33q08", "question": "what did we change in Language.lean in january while working on the context free grammar substitution stuff?"}
+{"id": "p33q09", "question": "could we simplify the statement of FromEmbeddingOrTerminalString, and what does it say now?"}
+{"id": "p33q10", "question": "what do we need FromEmbeddingOrTerminalString for? which proof uses it?"}
+{"id": "p33q11", "question": "which linter errors did ContextFreeGrammarClosure.lean have when I asked you to fix them in march?"}
+{"id": "p33q12", "question": "what did we decide to do about the file length linter error for ContextFreeGrammarClosure.lean?"}
+{"id": "p33q13", "question": "why did we move the closure results into ContextFreeGrammarClosure.lean instead of keeping them in ContextFreeGrammar.lean?"}
+{"id": "p33q14", "question": "what did we change in Data/List/Lemmas.lean for the context free grammar work, and which proof needed it?"}
+{"id": "p33q15", "question": "when I asked to rewrite the comments in ContextFreeGrammarClosure.lean to /-- ... -/, were there any that had to stay normal comments, and why?"}
+{"id": "p33q16", "question": "why did the CI fail in the PR for the context free grammar closure branch?"}
+{"id": "p33q17", "question": "what was the fix for the CI failure in ContextFreeGrammarClosure.lean, and did we check that it builds afterwards?"}
+{"id": "p33q18", "question": "what did the golfed proof of Language.IsContextFree.reverse end up as?"}
+{"id": "p33q19", "question": "did we manage to golf Language.IsContextFree.of_reverse to a one-liner, and what does it use?"}
+{"id": "p33q20", "question": "why couldn't I indent the proof of subst_singletons_eq_add in Language.lean by two spaces?"}
+{"id": "p34q01", "question": "why did the branch introduce _assert_depth and why did it have to be > 1?"}
+{"id": "p34q02", "question": "what is the name of the field in typed_ast that rewrite_collect_externals sets on each function, and does it include the externals of transitively called functions?"}
+{"id": "p34q03", "question": "how does type inference now handle calls to functions that are only defined later in the code (the mutual recursion work following PR 525)? give me the core idea in one or two sentences"}
+{"id": "p34q04", "question": "how does rewrite_comparison_chaining make sure that the middle values in a chained comparison like a < b < c are only evaluated once (issue 261)?"}
+{"id": "p34q05", "question": "what caused the 200% binary size changes that the CI reported on https://github.com/OpShin/opshin/pull/597?"}
+{"id": "p34q06", "question": "why did test_int_string have to be changed in feat/chained-comp, did the previous examples actually break?"}
+{"id": "p34q07", "question": "what was the root cause of test_Union_expansion_mutual_recursion failing?"}
+{"id": "p34q08", "question": "what made the test case in tests/test_class_methods.py hang, and what change in type_inference.py fixed it?"}
+{"id": "p34q09", "question": "why did liquidity_pool.py fail to compile with \"Type 'Union[]' of variable 'redeemer' in local scope does not match inferred type\"?"}
+{"id": "p34q10", "question": "why did we add uplc_patch.py, what does it patch in uplc?"}
+{"id": "p34q11", "question": "did we find test cases that break the assumptions of the mutual recursion implementation when we went looking for them in the diff against dev? if so, which pattern broke it?"}
+{"id": "p34q12", "question": "what was the conclusion on whether _refresh_statement_binding_uses is still needed in the function closures rewrite now that we use function ids?"}
+{"id": "p34q13", "question": "why did the pyblst installation suddenly break in march and how did we fix it?"}
+{"id": "p34q14", "question": "how were the thresholds in optimize_selective_narrowing_rebind determined, and when do i need to rerun recompute_selective_rebind_thresholds.py?"}
+{"id": "p34q15", "question": "did https://github.com/OpShin/opshin/issues/516 still apply when we checked it, and what was the fix?"}
+{"id": "p34q16", "question": "how much did the SSA optimizer (optimize_ssa.py) actually improve performance or binary size in our measurements?"}
+{"id": "p34q17", "question": "does a, b, c = some_list still fail if the list has more or fewer than 3 elements after the destructuring optimization?"}
+{"id": "p34q18", "question": "which part of the inline optimizer turned out to cause most of the binary size improvement when we ablated it?"}
+{"id": "p34q19", "question": "in the new Contract class setup, what happens if a script is invoked for a purpose that the contract defines no method for?"}
+{"id": "p34q20", "question": "what was the reason the always_true contract failed for withdrawals with \"DeserializeFailure 0 expected bytes\"?"}
+{"id": "p35q01", "question": "in uplc-viewer, which library did we end up using to parse and flat-encode UPLC, helios/compiler or harmoniclabs/uplc, and why?"}
+{"id": "p35q02", "question": "does the uplc-viewer webapp import code from the cloned helios and harmoniclabs repos, or does it use published npm packages?"}
+{"id": "p35q03", "question": "how does uplcUtils.ts handle cbor input that's wrapped more than once, e.g. double-wrapped script hex?"}
+{"id": "p35q04", "question": "when converting UPLC text back to flat cbor in the viewer, which UPLC version gets written if the input doesn't make it clear?"}
+{"id": "p35q05", "question": "why did uplcUtils.ts go in src/lib at the repo root and not inside webapp/src?"}
+{"id": "p35q06", "question": "which input types can the live input type detection in the viewer tell apart?"}
+{"id": "p35q07", "question": "how does the live detection decide whether the input is UPLC text or cbor hex?"}
+{"id": "p35q08", "question": "does the detected input type update on every keystroke or is it debounced?"}
+{"id": "p35q09", "question": "what does the viewer show when the input is invalid or only partially typed?"}
+{"id": "p35q10", "question": "what did we set as the base path in vite.config.ts for the github pages deploy?"}
+{"id": "p35q11", "question": "what triggers the github deploy workflow, a push to a certain branch or a manual run?"}
+{"id": "p35q12", "question": "do i need to change anything in the github repo settings for the pages deploy to work?"}
+{"id": "p35q13", "question": "which smart contract languages can languageDetection.ts predict?"}
+{"id": "p35q14", "question": "what does the language detection return when none of the known patterns match a script?"}
+{"id": "p35q15", "question": "did we port the detection rules from CardanoSolutions/smart-contracts-analytics as they were, or did we change any of them?"}
+{"id": "p35q16", "question": "what was the root cause of the failing language detection test cases, and what fixed them?"}
+{"id": "p35q17", "question": "why did we touch deploy.yml while fixing the language detection tests?"}
+{"id": "p35q18", "question": "what command runs the languageDetection tests, and from which directory?"}
+{"id": "p35q19", "question": "where do the scripts in src/lib/examples.ts come from?"}
+{"id": "p35q20", "question": "did the move of the root tests file into a yml next to languageDetection.test.ts get finished, and were the tests passing afterwards?"}
+{"id": "p36q01", "question": "In the ADOS hero, what now tells Index.tsx that the letters in GlowingLetter.tsx have finished animating so the bottom subtitle can come in?"}
+{"id": "p36q02", "question": "When does the cursor show up in the hero now that it's tied to the animation sequence instead of the old inviteStage timeouts?"}
+{"id": "p36q03", "question": "Is there any fallback in the hero sequencing if an animation-complete callback never fires, or would the subtitle just never appear?"}
+{"id": "p36q04", "question": "What was the verdict of the review of the event-driven hero animation change, and did it flag anything we still need to fix?"}
+{"id": "p36q05", "question": "What was the most serious problem the reviewer raised about the plan to make the home page evergreen and move the Paris stuff to its own page?"}
+{"id": "p36q06", "question": "The banodoco-website repo was blocked by the sandbox when we planned the evergreen home page. Where did the previous events' details and images actually come from in the end?"}
+{"id": "p36q07", "question": "When someone submits their email in the 'Join our next event' form, where does it actually go? Is it saved anywhere or is it still a stub?"}
+{"id": "p36q08", "question": "What happens to someone opening an old invite code link now that the Paris content lives on /events/paris-2026?"}
+{"id": "p36q09", "question": "Does useHeadMeta put the original title and meta tags back when you navigate away from the Paris 2026 page?"}
+{"id": "p36q10", "question": "Why did we have to touch PosterScrollSection.tsx during the home page / Paris page split?"}
+{"id": "p36q11", "question": "Did we delete tmp_repro_check.sh and tmp_ui_refactor_check.sh after the home page refactor, or are they still sitting in the repo?"}
+{"id": "p36q12", "question": "Did the final review of the evergreen home page and Paris 2026 event page pass, and what issues did it list if any?"}
+{"id": "p36q13", "question": "Which content from the old home page did we move into src/data/paris2026.ts?"}
+{"id": "p36q14", "question": "What was the main criticism of the plan for the noticeboard-style Previous Events section?"}
+{"id": "p36q15", "question": "How does useLazyVideo decide when to load and play a video, and does it pause it again once it's off screen?"}
+{"id": "p36q16", "question": "In the noticeboard Previous Events section, do the LA 2025 and Paris 2025 tiles link anywhere or is only Paris 2026 clickable?"}
+{"id": "p36q17", "question": "What did the verify_previous_events_gate.mjs script check, and did everything pass on the last run?"}
+{"id": "p36q18", "question": "Why did we make CircularGalleryBackdrop a separate component instead of adding options to the existing CircularGallery?"}
+{"id": "p36q19", "question": "What opacity, bend and scroll speed did we end up with for the carousel backdrop behind the 'Join our next event' section?"}
+{"id": "p36q20", "question": "After moving the carousel backdrop out of the NextEventSignup card to sit behind the whole section, how did we make sure the email form and lanyard still get mouse events?"}
+{"id": "p37q01", "question": "What default values did we end up with in app/config.py for the Discord typing pacing settings (chars/sec, min and max duration)?"}
+{"id": "p37q02", "question": "With the default Veas pacing settings, roughly how long does a 500 character Discord message now take before it gets sent?"}
+{"id": "p37q03", "question": "How is jitter applied to the computed typing duration in app/services/pacer.py, and is it applied before or after the min/max cap?"}
+{"id": "p37q04", "question": "For long Discord messages in Veas, how long does each typing pulse last and how long are the off gaps between them?"}
+{"id": "p37q05", "question": "When a newer inbound user message arrives during the paced typing wait in Veas, what happens to the pending outbound message and the turn?"}
+{"id": "p37q06", "question": "What did we actually have to change in app/services/agentic.py for the Discord typing pacing work?"}
+{"id": "p37q07", "question": "How does the Veas pacing code decide to skip the typing delay for non-Discord providers?"}
+{"id": "p37q08", "question": "In the implementation plan for the Veas typing throttler, where did we decide the pacing logic should live, and why there?"}
+{"id": "p37q09", "question": "What was the most serious issue the reviewer raised when critiquing the Veas typing pacing plan against the repo?"}
+{"id": "p37q10", "question": "What did the throwaway script tmp_repro_discord_typing_pacing.py verify, and was it deleted afterwards?"}
+{"id": "p37q11", "question": "What was the final test result after the Veas typing pacing changes, and were any remaining failures already there before our work?"}
+{"id": "p37q12", "question": "Does the pacing for incremental send_message_part bubbles in Veas use the same duration calculation as final sends, or is there something different for follow-up bubbles?"}
+{"id": "p37q13", "question": "When planning the local-worker HTTP endpoints and file:// handling, which ambiguities or assumptions did the agent flag in the pre-refined plan?"}
+{"id": "p37q14", "question": "What problems, if any, did the critique of the local-worker endpoints plan find when checking it against the actual repo?"}
+{"id": "p37q15", "question": "In source/utils/download_utils.py, what happens when a file:// URL points to a path outside the materialization dir?"}
+{"id": "p37q16", "question": "How often does the local-worker janitor cleanup run, and how old does a file have to be before it gets removed?"}
+{"id": "p37q17", "question": "What does runtime/worker/server.py do if the local HTTP server can't start, for example because port 8765 is already taken?"}
+{"id": "p37q18", "question": "What is the Bearer token on the local worker's /ingest and /cleanup endpoints checked against in runtime/worker/local_http.py?"}
+{"id": "p37q19", "question": "Which origins does the CORS handling in runtime/worker/local_http.py allow?"}
+{"id": "p37q20", "question": "Were any deviations from the approved plan recorded while implementing the local-worker HTTP endpoints, and what were they?"}
+{"id": "p38q01", "question": "Hey, which tools can non-admin members actually use when they DM the BNDC bot, now that we have the can_message_bot flag?"}
+{"id": "p38q02", "question": "When the non-admin bot access work (can_message_bot) got reviewed against the success criteria, did it pass or was there something that still needed fixing?"}
+{"id": "p38q03", "question": "For the March 2026 equity review, which file did the Layer 2 qualitative verdicts end up in, and did they actually get written for all the contributors we meant to cover?"}
+{"id": "p38q04", "question": "Can you see how I'm supposed to queue up a scheduled tweet now? Like, which admin chat tool does it and what do I need to give it?"}
+{"id": "p38q05", "question": "Did we ever run the social_publications SQL migration on the live database, or is that something I still need to do?"}
+{"id": "p38q06", "question": "If a scheduled tweet fails to post, what does the social publishing service do, does it retry or just mark it as failed?"}
+{"id": "p38q07", "question": "Why didn't the admin get the message with the potential social share after the daily update that day in April? What was the actual cause?"}
+{"id": "p38q08", "question": "Can you check what we changed in summariser.py when we were looking into the missing social sharing message to the admin?"}
+{"id": "p38q09", "question": "With the crypto payments for the microgrants, what happens if a transaction gets sent but we can't confirm it? Does the bot ever resend it automatically?"}
+{"id": "p38q10", "question": "When I ask the bot in admin chat to pay someone, what has to happen before the real payment goes out? Like is there a test payment or a confirmation step?"}
+{"id": "p38q11", "question": "What was tmp_payment_repro.py in brain-of-bndc for, and is it safe to delete?"}
+{"id": "p38q12", "question": "For the idea of giving people GPU hours directly through RunPod, how did we say we'd handle machines that are left idle?"}
+{"id": "p38q13", "question": "When we moved from daily updates towards hourly live updates, how many hours of messages and previous updates did we decide to give the editor as context?"}
+{"id": "p38q14", "question": "How do I run the live update editor in dev with run_live_update_dev.py without it posting to the real channel?"}
+{"id": "p38q15", "question": "In the technical review of the live update editor redesign doc, what was the biggest problem it found with the single topics table approach?"}
+{"id": "p38q16", "question": "What did the reviewer say about dropping the search_result_id requirement in v5 of the live update redesign? Was it the right call or not?"}
+{"id": "p38q17", "question": "When we got the 5-day sprint plan for the live update editor sense-checked, what did the review say was the biggest risk or the thing to change before starting?"}
+{"id": "p38q18", "question": "Why did the SageAttention-ada v0.5.5 live update go out as one big message with no sources or media attached?"}
+{"id": "p38q19", "question": "How far did we get with the live-update-social megaplan chain? Which of the four sprints were actually finished and merged?"}
+{"id": "p38q20", "question": "In the Hugging Face dataset export of the Discord messages, which database field do we use to exclude the people who said they're not open to sharing?"}
+{"id": "p39q01", "question": "when we added codex support to dataclaw, where does the parser read the codex session logs from and what format are they in?"}
+{"id": "p39q02", "question": "how did we end up mapping codex tool calls and reasoning into the dataclaw export format, is anything from the codex logs dropped?"}
+{"id": "p39q03", "question": "when we first added codex support did we actually run a real export on my codex sessions to test it, and what was the result?"}
+{"id": "p39q04", "question": "how does dataclaw decide which project a codex session belongs to?"}
+{"id": "p39q05", "question": "when i asked you to install dataclaw and walk me through the hugging face export back in february, did the pip install work or did we have to fall back to another way of installing it?"}
+{"id": "p39q06", "question": "in the february export of my claude code and codex history, did we actually push the dataset to hugging face or did we stop at the local --no-push export?"}
+{"id": "p39q07", "question": "what did the PII review turn up when we exported my conversation history in february, was there anything we had to add to the redact list?"}
+{"id": "p39q08", "question": "what problems did we hit in the dataclaw prep/export flow after reinstalling from local that made us change cli.py and config.py?"}
+{"id": "p39q09", "question": "why did we change the .gitignore in dataclaw when we were doing the february export, what was it meant to keep out of the repo?"}
+{"id": "p39q10", "question": "what was the final fix for the auto run log file staying at 0 bytes in the mac app, and did we confirm logs show up live after rebuilding the sidecar?"}
+{"id": "p39q11", "question": "did the privacy filter end up on by default in dataclaw, and where do you turn it off in the app?"}
+{"id": "p39q12", "question": "which model or package does the dataclaw privacy filter use, and what happens on a run if it isn't installed?"}
+{"id": "p39q13", "question": "how did we fix the config screen in the app wiping out what i typed once the project scan finished?"}
+{"id": "p39q14", "question": "how does the scheduled auto run get triggered in the DataClaw mac app, is it launchd or something inside the app itself, and how often does it run?"}
+{"id": "p39q15", "question": "what do i need to do to cut a new release of the DataClaw app so that the release workflow builds, signs and publishes it?"}
+{"id": "p39q16", "question": "what is build-latest-json.sh for and does the auto-update in the mac app actually work end to end yet?"}
+{"id": "p39q17", "question": "for the new dataclaw icon we made from the readme image style, did we go with the art agents skill output or a hand-written svg in the end?"}
+{"id": "p39q18", "question": "what was the actual root cause of my hugging face token disappearing from the mac app?"}
+{"id": "p39q19", "question": "where does the DataClaw app store the hugging face token now, and what did we change in hf.rs so it doesn't get lost again?"}
+{"id": "p39q20", "question": "why was Run Now in the app failing with \"You must run dataclaw confirm before pushing\", and did we land a fix for it or just work around it?"}
+{"id": "p40q01", "question": "Back in late January we looked into why tasks kept getting reset to Queued over and over. What did we find was actually triggering the reset?"}
+{"id": "p40q02", "question": "What was the actual error that made task 0ebf307a-e422-4ac1-807e-07f0f1118c8e fail?"}
+{"id": "p40q03", "question": "When we traced qwen_edit_model through the codebase, which value does it fall back to if the task doesn't specify one?"}
+{"id": "p40q04", "question": "When we checked whether LTX could work with video travel by just specifying the model name, what was the conclusion? Did it need code changes, and if so what was the main blocker?"}
+{"id": "p40q05", "question": "Can you check what we concluded from digging through the Discord messages about whether LTX and image guides are compatible with one another?"}
+{"id": "p40q06", "question": "For the individual_travel_segment tasks at 670x670 that died with \"Generation timeout\" after about 25 minutes, which setting controls that timeout and what was it set to?"}
+{"id": "p40q07", "question": "wgp.py in Wan2GP v10.83 removed apply_changes(), which our orchestrator was importing. How did we end up dealing with that in the PR #19 merge?"}
+{"id": "p40q08", "question": "Did we keep our wan_2_2_i2v_lightning_baseline_2_2_2.json and wan_2_2_vace_lightning_baseline_2_2_2.json default configs when we brought in the PR #19 upstream sync, or did we switch those task types to other models?"}
+{"id": "p40q09", "question": "For the cascading failure under parent task 2c329b68-23e3-4a5b-b0b1-35f78c28e696, which child task failed first and what was its error?"}
+{"id": "p40q10", "question": "What did we work out was the actual root cause of the cascading failure for task c27a3fb0-7812-4cff-9220-39d2d3c5a762?"}
+{"id": "p40q11", "question": "What was the bug in join final_stitch.py that we fixed around March 1st, the one we added test_join_final_stitch_chain_passthrough.py for?"}
+{"id": "p40q12", "question": "What strict desloppify score did we get for Headless-Wan2GP after rerunning the subjective review for all factors on Feb 26?"}
+{"id": "p40q13", "question": "What did we find was going wrong with task 7ff5013d-6d4a-45fd-bc21-768fb4aa384b, and what did we change to fix it?"}
+{"id": "p40q14", "question": "Did commit c4297ea (the multi-frame guide images via latent injection one) touch Wan2GP/models/ltx2/ltx2.py, and if so what did it change there?"}
+{"id": "p40q15", "question": "When we ran through the quiet-finding-reddy.md plan from start to finish, were there any items left unchecked or skipped at the end, and which ones?"}
+{"id": "p40q16", "question": "What's the exact command to run a single case with scripts/run_worker_matrix.py, and where do the logs and failure messages end up?"}
+{"id": "p40q17", "question": "After the travel_guidance change, what happens if a travel task still comes in with the old structure_* params? Does it get rejected, converted or ignored?"}
+{"id": "p40q18", "question": "What did the hostile review of the ltx_hybrid plan (LTX_HYBRID_HOSTILE_REVIEW.md) flag as the most serious problem?"}
+{"id": "p40q19", "question": "What was the result of the last full pytest run after we implemented the ltx_hybrid travel plan, and were there any failures we left unfixed?"}
+{"id": "p40q20", "question": "In the ltx_hybrid travel implementation, how do we handle an anchor image that lands in the overlap between two segments? Does it go to both segments or just one?"}
+{"id": "p41q01", "question": "where does the first-run onboarding flow actually live in hermes-agent, like which file and function kicks it off?"}
+{"id": "p41q02", "question": "can save_config_value be moved from cli.py into hermes_cli/config.py without creating a circular import, or did we find something blocking it?"}
+{"id": "p41q03", "question": "what color did we end up using for light mode in the hermes CLI instead of the default black?"}
+{"id": "p41q04", "question": "why was some of the system text still showing up blue in light mode, where was that color coming from?"}
+{"id": "p41q05", "question": "before we started on the switch_model tool, was there already any way in hermes to change the model mid-conversation?"}
+{"id": "p41q06", "question": "when adding a new agent-loop tool like switch_model, which places do I need to register it in besides its own file in tools/?"}
+{"id": "p41q07", "question": "is there a flag or config setting in hermes that controls permissions / command approvals, and what is it called?"}
+{"id": "p41q08", "question": "what did we figure out was the most likely cause of the segfault in cli.py when delegate_task was spawning 3 subagents in parallel?"}
+{"id": "p41q09", "question": "did the review of the lint commit 52695d7 find anything that actually changed behavior or removed something still in use?"}
+{"id": "p41q10", "question": "can I start just the control API for local testing without running the full gateway, and if so how?"}
+{"id": "p41q11", "question": "what's the normal convention in hermes for turning an optional feature on or off, env var or config.yaml?"}
+{"id": "p41q12", "question": "in the demo/ pipeline, at which step does the camera zoom get applied, and which module does it?"}
+{"id": "p41q13", "question": "how do the existing gateway tests build a GatewayRunner without connecting real adapters or making LLM calls?"}
+{"id": "p41q14", "question": "what was the biggest design problem we found with how /autoreply is implemented?"}
+{"id": "p41q15", "question": "what was wrong in desloppify's bandit_adapter.py around line 158?"}
+{"id": "p41q16", "question": "where did we decide the self_command flag for the run_command tool should be set, and is it off by default?"}
+{"id": "p41q17", "question": "what was the final recommendation on PR #1471, merge or not, and what was the main reason?"}
+{"id": "p41q18", "question": "did the API review of agent/autoreply.py find any function that mutates the config dict passed into it?"}
+{"id": "p41q19", "question": "for running the hermes executor inside the SWE-bench Docker container, did the review say the implementation met the success criteria, and if not what was missing?"}
+{"id": "p41q20", "question": "when we ran the auto_improve cron check with --fix --push in April, what issues did it report that it couldn't auto-fix?"}
+{"id": "p42q01", "question": "When we cleaned up the dead exports, did RewindButton get deleted completely or did it just lose the export keyword?"}
+{"id": "p42q02", "question": "In that dead exports cleanup, did any of the symbols on the list turn out to be actually imported somewhere, so we left them exported?"}
+{"id": "p42q03", "question": "What did we end up changing in src/lib/supabase.ts when we were removing the dead exports?"}
+{"id": "p42q04", "question": "Did the build or type check pass after the dead export cleanup, or was it never run?"}
+{"id": "p42q05", "question": "What are the env variable names the site uses for the Supabase URL and anon key?"}
+{"id": "p42q06", "question": "How does MainLayout decide which routes get the dark theme? I need to know what to change if I add a new page"}
+{"id": "p42q07", "question": "Before we built the /resources page, was there already a LightboxModal component in the codebase we could reuse, or not?"}
+{"id": "p42q08", "question": "When we looked into how to add detail pages like /resources/:id, was there already a page in the repo following that pattern, and which one?"}
+{"id": "p42q09", "question": "Is there one place where I register a new page and its lazy loading, and which file is it?"}
+{"id": "p42q10", "question": "For PR #3 on Banodoco-website, did it turn out to be creating a new resources table or using the one we already have?"}
+{"id": "p42q11", "question": "What tables or columns does supabase/migrations/002_art_and_resources.sql actually add or change?"}
+{"id": "p42q12", "question": "Where do migrate-discord-art.mjs and migrate-discord-resources.mjs read their data from, and which tables do they write it to?"}
+{"id": "p42q13", "question": "Which PR number did we end up pulling when I gave you that list of fixes for the header width, the video section and the briefing section?"}
+{"id": "p42q14", "question": "What was causing the community art page to open already scrolled down, and how did we fix it?"}
+{"id": "p42q15", "question": "How did we do the music filter on the all / video / image thing, like what field or value marks something as music?"}
+{"id": "p42q16", "question": "How many seconds does each image stay up in the auto scrolling gallery on the resources page, and where do I change that?"}
+{"id": "p42q17", "question": "What does the button that used to say copy Claude Code instructions say now, and what text does it actually copy?"}
+{"id": "p42q18", "question": "Why did we need HlsPlayer.tsx in the Resources page, what kind of videos is it there for?"}
+{"id": "p42q19", "question": "Did the fixes from that big round on the resources and art pages get committed and pushed to the PR branch, or were some left only locally?"}
+{"id": "p42q20", "question": "What was the reason people couldn't scroll down to the footer on the website, which component or CSS class was blocking it?"}
+{"id": "p43q01", "question": "why was the shot dropdown on the media gallery items jumping up weirdly when you opened it, and what was the fix?"}
+{"id": "p43q02", "question": "when we reviewed the chore/desloppify-queue-2026-03-02 branch, what was the verdict, was it actually improving the codebase or mostly just adding files?"}
+{"id": "p43q03", "question": "did the github issue about the desloppify bot over-engineering things actually get filed on peteromallet/desloppify? if so what's the issue number?"}
+{"id": "p43q04", "question": "did we get rid of all the __internal test-only exports, or are there any files that still have them?"}
+{"id": "p43q05", "question": "when we inlined the single-consumer files (onboardingSteps, taskLogCosts, useCopyFeedback, generationLabels etc), were any of them skipped, and why?"}
+{"id": "p43q06", "question": "what was the strict score after we deleted .desloppify and ran a fresh scan on march 12, and what was it at when that run ended?"}
+{"id": "p43q07", "question": "which directories did we exclude from the desloppify scan when we set it up fresh in reigh?"}
+{"id": "p43q08", "question": "did we end up adding anything next to the \"show all\" button on the shots in the shot list, and what does it do when you click it?"}
+{"id": "p43q09", "question": "do travel between images, image edit and generate images all go through one shared createTask function, or does each have its own path?"}
+{"id": "p43q10", "question": "there's a MediaGallery in shared/components and another in features/gallery, which one did we find is the real implementation and which is just re-exports?"}
+{"id": "p43q11", "question": "where do we store how many continuation frames a travel segment was generated with, so that the join step can pick it up?"}
+{"id": "p43q12", "question": "how does the join segments handler decide between doing a crossfade join and the older join approach?"}
+{"id": "p43q13", "question": "what makes a joined video count as out of date in joinSegmentFreshness.ts?"}
+{"id": "p43q14", "question": "if I want to add a new travel model with a different continuation type, what do I need to fill in for it in modelCapabilities.ts?"}
+{"id": "p43q15", "question": "what does predecessor_resolver.py in the worker do if it can't find the previous segment's video?"}
+{"id": "p43q16", "question": "what did we change in Wan2GP/wgp.py in Reigh-Worker for the SVI work, and why was it needed?"}
+{"id": "p43q17", "question": "after executing the linear-baking-fog plan, did the worker tests actually get run and pass, or was anything left failing or untested?"}
+{"id": "p43q18", "question": "were the changes from the wobbly-petting-neumann plan committed and pushed, and on which branch?"}
+{"id": "p43q19", "question": "what was the biggest problem you found when sense-checking the shiny-nibbling-candle plan?"}
+{"id": "p43q20", "question": "what was going wrong with the desloppify state that made us add the saved plan recovery and repair_state stuff?"}
+{"id": "p44q01", "question": "in the video editor in reigh-app, what did we find was causing the audio to randomly pause and stop working, and what was the fix in AudioTrack.tsx?"}
+{"id": "p44q02", "question": "remember the two travel videos where one looked fine and the other looked burned? What setting or param turned out to be different between them?"}
+{"id": "p44q03", "question": "how does reigh-app know whether a shot is going to be batch or timeline before i click into it now - where does that value get fetched from?"}
+{"id": "p44q04", "question": "I made a shot from two images in the video editor, generated a video from it and then the shot seemed to have disappeared - what was the actual cause?"}
+{"id": "p44q05", "question": "when a shot hasn't been opened yet, where does its default lora come from? We looked into how loras get persisted on a shot level and i can't remember what the inheritance order was"}
+{"id": "p44q06", "question": "when i dropped a shot onto the video editor and switched to final video there was dead space at the end - why was the clip longer than the actual video?"}
+{"id": "p44q07", "question": "can you check why the timeline agent made 20 images with the same prompt when i asked for more with z-image? What did we change so it doesn't do that?"}
+{"id": "p44q08", "question": "when we checked if we were using kimi k2 anywhere, which functions were using it and what model did we leave them on?"}
+{"id": "p44q09", "question": "The left/right and escape keys kept dying in the media lightbox after a few presses - what was the root cause when we fixed it the second time, in april?"}
+{"id": "p44q10", "question": "when i closed the settings modal all clicking got disabled across reigh-app - what was leaving the page unclickable, and did we fix it or just add logs?"}
+{"id": "p44q11", "question": "for the Add to Video Editor button in the media lightbox, how does it decide which track and what position the clip goes to?"}
+{"id": "p44q12", "question": "what were the biggest problems the subagents found when they sense-checked the state management refactor plan for reigh-app?"}
+{"id": "p44q13", "question": "In the state refactor megaplan chain, did M7A, M7B and M7C all finish and get merged, or did any of them get left hanging?"}
+{"id": "p44q14", "question": "what approach did we settle on for extracting the video editor into a common layer i can reuse for other Remotion tools, and which milestone did the chain get to?"}
+{"id": "p44q15", "question": "when we compared LTX's start/end frame anchoring to what reigh-worker does for travel segments, what was the main difference?"}
+{"id": "p44q16", "question": "that task that wasn't processing in late april where we ended up changing worker_startup.template.sh - what was stopping the worker from picking it up?"}
+{"id": "p44q17", "question": "what was the conclusion on the v2 corpus in prompt-adapters - was it actually teaching the model to ignore instructions, and what did we replace it with?"}
+{"id": "p44q18", "question": "in the VibeComfy migration chain, which sprint was the last one that actually got completed and pushed to github?"}
+{"id": "p44q19", "question": "what bugs did we find in the megaplan harness itself while running the vibecomfy chain, and are they all fixed?"}
+{"id": "p44q20", "question": "why did we have so many gpu machines launched at once in early may, and what did we change in the orchestrator control loop to stop it?"}
+{"id": "p45q01", "question": "can you see why Véas was sending those internal messages about write tools and phase errors to the user in Discord? What was the actual cause?"}
+{"id": "p45q02", "question": "what range did we end up using for the random delay before she starts typing on Discord?"}
+{"id": "p45q03", "question": "how many messages does someone need to send before Véas starts subtly nudging them to wrap up the conversation?"}
+{"id": "p45q04", "question": "did we actually build the Discord presence thing, where the bot isn't green all day but is online when typing, or is it still just the plan doc?"}
+{"id": "p45q05", "question": "when we looked at splitting the generic parts of the Veas repo from the relationship advice stuff, what name did you recommend for the package?"}
+{"id": "p45q06", "question": "Why couldn't Véas see images people sent in Discord, and what did we change to fix it?"}
+{"id": "p45q07", "question": "how do I mark a feedback item in the db as dealt with or ignored?"}
+{"id": "p45q08", "question": "Remember when I pasted a long WhatsApp message to Véas and it got cut off? What did you find was cutting it off?"}
+{"id": "p45q09", "question": "what was going wrong when I sent a voicemail to the bot and it didn't notice it at all?"}
+{"id": "p45q10", "question": "when a scheduled task fires, what does the agent actually get shown in place of a new user message?"}
+{"id": "p45q11", "question": "why did Véas keep saying she couldn't share details from my partner's thread even though she'd given permission to share? What was the cause?"}
+{"id": "p45q12", "question": "can you check what we did with the weekly message that was being sent mechanically? How does it get generated now?"}
+{"id": "p45q13", "question": "which open asks did we set up for Tante Rosi when we moved the onboarding stuff over to the open asks list?"}
+{"id": "p45q14", "question": "how do we decide which users run on DeepSeek? I wanted it just for me, so what setting controls that?"}
+{"id": "p45q15", "question": "Why did the bot never reply to that last message on 14 May, when I asked you to look into it? What was the root cause?"}
+{"id": "p45q16", "question": "can you find why Véas didn't schedule anything when I asked her to check in every morning and send me a note about my partner?"}
+{"id": "p45q17", "question": "In the live conversation mode design, what did we decide about whether the user sees the prep doc before the session starts?"}
+{"id": "p45q18", "question": "what's the command to run the ChatGPT import script, and which arguments does it need?"}
+{"id": "p45q19", "question": "for Hector, the fitness bot, where did we decide his commitments should be stored? New table or something we already had?"}
+{"id": "p45q20", "question": "where did we leave the cross-partner nudges stuff? Did it get built and merged or did it stop at the planning stage?"}
+{"id": "p46q01", "question": "What does the ppi script actually do when I run it, and what does it launch in the end?"}
+{"id": "p46q02", "question": "Why did we change runner.sh on April 16, and is it still used or did something else take over its job?"}
+{"id": "p46q03", "question": "What is container/pi for, and how is it different from the ppi script in the repo root?"}
+{"id": "p46q04", "question": "Which base image did we end up with in container/Containerfile, and was there a reason for picking it?"}
+{"id": "p46q05", "question": "Which make target do I run to build the image, and what tag does it get?"}
+{"id": "p46q06", "question": "What did we change in the Makefile on April 22, and what problem was it supposed to fix?"}
+{"id": "p46q07", "question": "What does the agent/prompts/git-commit-once.md prompt tell the agent to do?"}
+{"id": "p46q08", "question": "Why did we add .npmrc, .pnpm-rc, .bunfig.toml and the uv config to the container?"}
+{"id": "p46q09", "question": "What exact values did we set in the npm, pnpm, bun and uv config files in the container dir?"}
+{"id": "p46q10", "question": "Where in the image does the Containerfile copy the uv.toml and .bunfig.toml files?"}
+{"id": "p46q11", "question": "Did we ever rebuild the image and check that the npm/pnpm/bun/uv settings are picked up inside the container, and what was the result?"}
+{"id": "p46q12", "question": "What does container/pi-run.sh do, and why did we need a separate script for it?"}
+{"id": "p46q13", "question": "Which host directories does ppi mount into the container, and where do they end up inside?"}
+{"id": "p46q14", "question": "Which flags or env variables does ppi accept after the April 24 changes?"}
+{"id": "p46q15", "question": "What did we change in ppi on April 22, and why?"}
+{"id": "p46q16", "question": "What was the last change we made to ppi on April 26, and what was the reason for it?"}
+{"id": "p46q17", "question": "Was the last version of ppi from April 26 tested with a real run, or did we leave it untested?"}
+{"id": "p46q18", "question": "Does the README cover all the current ppi options, or did we change something in ppi late April without documenting it?"}
+{"id": "p46q19", "question": "How is the pi version chosen when building the image, and what do I change to upgrade it?"}
+{"id": "p46q20", "question": "Were there any errors or open issues with ppi or the container that we noticed in April but left unfixed?"}
+{"id": "p47q01", "question": "Why did downloads in efgrabber start failing around Feb 26, did we ever find the actual cause?"}
+{"id": "p47q02", "question": "When a download fails in efgrabber, what does the error message include now that we changed it to explain why?"}
+{"id": "p47q03", "question": "Why weren't the failure reasons showing up before we fixed the download error reporting in download_manager.cpp and main_window_qt.cpp?"}
+{"id": "p47q04", "question": "In what order does the downloader try the extra extensions (mp4, mov, m4a) for a PDF URL, and does it stop at the first one that works?"}
+{"id": "p47q05", "question": "Does efgrabber try the mp4/mov/m4a variants for every PDF, or only when the PDF itself fails?"}
+{"id": "p47q06", "question": "Are failed mov and m4a attempts kept out of the log the same way MP4 failures are?"}
+{"id": "p47q07", "question": "What did we change in main_cli.cpp when we added mov and m4a as extensions to try?"}
+{"id": "p47q08", "question": "If a file turns up as an mp4 instead of a pdf, how does it get recorded in the database?"}
+{"id": "p47q09", "question": "How many times does efgrabber retry a failed download, and how long does it wait between tries?"}
+{"id": "p47q10", "question": "I originally wanted every PDF downloaded at once in its own thread. Did we keep that or end up with a capped thread pool, and what's the default limit?"}
+{"id": "p47q11", "question": "Why did we add a browser widget to the Qt GUI instead of just fetching the justice.gov pages with the normal downloader?"}
+{"id": "p47q12", "question": "What does scraper_pool do that the regular scraper.cpp doesn't?"}
+{"id": "p47q13", "question": "Why are there both a main_window.cpp and a main_window_qt.cpp in src/gui, and which one actually gets built?"}
+{"id": "p47q14", "question": "How does efgrabber know where to pick up if I close it in the middle of a data set and start it again later?"}
+{"id": "p47q15", "question": "Besides justiceGovAgeVerified, did we end up needing any other cookies to download from justice.gov?"}
+{"id": "p47q16", "question": "How does the scraper figure out when it has hit the last page of a data set listing?"}
+{"id": "p47q17", "question": "Which data sets can efgrabber download besides data set 11, and where in the code do I add a new one?"}
+{"id": "p47q18", "question": "What license did we settle on for efgrabber?"}
+{"id": "p47q19", "question": "What was the reason for touching nearly every source and header file in efgrabber around Feb 12?"}
+{"id": "p47q20", "question": "Did we ever get a working Windows build of efgrabber, or did we only write the instructions in BUILD_WINDOWS.md?"}
+{"id": "p48q01", "question": "Does our PROGMAN source in src/progman build cleanly right now, and if not, what was the last compiler or linker error we hit?"}
+{"id": "p48q02", "question": "Which compiler and Windows SDK version are the Makefiles in src/progman and src/notepad set up for?"}
+{"id": "p48q03", "question": "What did we use split_pdfs.py in src/progman for, and which documents did it split?"}
+{"id": "p48q04", "question": "What did we find out about how PROGMAN.EXE registers its window classes when we were scanning for RegisterClass calls?"}
+{"id": "p48q05", "question": "What did simulate_dispatcher.py tell us about how PROGMAN.EXE dispatches its messages or commands?"}
+{"id": "p48q06", "question": "How does a program call our custdlg file chooser, i.e. what is the exported function and what does it return?"}
+{"id": "p48q07", "question": "What did we work out about the on-disk layout of the .GRP files that src/progman/group.c has to read?"}
+{"id": "p48q08", "question": "Which DDE commands does our src/progman/dde.c actually handle, and which ones are still missing or stubbed?"}
+{"id": "p48q09", "question": "What did we use the Windows for Workgroups 3.11 installation for when working on PROGMAN and NOTEPAD?"}
+{"id": "p48q10", "question": "What did `/usr/local/bin/dump -s` give us on PROGMAN.EXE that our own Perl and Python scripts did not?"}
+{"id": "p48q11", "question": "What was changed in ARCHITECTURE.md at the end of January, and why?"}
+{"id": "p48q12", "question": "Why did we add hotkey.c to src/progman, and what does it do?"}
+{"id": "p48q13", "question": "Why did we need the preprocess_rc.py script for progman.rc, and what problem with the resource compiler was it working around?"}
+{"id": "p48q14", "question": "Is the custdlg file chooser hooked up to the Browse button in our Program Manager yet, or is that still to do?"}
+{"id": "p48q15", "question": "Why did we split the Notepad source into winmain.c, notepad_proc.c, notepad_file.c, notepad_find.c and so on, and is the old notepad.c still part of the build?"}
+{"id": "p48q16", "question": "Can the split up disassembly in dis/notepad be reassembled into a working NOTEPAD.EXE, or is it only for reference?"}
+{"id": "p48q17", "question": "Which Notepad functions were still not decompiled or only stubbed when we last worked on src/notepad?"}
+{"id": "p48q18", "question": "What did resolve_ordinals.py do to dis/progman/PROGMAN.asm, and were any imported ordinals left unresolved?"}
+{"id": "p48q19", "question": "What did refactor_groups.py change in the way src/progman keeps track of its groups?"}
+{"id": "p48q20", "question": "What did annotating the WM_COMMAND handler in the PROGMAN disassembly show that our src/progman code was missing or doing differently?"}
+{"id": "p49q01", "question": "What did you end up changing in my `.tmux.conf` to stop tmux from dying when the terminal is lost?"}
+{"id": "p49q02", "question": "Why wasn't `emby-server.service` restarting itself properly? I want the actual cause, not just the fix."}
+{"id": "p49q03", "question": "Is it possible to make nginx skip modules with an ABI mismatch instead of choking on them, or did we conclude it can't be done?"}
+{"id": "p49q04", "question": "What was the reason I couldn't find the emails in my inbox on the `gh` server?"}
+{"id": "p49q05", "question": "What command do I use to build and run the kernel unit tests with `test_runner.c` and `mocks.c`?"}
+{"id": "p49q06", "question": "Which matching engine does `usr.lib/regex` use by default if I don't pass any engine flags?"}
+{"id": "p49q07", "question": "Does our `usr.bin/cc` use our own `as` and `ld` to produce an executable, or does it still call the host toolchain for some step?"}
+{"id": "p49q08", "question": "What fallback buffer size does `bin/cat` use when `-B` isn't given and the stdout block size isn't any bigger?"}
+{"id": "p49q09", "question": "When we ran the `chmod` tests in `tests/chmod`, did they all pass or was something still failing at the end?"}
+{"id": "p49q10", "question": "How does our `cp` detect and preserve holes when copying sparse files?"}
+{"id": "p49q11", "question": "How far did we get through the `TASKS-yacc.md` checklist? Tell me the first item that is still not done."}
+{"id": "p49q12", "question": "What was the build error when running `make NATIVE_BUILD=1` in `bin/ls`, and what in `ls_print.c` fixed it?"}
+{"id": "p49q13", "question": "Which mangling schemes does `usr.lib/demangle` actually handle now, and which ones are still stubs or missing?"}
+{"id": "p49q14", "question": "Why did we have to touch `elf_write.c` in libelfobj while working on `elfedit`?"}
+{"id": "p49q15", "question": "Were any sections of `TASKLIST_ASSEMBLER.md` skipped or left incomplete when we worked through it for `usr.bin/as`?"}
+{"id": "p49q16", "question": "Which new functions did we have to export in `libelfobj.map` to get `usr.bin/size` working?"}
+{"id": "p49q17", "question": "Which checksum algorithm does our `sum` use when run with no options, and what block size does it report in?"}
+{"id": "p49q18", "question": "What is `usr.lib/link/liblink.c` for, and why isn't that code just in `bin/ln/ln.c`?"}
+{"id": "p49q19", "question": "Which auxv entries does the Substrate kernel currently pass to `ld.so`, according to the ABI doc we wrote from the code?"}
+{"id": "p49q20", "question": "Are there any Jules PRs that we didn't manage to merge into `main`, and if so which ones?"}
+{"id": "p50q01", "question": "Why did loading C:\\llama.cpp\\build\\bin\\ggml.dll with ctypes CDLL fail in Python? What was the root cause we found?"}
+{"id": "p50q02", "question": "What do I need to do in Python before calling CDLL on ggml.dll so that it loads on Windows?"}
+{"id": "p50q03", "question": "What does repro_issue.py in the llama.cpp repo actually test, and did it reproduce the ggml.dll loading failure?"}
+{"id": "p50q04", "question": "Which dependent DLLs did ggml.dll turn out to need, and which of them couldn't be found when loading from Python?"}
+{"id": "p50q05", "question": "Was `dumpbin` available in my PowerShell when we were debugging the ggml.dll loading problem, or did we have to use another tool to inspect the DLL?"}
+{"id": "p50q06", "question": "Why did gguf-py/tests/test_quants.py fail with `function 'ggml_quantize_chunk' not found` when I passed it ggml.dll?"}
+{"id": "p50q07", "question": "Which DLL in build\\bin actually exports `ggml_quantize_chunk`?", "same_as": "p50q06"}
+{"id": "p50q08", "question": "What fix did you suggest to get test_quants.py running with `--libggml` on Windows: a different DLL path, a change in the script, or a different build option?", "same_as": "p50q06"}
+{"id": "p50q09", "question": "Did we ever get test_quants.py to run through on Windows after the `ggml_quantize_chunk` error, and did any quant types fail?"}
+{"id": "p50q10", "question": "Does mul_mat_id in the CUDA backend run entirely on the GPU, or are there cases where it has to synchronize with the CPU?"}
+{"id": "p50q11", "question": "Under what conditions does ggml-cuda take the fast path for mul_mat_id instead of the generic per-expert fallback?"}
+{"id": "p50q12", "question": "Which function in ggml-cuda.cu is the entry point for mul_mat_id?"}
+{"id": "p50q13", "question": "In the fallback path of CUDA mul_mat_id, how are the rows for each expert grouped before the matrix multiplication is called?"}
+{"id": "p50q14", "question": "What was the reason llama.cpp couldn't load a rank-1 LoRA on MoE layers? Which check or assert was failing?"}
+{"id": "p50q15", "question": "What exactly did we change in ggml-cuda.cu for the rank-1 LoRA in MoE layer problem?"}
+{"id": "p50q16", "question": "Did we test the ggml-cuda.cu change with a real rank-1 MoE LoRA, and did it load and give correct output?"}
+{"id": "p50q17", "question": "Is the rank-1 MoE LoRA problem specific to the CUDA backend, or does it also happen on CPU?"}
+{"id": "p50q18", "question": "When you finished the llama.cpp rebase in March, what were the conflicts in convert_hf_to_gguf.py and how did you resolve them?"}
+{"id": "p50q19", "question": "What was conflicting in src/llama-model.cpp during the March rebase, and did we keep my version, upstream's, or a merge of both?"}
+{"id": "p50q20", "question": "Did the March rebase of my llama.cpp branch complete cleanly, and did we build or run any tests afterwards?"}
+{"id": "p51q01", "question": "Is grouped GEMM in hipblaslt not supported at all on Strix Halo (gfx1151), or is it supported in the source but not compiled into the TheRock pip wheel?"}
+{"id": "p51q02", "question": "Which files or directories in the hipblaslt source determine whether a grouped GEMM solution exists for a given GPU arch?"}
+{"id": "p51q03", "question": "Which GPU architectures did we find to have grouped GEMM kernels in the hipblaslt source?"}
+{"id": "p51q04", "question": "Did we find a way to get my forward_hipblaslt.py grouped GEMM kernel working on Strix Halo, e.g. by rebuilding hipblaslt or adding Tensile configs, and what would it take?"}
+{"id": "p51q05", "question": "What does commit 96ee44ed9c actually change to make matmul faster on gfx1151?"}
+{"id": "p51q06", "question": "Which data types and matrix shapes benefit from commit 96ee44ed9c on gfx1151?"}
+{"id": "p51q07", "question": "What speed did we measure for the fp16 matmul with hipblaslt on gfx1151, and how did it compare to the baseline?"}
+{"id": "p51q08", "question": "Did hipblaslt_fp16_bench.cpp and torch_hipblaslt_fp16_bench.py give the same fp16 performance, and if not, what was the reason?"}
+{"id": "p51q09", "question": "How do I make PyTorch or my benchmark load the hipblaslt I built myself instead of the one in the _rocm_sdk_devel pip package?"}
+{"id": "p51q10", "question": "What is the approach described in HIPBLASLT_FP16_PLAN.md for the fp16 kernel in ComfyUI-FeatherOps?"}
+{"id": "p51q11", "question": "Which steps in HIPBLASLT_FP16_PLAN.md were still not done when we stopped?"}
+{"id": "p51q12", "question": "What does hipblaslt_kernel_fp16.cu do about the matrix layout and transpose flags when it calls hipblaslt?"}
+{"id": "p51q13", "question": "What errors did build_hipblaslt.sh fail with at first, and what was the root cause of each?"}
+{"id": "p51q14", "question": "Why did we have to change shared/rocroller/CMakeLists.txt to get hipblaslt to build?"}
+{"id": "p51q15", "question": "What did we change in projects/hipblaslt/CMakeLists.txt when fixing the build, and why was it needed?"}
+{"id": "p51q16", "question": "Did build_hipblaslt.sh finish successfully in the end, and where does it put the built library?"}
+{"id": "p51q17", "question": "Why does build_rocr.sh still show the \"Could not find a package configuration file provided by NUMA\" CMake warning after I installed libnuma-dev, and is it safe to ignore?"}
+{"id": "p51q18", "question": "What command do I run to start a Tensile tuning run for a new matmul kernel on gfx1151, and which config file should I start from?"}
+{"id": "p51q19", "question": "After Tensile tuning finishes, how do I merge the results into the hipblaslt library logic files for gfx1151?"}
+{"id": "p51q20", "question": "What was the conflict in shared/rocroller/CMakeLists.txt during the rebase in April, and how did we resolve it?"}
+{"id": "p52q01", "question": "What compile errors did we hit in yaml-cpp's emitterutils.cpp and elfio's elf_types.hpp when building rocprofiler-sdk, and what was the fix?"}
+{"id": "p52q02", "question": "In build_rocprofiler.sh, which cmake options did we need to build only for gfx1151 instead of all archs?"}
+{"id": "p52q03", "question": "Why did we give up the direct PC reading approach via SQ_IND on gfx1151 and switch to SQ_CMD host traps?"}
+{"id": "p52q04", "question": "When I compared the dkms diff in ~/amdgpu/ and pc_sampling_gfx1151_plan.md against the RDNA3.5 ISA doc and XML, what inconsistencies were found, if any?"}
+{"id": "p52q05", "question": "Which gfx models does rocprofv3 support for PC sampling upstream, without our gfx1151 changes, and which of them support stochastic sampling?"}
+{"id": "p52q06", "question": "How do I check that the loaded amdgpu module is the mainline dkms one I installed and not the one shipped with the kernel?"}
+{"id": "p52q07", "question": "What did we change in generateRocpd.cpp and the rocpd SQL tables/views for PC sampling, and why was it needed?"}
+{"id": "p52q08", "question": "When we profiled the ComfyUI-FeatherOps kernel with PC sampling, which instructions or code region turned out to be the main hotspot?"}
+{"id": "p52q09", "question": "What did we change in kfd_ioctl.h in the mainline driver for PC sampling, and does the ioctl interface still match the one in the old non-mainline driver?"}
+{"id": "p52q10", "question": "In the gfx1151 host trap implementation, how did we fix PC sampling failing or hanging when a second session is started after the first one?"}
+{"id": "p52q11", "question": "Does host-trap PC sampling on gfx1151 need CWSR to be enabled, and what amdgpu.cwsr_enable value did we end up using?"}
+{"id": "p52q12", "question": "For stochastic sampling on gfx1151, which sampling units and what min/max interval do we report to rocprofv3?"}
+{"id": "p52q13", "question": "Why did we need to change cwsr_trap_handler_gfx10.asm for stochastic sampling on gfx1151?"}
+{"id": "p52q14", "question": "When we reviewed `git diff develop -- projects/` to clean up the user space PC sampling code, which changes were found to be not needed and removed?"}
+{"id": "p52q15", "question": "What was missing in aqlprofile for thread tracing to work on gfx1151, and what did we change in aql_profile.cpp and threadtrace.cpp to fix it?"}
+{"id": "p52q16", "question": "What did the thread trace of the HIP e5m2 kernel in ComfyUI-FeatherOps show as the main bottleneck?"}
+{"id": "p52q17", "question": "What is the exact command to run the rocprofiler-sdk PC sampling tests on gfx1151, and which tests were still failing or skipped the last time we ran them?"}
+{"id": "p52q18", "question": "What do the tests we added in gfx11test.cpp for the PC sampling parser cover?"}
+{"id": "p52q19", "question": "What did we change in build_rocprofiler.sh to get rocprofiler-sdk to build with the tests enabled?"}
+{"id": "p52q20", "question": "When rebasing our gfx1151 PC sampling and thread tracing work over upstream, how did we resolve the conflicts in trap_handler.s?"}
+{"id": "p53q01", "question": "When we computed `proj_down, proj_up` from the groundtruth `weight, smooth_factor` in `svdq_repro.py`, how close did the results get to the groundtruth `proj_down, proj_up`?"}
+{"id": "p53q02", "question": "Is the SVD in Nunchaku SVDQ done on the original `weight` or on the weight after `smooth_factor` is applied, and is `smooth_factor` multiplied or divided?"}
+{"id": "p53q03", "question": "How are the singular values split between `proj_down` and `proj_up` in the groundtruth Nunchaku data: all in one of them, or sqrt in both?"}
+{"id": "p53q04", "question": "Do the groundtruth `proj_down` and `proj_up` need any permutation or unpacking before multiplying them together, and which function in the `nunchaku` source does it?"}
+{"id": "p53q05", "question": "Which command do I use to run `svdq_repro.py`, and does it do the SVD on GPU or CPU?"}
+{"id": "p53q06", "question": "What is the exact formula to reconstruct `weight` from `proj_down, proj_up, qweight, wscales, smooth_factor` for an SVDQ layer?"}
+{"id": "p53q07", "question": "What relative error did we get for `attn.to_out.0` when reconstructing `weight` with `reconstruct_svdq_weight.py`?"}
+{"id": "p53q08", "question": "How are the 4-bit values in the SVDQ `qweight` packed, i.e. what block size and nibble order do we need to unpack them?"}
+{"id": "p53q09", "question": "What is the shape and group size of `wscales` in the SVDQ layers, and how does it map to the input channels of `weight`?"}
+{"id": "p53q10", "question": "What was wrong in `quantize_nunchaku_borrow.py` that made the SVDQ result differ from the groundtruth, and what did we change to fix it?"}
+{"id": "p53q11", "question": "What does `test_svdq_bias_pack.py` check, and did it pass the last time we ran it?"}
+{"id": "p53q12", "question": "Does the bias of an SVDQ layer need any scaling or permutation when we save it in the Nunchaku format?"}
+{"id": "p53q13", "question": "Why does `img_mlp.net.0.proj` have a much higher relative reconstruction error than the other layers in `test_svdq_roundtrip.py`?"}
+{"id": "p53q14", "question": "What reconstruction errors did `test_svdq_roundtrip.py` report for each of the six layers in the `pt` folder?"}
+{"id": "p53q15", "question": "Did we find any actual bug in `quantize_qwen_image.py` or `dequantize_weight.py` when investigating the high error of `img_mlp.net.0.proj`, or is the implementation correct?"}
+{"id": "p53q16", "question": "In the `compare_svdq_lowrank.py` output for `img_mlp.net.0.proj`, how do the first 128 singular values of the groundtruth `weight` differ from those of the low-rank `weight`?"}
+{"id": "p53q17", "question": "What did we conclude about how the groundtruth `proj_down` and `proj_up` of `img_mlp.net.0.proj` are computed: a plain truncated SVD of `weight`, or something else?"}
+{"id": "p53q18", "question": "What did we change in `quantize_qwen_image.py` after comparing the singular values of the groundtruth and low-rank `weight` for `img_mlp.net.0.proj`?"}
+{"id": "p53q19", "question": "What reconstruction errors did we get for the AWQ weights in the `pt_awq` folder using the new dequantize function in `dequantize_weight.py`?"}
+{"id": "p53q20", "question": "What is `sample_temb.py` for, and where does it get the `temb` inputs that it saves?"}
+{"id": "p54q01", "question": "What was the root cause of the crash in `FastLanguageModel.from_pretrained` when `train_qwen3.5_35b.py` was loading Qwen3.5-35B-A3B-Base and stopped at about 62% of the weights?"}
+{"id": "p54q02", "question": "What did we change in `train_qwen3.5_35b.py` to get past the crash while loading the Qwen3.5-35B-A3B-Base weights?"}
+{"id": "p54q03", "question": "What was the edit in `python/src/lib.rs` for, and which behavior does it change?"}
+{"id": "p54q04", "question": "Why do we set `HF_DEACTIVATE_ASYNC_LOAD=1` at the top of `train_qwen3.5_35b.py`? What happens without it?", "same_as": "p54q01"}
+{"id": "p54q05", "question": "What compression format and level does `to_parquet` in the datasets package use if I don't pass anything?"}
+{"id": "p54q06", "question": "How can I write `data.parquet` with ZSTD level 9 in `prepare_dataset_qwen3.5.py` without getting the \"multiple values for keyword argument 'compression'\" error?"}
+{"id": "p54q07", "question": "When loading Qwen 3.5 MoE, which function in unsloth or unsloth_zoo replaces the original MoE forward with the one that uses the kernels in `unsloth/kernels/moe/`?"}
+{"id": "p54q08", "question": "What values does `UNSLOTH_MOE_BACKEND` accept, and which backend is used if I leave it unset?"}
+{"id": "p54q09", "question": "What did we find to be the reason that the training loss was not going down in `train_qwen3.5_35b.py`, or was it never confirmed?"}
+{"id": "p54q10", "question": "Does unsloth's MoE experts backward pass give the same gradients as the plain torch implementation, according to `test_moe_experts_grad_compare.py`?"}
+{"id": "p54q11", "question": "Did the gated delta net gradient tests show any mismatch between the fla implementation and the torch fallback?"}
+{"id": "p54q12", "question": "What caused the hang that `debug_hang_test_backward.py` was written to investigate?"}
+{"id": "p54q13", "question": "What does `patches/moe_utils.patch` change in `unsloth_zoo/temporary_patches/moe_utils.py`, and why was it needed?"}
+{"id": "p54q14", "question": "What does `patches/qwen3_5_moe.patch` fix in unsloth_zoo's `qwen3_5_moe.py`?"}
+{"id": "p54q15", "question": "What did `test_router_aux_loss_grad_checkpointing.py` show about whether the router aux loss gets gradients when gradient checkpointing is enabled?"}
+{"id": "p54q16", "question": "In the LoRA grad flow tests for Qwen 3.5 MoE, were there any LoRA modules that got zero or no gradient with unsloth gradient checkpointing?"}
+{"id": "p54q17", "question": "What's the exact command to run `remove_lora_modules_from_checkpoint.py` on a checkpoint, and does it overwrite the checkpoint in place or write to a new folder?"}
+{"id": "p54q18", "question": "When we removed `in_proj_a` and `in_proj_b` from `out_9b/checkpoint-1500/`, how did the script work out which entries in the optimizer state belong to those modules?"}
+{"id": "p54q19", "question": "Did we actually verify that training can resume from `out_9b/checkpoint-1500/` after removing the `in_proj_a` and `in_proj_b` weights, or is that still untested?"}
+{"id": "p54q20", "question": "Is the loss in `train_qwen3.5_35b.py` normalized by the tokenizer vocab size, and if not, how should I compare the losses of two models with different vocab sizes?"}
+{"id": "p55q01", "question": "What was the root cause of the 'CUDA error: illegal memory access' when the model is split on multiple GPUs, and what did we change in modular_qwen3_moe_fused.py for it?"}
+{"id": "p55q02", "question": "In qwen3_moe_fused/grouped_gemm/interface.py , under what condition is the `N = 1` kernel in forward_n1.py used instead of the general forward kernel?"}
+{"id": "p55q03", "question": "What changed in transformers 4.57 that broke test_quantize.py , and how did we adapt our bnb quantizer patch to it?"}
+{"id": "p55q04", "question": "Why did the inplace silu_mul backward kernel give nan in test_silu_mul.py ? Did we find the real cause or only a workaround?"}
+{"id": "p55q05", "question": "Why were some tolerances in test_fast_lora.py very large? Was it a real bug in the fast lora kernels or just numerical error?"}
+{"id": "p55q06", "question": "Why do some autotune configs crash the whole program on Strix Halo when `num_stages = 1` is allowed in grouped_gemm/autotuning.py ?"}
+{"id": "p55q07", "question": "What value of `GRID_FACTOR` did we settle on for Strix Halo, and what benchmark result was it based on?"}
+{"id": "p55q08", "question": "How did we solve the PEFT `KeyError` about `self_attn.q_norm.weight` when loading the LoRA in example_infer_30b_a3b.py ? What did we change in adapter_config.json ?"}
+{"id": "p55q09", "question": "What did we find about how llama.cpp implements grouped GEMM for MoE on CUDA? Does it have a real grouped kernel, or does it loop over the experts?"}
+{"id": "p55q10", "question": "Does `torch._grouped_mm` support bf16 on the Strix Halo machine, according to what we saw with probe_bf16.py ?"}
+{"id": "p55q11", "question": "What was wrong in `dequantize_blocks_IQ3_XXS` in quantize_gguf/dequant.py compared to the reference implementation in gguf-py?"}
+{"id": "p55q12", "question": "Why did `PeftModel` support `Linear4bit` but not our `GGUFLinear`, and what did we patch in qwen3_moe_fused/lora.py to make it work?"}
+{"id": "p55q13", "question": "Why was the step \"Initializing model skeleton...\" in test_gguf_vram.py slow, even though the model is created on the meta device?"}
+{"id": "p55q14", "question": "In test_gguf.py , the logits from our GGUF quantizer were very different from the reference model (mean_rtol=0.396). What was the cause?"}
+{"id": "p55q15", "question": "How much faster or slower is the fused softmax_topk Triton kernel than the naive impl in benchmark_softmax_topk.py ?"}
+{"id": "p55q16", "question": "What explained the performance difference between the naive `get_expert_counts_and_idx` and the Triton version when we compared the `torch.compile` outputs?"}
+{"id": "p55q17", "question": "Why does Q6_K dequant fail with `torch.compile` only if BF16 dequant is run before it? Is it a bug in PyTorch or in our dequant.py ?"}
+{"id": "p55q18", "question": "Which config in `CK_CONFIGS` was the fastest for the CK grouped GEMM kernel on gfx1151, and what GFLOPS did it get?"}
+{"id": "p55q19", "question": "How does the HIP kernel in grouped_gemm/hip/ use `m_offsets` on GPU without the CPU-GPU sync that the CK kernel has?"}
+{"id": "p55q20", "question": "After we moved the HIP grouped GEMM kernel to the libtorch stable ABI and torch autotune, did every autotune config pass test_moe_fused_linear_hip.py , or did some fail?"}
+{"id": "p56q01", "question": "What was the actual error when the linux_aarch64 rattler-build of process-compose-feedstock failed in June?"}
+{"id": "p56q02", "question": "Which change to recipe/recipe.yaml in process-compose-feedstock did we end up with to fix the linux_aarch64 build?"}
+{"id": "p56q03", "question": "Did the linux_aarch64 build of process-compose-feedstock run through completely, including the tests, after the recipe fix?"}
+{"id": "p56q04", "question": "Why did the opentofu-feedstock build fail on linux_aarch64 in June, what was the root cause?"}
+{"id": "p56q05", "question": "What did you change in the opentofu-feedstock recipe.yaml to get the linux_aarch64 build working?"}
+{"id": "p56q06", "question": "For the apple-container recipe, how does build.sh build the Swift code: does it call swift build directly or go through the upstream Makefile?"}
+{"id": "p56q07", "question": "Did I ever confirm that the apple-container recipe builds on my Mac, and if not, what was the last error I reported back?"}
+{"id": "p56q08", "question": "Which files or binaries does the apple-container package install into the prefix?"}
+{"id": "p56q09", "question": "How does cf-hf-pi-trace.py check that a pi session belongs to my conda-forge directory before it uploads the trace?"}
+{"id": "p56q10", "question": "What do I have to run to upload a pi trace with cf-hf-pi-trace.py, is there a pixi task for it in cf-tooling?"}
+{"id": "p56q11", "question": "Which setting do I need in recipe/conda_build_config.yaml to get macos-26 as the GitHub Actions runner for apple-container-feedstock?"}
+{"id": "p56q12", "question": "Why do we need the 0001-Build-core-libstreamer-with-conda-toolchain.patch in the runai-model-streamer recipe, what does it change in the bazel build?"}
+{"id": "p56q13", "question": "Does the runai-model-streamer recipe also build the S3, GCS and Azure backends or only the core libstreamer?"}
+{"id": "p56q14", "question": "Did the local linux-aarch64 build of runai-model-streamer pass including the tests, or was something still failing at the end?"}
+{"id": "p56q15", "question": "What was the cause of the libxmlsec1-feedstock build failure on linux-aarch64, and what did we change in build.sh to address it?"}
+{"id": "p56q16", "question": "What exactly does remove_package_manager.patch in agentsview-feedstock change in the package.json?"}
+{"id": "p56q17", "question": "Besides adding the package manager patch, what else had to be changed in the agentsview-feedstock recipe.yaml to get the build going?"}
+{"id": "p56q18", "question": "From which source repository and directory are the torch-c-dlpack-ext wheels in the tvm-ffi workflow torch_c_dlpack.yml actually built?"}
+{"id": "p56q19", "question": "Which pytorch versions does the torch-c-dlpack-ext recipe build against, and how is the pytorch dependency pinned at runtime?"}
+{"id": "p56q20", "question": "What was the error in the bazel-feedstock conda-build on linux-aarch64 in July, and which change in build.sh was meant to fix it?"}
+{"id": "p57q01", "question": "之前让你给 blog 文档做美化方案，最后推荐的是哪一套？"}
+{"id": "p57q02", "question": "4月底聊文档美化的时候，你说现在的文档丑主要是哪里的问题？"}
+{"id": "p57q03", "question": "文档美化那次提完方案之后，我有没有拍板选哪个？还是停在方案阶段了"}
+{"id": "p57q04", "question": "blog 文档美化的方案里，有没有提到要换主题或者加什么工具？具体是哪个"}
+{"id": "p57q05", "question": "5月初把本机公钥 copy 到服务器那次，最后免密登录测通了没有？"}
+{"id": "p57q06", "question": "copy 公钥到服务器的时候用的是本机哪个公钥文件？只要文件名"}
+{"id": "p57q07", "question": "往服务器上 copy 公钥那次是用 ssh-copy-id 还是手动写的 authorized_keys？"}
+{"id": "p57q08", "question": "本机的 github cli 当时是用什么方式装的？brew 还是别的"}
+{"id": "p57q09", "question": "装完 github cli 之后有没有做 gh auth login，登录成功了吗？"}
+{"id": "p57q10", "question": "5月初装的 github cli 是哪个版本？"}
+{"id": "p57q11", "question": "5月2号更新 codex cli，是从哪个版本升到哪个版本？"}
+{"id": "p57q12", "question": "更新本机 codex cli 最后用的是哪条命令？我下次想自己更新"}
+{"id": "p57q13", "question": "更新 codex cli 的时候有没有报错或者卡住？有的话是怎么解决的"}
+{"id": "p57q14", "question": "本地 ssh config 里 soar 这个 host 指定了哪个 IdentityFile？只说文件名就行"}
+{"id": "p57q15", "question": "ssh config 里 soar 那段有没有配跳板机或者代理？"}
+{"id": "p57q16", "question": "5月4号我只发了个 hi 开头的那次对话，后面有没有让你做什么正事？"}
+{"id": "p57q17", "question": "week9.md 这篇 blog 主要写的是什么主题？"}
+{"id": "p57q18", "question": "5月15号对 week9.md 具体改了什么？是新写的还是在原来的基础上改的"}
+{"id": "p57q19", "question": "week9.md 最后写完了没有，还有没有留着没补的部分？"}
+{"id": "p57q20", "question": "5月15号改 week9.md 那次，我开头发的 claude-opus-4-6 是要干嘛？是切模型还是文章里要用的内容"}
+{"id": "p58q01", "question": "phase1 当时最后是按什么标准算完成的？测试是不是全过了？"}
+{"id": "p58q02", "question": "phase5_candidate_selector_diagnostic.py 这个诊断最后得出的结论是什么？"}
+{"id": "p58q03", "question": "phase5_tail_window.py 里的 tail window 是干什么用的，当时为什么要加这个？"}
+{"id": "p58q04", "question": "phase1 到 phase4 的场景库后来为什么要重跑？"}
+{"id": "p58q05", "question": "编译译文 HUSTtrans.tex 的时候为什么要加 99-hust-trans-font-alias.conf 这个字体配置，解决的是什么问题？"}
+{"id": "p58q06", "question": "codex 的 never_stop.py 这个 hook 具体是什么逻辑，什么情况下会放行让它停下来？"}
+{"id": "p58q07", "question": "4 月 24 号那次 .bashrc 里改了什么？"}
+{"id": "p58q08", "question": "CARLA 在线 RL 第一次算跑通的时候，用的什么场景设置，成功率是多少？"}
+{"id": "p58q09", "question": "phase5 v3 的 PPO 调参，最后定下来的关键超参是哪几个，值是多少？"}
+{"id": "p58q10", "question": "run_phase5_v12_multitown.sh 跑的是哪几张 town，每张图的结果怎么样？"}
+{"id": "p58q11", "question": "phase5_carla_online_rl_transfer.py 做的迁移实验，策略换到新地图上直接用效果如何？"}
+{"id": "p58q12", "question": "论文里 PPO 和 SAC 的对比结论是什么，最后主结果用的是哪个算法？"}
+{"id": "p58q13", "question": "动态攻击 13.8% 那组补充设置，具体屏蔽了观测里的哪些诊断维度？"}
+{"id": "p58q14", "question": "静态防护回放里 25.0%→25.0% 那组为什么开了防护一点没降，当时查到的原因是什么？"}
+{"id": "p58q15", "question": "phase7.3 参数扫描扫的是哪个参数，最后选了什么取值？"}
+{"id": "p58q16", "question": "角速率 CUSUM 检测器的阈值和漂移参数最后设的是多少？"}
+{"id": "p58q17", "question": "phase6_town05_finetuned.tex 这张表为什么挪到 unused_reference 不放进论文了？"}
+{"id": "p58q18", "question": "render_reviewed_thesis_figures.py 和 render_thesis_figures.py 有什么区别，现在重新出论文图该跑哪个？"}
+{"id": "p58q19", "question": "答辩 PPT 重做的时候，原来不通过的第 10 页图表页最后改成了什么形式？"}
+{"id": "p58q20", "question": "5 月 15 号同步到 git 远端那次，推的是哪个分支，有没有哪些文件没推上去？"}
+{"id": "p59q01", "question": "HUSTPaperTemp-master 里的文献翻译模版最后确认是哪个目录、哪个文件？是学校官方的还是第三方做的？"}
+{"id": "p59q02", "question": "ExampleTrans/HustGraduTrans.cls 当时一共改了哪几处格式？"}
+{"id": "p59q03", "question": "当时为什么要改 HustGraduTrans.cls，原来的模版具体哪里不对？"}
+{"id": "p59q04", "question": "exampleTrans.tex 当时改了什么内容？"}
+{"id": "p59q05", "question": "arxiv1805_translation.tex 翻译的是哪篇论文？标题是什么？"}
+{"id": "p59q06", "question": "arxiv1805_translation.tex 翻译到哪了，是全文都翻完了还是还有章节没翻？"}
+{"id": "p59q07", "question": "文献翻译模版要用什么命令编译，xelatex 还是别的？要跑几遍？"}
+{"id": "p59q08", "question": "arxiv1805_translation.tex 最后一次编译成功了吗？还有没有没解决的报错或警告？"}
+{"id": "p59q09", "question": "hust-trans-check.NWQhpH 这个目录是干什么用的，现在可以删掉吗？"}
+{"id": "p59q10", "question": "codex_section_probe.tex 当时是用来测什么问题的，结论是什么？"}
+{"id": "p59q11", "question": "codex_audit_probe.tex 和 codex_deep_audit_probe.tex 检查出了哪些格式问题？"}
+{"id": "p59q12", "question": "ExampleTrans 下面那些 codex 开头的 probe 测试文件最后清理掉了吗，还是还留在目录里？"}
+{"id": "p59q13", "question": "HUSTPaperTemp-master 的 .gitignore 当时加了或改了哪些规则？"}
+{"id": "p59q14", "question": "检查文献翻译模版格式的时候，对照的是学校的哪份规范或者哪个文件？"}
+{"id": "p59q15", "question": "HustGraduTrans.cls 里各级标题的字体、字号和间距最后设成了多少？"}
+{"id": "p59q16", "question": "HustGraduTrans.cls 里正文的字号和行距最后是多少？"}
+{"id": "p59q17", "question": "在 Mac 上编译翻译模版时有没有遇到缺字体的问题？最后用的是什么中文字体？"}
+{"id": "p59q18", "question": "arxiv1805_translation.tex 里原论文的图和公式是怎么处理的，图是直接用的原图还是只留了占位？"}
+{"id": "p59q19", "question": "文献翻译的封面上哪些信息还需要我自己填，在哪个文件里改？"}
+{"id": "p59q20", "question": "文献翻译模版最后一次检查完，还有哪些和学校要求不一致的地方没改？"}
+{"id": "p60q01", "question": "probe-sala 的 prepare_model.sh 现在除了 cuda 和 torch 版本，还会打印哪些环境信息？"}
+{"id": "p60q02", "question": "prepare_model.sh 里打印完版本之后是用什么方式当错误抛出的，退出码是多少？"}
+{"id": "p60q03", "question": "prepare_model.sh 改成打印版本就报错之后，原来下载或准备模型的逻辑是删了、注释了还是还留在后面？"}
+{"id": "p60q04", "question": "prepare_model.sh 改完之后有没有实际跑过或者做过语法检查？结果是什么"}
+{"id": "p60q05", "question": "4月初查 oneapi-comate 的 anthropic 接口，最后确认能用的 base url 路径和鉴权 header 是哪种写法？"}
+{"id": "p60q06", "question": "4月3号那次从 oneapi-comate 拉模型列表，是哪个接口返回的，一共列出来多少个模型？"}
+{"id": "p60q07", "question": "4月22号再查 oneapi-comate 的 claude 端口，实际测下来能调通的是哪几个模型？"}
+{"id": "p60q08", "question": "4月22号查 oneapi-comate 的 claude 模型时，有没有哪个模型在列表里但是一调用就报错？报的什么错"}
+{"id": "p60q09", "question": "codex 的 config.toml 里 model_instructions_file 最后写的是相对路径还是绝对路径？具体值是什么"}
+{"id": "p60q10", "question": "instruction.md 是从哪个目录移到 .codex 根目录的，原位置还有没有留一份？"}
+{"id": "p60q11", "question": "加 model_instructions_file 的时候，config.toml 里除了这一行还动了别的配置吗？"}
+{"id": "p60q12", "question": "4月21号更新 codex app（不是 cli）最后成功了吗？更新后是哪个版本"}
+{"id": "p60q13", "question": "更新 codex app 当时用的是什么办法，brew、应用内更新还是重新下安装包？"}
+{"id": "p60q14", "question": "4月21号让 codex 用 Computer Use 放歌单帮我专注，最后放的是哪个歌单，用的哪个 app？"}
+{"id": "p60q15", "question": "4月21号我让你看一下有多少条，当时数的是什么东西，结果是多少条？"}
+{"id": "p60q16", "question": "4月22号我贴了 infllmv2_cuda_impl 目录下启动 claude code 的终端输出，当时到底是什么问题，原因查出来了吗？"}
+{"id": "p60q17", "question": "brew upgrade 提示 claude-code 已经是最新，但当时启动显示的是 v2.1.104，后来是怎么升到更新版本的？"}
+{"id": "p60q18", "question": "4月23号在 tailscale 目录下用 claude code 又贴了一次终端报错，最后给的解决办法是什么？"}
+{"id": "p60q19", "question": "4月24号复制到 downloads 里的那个配置文件是哪个文件，复制过去之后叫什么名字？"}
+{"id": "p60q20", "question": "4月27号用 Computer Use 玩 chess 试了好几次，最后有没有真的走成棋？没成的话是卡在哪一步"}

@@ -1,0 +1,9 @@
+{"type":"session","version":3,"id":"one","timestamp":"2026-03-01T10:00:00.000Z","cwd":"/work/app"}
+{"type":"message","id":"e1","parentId":null,"timestamp":"2026-03-01T10:00:01.000Z","message":{"role":"system","content":"prompt"}}
+{"type":"message","id":"e2","parentId":null,"timestamp":"2026-03-01T10:00:02.000Z","message":{"role":"user","content":"Hello Pi"}}
+{"type":"message","id":"e3","parentId":null,"timestamp":"2026-03-01T10:00:03.000Z","message":{"role":"assistant","content":[{"type":"thinking","thinking":"secret"},{"type":"text","text":"Hello."},{"type":"toolCall","id":"c","name":"bash","arguments":{}}]}}
+{"type":"message","id":"e4","parentId":null,"timestamp":"2026-03-01T10:00:04.000Z","message":{"role":"toolResult","content":[{"type":"text","text":"tool output"}]}}
+{"type":"custom_message","id":"e5","timestamp":"2026-03-01T10:00:05.000Z","content":"injected"}
+{"type":"compaction","id":"e6","timestamp":"2026-03-01T10:00:06.000Z","summary":"summary"}
+{"type":"session_info","id":"e7","timestamp":"2026-03-01T10:00:07.000Z","name":"Greeting"}
+{"type":"message","id":"e8","parentId":null,"timestamp":"2026-03-01T10:00:08.000Z","message":{"role":"user","content":[{"type":"text","text":"[T3 Code: from an agent.] Go on"}]}}

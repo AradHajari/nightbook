@@ -1,0 +1,9 @@
+{
+ "tool": "agentmemory",
+ "version": "0.9.40",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "imported 139 file(s), 38423 observation(s) across 139 session(s) | bm25-only Flags: ✗ GRAPH_EXTRACTION_ENABLED Knowledge graph extraction ✗ CONSOLIDATION_ENABLED Memory consolidation ✗ AGENTMEMORY_AUTO_COMPRESS LLM-powered observation compression ✗ AGENTMEMORY_INJECT_CONTEXT In-conversation context injection Followup rate: 0/0 (0%) within 30s — directional, may overcount on refinement Compose workers: state: ready http: ready agentmemory: ready",
+ "seconds": 79.0,
+ "disk_mb": 142.1
+}

@@ -1,0 +1,9 @@
+{
+ "tool": "ai-memory",
+ "version": "3.8.3",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "{\"imported_sessions\": 153, \"imported_events\": 36420, \"skipped_for_cap\": 0, \"failed_sessions\": 0, \"tried_again\": 0} | ai-memory 3.8.3 (server) ai-memory 3.8.3 (client) server: http://127.0.0.1:49502 data-dir: ~/nbc/h/ai-memory-scp/Library/Application Support/ai-memory db: ~/nbc/h/ai-memory-scp/Library/Application Support/ai-memory/db/memory.sqlite bind: 127.0.0.1:49502 auth: bearer token pages: 153 (all versions: 153) sessions: 153 observations: 36726 fts: pages 153/153; observations 36726/36726 embeddings: 153 rows; 0 latest pages missing local/all-MiniLM-L6-v2 dim 384: 153 rows storage: 80.2 MiB on disk, 280.0 KiB reclaimable (0.3%) filesystem free: 89.4 GiB links: 3 latest-p",
+ "seconds": 192.4,
+ "disk_mb": 187.8
+}

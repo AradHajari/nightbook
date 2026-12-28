@@ -1,0 +1,60 @@
+p01 {"program": 410625, "person": 27834, "agent": 356685, "call": 805172, "output": 5492421, "header": 8363, "failure": 222754, "reasoning": 10389}
+p02 {"program": 69556, "person": 3608, "agent": 111156, "call": 10847, "output": 169448, "header": 624, "failure": 827}
+p03 {"program": 84185, "person": 17052, "agent": 16986, "call": 83201, "output": 509436, "failure": 24385, "header": 776}
+p04 {"program": 112522, "person": 240515, "reasoning": 5851, "agent": 48096, "call": 234551, "output": 1713337, "header": 1909, "failure": 45562}
+p05 {"program": 115917, "person": 10014, "reasoning": 17412, "agent": 79073, "call": 602480, "output": 2056131, "header": 2473, "failure": 19609}
+p06 {"program": 76998, "person": 13337, "reasoning": 18886, "agent": 49577, "call": 413462, "output": 525897, "failure": 2429, "header": 2061}
+p07 {"program": 38031, "person": 121579, "reasoning": 10662, "agent": 65649, "call": 417978, "output": 1328636, "failure": 31156, "header": 2697}
+p08 {"person": 7734, "call": 255652, "output": 910226, "agent": 108714, "header": 4976, "failure": 93258}
+p09 {"person": 349487, "program": 339999, "reasoning": 443296, "agent": 138457, "call": 868224, "output": 1659130, "failure": 42668, "header": 5809}
+p10 {"program": 227110, "person": 719952, "agent": 711689, "call": 2512911, "output": 8444799, "failure": 143316, "header": 9153}
+p11 {"person": 42820, "reasoning": 228065, "agent": 232268, "call": 480353, "output": 2251464, "failure": 86992, "header": 9168, "program": 90514}
+p12 {"person": 47095, "reasoning": 65380, "call": 217196, "output": 1004662, "failure": 25415, "agent": 31615, "header": 2459}
+p13 {"person": 46478, "reasoning": 7087793, "call": 3948400, "output": 11489085, "failure": 518888, "header": 25421, "agent": 247580}
+p14 {"person": 18161, "reasoning": 2901199, "call": 1361269, "output": 3410219, "failure": 96596, "agent": 154930, "header": 8633}
+p15 {"program": 72935, "person": 450323, "call": 622830, "output": 976919, "agent": 111412, "failure": 20899, "header": 2905}
+p16 {"person": 6380, "reasoning": 34143, "call": 48986, "output": 453705, "failure": 24444, "agent": 15124, "header": 1988}
+p17 {"person": 1914, "agent": 11150, "call": 117516, "output": 148391, "program": 1502, "header": 894, "failure": 3578}
+p18 {"person": 35704, "agent": 22602, "call": 198414, "program": 53334, "output": 92346, "failure": 5814, "header": 1496, "reasoning": 4288}
+p19 {"program": 73992, "person": 202623, "agent": 91279, "call": 678239, "output": 902619, "failure": 46560, "header": 3102}
+p20 {"person": 9246, "agent": 68181, "call": 108950, "output": 651805, "failure": 10281, "header": 1001, "reasoning": 21874, "program": 793}
+p21 {"person": 19080, "agent": 18489, "call": 39402, "output": 282309, "reasoning": 40496, "failure": 1241, "program": 4197, "header": 877}
+p22 {"person": 31359, "reasoning": 106665, "agent": 55472, "call": 224293, "output": 873043, "failure": 15120, "header": 2690, "program": 23244}
+p23 {"person": 43669, "agent": 68474, "call": 416657, "output": 380014, "header": 2501, "program": 24332, "failure": 5981}
+p24 {"program": 1135553, "person": 28217, "reasoning": 7167812, "agent": 902714, "call": 3868295, "output": 14816706, "failure": 434140, "header": 14049}
+p25 {"program": 14219, "person": 1259, "agent": 27971, "call": 125156, "output": 593857, "header": 1544, "failure": 7053}
+p26 {"program": 11288, "person": 6619, "call": 183789, "output": 929083, "failure": 11774, "header": 3515, "agent": 28458}
+p27 {"program": 114529, "person": 43366, "agent": 489504, "call": 1580732, "output": 9399873, "failure": 138821, "header": 40518}
+p28 {"program": 8671, "person": 2143, "call": 210179, "output": 714978, "failure": 19210, "agent": 10959, "header": 1932}
+p29 {"program": 124759, "person": 21676, "call": 1623932, "output": 14133361, "failure": 183970, "header": 17111, "agent": 426299}
+p30 {"program": 22482, "person": 22227, "call": 116800, "output": 191787, "agent": 24181, "header": 2423, "failure": 4788}
+p31 {"program": 2143917, "person": 98612, "agent": 3741180, "call": 17262122, "output": 197093639, "failure": 1297537, "header": 54373}
+p32 {"program": 51274, "person": 7309, "call": 286720, "output": 1031925, "failure": 15735, "agent": 38342, "header": 3554}
+p33 {"program": 38253, "person": 7900, "call": 450200, "output": 1801884, "failure": 54856, "agent": 73749, "header": 5678}
+p34 {"program": 372471, "person": 121596, "call": 3749213, "output": 22476269, "failure": 620807, "agent": 989869, "header": 41051}
+p35 {"program": 2377, "person": 2425, "call": 161356, "output": 599492, "failure": 17829, "header": 1988, "agent": 8553}
+p36 {"person": 2251573, "agent": 158490, "call": 327879, "output": 1180547, "failure": 20161, "header": 1869}
+p37 {"person": 711066, "agent": 129139, "call": 196200, "output": 1062154, "failure": 45828, "header": 1733}
+p38 {"person": 165761, "agent": 724691, "call": 2343828, "output": 21454992, "failure": 872873, "header": 17340}
+p39 {"person": 190314, "reasoning": 13655, "agent": 308348, "call": 1155530, "output": 10823509, "failure": 219918, "header": 11757, "program": 746}
+p40 {"person": 823500, "agent": 5635895, "call": 17075388, "output": 122612609, "failure": 5536795, "header": 44609, "program": 492480, "reasoning": 538858}
+p41 {"person": 309186, "agent": 1006785, "call": 741284, "output": 16628582, "failure": 353091, "header": 8935, "program": 5787}
+p42 {"person": 36665, "agent": 261178, "call": 435775, "output": 3903038, "failure": 59038, "header": 5304, "program": 10286, "reasoning": 22072}
+p43 {"person": 385654, "agent": 3590036, "call": 14031379, "output": 109689729, "failure": 4819597, "header": 50989, "program": 291261, "reasoning": 53131}
+p44 {"person": 1791633, "agent": 3992483, "call": 15196266, "output": 121883210, "failure": 3833224, "header": 98402, "program": 766483}
+p45 {"person": 2003008, "agent": 1833484, "call": 4386930, "output": 28027513, "failure": 690584, "header": 51524, "program": 717704}
+p46 {"person": 24430, "reasoning": 262486, "call": 148420, "output": 610235, "agent": 138183, "header": 6885, "failure": 6204}
+p47 {"person": 265745, "reasoning": 248155, "program": 110737, "agent": 358132, "call": 414549, "output": 3929582, "failure": 166054, "header": 6602}
+p48 {"person": 15675, "reasoning": 2637847, "agent": 549028, "call": 1154462, "output": 11383737, "program": 739628, "header": 5388, "failure": 192887}
+p49 {"person": 472719, "reasoning": 1584934, "call": 19055993, "header": 63295, "output": 112243882, "failure": 3359436, "agent": 2363850, "program": 59213}
+p50 {"person": 2370, "reasoning": 87432, "agent": 23771, "call": 12634, "output": 542860, "failure": 9156, "header": 469}
+p51 {"person": 7272, "reasoning": 240523, "agent": 21698, "call": 177069, "output": 2303785, "failure": 34311, "header": 1431}
+p52 {"person": 229648, "reasoning": 870426, "agent": 473567, "call": 1164757, "output": 14586473, "failure": 230237, "header": 17479, "program": 79898}
+p53 {"person": 13006, "reasoning": 179039, "call": 361358, "output": 1540677, "failure": 9860, "header": 2447, "agent": 53930}
+p54 {"person": 27466, "reasoning": 593374, "call": 346960, "output": 3002842, "failure": 52476, "agent": 64084, "header": 1984}
+p55 {"person": 1641950, "reasoning": 1515912, "agent": 721896, "call": 2624845, "output": 12016598, "failure": 145091, "header": 14971, "program": 10632}
+p56 {"person": 6615, "reasoning": 493328, "call": 133488, "output": 1849236, "failure": 76211, "agent": 45778, "header": 1581}
+p57 {"person": 1502, "agent": 13285, "call": 116463, "output": 442878, "failure": 3223, "header": 898, "program": 834}
+p58 {"person": 280606, "agent": 2249593, "call": 13055972, "output": 47273563, "failure": 824625, "header": 39874, "reasoning": 85963, "program": 417847}
+p59 {"person": 42546, "agent": 485668, "call": 1040686, "output": 6525465, "header": 12680, "failure": 69522, "program": 387}
+p60 {"person": 154715, "agent": 117925, "call": 132858, "output": 486937, "failure": 31039, "header": 2647, "program": 411}

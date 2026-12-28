@@ -1,0 +1,12 @@
+stores of about 1,000 passages; questions: {'answerable': 470, 'removed': 470, 'no answer': 30, 'foreign': 300} found 454
+| bar | refused although found | removed, let through | no answer, let through | foreign, let through |
+|---|---|---|---|---|
+| -5 | 0.06 | 0.20 | 0.77 | 0.01 |
+| -4 | 0.10 | 0.13 | 0.70 | 0.00 |
+| -3 | 0.15 | 0.08 | 0.57 | 0.00 |
+| -2 | 0.20 | 0.05 | 0.43 | 0.00 |
+| -1 | 0.25 | 0.03 | 0.40 | 0.00 |
+| 0 | 0.32 | 0.02 | 0.30 | 0.00 |
+| 1 | 0.41 | 0.01 | 0.23 | 0.00 |
+| 2 | 0.48 | 0.01 | 0.23 | 0.00 |
+| 3 | 0.55 | 0.00 | 0.20 | 0.00 |

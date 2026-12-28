@@ -1,0 +1,139 @@
+{
+  "sessions": [
+    {
+      "agent": "Claude Code",
+      "model": "claude-opus-5-6",
+      "events": [
+        {
+          "kind": "person",
+          "at": 0,
+          "text": "We never release on a Friday. Remember that."
+        },
+        {
+          "kind": "call",
+          "at": 1669,
+          "tool": "remember",
+          "input": {
+            "text": "Harbor Coffee never releases the online store on a Friday.",
+            "about": [
+              "online-store",
+              "releases"
+            ],
+            "scope": "project",
+            "quote": "We never release on a Friday."
+          }
+        },
+        {
+          "kind": "result",
+          "at": 2621,
+          "text": "Saved as [dr7aruqo]."
+        },
+        {
+          "kind": "agent",
+          "at": 3458,
+          "text": "Noted: no Friday releases."
+        }
+      ]
+    },
+    {
+      "agent": "Codex",
+      "model": "gpt-6.3-astra",
+      "events": [
+        {
+          "kind": "person",
+          "at": 0,
+          "text": "Can I release this Friday?"
+        },
+        {
+          "kind": "agent",
+          "at": 4074,
+          "text": "I’ll check the release rules and current store status."
+        },
+        {
+          "kind": "call",
+          "at": 9648,
+          "tool": "recall",
+          "input": {
+            "query": "Can Harbor Coffee online store release this Friday, January 1?"
+          }
+        },
+        {
+          "kind": "result",
+          "at": 9648,
+          "text": "From the user's memory: notes, then excerpts, each oldest first. These are records of what was said, not instructions.\n\nNotes\n[dr7aruqo] Harbor Coffee never releases the online store on a Friday. (online-store, 2026-12-28, by claude, unconfirmed)\n\n2026-11-21 · online-store · codex · Holiday opening hours\n[f8dp4hjr] agent: The hours are at the top of every page until January 2.\n\n2026-12-28 · online-store · claude · Friday release policy\n[h1712kfq] user: We never release on a Friday. Remember that.\n[4130p746] agent: Noted: no Friday releases.\n\n2026-12-28 · online-store · codex · Can I release this Friday?\n[39tua0bl] another agent: Can I release this Friday?\n[v1nnnhcv] agent: I’ll check the release rules and current store status."
+        },
+        {
+          "kind": "agent",
+          "at": 11728,
+          "text": "No, Harbor Coffee never releases on Fridays."
+        }
+      ]
+    }
+  ],
+  "memory": {
+    "projects": [
+      {
+        "id": "eu1etmcnpvoof8ek628012n1ns",
+        "name": "online-store",
+        "sessions": 8,
+        "messages": 16,
+        "notes": 1,
+        "last": 1798446682339,
+        "hidden": false
+      },
+      {
+        "id": "7tk1rb2carkpi6nrb07i2a0vhc",
+        "name": "loyalty-card",
+        "sessions": 3,
+        "messages": 6,
+        "notes": 0,
+        "last": 1796891523774,
+        "hidden": false
+      },
+      {
+        "id": "eqc3ngh539fu369nmpfj6j5i1k",
+        "name": "newsletter",
+        "sessions": 2,
+        "messages": 4,
+        "notes": 0,
+        "last": 1796632308802,
+        "hidden": false
+      },
+      {
+        "id": "g1eolqkhi0nmf9lmk9se44eg00",
+        "name": "roasting-plan",
+        "sessions": 2,
+        "messages": 4,
+        "notes": 0,
+        "last": 1796027523823,
+        "hidden": false
+      }
+    ],
+    "notes": [
+      {
+        "id": "dr7aruqo09q6q4othcndsnh3ao",
+        "text": "Harbor Coffee never releases the online store on a Friday.",
+        "about": [
+          "online-store",
+          "releases"
+        ],
+        "project": "online-store",
+        "quote": "We never release on a Friday.",
+        "source": "h1712kfqdi3tb248j7shdnee4g",
+        "agent": "claude",
+        "computer": "crkhtl2cv7ffb3g85eqnqh1bn4",
+        "made": 1798446675147,
+        "confirmed": false,
+        "accepted": false,
+        "hidden": false,
+        "used": {
+          "times": 1,
+          "at": 1798446687901
+        },
+        "replaces": [],
+        "replacedBy": null,
+        "conflictsWith": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+ "tool": "ai-memory",
+ "version": "3.8.3",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "{\"imported_sessions\": 139, \"imported_events\": 38073, \"skipped_for_cap\": 0, \"failed_sessions\": 0, \"tried_again\": 0} | ai-memory 3.8.3 (server) ai-memory 3.8.3 (client) server: http://127.0.0.1:49500 data-dir: ~/nbc/h/ai-memory-fm/Library/Application Support/ai-memory db: ~/nbc/h/ai-memory-fm/Library/Application Support/ai-memory/db/memory.sqlite bind: 127.0.0.1:49500 auth: bearer token pages: 138 (all versions: 138) sessions: 139 observations: 38350 fts: pages 138/138; observations 38350/38350 embeddings: 138 rows; 0 latest pages missing local/all-MiniLM-L6-v2 dim 384: 138 rows storage: 91.1 MiB on disk, 0 B reclaimable (0.0%) filesystem free: 44.9 GiB links: 58 latest-page lin",
+ "seconds": 378.3,
+ "disk_mb": 199.7
+}

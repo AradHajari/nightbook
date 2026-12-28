@@ -1,0 +1,11 @@
+{
+ "tool": "mempalace",
+ "version": "3.12.1",
+ "set": "sharegpt-en",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 10.0, "ms_p95": 10.6, "started_mb": 139, "answering_mb": 373, "idle_mb": 375, "load_before": 4.1, "load_after": 4.1, "cpu_percent_of_mac": 17.4},
+  {"ms_median": 10.1, "ms_p95": 10.6, "started_mb": 139, "answering_mb": 373, "idle_mb": 375, "load_before": 3.9, "load_after": 3.9, "cpu_percent_of_mac": 12.9},
+  {"ms_median": 9.7, "ms_p95": 10.6, "started_mb": 139, "answering_mb": 375, "idle_mb": 376, "load_before": 3.8, "load_after": 3.8, "cpu_percent_of_mac": 11.4}
+ ]
+}

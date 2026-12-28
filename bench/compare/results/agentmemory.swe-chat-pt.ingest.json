@@ -1,0 +1,9 @@
+{
+ "tool": "agentmemory",
+ "version": "0.9.40",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "imported 153 file(s), 37817 observation(s) across 153 session(s) | m25-only Flags: ✗ GRAPH_EXTRACTION_ENABLED Knowledge graph extraction ✗ CONSOLIDATION_ENABLED Memory consolidation ✗ AGENTMEMORY_AUTO_COMPRESS LLM-powered observation compression ✗ AGENTMEMORY_INJECT_CONTEXT In-conversation context injection Followup rate: 0/0 (0%) within 30s — directional, may overcount on refinement Compose workers: state: ready http: ready agentmemory: ready",
+ "seconds": 59.5,
+ "disk_mb": 137.2
+}

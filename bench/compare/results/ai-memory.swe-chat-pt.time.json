@@ -1,0 +1,11 @@
+{
+ "tool": "ai-memory",
+ "version": "3.8.3",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 38.3, "ms_p95": 46.5, "started_mb": 312, "answering_mb": 352, "idle_mb": 362, "load_before": 3.6, "load_after": 4.0, "cpu_percent_of_mac": 12.6},
+  {"ms_median": 36.8, "ms_p95": 47.0, "started_mb": 321, "answering_mb": 362, "idle_mb": 371, "load_before": 3.8, "load_after": 3.8, "cpu_percent_of_mac": 11.3},
+  {"ms_median": 36.4, "ms_p95": 45.9, "started_mb": 312, "answering_mb": 353, "idle_mb": 361, "load_before": 3.6, "load_after": 4.1, "cpu_percent_of_mac": 10.7}
+ ]
+}

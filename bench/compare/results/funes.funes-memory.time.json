@@ -1,0 +1,11 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "funes-memory",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 129.5, "ms_p95": 142.2, "started_mb": 18, "answering_mb": 1307, "idle_mb": 1307, "load_before": 2.6, "load_after": 2.6, "cpu_percent_of_mac": 7.1},
+  {"ms_median": 127.9, "ms_p95": 140.8, "started_mb": 18, "answering_mb": 1090, "idle_mb": 1090, "load_before": 2.7, "load_after": 2.7, "cpu_percent_of_mac": 4.4},
+  {"ms_median": 128.3, "ms_p95": 142.0, "started_mb": 19, "answering_mb": 1309, "idle_mb": 1309, "load_before": 2.3, "load_after": 2.5, "cpu_percent_of_mac": 8.3}
+ ]
+}

@@ -1,0 +1,300 @@
+{"id": "p01t01", "question": "internal/connector/bitget/client.go 里 REST 客户端的 GET 请求遇到可重试的网络错误时，最多会尝试几次？", "seen": "p01s03:268"}
+{"id": "p01t02", "question": "策略页面（strategies）的前端 JS 每隔多久自动刷新一次数据？", "seen": "p01s06:14"}
+{"id": "p01t03", "question": "Bitget 统一账户（UTA）查询持仓模式、保证金模式和杠杆等账户设置，用的是哪个 API 接口路径？", "seen": "p01s13:24"}
+{"id": "p01t04", "question": "资金费率快照的 FundingRow 聚合行里，一个币种至少要在几家交易所出现才不会被过滤掉？", "seen": "p01s08:18"}
+{"id": "p01t05", "question": "资金费率历史（RateHistoryResult）里的年化值 AnnualizedPct 是按什么公式算出来的？", "seen": "p01s12:41"}
+{"id": "p02t01", "question": "玉海 jd.txt 那份 Go / 全栈实习生招聘原文的技术栈里，前端图表用的是哪个库？", "seen": "p02s01:11"}
+{"id": "p02t02", "question": "按 Astro 套利程序文档的说明，如果把服务器部署在美国，会访问不了哪几家交易所的 API？", "seen": "p02s02:50"}
+{"id": "p02t03", "question": "Astro 文档里特别提醒，创建 Binance API Key 之前必须先对账户做什么操作，否则建出来的 Key 用不了？", "seen": "p02s01:48"}
+{"id": "p02t04", "question": "我简历里仿 TikTok 短视频项目的高并发点赞架构，缓存用的是 Redis 的哪种数据结构？", "seen": "p02s03:51"}
+{"id": "p02t05", "question": "我在 AWS 服务器上用一键脚本装好 Astro 之后，它的配置文件放在哪个路径？", "seen": "p02s02:14"}
+{"id": "p03t01", "question": "Qual foi o erro (código e syscall) que derrubou o `next build` do ChatGRM no Next.js 16.2.4, logo depois de compilar com sucesso e entrar na etapa \"Running TypeScript\"?", "seen": "p03s02:52"}
+{"id": "p03t02", "question": "Quais pacotes ficaram listados em `transpilePackages` na configuração do Next.js do ChatGRM, no mesmo arquivo em que definimos o `turbopack.root`?", "seen": "p03s01:106"}
+{"id": "p03t03", "question": "Qual versão do pacote `@assistant-ui/react` estava instalada no node_modules do ChatGRM quando inspecionamos o package.json dele?", "seen": "p03s03:49"}
+{"id": "p03t04", "question": "No globals.css do ChatGRM em que as cores do tema usam `hsl(var(--...))`, qual é o valor HSL de `--primary` no tema claro (`:root`)?", "seen": "p03s03:25"}
+{"id": "p03t05", "question": "Qual texto está definido como `description` no metadata do layout raiz (RootLayout) do ChatGRM?", "seen": "p03s03:24"}
+{"id": "p04t01", "question": "Qual opção do simulate.py eu uso pra só listar os modelos Ollama detectados localmente e sair, sem rodar nenhum jogo?", "seen": "p04s07:142"}
+{"id": "p04t02", "question": "No .bat que mostra os modelos Ollama numerados pra eu escolher quais vão jogar, qual endpoint da API do Ollama é consultado pra montar essa lista?", "seen": "p04s05:199"}
+{"id": "p04t03", "question": "Quais argumentos padrão o run_simulation.bat passa pro simulate.py quando eu rodo ele sem informar nenhum argumento?", "seen": "p04s03:145"}
+{"id": "p04t04", "question": "Na função get_ollama_response, qual parâmetro dentro de \"options\" do payload enviado ao Ollama limita o tamanho da resposta com o valor de config.MAX_OUTPUT_TOKENS?", "seen": "p04s04:25"}
+{"id": "p04t05", "question": "No prompt do generate_critic_review, qual é o limite máximo de palavras pedido pro texto da crítica do jogo?", "seen": "p04s05:80"}
+{"id": "p05t01", "question": "Qual era a causa do SyntaxError na linha 202 do bot.py, na linha do s = side(agent.team), quando a gente mexeu no kickoff_start_time?", "seen": "p05s02:75"}
+{"id": "p05t02", "question": "Depois de quantos segundos o failsafe do KickoffWrapper no bot.py considera que o kickoff deu timeout e tira a rotina da stack?", "seen": "p05s03:47"}
+{"id": "p05t03", "question": "No _aerial_required_time das rotinas, qual penalidade de tempo é somada quando o bot tá com menos de 35 de boost?", "seen": "p05s05:16"}
+{"id": "p05t04", "question": "No _retarget_ground_shot, a partir de qual altura prevista da bola o bot desiste de recalcular a mira do chute de chão?", "seen": "p05s04:381"}
+{"id": "p05t05", "question": "Qual erro o PowerShell dava quando o agente tentava listar os arquivos do projeto com rg --files?", "seen": "p05s06:11"}
+{"id": "p06t01", "question": "No PythonCraft Survival (a versão com menu.py, sounds.py e items.py), quais itens iniciais e em que quantidades o jogador recebe no inventário ao começar o jogo?", "seen": "p06s03:94"}
+{"id": "p06t02", "question": "No player.py do remake em Ursina em que o SurvivalPlayer recebe só o spawn_position, abaixo de qual altura Y o jogador leva dano por cair do mundo e é teleportado de volta?", "seen": "p06s05:25"}
+{"id": "p06t03", "question": "Na versão do Minecraft com a pasta src/, de quantos em quantos segundos o MobManager tenta gerar um novo zumbi perto do jogador?", "seen": "p06s06:126"}
+{"id": "p06t04", "question": "Qual biblioteca gráfica é importada no world.py da versão do Minecraft que usa blocks.py e settings.py, com o mundo guardado em uma grade de tiles (TILE_SIZE, WORLD_WIDTH)?", "seen": "p06s02:14"}
+{"id": "p06t05", "question": "Na configuração do \"Minecr5aft Survival Remake\", quantos segundos dura um dia completo do jogo (DAY_LENGTH_SECONDS)?", "seen": "p06s06:205"}
+{"id": "p07t01", "question": "qual é o nome do arquivo de log que o jogo salva quando dá erro fatal e fecha?", "seen": "p07s04:276"}
+{"id": "p07t02", "question": "em qual porta UDP o game_main.py fica escutando pra receber os controles que vêm da janela do visualizador?", "seen": "p07s01:18"}
+{"id": "p07t03", "question": "quais são as opções de modo de boost que dá pra escolher no grupo de modifiers antes de começar a partida?", "seen": "p07s03:769"}
+{"id": "p07t04", "question": "no listener de socket do RocketSimVis, por que a flag has_received nunca virava True mesmo com dados chegando? qual era o erro na linha?", "seen": "p07s04:116"}
+{"id": "p07t05", "question": "no opencode.jsonc, qual é o id do modelo (provedor/nome) configurado pro agente planejador lunarcoder?", "seen": "p07s05:26"}
+{"id": "p08t01", "question": "in issue 743, which two jackson settings did the reporter turn on in their own copy of JsonJacksonApprovals to make the JSON output deterministic?", "seen": "p08s03:3"}
+{"id": "p08t02", "question": "which maven module did the build fail on when we ran only DateScrubberTest#testForSimpleDateFormat and surefire said no tests matched the pattern?", "seen": "p08s06:28"}
+{"id": "p08t03", "question": "what was the cause of the compilation error in ApprovalsTest.java line 66 in approvaltests-tests?", "seen": "p08s11:34"}
+{"id": "p08t04", "question": "what regex does the date scrubber table list for dates that look like \"13 May 2014 23:50:49,999\"?", "seen": "p08s10:30"}
+{"id": "p08t05", "question": "what GraphQL error from GitHub was quoted as evidence in the review of the shared session about the JSON null-handling bug?", "seen": "p08s13:209"}
+{"id": "p09t01", "question": "In the PAIR repro (2605.17877, qwen7b on toolbench), what was the pooled gap between PAIR and our text-only control, and did its 95% interval exclude zero?", "seen": "p09s03:275"}
+{"id": "p09t02", "question": "In the AutoTTS repro (2605.08083), what accuracy did the Parallel_Probe baseline reach with 64 chains (K=5, T=40, warm_up=15, prune_patience=7)?", "seen": "p09s02:181"}
+{"id": "p09t03", "question": "Which GPU type did the first smoke run of the PAIR extraction (2605.17877) run out of memory on?", "seen": "p09s04:156"}
+{"id": "p09t04", "question": "What verdict did we enter in the proposed form fields for the AutoTTS Space (2605.08083)?", "seen": "p09s07:25"}
+{"id": "p09t05", "question": "In the NeurIPS 2026 Papers Space, which file lists the table and figure crops that were rejected during the review by eye?", "seen": "p09s01:16"}
+{"id": "p10t01", "question": "DMax 复现阶段 1D 里，用相同的前 20 条 GSM8K prompt 对比 LLaDA-2.0-mini 和 DMax-Math 时，发现必须显式区分哪两个 decoder？", "seen": "p10s05:1121"}
+{"id": "p10t02", "question": "MDLM tokendrift seed1 从 step 8500 续训到 13000 的那次运行（resume_step8500_to13000.log），日志里报的是什么错误导致中断的？", "seen": "p10s04:2270"}
+{"id": "p10t03", "question": "服务器上从 /root/nas/shiying 启动的 codex 进程，实际生效的 CODEX_HOME 是哪个目录？", "seen": "p10s01:47"}
+{"id": "p10t04", "question": "full_data_tokendrift_epoch1 的结果目录清理掉 checkpoints 和 model 两个软链接之后，里面只保留了哪个文件？", "seen": "p10s04:4708"}
+{"id": "p10t05", "question": "DMax 推理环境 .venv-dmax-infer 里 lm_eval 自带的 gsm8k.yaml 任务，默认 num_fewshot 是多少？", "seen": "p10s05:531"}
+{"id": "p11t01", "question": "what final average accuracy did the RAPO run with seed 1990 get after all 10 tasks?", "seen": "p11s15:95"}
+{"id": "p11t02", "question": "which pyarrow version did we end up pinning in the rapo-work venv to get the imports working?", "seen": "p11s14:80"}
+{"id": "p11t03", "question": "why did the K2VAE repo's run.py crash on startup with a ModuleNotFoundError, which requirement was missing?", "seen": "p11s11:36"}
+{"id": "p11t04", "question": "how many minutes did the CFGRL pointmaze run for the cfgrl method with seed 4 take to finish in the queue?", "seen": "p11s09:4"}
+{"id": "p11t05", "question": "what's the prize for the best falsification award in the NeurIPS 2026 ML Intern reproduction hackathon?", "seen": "p11s06:9"}
+{"id": "p12t01", "question": "in PlaybackManager's triggerLyricsRefetch, which track fields make up the lyrics cache key, and in what order?", "seen": "p12s08:9"}
+{"id": "p12t02", "question": "which single character does the music-test-3 frontend use as the command symbol for toggle-play-pause in its websocket messages?", "seen": "p12s06:26"}
+{"id": "p12t03", "question": "what homebrew tap did the old music-test-3 README say to add before installing media-control, before we cut the setup section?", "seen": "p12s10:35"}
+{"id": "p12t04", "question": "what exact version of pixi-filters did we pin in music-test-3's package.json to go with pixi.js 7?", "seen": "p12s07:10"}
+{"id": "p12t05", "question": "how long do the per-tab daemons in the cdp chrome devtools CLI script stay idle before they auto-exit?", "seen": "p12s12:9"}
+{"id": "p13t01", "question": "in the status comment we drafted for the gridcraft dax work, how many of the catalogued dax functions had evaluator paths?", "seen": "p13s26:41"}
+{"id": "p13t02", "question": "which environment variable do i set to replay one specific failing seed in the gridcraft command sequence fuzz test?", "seen": "p13s19:808"}
+{"id": "p13t03", "question": "on which gridcraft github issue did i say we would announce the dax parser prs?", "seen": "p13s22:20"}
+{"id": "p13t04", "question": "when we debugged the windows handwriting recognition in gridcraft with test strokes for 0, v, 1, 8 and i, what text ended up in the cells for all of them?", "seen": "p13s02:918"}
+{"id": "p13t05", "question": "what minimum rust version does the gridcraft workspace Cargo.toml declare?", "seen": "p13s06:76"}
+{"id": "p14t01", "question": "in my omp-archive plugin, which flag do i pass to /archive to leave out the artifact and log tree so the zip is smaller?", "seen": "p14s05:200"}
+{"id": "p14t02", "question": "what is the session id of the omp session where we compared the samsung SM-J700M rom drivers to upstream linux?", "seen": "p14s10:23"}
+{"id": "p14t03", "question": "which oh-my-pi pull request made `omp plugin upgrade <name>` work for npm- and git-installed plugins instead of failing with \"Invalid plugin ID\"?", "seen": "p14s11:28"}
+{"id": "p14t04", "question": "in the gallery-dl repo, what is the hash of the commit that removed the nhentai, exhentai, hitomi and hentaifoundry extractors?", "seen": "p14s06:367"}
+{"id": "p14t05", "question": "which omp command line flag lets me start it in my home directory without it auto-switching to a temp dir?", "seen": "p14s03:48"}
+{"id": "p15t01", "question": "Why did we set task_type=None in the LoraConfig of the MiniCPM-V invoice fine-tuning script instead of using a normal task type?", "seen": "p15s05:91"}
+{"id": "p15t02", "question": "Which GGUF quantization of MiniCPM5-1B are we serving through llama-cpp-python in Kirana Detective?", "seen": "p15s11:137"}
+{"id": "p15t03", "question": "When finetune/build_catalog.py crashed on the SKU count assertion, how many SKUs did the list actually have?", "seen": "p15s01:68"}
+{"id": "p15t04", "question": "What is the name of the HF Hub dataset repo that the MiniCPM-V training script pushes our synthetic invoice training data to?", "seen": "p15s08:13"}
+{"id": "p15t05", "question": "What overall mAP50-95 (all classes) did our fine-tuned yolo26n FMCG detection model get with best.pt, according to its model card?", "seen": "p15s07:6"}
+{"id": "p16t01", "question": "which file do i edit to add a custom provider like Ollama or LM Studio to Pi?", "seen": "p16s01:4"}
+{"id": "p16t02", "question": "what error message does commitIterBucket in packages/hub throw when useXet is set to false?", "seen": "p16s02:79"}
+{"id": "p16t03", "question": "in the hub package's copy-files code, which copy directions are rejected as not supported?", "seen": "p16s04:53"}
+{"id": "p16t04", "question": "when committing to a bucket in packages/hub, which HTTP error status on the addFile batch request is tolerated instead of throwing an API error?", "seen": "p16s02:82"}
+{"id": "p16t05", "question": "which command regenerates the hf-cli skill file after a huggingface_hub update?", "seen": "p16s07:19"}
+{"id": "p17t01", "question": "Which Hugging Face dataset repo does the Glint Research Discord Viewer FastAPI app load its messages from?", "seen": "p17s04:13"}
+{"id": "p17t02", "question": "Which transformers and torch versions (including the CUDA build) were installed on the machine where Blindbot's bot.py lives when we checked it?", "seen": "p17s01:52"}
+{"id": "p17t03", "question": "Which transformers model class do we need to import to load google/diffusiongemma-26B-A4B-it, according to the docs page you looked up?", "seen": "p17s01:49"}
+{"id": "p17t04", "question": "What HTTP status code did the Discord role patch request return when our inline Python script crashed with a JSONDecodeError?", "seen": "p17s03:9"}
+{"id": "p17t05", "question": "What hex value did the Glint Archive stylesheet use for the main --orange variable in the Hugging Face orange theme?", "seen": "p17s06:9"}
+{"id": "p18t01", "question": "What sampling parameters (temperature, top_k, top_p, presence_penalty) does the stock qwen3.5:4b Modelfile in Ollama set?", "seen": "p18s01:274"}
+{"id": "p18t02", "question": "When we checked the 48 generated CoTs for the Fable 5 chats, what were the min, median and max lengths in characters?", "seen": "p18s01:83"}
+{"id": "p18t03", "question": "How many tensors ended up in models/mini-fable-5-adapter.gguf when we converted the LoRA adapter to GGUF?", "seen": "p18s01:228"}
+{"id": "p18t04", "question": "How big is the final Mini-Fable-5:latest model in ollama list, compared with the older qwen-fable5:latest?", "seen": "p18s01:205"}
+{"id": "p18t05", "question": "What architecture name does the Qwen3.5-4B GGUF report in its metadata when we listed its layer 0 tensors?", "seen": "p18s01:213"}
+{"id": "p19t01", "question": "According to AGENTS.md in MythosMini, which file am I supposed to edit when `make pyaot` reports a false positive?", "seen": "p19s01:10"}
+{"id": "p19t02", "question": "Which Groq model ID is SUBAGENT_MODEL set to in the glint CLI config?", "seen": "p19s03:79"}
+{"id": "p19t03", "question": "How many seconds of timeout did we give each headless `glint -p ... --yolo` run in the batch1.sh stress test?", "seen": "p19s05:684"}
+{"id": "p19t04", "question": "When we tested PageUp scrolling on a long transcript in the glint TUI, which nonexistent tool had the model tried to call, triggering the \"unknown tool\" error?", "seen": "p19s06:256"}
+{"id": "p19t05", "question": "Why did we make scrollOffset in the glint TUI transcript count rendered rows instead of items?", "seen": "p19s05:202"}
+{"id": "p20t01", "question": "in the 2026-01-27_02-31-04_spearman run of the sae pipeline, how many features came out significant at p < 0.05?", "seen": "p20s05:20"}
+{"id": "p20t02", "question": "when we organized john's hypotheses from the 2026-01-26_01-19-19_john output, which SAE had the most cluster hypotheses?", "seen": "p20s04:55"}
+{"id": "p20t03", "question": "in the sae_pipeline main config, which roles was filter_roles set to include in scoring?", "seen": "p20s03:11"}
+{"id": "p20t04", "question": "which of the late january sae_pipeline scoring runs ended up with fewer features than the 237,198 the other runs had?", "seen": "p20s04:86"}
+{"id": "p20t05", "question": "in 5_analyze.py of the sae pipeline, what's the minimum number of features needed before cluster_features actually calls the LLM instead of lumping everything into one \"All Features\" cluster?", "seen": "p20s02:31"}
+{"id": "p21t01", "question": "In the experiment config, which target_column did we score features against when samples was set to samples/asteroid_full.parquet?", "seen": "p21s07:9"}
+{"id": "p21t02", "question": "Which sae_id from the gemma-scope-2-4b-it-res release is set in configs/activations.yaml for collecting activations?", "seen": "p21s04:13"}
+{"id": "p21t03", "question": "Which LLM does autointerp.py use by default to label SAE features?", "seen": "p21s06:17"}
+{"id": "p21t04", "question": "In run_experiment.py, what score does auroc_vectorized give every feature when the target contains only one class?", "seen": "p21s07:4"}
+{"id": "p21t05", "question": "How much GPU VRAM does the sae_experiments README list as a prerequisite in the Quickstart?", "seen": "p21s02:129"}
+{"id": "p22t01", "question": "which sae_id (layer, width, l0 variant) does the Config in activations.py default to for the gemma-3-4b-it SAE?", "seen": "p22s07:7"}
+{"id": "p22t02", "question": "in the multi-GPU version of the activation extraction script, how do the samples get divided between the GPU workers?", "seen": "p22s10:5"}
+{"id": "p22t03", "question": "how many rows did the huge long-format activations parquet have, the one with token_pos/token_str/feature_id/value columns and sample_ids ending in _chunk0?", "seen": "p22s11:9"}
+{"id": "p22t04", "question": "how many rows did we drop for having empty text when we built andon_clean.parquet?", "seen": "p22s06:44"}
+{"id": "p22t05", "question": "what statistical test does the run-experiment script use to get the p-value for a feature when scoring with auroc?", "seen": "p22s07:5"}
+{"id": "p23t01", "question": "Why did we pin transformers below 5.0 in the vision image of serving/modal_app.py in tutordesk_ai?", "seen": "p23s03:9"}
+{"id": "p23t02", "question": "What bug in the tutordesk_ai difficulty agent did commit c33a867 fix?", "seen": "p23s02:185"}
+{"id": "p23t03", "question": "Which environment variable in tutordesk_ai's .env switches the app to Off-the-Grid mode so that it uses only local models and no cloud APIs?", "seen": "p23s04:36"}
+{"id": "p23t04", "question": "In Gradio 6, where do the theme and custom CSS from frontend/theme.py have to be passed in tutordesk_ai's app.py for them to be applied?", "seen": "p23s05:12"}
+{"id": "p23t05", "question": "Which library does utils/image.py in tutordesk_ai use to rasterize uploaded textbook PDFs?", "seen": "p23s05:26"}
+{"id": "p24t01", "question": "调试 BRK（opcode 0x00）时，第一个失败的用例（00 d6 88）报 Memory mismatch，具体是哪个内存地址的实际值和期望值不一致？", "seen": "p24s07:3535"}
+{"id": "p24t02", "question": "CPU 的 C++ 测试程序里，RALPH LOOP ITERATION 206 的 CRITICAL FIX 要求在 clk 变化之前先保存 WE，原因是什么？", "seen": "p24s01:892"}
+{"id": "p24t03", "question": "CPU 的 Verilog 代码里，is_two_cycle_instruction 这个信号只包含了一条寄存器传送（transfer）指令，是哪一条？", "seen": "p24s03:9074"}
+{"id": "p24t04", "question": "用 DataClaw 把 nexus 项目的会话导出到 dataclaw_conversations.jsonl 时，自动脱敏一共处理了多少个 secrets？", "seen": "p24s08:20"}
+{"id": "p24t05", "question": "在 LiteLLM 里配置智谱（Z.AI）的 GLM 模型时，按官方文档，模型名前面要加什么前缀？", "seen": "p24s08:54"}
+{"id": "p25t01", "question": "what are the gradle property names the BCBPParser README tells users to set for their GitHub Packages username and token?", "seen": "p25s01:36"}
+{"id": "p25t02", "question": "when we relaxed the minimum message length check in IataBcbp.java, what value did we give the new LEG_MANDATORY_MIN_LENGTH constant that replaced LEG_MANDATORY_LENGTH?", "seen": "p25s05:73"}
+{"id": "p25t03", "question": "which edition of IATA's BCBP Implementation Guide does the BCBPParser README cite as the main reference for the parser?", "seen": "p25s03:69"}
+{"id": "p25t04", "question": "which commit hash is the v0.1.0 tag of BCBPParser on?", "seen": "p25s02:74"}
+{"id": "p25t05", "question": "in the wallet app repo, what's the name of the feature branch whose latest commit moved BCBP parsing out and reduced duplicated computations?", "seen": "p25s06:349"}
+{"id": "p26t01", "question": "Which missing Python module made eval/figures/jsonschema_time_vs_grammar_size.py crash on import when we ran it through uv?", "seen": "p26s08:90"}
+{"id": "p26t02", "question": "In the CFG/DFA intersection emptiness check in rustformlang/src/cfg/cfg.rs, at what queue size or iteration count does the worklist loop give up and return early?", "seen": "p26s07:15"}
+{"id": "p26t03", "question": "What default timeout does check_instance in eval/dllm/cpp/checker.py use?", "seen": "p26s01:57"}
+{"id": "p26t04", "question": "Why was the gsm8k_1021 output marked as passed_tests False even though its syntax was ok?", "seen": "p26s02:20"}
+{"id": "p26t05", "question": "How many jsonschema instances does the table script comparing grammar prompting with vanilla results assume in DATASET_SIZES?", "seen": "p26s04:7"}
+{"id": "p27t01", "question": "In fosswallet, which transit type does TransitType.fromName fall back to when a pass has a transit type string we don't recognize?", "seen": "p27s05:35"}
+{"id": "p27t02", "question": "What is the file name, including version, of the jar that our standalone Java BCBP parser project builds into build/libs?", "seen": "p27s08:116"}
+{"id": "p27t03", "question": "I stashed some work in the fosswallet repo right before merging main into the BCBP auto pass type branch. What message did I give that stash?", "seen": "p27s07:85"}
+{"id": "p27t04", "question": "When we ran the fosswallet debug build, Gradle said the configuration cache couldn't be reused and recalculated the task graph. Which build logic input type did it say had changed?", "seen": "p27s03:171"}
+{"id": "p27t05", "question": "When we looked up the existing npm library for encoding and decoding IATA boarding pass barcodes, which GitHub repo did it point to?", "seen": "p27s06:90"}
+{"id": "p28t01", "question": "when we were porting ListTakeJoin.lean to lean 4, which List lemma did the build report as an unknown constant?", "seen": "p28s05:71"}
+{"id": "p28t02", "question": "which two files under src/Grammars/Classes/Unrestricted/ClosureProperties still imported print_sorries through the old lean 3 path utilities.written_by_others.print_sorries?", "seen": "p28s01:79"}
+{"id": "p28t03", "question": "in the \"Syntax fixes\" commit on the grammars repo, what did we replace the lean 3 `import tactic` line in ListTakeJoin.lean with?", "seen": "p28s03:404"}
+{"id": "p28t04", "question": "under what terms was the third-party code in src/Grammars/Utilities/WrittenByOthers/ListTakeJoin.lean released, according to its header comment?", "seen": "p28s04:149"}
+{"id": "p28t05", "question": "when we searched the mathlib checkout in the grammars repo for take_append_of_le_length, which mathlib file turned out to declare a theorem with that name rather than just use it?", "seen": "p28s05:43"}
+{"id": "p29t01", "question": "what error made `lake build Grammars.Utilities.LanguageOperations` fail, and at which lines of LanguageOperations.lean?", "seen": "p29s18:124"}
+{"id": "p29t02", "question": "what's the theorem called that shows our standard is_CF definition is equivalent to the version using unrestricted grammars with empty left and right contexts?", "seen": "p29s44:23"}
+{"id": "p29t03", "question": "what did we name the local alias for the Mathlib iff statement about regular languages and reversal in Regular/ClosureProperties/Reverse.lean?", "seen": "p29s13:11"}
+{"id": "p29t04", "question": "which mathlib file covers the TM0 and TM1 Turing machine models, given that TuringMachine.lean only adds TM2?", "seen": "p29s39:108"}
+{"id": "p29t05", "question": "which Lean file does the closure table in the Langlib README link to for complement of deterministic context-free languages?", "seen": "p29s49:32"}
+{"id": "p30t01", "question": "why did lint fail with NewApi errors on the java.time calls in AlarmScheduler.kt?", "seen": "p30s01:85"}
+{"id": "p30t02", "question": "according to the README, why can't the accessibility color correction settings just be used to turn off the grayscale that bedtime mode switches on?", "seen": "p30s04:9"}
+{"id": "p30t03", "question": "which library and package was LocalLifecycleOwner moved to, according to the deprecation warning the Kotlin compiler gives for ScheduleScreen.kt?", "seen": "p30s06:21"}
+{"id": "p30t04", "question": "which directory's files did we strip out of the git history with filter-branch?", "seen": "p30s05:11"}
+{"id": "p30t05", "question": "which AlarmManager method does ScheduleViewModel call to check whether exact alarms are allowed on Android 12 and up?", "seen": "p30s02:17"}
+{"id": "p31t01", "question": "when we checked the Linux box that runs off the SD card (/dev/mmcblk0p2), had the root filesystem run out of disk space or out of inodes?", "seen": "p31s29:5"}
+{"id": "p31t02", "question": "which generic lemma did we use in BinaryArithmetic.lean to get block-realizability of adding a constant (binAddConst) from the binSucc result?", "seen": "p31s02:169"}
+{"id": "p31t03", "question": "in Gilman's shrinking lemma paper for indexed languages, which decidability result does he say his Theorem A can't prove, although the older pumping lemma for indexed languages does?", "seen": "p31s55:54"}
+{"id": "p31t04", "question": "what counting invariant relates the a's to the B's and b's in the forward direction of the proof that grammar_anbncn generates only a^n b^n c^n?", "seen": "p31s48:39"}
+{"id": "p31t05", "question": "which Lean 4 toolchain version were the langlib lake builds running on when we were working on PairedBlockArithmetic.lean?", "seen": "p31s05:747"}
+{"id": "p32t01", "question": "which Hugging Face dataset does our GPQA benchmark class load for the diamond subset?", "seen": "p32s08:59"}
+{"id": "p32t02", "question": "what is the default value of max_tokens in src/eval/problem_runner.py?", "seen": "p32s05:5"}
+{"id": "p32t03", "question": "under what condition does src/eval_model.py start a VLLMRunner around eval_model(args) instead of calling eval_model directly?", "seen": "p32s06:55"}
+{"id": "p32t04", "question": "what does the esc helper in src/utils.py replace in a string to make it safe for filenames, and with what?", "seen": "p32s02:9"}
+{"id": "p32t05", "question": "besides MATH.py, which file under src imports extract_boxed from src.utils?", "seen": "p32s02:7"}
+{"id": "p33t01", "question": "which theorem in ContextFreeGrammarClosure.lean still had a leftover `exact?` in its proof?", "seen": "p33s08:32"}
+{"id": "p33t02", "question": "which missing name caused the \"Invalid field\" build error on `g₁g_concat` in ContextFreeGrammar.lean?", "seen": "p33s07:81"}
+{"id": "p33t03", "question": "what is the theorem in Mathlib/Computability/Language.lean called that expresses the Kleene star of a language using substitution?", "seen": "p33s12:11"}
+{"id": "p33t04", "question": "which field of the ContextFreeGrammar.Embedding structure guarantees that a rule of the bigger grammar whose input is an embedded nonterminal comes from a rule of the smaller grammar?", "seen": "p33s02:13"}
+{"id": "p33t05", "question": "when we tried `r.mapSymbol G.embed (G.embedNT r.input)` in ContextFreeGrammar.lean, what goal did the build report as unsolved?", "seen": "p33s04:88"}
+{"id": "p34t01", "question": "Which name does externally_bound_vars in opshin's util code explicitly subtract from the result, besides the variables written in the function itself?", "seen": "p34s16:20"}
+{"id": "p34t02", "question": "What deadline did we set for the plutus_vm hypothesis profile in the opshin tests?", "seen": "p34s30:129"}
+{"id": "p34t03", "question": "What assertion message does opshin's type inference give when a call uses keyword arguments on something that isn't in FUNCTION_ARGUMENT_REGISTRY?", "seen": "p34s17:40"}
+{"id": "p34t04", "question": "What is the number of the pull request that merged the bugfix/assert-isinstance-anything branch into opshin?", "seen": "p34s13:14"}
+{"id": "p34t05", "question": "In the March 2026 'test: extend test coverage' commit, what reason does the comment give for disabling the \"0\\n\" example of test_int_string in tests/test_builtins.py?", "seen": "p34s11:29"}
+{"id": "p35t01", "question": "in uplc-viewer's language detection, what exact term shape does isPlutsTerm look for to decide a script was compiled with plu-ts?", "seen": "p35s07:36"}
+{"id": "p35t02", "question": "which environment variable does the uplc-viewer GitHub Pages deploy workflow set so the webapp build gets the right base path for the repo?", "seen": "p35s05:32"}
+{"id": "p35t03", "question": "in the uplc-viewer language detection tests, which source languages are expected to return no prediction at all?", "seen": "p35s10:44"}
+{"id": "p35t04", "question": "when running the uplc-viewer webapp production build, which dependency file triggers the Rollup warnings about annotations it cannot interpret due to the comment position?", "seen": "p35s06:159"}
+{"id": "p35t05", "question": "in the harmoniclabs uplc source we looked at for uplc-viewer, what is the default UPLC version when none is specified?", "seen": "p35s02:94"}
+{"id": "p36t01", "question": "In the ADOS vite build, which page files cause the warning that the dynamic import of SplashCursor.tsx in Index.tsx won't move it into another chunk?", "seen": "p36s09:40"}
+{"id": "p36t02", "question": "How big is the Lanyard JS chunk in the ADOS production build, minified and before gzip?", "seen": "p36s10:20"}
+{"id": "p36t03", "question": "What happens right now when someone submits the email form in the NextEventSignup component on the ADOS site?", "seen": "p36s08:20"}
+{"id": "p36t04", "question": "In the ADOS Paris 2026 data file, what does the order of the sundaySpeakers array determine about when each person speaks?", "seen": "p36s06:6"}
+{"id": "p36t05", "question": "After we cut the hero sequence in the ADOS Index.tsx down to fewer phases (no more separate letters/subtitle/reveal steps), what values does the HeroPhase type allow?", "seen": "p36s03:10"}
+{"id": "p37t01", "question": "What default value does tests/test_pacer.py assert for discord_pacing_incremental_typing_pulse_min_gap_s?", "seen": "p37s02:23"}
+{"id": "p37t02", "question": "In app/services/agentic.py, what fallback text does the Veas bot send the user when the spend cap is hit and the turn gets deferred?", "seen": "p37s04:64"}
+{"id": "p37t03", "question": "Why does the headless GPU worker skip starting the heartbeat guardian process on Windows?", "seen": "p37s05:16"}
+{"id": "p37t04", "question": "In _run_paced_agentic_turn, what value must the pacing decision's signal_snapshot \"source\" have for the thinking typing indicator to be started?", "seen": "p37s03:12"}
+{"id": "p37t05", "question": "In tests/test_pacing_storage.py, when a user's pacing preferences are updated with answer_typing_min_s of 999 and answer_typing_max_s of 3, what value is answer_typing_min_s expected to be stored as?", "seen": "p37s03:43"}
+{"id": "p38t01", "question": "How many rows does our Banodoco/discord-archive dataset on Hugging Face have, according to the dataset viewer's size check?", "seen": "p38s22:352"}
+{"id": "p38t02", "question": "In the payment flow, if the provider's send result isn't in the submitted phase or comes back without a signature, what reason gets recorded when the payment is put on manual hold?", "seen": "p38s12:2799"}
+{"id": "p38t03", "question": "When get_user_by_name finds no exact match for a member, which column does it fall back to for the case-insensitive partial match?", "seen": "p38s01:51"}
+{"id": "p38t04", "question": "What confidence value does the live-update editor assume for the editorial bar check when a candidate comes in without one?", "seen": "p38s20:55"}
+{"id": "p38t05", "question": "According to the BNDC live-update editor's system prompt, what happens if the model puts several JSON blocks in one response?", "seen": "p38s19:18"}
+{"id": "p39t01", "question": "in the codex data export we published to Hugging Face on 2026-02-25 (the my-personal-codex-data repo), how many of the sessions were from gpt-5.3-codex?", "seen": "p39s03:696"}
+{"id": "p39t02", "question": "why did test_no_file_returns_defaults in tests/test_config.py fail on the privacy_filter assertion, what did the loaded default config have that the test didn't expect?", "seen": "p39s04:5078"}
+{"id": "p39t03", "question": "when the shell gave me \"pyenv: dataclaw: command not found\", which installed python version did pyenv say actually has the dataclaw command?", "seen": "p39s07:5"}
+{"id": "p39t04", "question": "what error did dataclaw's status output show when it tried to query the OpenCode database (opencode.db)?", "seen": "p39s07:18"}
+{"id": "p39t05", "question": "in the shell script that builds the dataclaw sidecar with PyInstaller for the mac app, what's the timeout in seconds on the smoke check that runs the built binary with `status`?", "seen": "p39s05:228"}
+{"id": "p40t01", "question": "When we ran tests/test_debug_command_runpod_direct.py and got 1 failed, 3 passed, which expected output string was missing and made the orphan-and-terminate test fail?", "seen": "p40s21:766"}
+{"id": "p40t02", "question": "In the Qwen Image Edit Plus (2511) 20B model definition JSON, which attention mode is set for GPU generations below 89?", "seen": "p40s10:64"}
+{"id": "p40t03", "question": "What is the default gap_frame_count in run_join_clips in examples/join_clips_example.py?", "seen": "p40s31:1073"}
+{"id": "p40t04", "question": "When we counted lines per file in source/task_handlers/join, which file was the largest?", "seen": "p40s09:952"}
+{"id": "p40t05", "question": "In the task claiming module's init_db_supabase, what happens if the Supabase client is not initialized, as opposed to the table check query failing?", "seen": "p40s15:51"}
+{"id": "p41t01", "question": "in resolve_provider_client, what does the provider alias \"main\" get normalized to?", "seen": "p41s05:123"}
+{"id": "p41t02", "question": "which directory do custom skin yaml files have to go in so the hermes CLI can pick them up with /skin?", "seen": "p41s13:74"}
+{"id": "p41t03", "question": "when execute_control gets a control command that isn't marked immediate, what message does it send back to the caller?", "seen": "p41s15:279"}
+{"id": "p41t04", "question": "in DockerEnvironment's __init__, on which platform do we skip the disk size limit even if disk is set above 0?", "seen": "p41s21:10"}
+{"id": "p41t05", "question": "when we save a custom endpoint to custom_providers in config.yaml, which field is used to deduplicate entries?", "seen": "p41s01:319"}
+{"id": "p42t01", "question": "Which Supabase Storage bucket does scripts/migrate-media-to-supabase.mjs upload the Discord media to?", "seen": "p42s02:40"}
+{"id": "p42t02", "question": "In our device detection utilities, which connection types make shouldPreloadVideos() return false, apart from the data saver setting?", "seen": "p42s01:607"}
+{"id": "p42t03", "question": "When the production build warned about chunks over 500 kB, how big was the hls chunk after minification, before gzip?", "seen": "p42s05:2165"}
+{"id": "p42t04", "question": "Which admin_status values does the useResources hook filter on when it fetches from the assets table?", "seen": "p42s03:25"}
+{"id": "p42t05", "question": "In the test_coverage findings, how many lines of code did it report for the untested ScrollVideoBackground.tsx?", "seen": "p42s05:1412"}
+{"id": "p43t01", "question": "in the travel-between-images steerable motion settings, which model_name does the effect set when turbo mode is turned on?", "seen": "p43s35:166"}
+{"id": "p43t02", "question": "what's the name of the app event that makes the GenerationsPane open when it's dispatched?", "seen": "p43s29:199"}
+{"id": "p43t03", "question": "in the claim_next_task_service_role SQL function, if a user has no inCloud generation method saved in their settings, are they treated as allowing cloud processing or not?", "seen": "p43s16:189"}
+{"id": "p43t04", "question": "in the travelBetweenImages payloadBuilder.ts, what does independent_segments default to when the caller doesn't pass it?", "seen": "p43s44:35"}
+{"id": "p43t05", "question": "when toolSettingsService.ts and toolSettingsWriteService.ts showed up as deleted but uncommitted on the chore/desloppify-queue-2026-03-02 branch, which new untracked folder under src/shared was sitting there alongside a new index.ts?", "seen": "p43s32:420"}
+{"id": "p44t01", "question": "in reigh-worker, why do we skip starting the heartbeat guardian process on Windows?", "seen": "p44s48:30"}
+{"id": "p44t02", "question": "why did we make that big snapshot commit in reigh-app covering M2 and M3 before the M4 panesStore rework, what was blocking the rework in the megaplan chain?", "seen": "p44s30:496"}
+{"id": "p44t03", "question": "when npm install failed in the /private/tmp/reigh-chain-workspace copy of reigh-app, which package's folder in node_modules was it failing to rename?", "seen": "p44s28:510"}
+{"id": "p44t04", "question": "in the plan for moving reigh-worker from Wan2GP to VibeComfy, what did we recommend for open question Q1 about the dynamic Wan2GP model definitions?", "seen": "p44s49:98"}
+{"id": "p44t05", "question": "in the megaplan gate code, what's the max number of explicit flag resolutions we keep when the gate recommends PROCEED before the rest get truncated?", "seen": "p44s17:1296"}
+{"id": "p45t01", "question": "how many bots with genuinely overlapping patterns did we say we'd need before pulling the per-feature pregnancy state out into a shared longitudinal abstraction?", "seen": "p45s40:10"}
+{"id": "p45t02", "question": "why did the architecture doc for sending multiple messages in a turn rule out just splitting Véas's reply on paragraphs?", "seen": "p45s09:57"}
+{"id": "p45t03", "question": "which migration file forces row level security on tables like observations, watch_items and bot_turns?", "seen": "p45s41:30"}
+{"id": "p45t04", "question": "which field of the scheduling tool does Véas's system prompt tell her to use by default for simple duration requests like \"in two hours\"?", "seen": "p45s27:136"}
+{"id": "p45t05", "question": "what error code does the update_cross_thread_sharing_default tool give when it's called for someone other than the current user?", "seen": "p45s26:24"}
+{"id": "p46t01", "question": "Which commit added the --ppi-host-attach-* boolean flags for conditional volume mounts to ppi?", "seen": "p46s19:16"}
+{"id": "p46t02", "question": "When we stopped using plain `pi` as the ENTRYPOINT in container/Containerfile, which script path did we set as the new entrypoint?", "seen": "p46s13:73"}
+{"id": "p46t03", "question": "In the early version of ppi that still had a hardcoded fallback model, which model was used when PI_DEFAULT_MODEL wasn't set?", "seen": "p46s09:94"}
+{"id": "p46t04", "question": "Which Hugging Face dataset repo does the hf-push-sessions make target upload our pi sessions to?", "seen": "p46s11:73"}
+{"id": "p46t05", "question": "Which undici dispatcher class does the pi coding agent's CLI entry point install globally before it calls main?", "seen": "p46s04:43"}
+{"id": "p47t01", "question": "What is the longest delay the S-curve retry backoff in efgrabber's download_manager.cpp can reach before it plateaus?", "seen": "p47s06:6"}
+{"id": "p47t02", "question": "When download_file in efgrabber's download_manager.cpp catches a std::exception, what prefix goes in front of the exception text in the error message saved to the database for that file?", "seen": "p47s05:172"}
+{"id": "p47t03", "question": "When origin/main was merged into the branch that removed the dead log method in efgrabber, which two DownloadManager methods were inside the conflict block in download_manager.cpp?", "seen": "p47s08:116"}
+{"id": "p47t04", "question": "What is the default maximum scrape page number set in the MainWindow constructor of the efgrabber Qt GUI?", "seen": "p47s01:1262"}
+{"id": "p47t05", "question": "What is the short hash of the merge commit we pushed to efgrabber's remove-dead-log-method branch after merging origin/main into it?", "seen": "p47s08:129"}
+{"id": "p48t01", "question": "Which version and build date of the Open Watcom C 16-bit compiler did we use to build src/notepad?", "seen": "p48s02:3041"}
+{"id": "p48t02", "question": "In the Program Manager dialog procedures source, which placeholder character in the file filter string resources does LoadFilterString replace with a null terminator?", "seen": "p48s05:221"}
+{"id": "p48t03", "question": "In our reconstructed Program Manager C source, what does the ExtractIcon macro expand to when we build with WIN2X defined?", "seen": "p48s01:994"}
+{"id": "p48t04", "question": "At what segment:offset address did the decompiler output place PROGMANWNDPROC in the original PROGMAN.EXE?", "seen": "p48s02:1005"}
+{"id": "p48t05", "question": "What stack size does the Program Manager Makefile pass to wlink for the Windows 2.x build?", "seen": "p48s03:358"}
+{"id": "p49t01", "question": "When we tried to open an SSH connection to the host on port 8022, what error did ssh give?", "seen": "p49s39:419"}
+{"id": "p49t02", "question": "In the shell test script for our `ar` tool, what string does it grep for in `libfoo.a` to decide whether `ar s` actually wrote the symbol table?", "seen": "p49s27:65"}
+{"id": "p49t03", "question": "In the `ls` printing code, which environment variable is used for the terminal width when the TIOCGWINSZ ioctl doesn't return one?", "seen": "p49s32:15"}
+{"id": "p49t04", "question": "Which extra preprocessor defines does the `cp` Makefile add to `USER_CFLAGS` when `NATIVE_BUILD` is set?", "seen": "p49s22:273"}
+{"id": "p49t05", "question": "Which doc file did we add to `TASKS.md` for tracking the `lib/sys` wrapper status and gaps?", "seen": "p49s38:197"}
+{"id": "p50t01", "question": "When repro_issue.py tried to load every DLL in C:\\llama.cpp\\build\\bin one by one, which ones loaded successfully?", "seen": "p50s01:33"}
+{"id": "p50t02", "question": "In convert_hf_to_gguf.py, which commit was named as the incoming side of the merge conflict around the Qwen3OmniMoeTextModel class?", "seen": "p50s06:25"}
+{"id": "p50t03", "question": "How many functions does our built ggml.dll export according to dumpbin /EXPORTS?", "seen": "p50s03:41"}
+{"id": "p50t04", "question": "In which two locations did where.exe find cublas64_13.dll on my Windows machine?", "seen": "p50s02:29"}
+{"id": "p50t05", "question": "Which DLLs in C:\\llama.cpp\\build\\bin still had an old December 2025 timestamp when the rest of the build was from 1/12/2026?", "seen": "p50s03:49"}
+{"id": "p51t01", "question": "What average TFLOP/s did our Torch ROCm hipBLASLt fp16 benchmark (addmm_relu, m=n=k=8192, batch 1) reach on the Radeon 8060S?", "seen": "p51s02:383"}
+{"id": "p51t02", "question": "When I rebased the 'local' branch of rocm-libraries onto 16ae14564f, which file had a merge conflict while the \"Add build script\" commit was being applied?", "seen": "p51s06:11"}
+{"id": "p51t03", "question": "Which environment variables and values do I need to set when running a command to generate the hipBLASLt logs that tensile_config_generator.py takes as input?", "seen": "p51s05:21"}
+{"id": "p51t04", "question": "Which CMake option in shared/rocroller controls whether the msgpack architecture data is embedded in the library?", "seen": "p51s06:17"}
+{"id": "p51t05", "question": "Which CMakeLists.txt in the rocr-runtime project of rocm-systems sets the default TARGET_DEVICES list of gfx targets for the image blit kernels?", "seen": "p51s04:107"}
+{"id": "p52t01", "question": "Starting from which KFD IOCTL version does KFD deliver the beta implementation of PC sampling, according to the comment in rocprofiler-sdk's ioctl_adapter.cpp?", "seen": "p52s13:117"}
+{"id": "p52t02", "question": "In the successful thread trace run of pc_sampling_test on 2026-03-06 (run tag thread_trace_20260306_124816), what was the name of the generated .att file?", "seen": "p52s14:135"}
+{"id": "p52t03", "question": "In rocr-runtime's amd_gpu_agent.cpp, in what chunk size does the stochastic / GPU-trap path batch PC sampling data before calling HandleSampleData, as opposed to the other path?", "seen": "p52s11:285"}
+{"id": "p52t04", "question": "According to the RDNA3.5 ISA XML (amdgpu_isa_rdna3_5.xml), which trap handler temp registers hold the saved PC (PC_save hi/lo)?", "seen": "p52s05:17"}
+{"id": "p52t05", "question": "In the amdgpu-1.0 DKMS source tree under /usr/src, what does the symlink drivers/gpu/drm/amd point to?", "seen": "p52s08:350"}
+{"id": "p53t01", "question": "In the per-layer stats we printed for the transformer block's attn, img_mlp and txt_mlp layers (w_norm, w_absmax, s_min, s_max, s_mean, s_std), which layer had the largest `s_max`?", "seen": "p53s04:35"}
+{"id": "p53t02", "question": "When a `.wcscales` key is missing from the checkpoint, what does Nunchaku's `patch_scale_key` fill it with?", "seen": "p53s03:240"}
+{"id": "p53t03", "question": "In `nunchaku/ops/fused.py`, which linear layer's `smooth_factor` gets passed as the `smooth_factor` argument of the fused MLP op?", "seen": "p53s02:119"}
+{"id": "p53t04", "question": "What is the largest absolute scale value the Nunchaku weight packer's asserts allow before the scales are converted to `torch.float8_e4m3fn`?", "seen": "p53s02:271"}
+{"id": "p53t05", "question": "Which quantized linear class does Nunchaku's `models/normalization.py` use to replace the `linear` projection in the normalization layers?", "seen": "p53s06:81"}
+{"id": "p54t01", "question": "In `test_backward.py`, which error were we avoiding by calling the shrunken Qwen3.5 MoE model with `use_cache=False`?", "seen": "p54s04:77"}
+{"id": "p54t02", "question": "In the transformers `modeling_qwen3_5_moe.py` forward pass, which text config field is the load balancing aux loss multiplied by before it is added to the main loss?", "seen": "p54s07:127"}
+{"id": "p54t03", "question": "In the generated `unsloth_compiled_module_qwen3_5_moe.py`, which function does the MoE forward fall back to when the backend is not `unsloth_triton`?", "seen": "p54s04:31"}
+{"id": "p54t04", "question": "What is the name of the function in `unsloth/models/rl.py` that patches a trainer class's memory handling when resuming from a checkpoint?", "seen": "p54s06:20"}
+{"id": "p54t05", "question": "What minimum torch version does the `torch` optional dependency require in the `bindings/python/pyproject.toml` of our local safetensors checkout?", "seen": "p54s01:323"}
+{"id": "p55t01", "question": "What runtime error did test_moe_fused_linear_hipblaslt.py fail with when we ran it with batch_size=16384, in=4096, out=4096, 8 experts and bfloat16?", "seen": "p55s06:220"}
+{"id": "p55t02", "question": "In moe_fused_kaiming_uniform_ in the fused Qwen3 MoE modeling code, what value do we use for the gain `a`, even though Qwen's default activation is silu?", "seen": "p55s19:7"}
+{"id": "p55t03", "question": "In the Triton benchmark script that plots GFLOPS for moe_fused_linear, which environment variable has to be set before importing qwen3_moe_fused.grouped_gemm, and to what value?", "seen": "p55s13:13"}
+{"id": "p55t04", "question": "Which HIP macros do we undefine through extra_cuda_cflags when building the scaled_mm_hip_ext extension with load_inline?", "seen": "p55s52:18"}
+{"id": "p55t05", "question": "In qwen3_moe_fused/grouped_gemm/forward_hipblaslt.py, which allocator call do we use to get the workspace memory for the hipblasLt grouped GEMM?", "seen": "p55s07:11"}
+{"id": "p56t01", "question": "What GitHub Actions timeout, in minutes, is set in the feedstock's conda-forge.yml that has ABI migration branches 8.x, 7.x and 6.x?", "seen": "p56s15:12"}
+{"id": "p56t02", "question": "Which Node.js version range does the agentsview-frontend package.json require in its engines field?", "seen": "p56s11:19"}
+{"id": "p56t03", "question": "Which upper_bound does the libxmlsec1 1.3.12 recipe use for pin_subpackage in its run_exports?", "seen": "p56s10:11"}
+{"id": "p56t04", "question": "Which c_stdlib_version did the linux_aarch64 variant config use when we built process-compose 1.110.0 with rattler-build?", "seen": "p56s04:6"}
+{"id": "p56t05", "question": "Which libabseil version was installed in the host environment of the bazel conda-build, alongside libabseil-bazel-systemlib?", "seen": "p56s14:36"}
+{"id": "p57t01", "question": "第七周的 SOAR 技术分享里，我们实测 FourOverSix 自适应 scale 时，大约有多少比例的 block 最终选了 M=4？", "seen": "p57s01:6"}
+{"id": "p57t02", "question": "之前排查路由器上的 passwall 时，查到装的 luci-app-passwall 是哪个版本？", "seen": "p57s02:26"}
+{"id": "p57t03", "question": "5 月 1 日通过本地代理测试访问 claude.ai 时，返回的 HTTP/2 状态码是多少？", "seen": "p57s02:130"}
+{"id": "p57t04", "question": "路由器上 dnsmasq 自动生成的配置里，cache-size 设的是多少？", "seen": "p57s02:70"}
+{"id": "p57t05", "question": "第九周那篇讲 loss 函数的博客里，EAGLE 原始训练 loss 中分类项的权重 w_cls 写的是多少？", "seen": "p57s07:99"}
+{"id": "p58t01", "question": "4 月 13 日跑的 phase5_shifted_tail_heading_scaledown_scale_tune_smoke，在 town05_intersection_scan（ekf_guarded）上 heading 的缩放系数用的是多少？", "seen": "p58s07:153"}
+{"id": "p58t02", "question": "论文“问题形式化与方法框架”那一章里，EKF 定位系统的时间步长 Δt 写的是多少秒？", "seen": "p58s20:137"}
+{"id": "p58t03", "question": "跑 route_bundle_direction_sweep_runner 时的资源监控汇总里，carla_server 的进程内存峰值（peak RSS）是多少字节？", "seen": "p58s01:12159"}
+{"id": "p58t04", "question": "Linux 那台机器的 shell 配置里，Claude Code 走 Kimi 接口时 ANTHROPIC_MODEL 设的是哪个模型？", "seen": "p58s08:17"}
+{"id": "p58t05", "question": "之前用 RDAP 查过 mvnjsmz33.shop 这个域名，它是哪一天注册的？", "seen": "p58s31:23"}
+{"id": "p59t01", "question": "学校附件3.1的参考文献译文本示例里，“译文要求”规定译文最少要多少汉字（或多少印刷符）？", "seen": "p59s03:50"}
+{"id": "p59t02", "question": "学校《本科毕业设计文件及规范表格、工作管理办法（校本〔2022〕1号）》里的附件3.1“参考文献译文本示例”.doc，文件名上标的是哪一天的修订版？", "seen": "p59s06:119"}
+{"id": "p59t03", "question": "用 xelatex 编译 exampleTrans.tex 时，日志里 HustGraduTrans 文档类报出的版本号和日期是什么？", "seen": "p59s12:81"}
+{"id": "p59t04", "question": "在 HUST 文献翻译模板的示例文档里，正文直接写 \\bfseries 加粗后，宋体为什么会变成黑体？", "seen": "p59s07:31"}
+{"id": "p59t05", "question": "HustGraduTrans.cls 里注释写着“定义1.5倍行距”的那一行，\\baselinestretch 实际设成了多少？", "seen": "p59s13:198"}
+{"id": "p60t01", "question": "4 月 23 日晚上在本机跑 frpc（frp-bedrock 那份 frpc.toml）时，连接服务器失败报的具体错误是什么？", "seen": "p60s10:16"}
+{"id": "p60t02", "question": "MiniCPM-SALA 提交 demo 的 README 里，prepare_env.sh 是用哪条命令把自定义 sglang 以 editable 模式装上、替换镜像内置版本的？", "seen": "p60s01:22"}
+{"id": "p60t03", "question": "4 月 22 日逐个测试 claude-sonnet-4-6、claude-opus-4-6 等模型的中转接口时，全部返回 503，错误信息里说的原因是什么？", "seen": "p60s08:102"}
+{"id": "p60t04", "question": "4 月 23 日 23:27 左右 Clash Verge 的 service_latest.log 里，到服务器 7000 端口的 TCP 连接走的是哪种出站策略，匹配到的是什么类型的规则？", "seen": "p60s10:36"}
+{"id": "p60t05", "question": "之前查看 Codex 桌面版（openai-codex-electron）的 package.json 时，里面写的 version 是多少？", "seen": "p60s04:11"}

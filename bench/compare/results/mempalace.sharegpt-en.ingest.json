@@ -1,0 +1,9 @@
+{
+ "tool": "mempalace",
+ "version": "3.12.1",
+ "set": "sharegpt-en",
+ "given": {"sessions": 2000, "lines": 6738},
+ "said": "b9b4.jsonl +6 + [1999/2000] 8a19abf5-0831-5755-89bc-bf6472e17899.jsonl +7 + [2000/2000] 65b92a2f-0716-55d9-a6f1-976e41a59d49.jsonl +8 ======================================================= Done. Files processed: 2000 Files skipped (already filed): 0 Drawers filed: 8778 By room: technical 1688 files architecture 119 files planning 86 files general 71 files decisions 24 files problems 12 files Next: mempalace search \"what you're looking for\" =======================================================",
+ "seconds": 424.9,
+ "disk_mb": 265.6
+}

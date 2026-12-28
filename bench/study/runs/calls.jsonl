@@ -1,0 +1,584 @@
+{"at": "2026-12-27T07:41:47", "step": "questions", "id": "p01", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 4013, "cached": 0, "out": 872, "failed": null}
+{"at": "2026-12-27T07:41:47", "step": "questions", "id": "p05", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 2385, "cached": 0, "out": 1023, "failed": null}
+{"at": "2026-12-27T07:41:48", "step": "questions", "id": "p03", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 2445, "cached": 0, "out": 1111, "failed": null}
+{"at": "2026-12-27T07:41:48", "step": "questions", "id": "p02", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 1679, "cached": 0, "out": 954, "failed": null}
+{"at": "2026-12-27T07:41:49", "step": "questions", "id": "p04", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 4086, "cached": 0, "out": 1095, "failed": null}
+{"at": "2026-12-27T07:41:49", "step": "questions", "id": "p06", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 1776, "cached": 0, "out": 1242, "failed": null}
+{"at": "2026-12-27T07:41:56", "step": "questions", "id": "p07", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 1427, "cached": 0, "out": 1018, "failed": null}
+{"at": "2026-12-27T07:41:57", "step": "questions", "id": "p12", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 3716, "cached": 0, "out": 813, "failed": null}
+{"at": "2026-12-27T07:41:58", "step": "questions", "id": "p10", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 2843, "cached": 0, "out": 1076, "failed": null}
+{"at": "2026-12-27T07:42:00", "step": "questions", "id": "p08", "model": "claude-opus-5-6", "attempt": 1, "seconds": 12, "in": 2715, "cached": 0, "out": 1276, "failed": null}
+{"at": "2026-12-27T07:42:01", "step": "questions", "id": "p09", "model": "claude-opus-5-6", "attempt": 1, "seconds": 12, "in": 5568, "cached": 0, "out": 1304, "failed": null}
+{"at": "2026-12-27T07:42:01", "step": "questions", "id": "p11", "model": "claude-opus-5-6", "attempt": 1, "seconds": 12, "in": 4341, "cached": 0, "out": 1284, "failed": null}
+{"at": "2026-12-27T07:42:08", "step": "questions", "id": "p17", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 1681, "cached": 0, "out": 766, "failed": null}
+{"at": "2026-12-27T07:42:10", "step": "questions", "id": "p16", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 2385, "cached": 0, "out": 945, "failed": null}
+{"at": "2026-12-27T07:42:12", "step": "questions", "id": "p18", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 1709, "cached": 0, "out": 911, "failed": null}
+{"at": "2026-12-27T07:42:12", "step": "questions", "id": "p13", "model": "claude-opus-5-6", "attempt": 1, "seconds": 16, "in": 10299, "cached": 0, "out": 1717, "failed": null}
+{"at": "2026-12-27T07:42:14", "step": "questions", "id": "p15", "model": "claude-opus-5-6", "attempt": 1, "seconds": 16, "in": 8048, "cached": 0, "out": 1651, "failed": null}
+{"at": "2026-12-27T07:42:15", "step": "questions", "id": "p14", "model": "claude-opus-5-6", "attempt": 1, "seconds": 18, "in": 4498, "cached": 0, "out": 1739, "failed": null}
+{"at": "2026-12-27T07:42:17", "step": "questions", "id": "p19", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 3857, "cached": 0, "out": 858, "failed": null}
+{"at": "2026-12-27T07:42:18", "step": "questions", "id": "p20", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 2724, "cached": 0, "out": 838, "failed": null}
+{"at": "2026-12-27T07:42:23", "step": "questions", "id": "p23", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 3658, "cached": 0, "out": 823, "failed": null}
+{"at": "2026-12-27T07:42:25", "step": "questions", "id": "p24", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 4040, "cached": 0, "out": 1021, "failed": null}
+{"at": "2026-12-27T07:42:25", "step": "questions", "id": "p25", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 1748, "cached": 0, "out": 791, "failed": null}
+{"at": "2026-12-27T07:42:27", "step": "questions", "id": "p22", "model": "claude-opus-5-6", "attempt": 1, "seconds": 15, "in": 4957, "cached": 0, "out": 1556, "failed": null}
+{"at": "2026-12-27T07:42:27", "step": "questions", "id": "p26", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 2258, "cached": 0, "out": 874, "failed": null}
+{"at": "2026-12-27T07:42:27", "step": "questions", "id": "p21", "model": "claude-opus-5-6", "attempt": 1, "seconds": 15, "in": 4775, "cached": 0, "out": 1369, "failed": null}
+{"at": "2026-12-27T07:42:33", "step": "questions", "id": "p27", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 5434, "cached": 0, "out": 922, "failed": null}
+{"at": "2026-12-27T07:42:33", "step": "questions", "id": "p28", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 1728, "cached": 0, "out": 815, "failed": null}
+{"at": "2026-12-27T07:42:35", "step": "questions", "id": "p30", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 1614, "cached": 0, "out": 805, "failed": null}
+{"at": "2026-12-27T07:42:39", "step": "questions", "id": "p32", "model": "claude-opus-5-6", "attempt": 1, "seconds": 12, "in": 2349, "cached": 0, "out": 811, "failed": null}
+{"at": "2026-12-27T07:42:40", "step": "questions", "id": "p29", "model": "claude-opus-5-6", "attempt": 1, "seconds": 15, "in": 10349, "cached": 0, "out": 1608, "failed": null}
+{"at": "2026-12-27T07:42:43", "step": "questions", "id": "p35", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 1996, "cached": 0, "out": 782, "failed": null}
+{"at": "2026-12-27T07:42:46", "step": "questions", "id": "p31", "model": "claude-opus-5-6", "attempt": 1, "seconds": 19, "in": 16443, "cached": 0, "out": 1572, "failed": null}
+{"at": "2026-12-27T07:42:47", "step": "questions", "id": "p34", "model": "claude-opus-5-6", "attempt": 1, "seconds": 14, "in": 10831, "cached": 0, "out": 1491, "failed": null}
+{"at": "2026-12-27T07:42:47", "step": "questions", "id": "p33", "model": "claude-opus-5-6", "attempt": 1, "seconds": 14, "in": 2243, "cached": 0, "out": 1333, "failed": null}
+{"at": "2026-12-27T07:42:54", "step": "questions", "id": "p37", "model": "claude-opus-5-6", "attempt": 1, "seconds": 14, "in": 5507, "cached": 0, "out": 1417, "failed": null}
+{"at": "2026-12-27T07:42:54", "step": "questions", "id": "p36", "model": "claude-opus-5-6", "attempt": 1, "seconds": 16, "in": 7754, "cached": 0, "out": 1675, "failed": null}
+{"at": "2026-12-27T07:42:56", "step": "questions", "id": "p39", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 3814, "cached": 0, "out": 921, "failed": null}
+{"at": "2026-12-27T07:43:01", "step": "questions", "id": "p38", "model": "claude-opus-5-6", "attempt": 1, "seconds": 18, "in": 11706, "cached": 0, "out": 1664, "failed": null}
+{"at": "2026-12-27T07:43:02", "step": "questions", "id": "p41", "model": "claude-opus-5-6", "attempt": 1, "seconds": 14, "in": 8154, "cached": 0, "out": 1543, "failed": null}
+{"at": "2026-12-27T07:43:04", "step": "questions", "id": "p40", "model": "claude-opus-5-6", "attempt": 1, "seconds": 17, "in": 25939, "cached": 0, "out": 1855, "failed": null}
+{"at": "2026-12-27T07:43:06", "step": "questions", "id": "p42", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 4006, "cached": 0, "out": 1098, "failed": null}
+{"at": "2026-12-27T07:43:06", "step": "questions", "id": "p44", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 19817, "cached": 0, "out": 942, "failed": null}
+{"at": "2026-12-27T07:43:09", "step": "questions", "id": "p46", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 2034, "cached": 0, "out": 664, "failed": null}
+{"at": "2026-12-27T07:43:10", "step": "questions", "id": "p43", "model": "claude-opus-5-6", "attempt": 1, "seconds": 16, "in": 22976, "cached": 0, "out": 1668, "failed": null}
+{"at": "2026-12-27T07:43:12", "step": "questions", "id": "p47", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 2655, "cached": 0, "out": 880, "failed": null}
+{"at": "2026-12-27T07:43:14", "step": "questions", "id": "p48", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 3351, "cached": 0, "out": 867, "failed": null}
+{"at": "2026-12-27T07:43:18", "step": "questions", "id": "p45", "model": "claude-opus-5-6", "attempt": 1, "seconds": 17, "in": 21543, "cached": 0, "out": 1637, "failed": null}
+{"at": "2026-12-27T07:43:19", "step": "questions", "id": "p50", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 2174, "cached": 0, "out": 1011, "failed": null}
+{"at": "2026-12-27T07:43:19", "step": "questions", "id": "p51", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 2247, "cached": 0, "out": 1051, "failed": null}
+{"at": "2026-12-27T07:43:21", "step": "questions", "id": "p49", "model": "claude-opus-5-6", "attempt": 1, "seconds": 15, "in": 19318, "cached": 0, "out": 1622, "failed": null}
+{"at": "2026-12-27T07:43:22", "step": "questions", "id": "p52", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 12210, "cached": 0, "out": 1070, "failed": null}
+{"at": "2026-12-27T07:43:24", "step": "questions", "id": "p53", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 3168, "cached": 0, "out": 1110, "failed": null}
+{"at": "2026-12-27T07:43:30", "step": "questions", "id": "p56", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 3527, "cached": 0, "out": 1029, "failed": null}
+{"at": "2026-12-27T07:43:31", "step": "questions", "id": "p57", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 1365, "cached": 0, "out": 1005, "failed": null}
+{"at": "2026-12-27T07:43:31", "step": "questions", "id": "p59", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 2947, "cached": 0, "out": 808, "failed": null}
+{"at": "2026-12-27T07:43:31", "step": "questions", "id": "p54", "model": "claude-opus-5-6", "attempt": 1, "seconds": 13, "in": 4519, "cached": 0, "out": 1425, "failed": null}
+{"at": "2026-12-27T07:43:37", "step": "questions", "id": "p58", "model": "claude-opus-5-6", "attempt": 1, "seconds": 15, "in": 9041, "cached": 0, "out": 1523, "failed": null}
+{"at": "2026-12-27T07:43:38", "step": "questions", "id": "p55", "model": "claude-opus-5-6", "attempt": 1, "seconds": 20, "in": 41560, "cached": 0, "out": 1944, "failed": null}
+{"at": "2026-12-27T07:43:41", "step": "questions", "id": "p60", "model": "claude-opus-5-6", "attempt": 1, "seconds": 11, "in": 2650, "cached": 0, "out": 1132, "failed": null}
+{"at": "2026-12-27T07:43:56", "step": "same", "id": "p13", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 14930, "cached": 0, "out": 203, "failed": null}
+{"at": "2026-12-27T07:43:58", "step": "same", "id": "p25", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 14774, "cached": 14715, "out": 259, "failed": null}
+{"at": "2026-12-27T07:43:58", "step": "same", "id": "p19", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 14785, "cached": 14726, "out": 283, "failed": null}
+{"at": "2026-12-27T07:44:00", "step": "same", "id": "p07", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 14727, "cached": 14629, "out": 296, "failed": null}
+{"at": "2026-12-27T07:44:00", "step": "same", "id": "p31", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 14802, "cached": 14743, "out": 317, "failed": null}
+{"at": "2026-12-27T07:44:03", "step": "same", "id": "p37", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 15146, "cached": 0, "out": 182, "failed": null}
+{"at": "2026-12-27T07:44:06", "step": "same", "id": "p43", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 5131, "cached": 9728, "out": 275, "failed": null}
+{"at": "2026-12-27T07:44:07", "step": "same", "id": "p01", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 15100, "cached": 15037, "out": 676, "failed": null}
+{"at": "2026-12-27T07:44:14", "step": "same", "id": "p55", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 15030, "cached": 14954, "out": 569, "failed": null}
+{"at": "2026-12-27T07:44:16", "step": "same", "id": "p49", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 17, "in": 15466, "cached": 15410, "out": 576, "failed": null}
+{"at": "2026-12-27T07:44:50", "step": "stress", "id": "p01", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 11671, "cached": 0, "out": 299, "failed": null}
+{"at": "2026-12-27T07:44:50", "step": "stress", "id": "p03", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 8658, "cached": 0, "out": 375, "failed": null}
+{"at": "2026-12-27T07:44:53", "step": "stress", "id": "p04", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 7729, "cached": 0, "out": 768, "failed": null}
+{"at": "2026-12-27T07:44:54", "step": "stress", "id": "p02", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 15880, "cached": 0, "out": 812, "failed": null}
+{"at": "2026-12-27T07:44:57", "step": "stress", "id": "p05", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 7544, "cached": 0, "out": 807, "failed": null}
+{"at": "2026-12-27T07:45:00", "step": "stress", "id": "p06", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 10051, "cached": 0, "out": 1012, "failed": null}
+{"at": "2026-12-27T07:45:01", "step": "stress", "id": "p08", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 8527, "cached": 0, "out": 669, "failed": null}
+{"at": "2026-12-27T07:45:03", "step": "stress", "id": "p07", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 9123, "cached": 0, "out": 885, "failed": null}
+{"at": "2026-12-27T07:45:05", "step": "stress", "id": "p09", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 8427, "cached": 0, "out": 917, "failed": null}
+{"at": "2026-12-27T07:45:06", "step": "stress", "id": "p11", "model": "claude-opus-5-6", "attempt": 1, "seconds": 5, "in": 7068, "cached": 0, "out": 580, "failed": null}
+{"at": "2026-12-27T07:45:07", "step": "stress", "id": "p10", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 11813, "cached": 0, "out": 717, "failed": null}
+{"at": "2026-12-27T07:45:10", "step": "stress", "id": "p12", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 9492, "cached": 0, "out": 741, "failed": null}
+{"at": "2026-12-27T07:45:12", "step": "stress", "id": "p13", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 8142, "cached": 0, "out": 660, "failed": null}
+{"at": "2026-12-27T07:45:13", "step": "stress", "id": "p16", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 10410, "cached": 0, "out": 239, "failed": null}
+{"at": "2026-12-27T07:45:14", "step": "stress", "id": "p14", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 9000, "cached": 0, "out": 787, "failed": null}
+{"at": "2026-12-27T07:45:15", "step": "stress", "id": "p15", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 9381, "cached": 0, "out": 938, "failed": null}
+{"at": "2026-12-27T07:45:15", "step": "stress", "id": "p17", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 8107, "cached": 0, "out": 290, "failed": null}
+{"at": "2026-12-27T07:45:16", "step": "stress", "id": "p18", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 5752, "cached": 0, "out": 295, "failed": null}
+{"at": "2026-12-27T07:45:18", "step": "stress", "id": "p20", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 8985, "cached": 0, "out": 299, "failed": null}
+{"at": "2026-12-27T07:45:20", "step": "stress", "id": "p19", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 5999, "cached": 0, "out": 593, "failed": null}
+{"at": "2026-12-27T07:45:21", "step": "stress", "id": "p22", "model": "claude-opus-5-6", "attempt": 1, "seconds": 5, "in": 9225, "cached": 0, "out": 583, "failed": null}
+{"at": "2026-12-27T07:45:21", "step": "stress", "id": "p23", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 9245, "cached": 0, "out": 288, "failed": null}
+{"at": "2026-12-27T07:45:21", "step": "stress", "id": "p21", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 8681, "cached": 0, "out": 614, "failed": null}
+{"at": "2026-12-27T07:45:25", "step": "stress", "id": "p26", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 10213, "cached": 0, "out": 285, "failed": null}
+{"at": "2026-12-27T07:45:28", "step": "stress", "id": "p27", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 8234, "cached": 0, "out": 585, "failed": null}
+{"at": "2026-12-27T07:45:29", "step": "stress", "id": "p24", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 9963, "cached": 0, "out": 887, "failed": null}
+{"at": "2026-12-27T07:45:30", "step": "stress", "id": "p25", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 8909, "cached": 0, "out": 842, "failed": null}
+{"at": "2026-12-27T07:45:32", "step": "stress", "id": "p30", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 11177, "cached": 0, "out": 274, "failed": null}
+{"at": "2026-12-27T07:45:35", "step": "stress", "id": "p28", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 9561, "cached": 0, "out": 960, "failed": null}
+{"at": "2026-12-27T07:45:35", "step": "stress", "id": "p29", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 9706, "cached": 0, "out": 793, "failed": null}
+{"at": "2026-12-27T07:45:38", "step": "stress", "id": "p32", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 8660, "cached": 0, "out": 627, "failed": null}
+{"at": "2026-12-27T07:45:40", "step": "stress", "id": "p31", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 12777, "cached": 0, "out": 861, "failed": null}
+{"at": "2026-12-27T07:45:41", "step": "stress", "id": "p34", "model": "claude-opus-5-6", "attempt": 1, "seconds": 5, "in": 9706, "cached": 0, "out": 610, "failed": null}
+{"at": "2026-12-27T07:45:41", "step": "stress", "id": "p35", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 10427, "cached": 0, "out": 291, "failed": null}
+{"at": "2026-12-27T07:45:43", "step": "stress", "id": "p33", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 10866, "cached": 0, "out": 930, "failed": null}
+{"at": "2026-12-27T07:45:44", "step": "stress", "id": "p37", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 9469, "cached": 0, "out": 322, "failed": null}
+{"at": "2026-12-27T07:45:48", "step": "stress", "id": "p36", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 11984, "cached": 0, "out": 897, "failed": null}
+{"at": "2026-12-27T07:45:49", "step": "stress", "id": "p40", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 7770, "cached": 0, "out": 284, "failed": null}
+{"at": "2026-12-27T07:45:49", "step": "stress", "id": "p38", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 9920, "cached": 0, "out": 797, "failed": null}
+{"at": "2026-12-27T07:45:51", "step": "stress", "id": "p41", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 8053, "cached": 0, "out": 252, "failed": null}
+{"at": "2026-12-27T07:45:51", "step": "stress", "id": "p39", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 9345, "cached": 0, "out": 840, "failed": null}
+{"at": "2026-12-27T07:45:52", "step": "stress", "id": "p42", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 10811, "cached": 0, "out": 265, "failed": null}
+{"at": "2026-12-27T07:45:56", "step": "stress", "id": "p44", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 9465, "cached": 0, "out": 330, "failed": null}
+{"at": "2026-12-27T07:45:56", "step": "stress", "id": "p43", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 10166, "cached": 0, "out": 649, "failed": null}
+{"at": "2026-12-27T07:45:59", "step": "stress", "id": "p46", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 7845, "cached": 0, "out": 739, "failed": null}
+{"at": "2026-12-27T07:46:00", "step": "stress", "id": "p45", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 10263, "cached": 0, "out": 940, "failed": null}
+{"at": "2026-12-27T07:46:03", "step": "stress", "id": "p47", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 9002, "cached": 0, "out": 734, "failed": null}
+{"at": "2026-12-27T07:46:03", "step": "stress", "id": "p49", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 11783, "cached": 0, "out": 294, "failed": null}
+{"at": "2026-12-27T07:46:04", "step": "stress", "id": "p50", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 9013, "cached": 0, "out": 289, "failed": null}
+{"at": "2026-12-27T07:46:06", "step": "stress", "id": "p48", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 12711, "cached": 0, "out": 999, "failed": null}
+{"at": "2026-12-27T07:46:08", "step": "stress", "id": "p52", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 10385, "cached": 0, "out": 381, "failed": null}
+{"at": "2026-12-27T07:46:09", "step": "stress", "id": "p51", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 9386, "cached": 0, "out": 658, "failed": null}
+{"at": "2026-12-27T07:46:13", "step": "stress", "id": "p54", "model": "claude-opus-5-6", "attempt": 1, "seconds": 7, "in": 9336, "cached": 0, "out": 752, "failed": null}
+{"at": "2026-12-27T07:46:13", "step": "stress", "id": "p53", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 12188, "cached": 0, "out": 1067, "failed": null}
+{"at": "2026-12-27T07:46:15", "step": "stress", "id": "p56", "model": "claude-opus-5-6", "attempt": 1, "seconds": 6, "in": 8789, "cached": 0, "out": 651, "failed": null}
+{"at": "2026-12-27T07:46:16", "step": "stress", "id": "p57", "model": "claude-opus-5-6", "attempt": 1, "seconds": 3, "in": 12704, "cached": 0, "out": 307, "failed": null}
+{"at": "2026-12-27T07:46:17", "step": "stress", "id": "p55", "model": "claude-opus-5-6", "attempt": 1, "seconds": 9, "in": 9911, "cached": 0, "out": 1023, "failed": null}
+{"at": "2026-12-27T07:46:20", "step": "stress", "id": "p60", "model": "claude-opus-5-6", "attempt": 1, "seconds": 4, "in": 10732, "cached": 0, "out": 394, "failed": null}
+{"at": "2026-12-27T07:46:23", "step": "stress", "id": "p59", "model": "claude-opus-5-6", "attempt": 1, "seconds": 8, "in": 14812, "cached": 0, "out": 906, "failed": null}
+{"at": "2026-12-27T07:46:24", "step": "stress", "id": "p58", "model": "claude-opus-5-6", "attempt": 1, "seconds": 10, "in": 7917, "cached": 0, "out": 1016, "failed": null}
+{"at": "2026-12-27T07:49:00", "step": "references", "id": "p17", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 142, "in": 46167, "cached": 256669, "out": 6538, "failed": null}
+{"at": "2026-12-27T07:49:12", "step": "references", "id": "p57", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 154, "in": 52273, "cached": 242140, "out": 7121, "failed": null}
+{"at": "2026-12-27T07:49:39", "step": "references", "id": "p30", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 182, "in": 63462, "cached": 304355, "out": 8388, "failed": null}
+{"at": "2026-12-27T07:50:21", "step": "references-again", "id": "p57", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 70, "in": 29471, "cached": 146258, "out": 2366, "failed": null}
+{"at": "2026-12-27T07:51:12", "step": "checks", "id": "p17", "model": "claude-opus-5-6", "attempt": 1, "seconds": 42, "in": 125697, "cached": 116871, "out": 4993, "failed": null}
+{"at": "2026-12-27T07:51:17", "step": "checks", "id": "p57", "model": "claude-opus-5-6", "attempt": 1, "seconds": 46, "in": 169017, "cached": 252806, "out": 5350, "failed": null}
+{"at": "2026-12-27T07:51:18", "step": "checks", "id": "p30", "model": "claude-opus-5-6", "attempt": 1, "seconds": 47, "in": 192589, "cached": 486247, "out": 5896, "failed": null}
+{"at": "2026-12-27T07:53:19", "step": "references", "id": "p03", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 172, "in": 86627, "cached": 566071, "out": 7768, "failed": null}
+{"at": "2026-12-27T07:53:33", "step": "references", "id": "p02", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 185, "in": 68121, "cached": 404735, "out": 8301, "failed": null}
+{"at": "2026-12-27T07:54:16", "step": "references", "id": "p07", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 228, "in": 77653, "cached": 597034, "out": 10471, "failed": null}
+{"at": "2026-12-27T07:54:17", "step": "references", "id": "p06", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 230, "in": 89622, "cached": 580417, "out": 10679, "failed": null}
+{"at": "2026-12-27T07:54:32", "step": "references", "id": "p04", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 244, "in": 85761, "cached": 765805, "out": 11309, "failed": null}
+{"at": "2026-12-27T07:54:43", "step": "decisions", "id": "p30", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 205, "in": -562237, "cached": 643081, "out": 14445, "failed": null}
+{"at": "2026-12-27T07:55:16", "step": "references", "id": "p05", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 288, "in": 106498, "cached": 1140058, "out": 12942, "failed": null}
+{"at": "2026-12-27T07:56:05", "step": "references", "id": "p01", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 337, "in": 115400, "cached": 2225493, "out": 14600, "failed": null}
+{"at": "2026-12-27T07:57:04", "step": "references", "id": "p08", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 224, "in": 95035, "cached": 963293, "out": 10153, "failed": null}
+{"at": "2026-12-27T07:57:56", "step": "references", "id": "p14", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 111, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:57:57", "step": "references", "id": "p12", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 205, "in": 85547, "cached": 711010, "out": 9413, "failed": null}
+{"at": "2026-12-27T07:57:59", "step": "references", "id": "p14", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:00", "step": "references", "id": "p16", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:00", "step": "references", "id": "p15", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 57, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:01", "step": "references", "id": "p14", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:02", "step": "references", "id": "p16", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:03", "step": "references", "id": "p15", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:05", "step": "references", "id": "p18", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:05", "step": "references", "id": "p16", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:06", "step": "references", "id": "p15", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:08", "step": "references", "id": "p18", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:08", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:08", "step": "references", "id": "p20", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:09", "step": "references", "id": "p09", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 276, "in": 116241, "cached": 1448100, "out": 12384, "failed": null}
+{"at": "2026-12-27T07:58:10", "step": "references", "id": "p18", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:10", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:11", "step": "references", "id": "p20", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:12", "step": "references", "id": "p21", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:12", "step": "references", "id": "p22", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:13", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:13", "step": "references", "id": "p20", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:14", "step": "references", "id": "p21", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:15", "step": "references", "id": "p22", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:58:50", "step": "references", "id": "p10", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 274, "in": 163853, "cached": 1542936, "out": 12606, "failed": null}
+{"at": "2026-12-27T07:58:57", "step": "decisions", "id": "p57", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 461, "in": -160262, "cached": 246433, "out": 46040, "failed": null}
+{"at": "2026-12-27T07:58:59", "step": "references", "id": "p22", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 45, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:00", "step": "references", "id": "p23", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 47, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:00", "step": "references", "id": "p25", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:00", "step": "references", "id": "p21", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 46, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:01", "step": "references", "id": "p24", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 48, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:01", "step": "references", "id": "p26", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:02", "step": "references", "id": "p23", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:03", "step": "references", "id": "p25", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:04", "step": "references", "id": "p27", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:04", "step": "references", "id": "p24", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:05", "step": "references", "id": "p26", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:06", "step": "references", "id": "p23", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:06", "step": "references", "id": "p25", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:06", "step": "references", "id": "p27", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:06", "step": "references", "id": "p24", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:08", "step": "references", "id": "p26", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:09", "step": "references", "id": "p28", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:10", "step": "references", "id": "p29", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:10", "step": "references", "id": "p32", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:11", "step": "references", "id": "p27", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 5, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T07:59:13", "step": "references", "id": "p11", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 295, "in": 101449, "cached": 1169552, "out": 11832, "failed": null}
+{"at": "2026-12-27T08:00:00", "step": "references", "id": "p28", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 51, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:00", "step": "references", "id": "p34", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 48, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:00", "step": "references", "id": "p29", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 51, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:00", "step": "references", "id": "p33", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 49, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:01", "step": "references", "id": "p32", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 51, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:01", "step": "references", "id": "p31", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 55, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:02", "step": "references", "id": "p28", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:02", "step": "references", "id": "p34", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:03", "step": "references", "id": "p33", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:03", "step": "references", "id": "p29", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:03", "step": "references", "id": "p31", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:03", "step": "references", "id": "p32", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:04", "step": "references", "id": "p34", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:04", "step": "references", "id": "p35", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:05", "step": "references", "id": "p33", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 2, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:00:20", "step": "checks", "id": "p03", "model": "claude-opus-5-6", "attempt": 1, "seconds": 67, "in": 233012, "cached": 637736, "out": 8211, "failed": null}
+{"at": "2026-12-27T08:00:31", "step": "checks", "id": "p02", "model": "claude-opus-5-6", "attempt": 1, "seconds": 78, "in": 126987, "cached": 142381, "out": 10162, "failed": null}
+{"at": "2026-12-27T08:00:38", "step": "checks", "id": "p07", "model": "claude-opus-5-6", "attempt": 1, "seconds": 84, "in": 217351, "cached": 744655, "out": 10703, "failed": null}
+{"at": "2026-12-27T08:00:45", "step": "checks", "id": "p06", "model": "claude-opus-5-6", "attempt": 1, "seconds": 92, "in": 247723, "cached": 755406, "out": 11526, "failed": null}
+{"at": "2026-12-27T08:00:50", "step": "checks", "id": "p04", "model": "claude-opus-5-6", "attempt": 1, "seconds": 97, "in": 332745, "cached": 1027175, "out": 12377, "failed": null}
+{"at": "2026-12-27T08:01:18", "step": "checks", "id": "p01", "model": "claude-opus-5-6", "attempt": 1, "seconds": 125, "in": 283272, "cached": 1667982, "out": 16183, "failed": null}
+{"at": "2026-12-27T08:01:33", "step": "checks", "id": "p05", "model": "claude-opus-5-6", "attempt": 1, "seconds": 140, "in": 491249, "cached": 1404114, "out": 17949, "failed": null}
+{"at": "2026-12-27T08:02:28", "step": "checks", "id": "p08", "model": "claude-opus-5-6", "attempt": 1, "seconds": 98, "in": 427907, "cached": 2037535, "out": 11655, "failed": null}
+{"at": "2026-12-27T08:03:23", "step": "decisions", "id": "p06", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 157, "in": 45840, "cached": 253239, "out": 8648, "failed": null}
+{"at": "2026-12-27T08:04:15", "step": "checks", "id": "p09", "model": "claude-opus-5-6", "attempt": 1, "seconds": 107, "in": 237270, "cached": 1519841, "out": 12617, "failed": null}
+{"at": "2026-12-27T08:04:21", "step": "decisions", "id": "p07", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 223, "in": 87423, "cached": 802109, "out": 17220, "failed": null}
+{"at": "2026-12-27T08:04:40", "step": "decisions", "id": "p02", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 249, "in": 163360, "cached": 1009329, "out": 21611, "failed": null}
+{"at": "2026-12-27T08:04:42", "step": "decisions", "id": "p03", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 262, "in": 102065, "cached": 709604, "out": 16485, "failed": null}
+{"at": "2026-12-27T08:06:16", "step": "checks", "id": "p12", "model": "claude-opus-5-6", "attempt": 1, "seconds": 96, "in": 243216, "cached": 736080, "out": 10325, "failed": null}
+{"at": "2026-12-27T08:06:43", "step": "checks", "id": "p11", "model": "claude-opus-5-6", "attempt": 1, "seconds": 142, "in": 337282, "cached": 2797352, "out": 15684, "failed": null}
+{"at": "2026-12-27T08:06:55", "step": "checks", "id": "p10", "model": "claude-opus-5-6", "attempt": 1, "seconds": 212, "in": 475410, "cached": 5586025, "out": 23994, "failed": null}
+{"at": "2026-12-27T08:07:19", "step": "decisions", "id": "p12", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 63, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:19", "step": "decisions", "id": "p05", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 346, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:22", "step": "decisions", "id": "p12", "model": "gemini-4-carbon-high", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:23", "step": "decisions", "id": "p05", "model": "gemini-4-carbon-high", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:23", "step": "decisions", "id": "p10", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 29, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:26", "step": "decisions", "id": "p12", "model": "gemini-4-carbon-high", "attempt": 3, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:27", "step": "decisions", "id": "p05", "model": "gemini-4-carbon-high", "attempt": 3, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:27", "step": "decisions", "id": "p10", "model": "gemini-4-carbon-high", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:28", "step": "decisions", "id": "p01", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 370, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:31", "step": "decisions", "id": "p10", "model": "gemini-4-carbon-high", "attempt": 3, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:32", "step": "decisions", "id": "p01", "model": "gemini-4-carbon-high", "attempt": 2, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:36", "step": "decisions", "id": "p01", "model": "gemini-4-carbon-high", "attempt": 3, "seconds": 4, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:38", "step": "decisions", "id": "p09", "model": "gemini-4-carbon-high", "attempt": 1, "seconds": 202, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:41", "step": "decisions", "id": "p09", "model": "gemini-4-carbon-high", "attempt": 2, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:07:45", "step": "decisions", "id": "p09", "model": "gemini-4-carbon-high", "attempt": 3, "seconds": 3, "failed": "the usage limit was reached"}
+{"at": "2026-12-27T08:48:09", "step": "references", "id": "p53", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 220, "in": 86271, "cached": 478895, "out": 10331, "failed": null}
+{"at": "2026-12-27T08:49:45", "step": "references", "id": "p52", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 319, "in": 141195, "cached": 2081801, "out": 14305, "failed": null}
+{"at": "2026-12-27T08:50:05", "step": "references", "id": "p59", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 339, "in": 115869, "cached": 1783384, "out": 15378, "failed": null}
+{"at": "2026-12-27T08:51:56", "step": "checks", "id": "p53", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 210, "in": 220127, "cached": 3059981, "out": 31425, "failed": null}
+{"at": "2026-12-27T08:53:46", "step": "checks", "id": "p59", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 205, "in": 273919, "cached": 4744297, "out": 30625, "failed": null}
+{"at": "2026-12-27T08:56:00", "step": "checks", "id": "p52", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 359, "in": 356417, "cached": 12433656, "out": 51017, "failed": null}
+{"at": "2026-12-27T08:56:34", "step": "references", "id": "p46", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 274, "in": 95308, "cached": 889258, "out": 12601, "failed": null}
+{"at": "2026-12-27T08:57:50", "step": "checks", "id": "p08", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 220, "in": 235524, "cached": 3375836, "out": 31890, "failed": null}
+{"at": "2026-12-27T09:00:45", "step": "checks", "id": "p05", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 271, "in": 255854, "cached": 6325865, "out": 40227, "failed": null}
+{"at": "2026-12-27T09:00:57", "step": "checks", "id": "p46", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 250, "in": 232660, "cached": 3952306, "out": 37654, "failed": null}
+{"at": "2026-12-27T09:02:37", "step": "references", "id": "p38", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 286, "in": 141645, "cached": 1550718, "out": 13153, "failed": "JSONDecodeError: Expecting ',' delimiter: line 252 column 3 (char 19643)"}
+{"at": "2026-12-27T09:04:54", "step": "references", "id": "p56", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 236, "in": 93268, "cached": 759491, "out": 10923, "failed": null}
+{"at": "2026-12-27T09:06:23", "step": "references", "id": "p24", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 337, "in": 135526, "cached": 1677196, "out": 14315, "failed": null}
+{"at": "2026-12-27T09:07:37", "step": "references", "id": "p38", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 299, "in": 139781, "cached": 2461702, "out": 12778, "failed": null}
+{"at": "2026-12-27T09:08:05", "step": "checks", "id": "p56", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 179, "in": 270122, "cached": 3818670, "out": 27145, "failed": null}
+{"at": "2026-12-27T09:12:55", "step": "references", "id": "p15", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 289, "in": 111744, "cached": 1704754, "out": 13013, "failed": null}
+{"at": "2026-12-27T09:13:22", "step": "checks", "id": "p24", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 405, "in": 447576, "cached": 19685539, "out": 58142, "failed": null}
+{"at": "2026-12-27T09:15:27", "step": "checks", "id": "p38", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 455, "in": 387693, "cached": 21431288, "out": 68806, "failed": null}
+{"at": "2026-12-27T09:16:55", "step": "checks", "id": "p15", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 216, "in": 245102, "cached": 4885447, "out": 34004, "failed": null}
+{"at": "2026-12-27T09:17:02", "step": "references", "id": "p18", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 215, "in": 74886, "cached": 743504, "out": 9938, "failed": null}
+{"at": "2026-12-27T09:19:01", "step": "checks", "id": "p17", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 113, "in": 112713, "cached": 690011, "out": 17497, "failed": null}
+{"at": "2026-12-27T09:19:24", "step": "checks", "id": "p18", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 121, "in": 158900, "cached": 561108, "out": 18649, "failed": null}
+{"at": "2026-12-27T09:20:04", "step": "references", "id": "p27", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 276, "in": 110023, "cached": 1635870, "out": 12337, "failed": null}
+{"at": "2026-12-27T09:22:00", "step": "checks", "id": "p07", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 157, "in": 167149, "cached": 2612417, "out": 22904, "failed": null}
+{"at": "2026-12-27T09:24:47", "step": "checks", "id": "p27", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 264, "in": 266480, "cached": 7460521, "out": 39501, "failed": null}
+{"at": "2026-12-27T09:24:49", "step": "references", "id": "p43", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 325, "in": 156205, "cached": 2178595, "out": 13937, "failed": "JSONDecodeError: Expecting ',' delimiter: line 261 column 3 (char 17282)"}
+{"at": "2026-12-27T09:25:19", "step": "references", "id": "p16", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 196, "in": 61592, "cached": 590586, "out": 8977, "failed": null}
+{"at": "2026-12-27T09:28:25", "step": "checks", "id": "p16", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 169, "in": 142010, "cached": 1803308, "out": 26148, "failed": null}
+{"at": "2026-12-27T09:28:54", "step": "references", "id": "p42", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 241, "in": 100949, "cached": 1279468, "out": 10704, "failed": null}
+{"at": "2026-12-27T09:29:48", "step": "references", "id": "p43", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 296, "in": 154112, "cached": 2577142, "out": 11925, "failed": null}
+{"at": "2026-12-27T09:32:21", "step": "references", "id": "p20", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 236, "in": 94362, "cached": 1029856, "out": 10693, "failed": null}
+{"at": "2026-12-27T09:33:23", "step": "checks", "id": "p42", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 259, "in": 231968, "cached": 5357078, "out": 39729, "failed": null}
+{"at": "2026-12-27T09:35:54", "step": "checks", "id": "p20", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 194, "in": 173371, "cached": 2572143, "out": 29357, "failed": null}
+{"at": "2026-12-27T09:36:34", "step": "checks", "id": "p43", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 389, "in": 347275, "cached": 13855726, "out": 56384, "failed": null}
+{"at": "2026-12-27T09:37:07", "step": "references", "id": "p26", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 224, "in": 107358, "cached": 1110736, "out": 9734, "failed": null}
+{"at": "2026-12-27T09:40:04", "step": "checks", "id": "p26", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 169, "in": 218284, "cached": 3863360, "out": 25873, "failed": null}
+{"at": "2026-12-27T09:40:35", "step": "references", "id": "p51", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 275, "in": 99011, "cached": 899908, "out": 12953, "failed": "JSONDecodeError: Expecting ',' delimiter: line 312 column 3 (char 27246)"}
+{"at": "2026-12-27T09:42:02", "step": "references", "id": "p40", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 328, "in": 142121, "cached": 2866602, "out": 14380, "failed": null}
+{"at": "2026-12-27T09:43:01", "step": "references-again", "id": "p40", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 57, "in": 51546, "cached": 278913, "out": 2195, "failed": null}
+{"at": "2026-12-27T09:44:08", "step": "references", "id": "p35", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 243, "in": 88653, "cached": 737749, "out": 10829, "failed": null}
+{"at": "2026-12-27T09:44:52", "step": "references", "id": "p51", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 256, "in": 98981, "cached": 597155, "out": 11985, "failed": null}
+{"at": "2026-12-27T09:47:41", "step": "checks", "id": "p35", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 204, "in": 236523, "cached": 3132741, "out": 31809, "failed": null}
+{"at": "2026-12-27T09:49:00", "step": "checks", "id": "p51", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 239, "in": 271460, "cached": 4863716, "out": 36117, "failed": null}
+{"at": "2026-12-27T09:49:50", "step": "checks", "id": "p40", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 403, "in": 424965, "cached": 19876941, "out": 59824, "failed": null}
+{"at": "2026-12-27T09:51:23", "step": "references", "id": "p25", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 217, "in": 64610, "cached": 537308, "out": 9785, "failed": null}
+{"at": "2026-12-27T09:52:58", "step": "references", "id": "p60", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 237, "in": 97725, "cached": 682136, "out": 11066, "failed": null}
+{"at": "2026-12-27T09:54:08", "step": "checks", "id": "p25", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 159, "in": 185825, "cached": 1748270, "out": 25008, "failed": null}
+{"at": "2026-12-27T09:55:03", "step": "references", "id": "p48", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 313, "in": 159139, "cached": 2406565, "out": 13650, "failed": null}
+{"at": "2026-12-27T09:55:31", "step": "checks", "id": "p60", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 148, "in": 242991, "cached": 1749494, "out": 20727, "failed": null}
+{"at": "2026-12-27T09:59:09", "step": "references", "id": "p13", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 300, "in": 136955, "cached": 1439897, "out": 13331, "failed": null}
+{"at": "2026-12-27T10:00:20", "step": "references", "id": "p49", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 289, "in": 127244, "cached": 2289187, "out": 12461, "failed": null}
+{"at": "2026-12-27T10:04:19", "step": "checks", "id": "p48", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 551, "in": 453874, "cached": 22486103, "out": 80217, "failed": null}
+{"at": "2026-12-27T10:04:25", "step": "checks", "id": "p13", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 312, "in": 297302, "cached": 10134465, "out": 44202, "failed": null}
+{"at": "2026-12-27T10:07:58", "step": "references", "id": "p22", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 209, "in": 75289, "cached": 663452, "out": 9298, "failed": null}
+{"at": "2026-12-27T10:07:58", "step": "checks", "id": "p49", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 453, "in": 451243, "cached": 23491038, "out": 65969, "failed": null}
+{"at": "2026-12-27T10:09:09", "step": "references", "id": "p29", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 279, "in": 139473, "cached": 1762915, "out": 12277, "failed": null}
+{"at": "2026-12-27T10:11:25", "step": "checks", "id": "p22", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 203, "in": 193494, "cached": 3103372, "out": 29517, "failed": null}
+{"at": "2026-12-27T10:12:16", "step": "references", "id": "p41", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 253, "in": 101081, "cached": 1411452, "out": 10746, "failed": null}
+{"at": "2026-12-27T10:14:33", "step": "checks", "id": "p06", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 173, "in": 176935, "cached": 2419930, "out": 26531, "failed": null}
+{"at": "2026-12-27T10:16:58", "step": "checks", "id": "p29", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 444, "in": 374734, "cached": 16902710, "out": 65248, "failed": null}
+{"at": "2026-12-27T10:17:16", "step": "checks", "id": "p03", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 154, "in": 165841, "cached": 1394029, "out": 23435, "failed": null}
+{"at": "2026-12-27T10:17:49", "step": "checks", "id": "p41", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 325, "in": 323547, "cached": 12027975, "out": 46662, "failed": null}
+{"at": "2026-12-27T10:21:30", "step": "checks", "id": "p04", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 217, "in": 176120, "cached": 3012553, "out": 34357, "failed": null}
+{"at": "2026-12-27T10:21:57", "step": "references", "id": "p45", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 299, "in": 148934, "cached": 2205412, "out": 12996, "failed": null}
+{"at": "2026-12-27T10:22:21", "step": "references", "id": "p36", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 304, "in": 142871, "cached": 1594089, "out": 12263, "failed": "JSONDecodeError: Expecting ',' delimiter: line 317 column 3 (char 23805)"}
+{"at": "2026-12-27T10:25:49", "step": "references", "id": "p28", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 259, "in": 98928, "cached": 1120016, "out": 11868, "failed": null}
+{"at": "2026-12-27T10:27:26", "step": "references", "id": "p36", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 296, "in": 97921, "cached": 1114048, "out": 13251, "failed": null}
+{"at": "2026-12-27T10:28:14", "step": "references-again", "id": "p36", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 47, "in": 22405, "cached": 114168, "out": 1885, "failed": null}
+{"at": "2026-12-27T10:28:35", "step": "checks", "id": "p45", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 366, "in": 298259, "cached": 11347896, "out": 52794, "failed": null}
+{"at": "2026-12-27T10:29:19", "step": "checks", "id": "p28", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 181, "in": 340863, "cached": 3621818, "out": 28261, "failed": null}
+{"at": "2026-12-27T10:31:47", "step": "checks", "id": "p12", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 162, "in": 153585, "cached": 1990649, "out": 24446, "failed": null}
+{"at": "2026-12-27T10:32:34", "step": "checks", "id": "p36", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 225, "in": 184841, "cached": 3926970, "out": 34744, "failed": null}
+{"at": "2026-12-27T10:33:21", "step": "references", "id": "p34", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 241, "in": 104430, "cached": 2017624, "out": 10053, "failed": null}
+{"at": "2026-12-27T10:36:14", "step": "checks", "id": "p01", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 261, "in": 246062, "cached": 7443713, "out": 40227, "failed": null}
+{"at": "2026-12-27T10:38:01", "step": "references", "id": "p37", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 325, "in": 97754, "cached": 1300561, "out": 13849, "failed": null}
+{"at": "2026-12-27T10:40:05", "step": "checks", "id": "p34", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 386, "in": 387335, "cached": 15174373, "out": 56411, "failed": null}
+{"at": "2026-12-27T10:40:45", "step": "checks", "id": "p09", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 265, "in": 271163, "cached": 6656375, "out": 41456, "failed": null}
+{"at": "2026-12-27T10:41:12", "step": "checks", "id": "p37", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 187, "in": 196947, "cached": 3551104, "out": 28720, "failed": null}
+{"at": "2026-12-27T10:43:45", "step": "references", "id": "p50", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 215, "in": 54809, "cached": 328282, "out": 10044, "failed": null}
+{"at": "2026-12-27T10:45:59", "step": "checks", "id": "p50", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 103, "in": 187738, "cached": 1101038, "out": 15996, "failed": null}
+{"at": "2026-12-27T10:47:54", "step": "references", "id": "p55", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 217, "in": 126458, "cached": 1426091, "out": 9636, "failed": null}
+{"at": "2026-12-27T10:48:56", "step": "references", "id": "p14", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 279, "in": 140842, "cached": 1733881, "out": 12457, "failed": null}
+{"at": "2026-12-27T10:49:14", "step": "references", "id": "p21", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 195, "in": 69629, "cached": 341578, "out": 8677, "failed": null}
+{"at": "2026-12-27T10:51:38", "step": "checks", "id": "p21", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 139, "in": 112402, "cached": 836739, "out": 20458, "failed": null}
+{"at": "2026-12-27T10:53:19", "step": "checks", "id": "p14", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 259, "in": 220814, "cached": 5346292, "out": 38489, "failed": null}
+{"at": "2026-12-27T10:54:29", "step": "checks", "id": "p55", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 391, "in": 375517, "cached": 15289796, "out": 56201, "failed": null}
+{"at": "2026-12-27T10:55:06", "step": "checks", "id": "p30", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 99, "in": 87488, "cached": 348441, "out": 14866, "failed": null}
+{"at": "2026-12-27T10:57:15", "step": "references", "id": "p31", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 337, "in": 171077, "cached": 3117142, "out": 14829, "failed": null}
+{"at": "2026-12-27T10:58:38", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 244, "in": 113156, "cached": 1425980, "out": 10723, "failed": "JSONDecodeError: Expecting ',' delimiter: line 278 column 3 (char 22186)"}
+{"at": "2026-12-27T10:59:59", "step": "references", "id": "p44", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 292, "in": 127955, "cached": 1992479, "out": 12305, "failed": null}
+{"at": "2026-12-27T11:02:37", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 238, "in": 94763, "cached": 775348, "out": 10775, "failed": "JSONDecodeError: Expecting ',' delimiter: line 318 column 3 (char 25534)"}
+{"at": "2026-12-27T11:03:21", "step": "checks", "id": "p31", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 362, "in": 323640, "cached": 13166992, "out": 53861, "failed": null}
+{"at": "2026-12-27T11:04:55", "step": "checks", "id": "p57", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 90, "in": 148381, "cached": 1046958, "out": 12559, "failed": null}
+{"at": "2026-12-27T11:05:58", "step": "references", "id": "p19", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 200, "in": 92863, "cached": 749924, "out": 9266, "failed": null}
+{"at": "2026-12-27T11:06:49", "step": "references-again", "id": "p19", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 51, "in": 23376, "cached": 129089, "out": 1965, "failed": null}
+{"at": "2026-12-27T11:09:17", "step": "checks", "id": "p44", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 553, "in": 618668, "cached": 40612479, "out": 81903, "failed": null}
+{"at": "2026-12-27T11:12:01", "step": "checks", "id": "p19", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 309, "in": 213067, "cached": 4881705, "out": 40553, "failed": null}
+{"at": "2026-12-27T11:13:05", "step": "references", "id": "p54", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 223, "in": 93953, "cached": 1059660, "out": 9891, "failed": null}
+{"at": "2026-12-27T11:13:17", "step": "checks", "id": "p10", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 498, "in": 391382, "cached": 18448779, "out": 66402, "failed": null}
+{"at": "2026-12-27T11:13:36", "step": "references-again", "id": "p54", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 31, "in": 21870, "cached": 56103, "out": 1232, "failed": null}
+{"at": "2026-12-27T11:16:31", "step": "references", "id": "p39", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 269, "in": 138698, "cached": 2071620, "out": 11598, "failed": null}
+{"at": "2026-12-27T11:17:54", "step": "references", "id": "p23", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 276, "in": 83491, "cached": 823332, "out": 12587, "failed": null}
+{"at": "2026-12-27T11:18:06", "step": "checks", "id": "p54", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 265, "in": 332362, "cached": 7806856, "out": 36744, "failed": null}
+{"at": "2026-12-27T11:20:50", "step": "checks", "id": "p23", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 172, "in": 281557, "cached": 2160137, "out": 27719, "failed": null}
+{"at": "2026-12-27T11:21:13", "step": "checks", "id": "p39", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 278, "in": 287847, "cached": 8118706, "out": 40055, "failed": null}
+{"at": "2026-12-27T11:22:22", "step": "references", "id": "p33", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 256, "in": 90774, "cached": 1194638, "out": 11328, "failed": null}
+{"at": "2026-12-27T11:23:51", "step": "checks", "id": "p02", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 154, "in": 146947, "cached": 549428, "out": 23754, "failed": null}
+{"at": "2026-12-27T11:24:56", "step": "references", "id": "p47", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 242, "in": 107069, "cached": 1803367, "out": 10628, "failed": null}
+{"at": "2026-12-27T11:25:48", "step": "checks", "id": "p33", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 202, "in": 176877, "cached": 3991900, "out": 30503, "failed": null}
+{"at": "2026-12-27T11:27:21", "step": "references", "id": "p58", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 93, "failed": "refused: possible cybersecurity risk"}
+{"at": "2026-12-27T11:27:27", "step": "checks", "id": "p11", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 212, "in": 237229, "cached": 5405923, "out": 33074, "failed": null}
+{"at": "2026-12-27T11:29:23", "step": "checks", "id": "p47", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 263, "in": 247607, "cached": 5263553, "out": 37932, "failed": null}
+{"at": "2026-12-27T11:31:14", "step": "references", "id": "p58", "model": "gpt-6.2-sol", "attempt": 2, "seconds": 232, "failed": "refused: possible cybersecurity risk"}
+{"at": "2026-12-27T11:31:20", "step": "references", "id": "p32", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 232, "in": 74289, "cached": 1035508, "out": 10470, "failed": null}
+{"at": "2026-12-27T11:33:41", "step": "references", "id": "p58", "model": "gpt-6.2-sol", "attempt": 3, "seconds": 147, "failed": "refused: possible cybersecurity risk"}
+{"at": "2026-12-27T11:35:40", "step": "checks", "id": "p32", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 252, "in": 265994, "cached": 3416617, "out": 36197, "failed": null}
+{"at": "2026-12-27T12:18:35", "step": "decisions", "id": "p59", "model": "gemini-helium-high", "attempt": 1, "seconds": 57, "in": 63058, "cached": 361573, "out": 7540, "failed": null}
+{"at": "2026-12-27T12:19:38", "step": "decisions", "id": "p52", "model": "gemini-helium-high", "attempt": 1, "seconds": 116, "in": 96752, "cached": 999190, "out": 15653, "failed": null}
+{"at": "2026-12-27T12:19:41", "step": "decisions", "id": "p53", "model": "gemini-helium-high", "attempt": 1, "seconds": 127, "in": 110843, "cached": 1212894, "out": 15983, "failed": null}
+{"at": "2026-12-27T12:20:58", "step": "decisions", "id": "p46", "model": "gemini-helium-high", "attempt": 1, "seconds": 139, "in": 108239, "cached": 1374489, "out": 20090, "failed": null}
+{"at": "2026-12-27T12:20:59", "step": "decisions", "id": "p08", "model": "gemini-helium-high", "attempt": 1, "seconds": 78, "in": 61443, "cached": 388553, "out": 9420, "failed": null}
+{"at": "2026-12-27T12:22:19", "step": "decisions", "id": "p05", "model": "gemini-helium-high", "attempt": 1, "seconds": 154, "in": 106228, "cached": 1306245, "out": 23248, "failed": null}
+{"at": "2026-12-27T12:23:00", "step": "decisions", "id": "p15", "model": "gemini-helium-high", "attempt": 1, "seconds": 37, "in": 78359, "cached": 300942, "out": 3977, "failed": null}
+{"at": "2026-12-27T12:23:31", "step": "decisions", "id": "p38", "model": "gemini-helium-high", "attempt": 1, "seconds": 149, "in": 128734, "cached": 1681192, "out": 20272, "failed": null}
+{"at": "2026-12-27T12:23:44", "step": "decisions", "id": "p24", "model": "gemini-helium-high", "attempt": 1, "seconds": 159, "in": 122485, "cached": 1699925, "out": 26542, "failed": null}
+{"at": "2026-12-27T12:24:15", "step": "decisions", "id": "p17", "model": "gemini-helium-high", "attempt": 1, "seconds": 29, "in": 61908, "cached": 169535, "out": 4610, "failed": null}
+{"at": "2026-12-27T12:24:43", "step": "decisions", "id": "p18", "model": "gemini-helium-high", "attempt": 1, "seconds": 100, "in": 77002, "cached": 650336, "out": 13344, "failed": null}
+{"at": "2026-12-27T12:25:53", "step": "decisions", "id": "p07", "model": "gemini-helium-high", "attempt": 1, "seconds": 94, "in": 67507, "cached": 496253, "out": 14750, "failed": null}
+{"at": "2026-12-27T12:26:05", "step": "decisions", "id": "p27", "model": "gemini-helium-high", "attempt": 1, "seconds": 151, "in": 106547, "cached": 1132581, "out": 15596, "failed": null}
+{"at": "2026-12-27T12:26:37", "step": "decisions", "id": "p43", "model": "gemini-helium-high", "attempt": 1, "seconds": 109, "in": 90084, "cached": 983516, "out": 12331, "failed": null}
+{"at": "2026-12-27T12:26:59", "step": "decisions", "id": "p26", "model": "gemini-helium-high", "attempt": 1, "seconds": 19, "in": 31238, "cached": 92256, "out": 2497, "failed": null}
+{"at": "2026-12-27T12:27:10", "step": "decisions", "id": "p42", "model": "gemini-helium-high", "attempt": 1, "seconds": 74, "in": 69415, "cached": 613126, "out": 11683, "failed": null}
+{"at": "2026-12-27T12:27:23", "step": "decisions", "id": "p20", "model": "gemini-helium-high", "attempt": 1, "seconds": 74, "in": 56013, "cached": 391718, "out": 14605, "failed": null}
+{"at": "2026-12-27T12:28:20", "step": "decisions", "id": "p40", "model": "gemini-helium-high", "attempt": 1, "seconds": 67, "in": 100942, "cached": 442387, "out": 8952, "failed": null}
+{"at": "2026-12-27T12:28:29", "step": "decisions", "id": "p51", "model": "gemini-helium-high", "attempt": 1, "seconds": 87, "in": 84524, "cached": 691121, "out": 14563, "failed": null}
+{"at": "2026-12-27T12:28:51", "step": "decisions", "id": "p35", "model": "gemini-helium-high", "attempt": 1, "seconds": 85, "in": 85628, "cached": 739285, "out": 12460, "failed": null}
+{"at": "2026-12-27T12:29:16", "step": "decisions", "id": "p60", "model": "gemini-helium-high", "attempt": 1, "seconds": 44, "in": 53895, "cached": 241604, "out": 5702, "failed": null}
+{"at": "2026-12-27T12:29:27", "step": "decisions", "id": "p25", "model": "gemini-helium-high", "attempt": 1, "seconds": 64, "in": 54580, "cached": 280721, "out": 7584, "failed": null}
+{"at": "2026-12-27T12:30:29", "step": "decisions", "id": "p13", "model": "gemini-helium-high", "attempt": 1, "seconds": 70, "in": 79558, "cached": 508503, "out": 9219, "failed": null}
+{"at": "2026-12-27T12:31:36", "step": "decisions", "id": "p49", "model": "gemini-helium-high", "attempt": 1, "seconds": 124, "in": 108946, "cached": 1562130, "out": 14532, "failed": null}
+{"at": "2026-12-27T12:31:52", "step": "decisions", "id": "p48", "model": "gemini-helium-high", "attempt": 1, "seconds": 178, "in": 265682, "cached": 2725876, "out": 23804, "failed": null}
+{"at": "2026-12-27T12:33:24", "step": "decisions", "id": "p06", "model": "gemini-helium-high", "attempt": 1, "seconds": 89, "in": 65622, "cached": 513372, "out": 15203, "failed": null}
+{"at": "2026-12-27T12:33:40", "step": "decisions", "id": "p29", "model": "gemini-helium-high", "attempt": 1, "seconds": 187, "in": 133481, "cached": 2307467, "out": 26720, "failed": null}
+{"at": "2026-12-27T12:34:42", "step": "decisions", "id": "p41", "model": "gemini-helium-high", "attempt": 1, "seconds": 183, "in": 132215, "cached": 2009172, "out": 21919, "failed": null}
+{"at": "2026-12-27T12:34:44", "step": "decisions", "id": "p03", "model": "gemini-helium-high", "attempt": 1, "seconds": 76, "in": 58175, "cached": 392422, "out": 9460, "failed": null}
+{"at": "2026-12-27T12:35:50", "step": "decisions", "id": "p04", "model": "gemini-helium-high", "attempt": 1, "seconds": 62, "in": 61132, "cached": 403674, "out": 8786, "failed": null}
+{"at": "2026-12-27T12:35:51", "step": "decisions", "id": "p45", "model": "gemini-helium-high", "attempt": 1, "seconds": 127, "in": 102988, "cached": 1234429, "out": 13983, "failed": null}
+{"at": "2026-12-27T12:36:30", "step": "decisions", "id": "p12", "model": "gemini-helium-high", "attempt": 1, "seconds": 32, "in": 56677, "cached": 239760, "out": 3736, "failed": null}
+{"at": "2026-12-27T12:36:53", "step": "decisions", "id": "p36", "model": "gemini-helium-high", "attempt": 1, "seconds": 128, "in": 104761, "cached": 1250543, "out": 16747, "failed": null}
+{"at": "2026-12-27T12:37:29", "step": "decisions", "id": "p28", "model": "gemini-helium-high", "attempt": 1, "seconds": 95, "in": 73208, "cached": 616366, "out": 15453, "failed": null}
+{"at": "2026-12-27T12:38:40", "step": "decisions", "id": "p01", "model": "gemini-helium-high", "attempt": 1, "seconds": 104, "in": 88346, "cached": 944335, "out": 15667, "failed": null}
+{"at": "2026-12-27T12:38:46", "step": "decisions", "id": "p34", "model": "gemini-helium-high", "attempt": 1, "seconds": 132, "in": 107280, "cached": 1339851, "out": 15537, "failed": null}
+{"at": "2026-12-27T12:39:07", "step": "decisions", "id": "p09", "model": "gemini-helium-high", "attempt": 1, "seconds": 95, "in": 78717, "cached": 796842, "out": 12230, "failed": null}
+{"at": "2026-12-27T12:39:55", "step": "decisions", "id": "p21", "model": "gemini-helium-high", "attempt": 1, "seconds": 45, "in": 79321, "cached": 356099, "out": 7016, "failed": null}
+{"at": "2026-12-27T12:40:07", "step": "decisions", "id": "p14", "model": "gemini-helium-high", "attempt": 1, "seconds": 84, "in": 85037, "cached": 866272, "out": 11129, "failed": null}
+{"at": "2026-12-27T12:40:30", "step": "decisions", "id": "p55", "model": "gemini-helium-high", "attempt": 1, "seconds": 102, "in": 86833, "cached": 815638, "out": 16660, "failed": null}
+{"at": "2026-12-27T12:40:59", "step": "decisions", "id": "p30", "model": "gemini-helium-high", "attempt": 1, "seconds": 49, "in": 37994, "cached": 184974, "out": 7102, "failed": null}
+{"at": "2026-12-27T12:41:49", "step": "decisions", "id": "p19", "model": "gemini-helium-high", "attempt": 1, "seconds": 74, "in": 52621, "cached": 308368, "out": 5394, "failed": null}
+{"at": "2026-12-27T12:43:05", "step": "decisions", "id": "p31", "model": "gemini-helium-high", "attempt": 1, "seconds": 185, "in": 105677, "cached": 1222687, "out": 21300, "failed": null}
+{"at": "2026-12-27T12:43:50", "step": "decisions", "id": "p44", "model": "gemini-helium-high", "attempt": 1, "seconds": 165, "in": 129845, "cached": 2085308, "out": 18898, "failed": null}
+{"at": "2026-12-27T12:43:53", "step": "decisions", "id": "p10", "model": "gemini-helium-high", "attempt": 1, "seconds": 122, "in": 108982, "cached": 1286090, "out": 15110, "failed": null}
+{"at": "2026-12-27T12:44:26", "step": "decisions", "id": "p39", "model": "gemini-helium-high", "attempt": 1, "seconds": 78, "in": 67141, "cached": 538586, "out": 11409, "failed": null}
+{"at": "2026-12-27T12:44:39", "step": "decisions", "id": "p33", "model": "gemini-helium-high", "attempt": 1, "seconds": 42, "in": 39357, "cached": 206147, "out": 6417, "failed": null}
+{"at": "2026-12-27T12:45:15", "step": "decisions", "id": "p02", "model": "gemini-helium-high", "attempt": 1, "seconds": 33, "in": 40987, "cached": 184566, "out": 3697, "failed": null}
+{"at": "2026-12-27T12:46:01", "step": "decisions", "id": "p23", "model": "gemini-helium-high", "attempt": 1, "seconds": 127, "in": 91061, "cached": 969936, "out": 17987, "failed": null}
+{"at": "2026-12-27T12:46:14", "step": "decisions", "id": "p11", "model": "gemini-helium-high", "attempt": 1, "seconds": 56, "in": 47010, "cached": 210440, "out": 7636, "failed": null}
+{"at": "2026-12-27T12:47:13", "step": "decisions", "id": "p47", "model": "gemini-helium-high", "attempt": 1, "seconds": 164, "in": 240207, "cached": 2152296, "out": 22150, "failed": null}
+{"at": "2026-12-27T12:47:44", "step": "decisions", "id": "p32", "model": "gemini-helium-high", "attempt": 1, "seconds": 100, "in": 86574, "cached": 883965, "out": 14375, "failed": null}
+{"at": "2026-12-27T12:56:18", "step": "grades", "id": "22170bc68bea", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 13514, "cached": 0, "out": 451, "failed": null}
+{"at": "2026-12-27T12:56:21", "step": "grades", "id": "f4517fa4c0fe", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 6576, "cached": 9728, "out": 477, "failed": null}
+{"at": "2026-12-27T12:56:25", "step": "grades", "id": "5c094bf2391a", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 16941, "cached": 16885, "out": 654, "failed": null}
+{"at": "2026-12-27T12:56:27", "step": "grades", "id": "441dc82ed0c2", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 13190, "cached": 13055, "out": 222, "failed": null}
+{"at": "2026-12-27T12:57:38", "step": "grades", "id": "53278cc30537", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 13771, "cached": 0, "out": 278, "failed": null}
+{"at": "2026-12-27T12:57:43", "step": "grades", "id": "59e34788206b", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 18629, "cached": 0, "out": 540, "failed": null}
+{"at": "2026-12-27T12:57:48", "step": "grades", "id": "f64714fe84ee", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 17891, "cached": 0, "out": 744, "failed": null}
+{"at": "2026-12-27T12:57:50", "step": "grades", "id": "61d403fdd854", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 13443, "cached": 0, "out": 457, "failed": null}
+{"at": "2026-12-27T12:59:00", "step": "grades", "id": "2a96356c5d17", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 13893, "cached": 13803, "out": 204, "failed": null}
+{"at": "2026-12-27T12:59:04", "step": "grades", "id": "01651c58b90d", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 16230, "cached": 0, "out": 465, "failed": null}
+{"at": "2026-12-27T12:59:15", "step": "grades", "id": "b37f424b12a4", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 22, "in": 18565, "cached": 0, "out": 986, "failed": null}
+{"at": "2026-12-27T12:59:16", "step": "grades", "id": "9c24363d5394", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 14103, "cached": 0, "out": 585, "failed": null}
+{"at": "2026-12-27T13:00:27", "step": "grades", "id": "8f60f84b4613", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 4776, "cached": 24169, "out": 256, "failed": null}
+{"at": "2026-12-27T13:00:34", "step": "grades", "id": "d0a1fc78f499", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 13054, "cached": 12988, "out": 121, "failed": null}
+{"at": "2026-12-27T13:00:35", "step": "grades", "id": "5821a350fc6f", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 9827, "cached": 29220, "out": 688, "failed": null}
+{"at": "2026-12-27T13:00:52", "step": "grades", "id": "60e03c0803f4", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 33, "in": 21010, "cached": 20837, "out": 1421, "failed": null}
+{"at": "2026-12-27T13:01:36", "step": "grades", "id": "f81d465b3495", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 19812, "cached": 0, "out": 536, "failed": null}
+{"at": "2026-12-27T13:01:37", "step": "grades", "id": "90a6fc1ba690", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 3950, "cached": 9728, "out": 525, "failed": null}
+{"at": "2026-12-27T13:01:41", "step": "grades", "id": "b274b33cda5e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 17, "in": 18168, "cached": 18109, "out": 634, "failed": null}
+{"at": "2026-12-27T13:01:45", "step": "grades", "id": "9cc06a027f4a", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 5374, "cached": 9728, "out": 293, "failed": null}
+{"at": "2026-12-27T13:02:24", "step": "grades", "id": "5ecfec8bf3b2", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 4431, "cached": 9728, "out": 206, "failed": null}
+{"at": "2026-12-27T13:02:29", "step": "grades", "id": "a35dab7e3f47", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 17406, "cached": 0, "out": 417, "failed": null}
+{"at": "2026-12-27T13:02:31", "step": "grades", "id": "4b74248d2ddf", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 3562, "cached": 22959, "out": 145, "failed": null}
+{"at": "2026-12-27T13:02:35", "step": "grades", "id": "52ec7dcb9050", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 8754, "cached": 28129, "out": 690, "failed": null}
+{"at": "2026-12-27T13:08:17", "step": "grades", "id": "6c16dc840036", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 4820, "cached": 24210, "out": 237, "failed": null}
+{"at": "2026-12-27T13:08:21", "step": "grades", "id": "61ab272a45a0", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 18244, "cached": 0, "out": 546, "failed": null}
+{"at": "2026-12-27T13:10:08", "step": "grades", "id": "c08f8a1ff7b7", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 5219, "cached": 9728, "out": 578, "failed": null}
+{"at": "2026-12-27T13:10:12", "step": "grades", "id": "9361a1caf333", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 19, "in": 20176, "cached": 0, "out": 806, "failed": null}
+{"at": "2026-12-27T13:21:59", "step": "grades", "id": "d465afb7aa3d", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 4349, "cached": 23746, "out": 257, "failed": null}
+{"at": "2026-12-27T13:22:07", "step": "grades", "id": "3db31fa3b8e4", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 7523, "cached": 9728, "out": 778, "failed": null}
+{"at": "2026-12-27T13:22:48", "step": "grades", "id": "d81faf7766b7", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 13993, "cached": 13931, "out": 225, "failed": null}
+{"at": "2026-12-27T13:22:58", "step": "grades", "id": "887f14ea33d2", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 19, "in": 8562, "cached": 9728, "out": 744, "failed": null}
+{"at": "2026-12-27T13:32:14", "step": "grades", "id": "7fadcf9ceba5", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 14281, "cached": 0, "out": 454, "failed": null}
+{"at": "2026-12-27T13:32:19", "step": "grades", "id": "babcd66d0a57", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 16, "in": 9038, "cached": 9728, "out": 654, "failed": null}
+{"at": "2026-12-27T13:32:21", "step": "grades", "id": "86447678f261", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 6, "in": 12471, "cached": 0, "out": 153, "failed": null}
+{"at": "2026-12-27T13:32:25", "step": "grades", "id": "950979f1b948", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 21, "in": 9469, "cached": 9728, "out": 902, "failed": null}
+{"at": "2026-12-27T13:40:42", "step": "grades", "id": "f9cb3d43d5db", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 14021, "cached": 13937, "out": 447, "failed": null}
+{"at": "2026-12-27T13:40:42", "step": "grades", "id": "8cd92ef275aa", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 19443, "cached": 0, "out": 546, "failed": null}
+{"at": "2026-12-27T13:41:20", "step": "grades", "id": "f94431a35804", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 2927, "cached": 22313, "out": 112, "failed": null}
+{"at": "2026-12-27T13:41:32", "step": "grades", "id": "1df41a976487", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 8818, "cached": 28218, "out": 712, "failed": null}
+{"at": "2026-12-27T13:47:01", "step": "grades-second", "id": "bd515da1ee35", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 7, "in": 4513, "cached": 0, "out": 963, "failed": null}
+{"at": "2026-12-27T13:47:08", "step": "grades-second", "id": "49049d5a9a28", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 4322, "cached": 0, "out": 691, "failed": null}
+{"at": "2026-12-27T13:47:15", "step": "grades-second", "id": "6bc26a301a4b", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 3, "in": 2653, "cached": 0, "out": 295, "failed": null}
+{"at": "2026-12-27T13:47:30", "step": "grades-second", "id": "a1d0c742a784", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 2, "in": 2092, "cached": 0, "out": 252, "failed": null}
+{"at": "2026-12-27T13:47:33", "step": "grades-second", "id": "1b9fb24811e6", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 13, "in": 5202, "cached": 0, "out": 1798, "failed": null}
+{"at": "2026-12-27T13:47:39", "step": "grades-second", "id": "85c1a57fcfc6", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 2705, "cached": 0, "out": 497, "failed": null}
+{"at": "2026-12-27T13:47:53", "step": "grades-second", "id": "d3fcd92c9ce1", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 11, "in": 5674, "cached": 0, "out": 1682, "failed": null}
+{"at": "2026-12-27T13:48:03", "step": "grades-second", "id": "8686a086a0d9", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 14, "in": 5937, "cached": 0, "out": 2139, "failed": null}
+{"at": "2026-12-27T13:48:04", "step": "grades-second", "id": "d52f4e7a95db", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 3841, "cached": 0, "out": 1046, "failed": null}
+{"at": "2026-12-27T13:48:14", "step": "grades-second", "id": "f44bb1ed32a0", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 4904, "cached": 0, "out": 1181, "failed": null}
+{"at": "2026-12-27T13:48:19", "step": "grades-second", "id": "4a7992b327ce", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 4320, "cached": 0, "out": 563, "failed": null}
+{"at": "2026-12-27T13:48:29", "step": "grades-second", "id": "ee28def6ed87", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 5815, "cached": 0, "out": 848, "failed": null}
+{"at": "2026-12-27T13:48:44", "step": "grades-second", "id": "c6d2d9c4dbd1", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 12, "in": 3810, "cached": 0, "out": 1706, "failed": null}
+{"at": "2026-12-27T13:48:46", "step": "grades-second", "id": "2a81f73cb93e", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 2709, "cached": 0, "out": 693, "failed": null}
+{"at": "2026-12-27T13:48:52", "step": "grades-second", "id": "299e91b9245e", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 3, "in": 2294, "cached": 0, "out": 302, "failed": null}
+{"at": "2026-12-27T13:48:58", "step": "grades-second", "id": "c29b9090fa5f", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 2, "in": 1471, "cached": 0, "out": 116, "failed": null}
+{"at": "2026-12-27T13:49:09", "step": "grades-second", "id": "19ff4eb58f66", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 3293, "cached": 0, "out": 850, "failed": null}
+{"at": "2026-12-27T13:49:17", "step": "grades-second", "id": "57465ccc883f", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 7, "in": 2117, "cached": 0, "out": 863, "failed": null}
+{"at": "2026-12-27T13:49:28", "step": "grades-second", "id": "6436b7f2c8bc", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 9, "in": 3924, "cached": 0, "out": 1305, "failed": null}
+{"at": "2026-12-27T13:49:31", "step": "grades-second", "id": "aea45d5788df", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 3716, "cached": 0, "out": 500, "failed": null}
+{"at": "2026-12-27T13:50:14", "step": "grades", "id": "4a964ce1a0be", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 14830, "cached": 14740, "out": 399, "failed": null}
+{"at": "2026-12-27T13:50:14", "step": "grades", "id": "8f749c7dd2d9", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 10299, "cached": 9728, "out": 447, "failed": null}
+{"at": "2026-12-27T13:50:28", "step": "grades-second", "id": "4df6f3e85ad6", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 3150, "cached": 0, "out": 543, "failed": null}
+{"at": "2026-12-27T14:18:54", "step": "grades", "id": "926cca6bc6e3", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 14544, "cached": 0, "out": 340, "failed": null}
+{"at": "2026-12-27T14:19:06", "step": "grades", "id": "20772993cd71", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 23, "in": 23019, "cached": 0, "out": 934, "failed": null}
+{"at": "2026-12-27T14:19:41", "step": "grades-second", "id": "cb86c9405582", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 17, "in": 8652, "cached": 0, "out": 2623, "failed": null}
+{"at": "2026-12-27T14:27:24", "step": "grades", "id": "2b119a512b56", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 15040, "cached": 14951, "out": 262, "failed": null}
+{"at": "2026-12-27T14:27:25", "step": "grades", "id": "64a3722851be", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 19130, "cached": 0, "out": 374, "failed": null}
+{"at": "2026-12-27T14:27:48", "step": "grades-second", "id": "1bb328e37e4f", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 16, "in": 5912, "cached": 0, "out": 2277, "failed": null}
+{"at": "2026-12-27T14:42:05", "step": "grades", "id": "9a5424ac366c", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 16062, "cached": 0, "out": 388, "failed": null}
+{"at": "2026-12-27T14:42:13", "step": "grades", "id": "37481c978a91", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 14531, "cached": 9728, "out": 761, "failed": null}
+{"at": "2026-12-27T14:42:34", "step": "grades-second", "id": "b86a560b43ed", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 7, "in": 8333, "cached": 0, "out": 1060, "failed": null}
+{"at": "2026-12-27T14:53:48", "step": "grades", "id": "6be69b4360c2", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 13869, "cached": 0, "out": 212, "failed": null}
+{"at": "2026-12-27T14:53:59", "step": "grades", "id": "12ad19e6628e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 13756, "cached": 0, "out": 355, "failed": null}
+{"at": "2026-12-27T14:53:59", "step": "grades", "id": "71caaa89620d", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 18700, "cached": 0, "out": 712, "failed": null}
+{"at": "2026-12-27T14:54:12", "step": "grades", "id": "d175ed28289e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 30, "in": 20211, "cached": 20146, "out": 1317, "failed": null}
+{"at": "2026-12-27T14:54:31", "step": "grades-second", "id": "0aaadc5390d1", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 3742, "cached": 0, "out": 569, "failed": null}
+{"at": "2026-12-27T14:54:46", "step": "grades-second", "id": "b833a3222a5c", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 3774, "cached": 0, "out": 760, "failed": null}
+{"at": "2026-12-27T15:01:00", "step": "grades", "id": "54f5a2c48ba1", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 15285, "cached": 0, "out": 368, "failed": null}
+{"at": "2026-12-27T15:01:05", "step": "grades", "id": "871d3b9ef770", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 9988, "cached": 29359, "out": 548, "failed": null}
+{"at": "2026-12-27T15:01:29", "step": "grades-second", "id": "c5efb757b4a1", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 4025, "cached": 0, "out": 650, "failed": null}
+{"at": "2026-12-27T15:10:40", "step": "grades", "id": "051381f0f8ed", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 5, "in": 13542, "cached": 0, "out": 146, "failed": null}
+{"at": "2026-12-27T15:10:47", "step": "grades", "id": "dcf7c3faed29", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 19658, "cached": 0, "out": 468, "failed": null}
+{"at": "2026-12-27T15:11:13", "step": "grades-second", "id": "3ba8b2c1e82a", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 2366, "cached": 0, "out": 618, "failed": null}
+{"at": "2026-12-27T15:16:25", "step": "grades", "id": "66cdd4ba5070", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 13783, "cached": 0, "out": 226, "failed": null}
+{"at": "2026-12-27T15:16:32", "step": "grades", "id": "7e58dd22faaa", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 18363, "cached": 18297, "out": 579, "failed": null}
+{"at": "2026-12-27T15:16:59", "step": "grades-second", "id": "11bbc33450ff", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 10, "in": 5209, "cached": 0, "out": 1562, "failed": null}
+{"at": "2026-12-27T15:25:45", "step": "grades", "id": "d35c7ecb4cae", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 15777, "cached": 0, "out": 362, "failed": null}
+{"at": "2026-12-27T15:25:49", "step": "grades", "id": "f090b1359511", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 19616, "cached": 19545, "out": 525, "failed": null}
+{"at": "2026-12-27T15:25:56", "step": "grades", "id": "016ddc025d3f", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 13309, "cached": 13246, "out": 340, "failed": null}
+{"at": "2026-12-27T15:25:58", "step": "grades", "id": "62b38af5000f", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 23, "in": 10451, "cached": 9728, "out": 991, "failed": null}
+{"at": "2026-12-27T15:26:25", "step": "grades-second", "id": "d96e5fe7177b", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 6645, "cached": 0, "out": 1286, "failed": null}
+{"at": "2026-12-27T15:26:42", "step": "grades-second", "id": "d0bd0ae37932", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 11, "in": 3138, "cached": 0, "out": 1365, "failed": null}
+{"at": "2026-12-27T15:42:27", "step": "grades", "id": "3797517365ca", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 5, "in": 13238, "cached": 0, "out": 80, "failed": null}
+{"at": "2026-12-27T15:42:47", "step": "grades", "id": "576272f06c81", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 26, "in": 21755, "cached": 21696, "out": 1101, "failed": null}
+{"at": "2026-12-27T15:43:13", "step": "grades-second", "id": "2d17d2f646c9", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 7, "in": 3427, "cached": 0, "out": 815, "failed": null}
+{"at": "2026-12-27T15:44:52", "step": "grades", "id": "53458a546c46", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 15281, "cached": 0, "out": 181, "failed": null}
+{"at": "2026-12-27T15:45:02", "step": "grades", "id": "433790906f34", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 17, "in": 18992, "cached": 18897, "out": 656, "failed": null}
+{"at": "2026-12-27T15:45:38", "step": "grades-second", "id": "31aff6e0c43b", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 11, "in": 4168, "cached": 0, "out": 1669, "failed": null}
+{"at": "2026-12-27T16:03:27", "step": "grades", "id": "57f16e8a2680", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 14267, "cached": 0, "out": 171, "failed": null}
+{"at": "2026-12-27T16:03:42", "step": "grades", "id": "a856a078c1ad", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 23, "in": 19636, "cached": 19573, "out": 804, "failed": null}
+{"at": "2026-12-27T16:04:07", "step": "grades-second", "id": "719297d52be5", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 5624, "cached": 0, "out": 1158, "failed": null}
+{"at": "2026-12-27T16:06:22", "step": "grades", "id": "bd3c648bddc4", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 15160, "cached": 15095, "out": 428, "failed": null}
+{"at": "2026-12-27T16:06:25", "step": "grades", "id": "05acef94d247", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 16, "in": 19293, "cached": 0, "out": 629, "failed": null}
+{"at": "2026-12-27T16:06:55", "step": "grades-second", "id": "81ff4bbd62a1", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 4105, "cached": 0, "out": 886, "failed": null}
+{"at": "2026-12-27T16:29:20", "step": "grades", "id": "24469e5349ce", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 16128, "cached": 0, "out": 395, "failed": null}
+{"at": "2026-12-27T16:29:26", "step": "grades", "id": "813052c376db", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 19889, "cached": 19826, "out": 640, "failed": null}
+{"at": "2026-12-27T16:29:51", "step": "grades-second", "id": "94dadb74071d", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 13, "in": 5274, "cached": 0, "out": 1979, "failed": null}
+{"at": "2026-12-27T16:30:34", "step": "grades", "id": "a629da53b121", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 15076, "cached": 0, "out": 426, "failed": null}
+{"at": "2026-12-27T16:30:45", "step": "grades", "id": "5fc8521ebbb4", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 23, "in": 9546, "cached": 28943, "out": 941, "failed": null}
+{"at": "2026-12-27T16:31:13", "step": "grades-second", "id": "6af0938e6830", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 16, "in": 4829, "cached": 0, "out": 2378, "failed": null}
+{"at": "2026-12-27T16:35:59", "step": "grades", "id": "97f973705616", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 13841, "cached": 13782, "out": 302, "failed": null}
+{"at": "2026-12-27T16:36:05", "step": "grades", "id": "c0fab34e7878", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 19, "in": 6568, "cached": 25961, "out": 745, "failed": null}
+{"at": "2026-12-27T16:36:10", "step": "grades", "id": "ac2d58fd7801", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 14399, "cached": 14302, "out": 293, "failed": null}
+{"at": "2026-12-27T16:36:12", "step": "grades", "id": "cd4e2029dd5c", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 23, "in": 17485, "cached": 0, "out": 953, "failed": null}
+{"at": "2026-12-27T16:36:39", "step": "grades-second", "id": "1e6a5cd38067", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 5730, "cached": 0, "out": 1163, "failed": null}
+{"at": "2026-12-27T16:36:52", "step": "grades-second", "id": "e924cc1fdaf7", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 3, "in": 2184, "cached": 0, "out": 438, "failed": null}
+{"at": "2026-12-27T16:43:32", "step": "grades", "id": "4e0193f9936a", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 6, "in": 14062, "cached": 0, "out": 163, "failed": null}
+{"at": "2026-12-27T16:43:42", "step": "grades", "id": "608c30482d4c", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 15245, "cached": 0, "out": 331, "failed": null}
+{"at": "2026-12-27T16:43:47", "step": "grades", "id": "4786c2f282b1", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 19, "in": 20210, "cached": 0, "out": 810, "failed": null}
+{"at": "2026-12-27T16:43:47", "step": "grades", "id": "6b0c8461c81a", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 21, "in": 20101, "cached": 0, "out": 888, "failed": null}
+{"at": "2026-12-27T16:44:11", "step": "grades-second", "id": "47f766212e91", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 3009, "cached": 0, "out": 1184, "failed": null}
+{"at": "2026-12-27T16:44:22", "step": "grades-second", "id": "5fd76e8225fa", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 6173, "cached": 0, "out": 791, "failed": null}
+{"at": "2026-12-27T16:48:31", "step": "grades", "id": "1915019b07ee", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 5, "in": 12746, "cached": 12690, "out": 63, "failed": null}
+{"at": "2026-12-27T16:48:37", "step": "grades", "id": "9e0190588c7e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 15959, "cached": 0, "out": 376, "failed": null}
+{"at": "2026-12-27T16:48:38", "step": "grades", "id": "1fe5f1c686ee", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 13256, "cached": 0, "out": 218, "failed": null}
+{"at": "2026-12-27T16:48:48", "step": "grades", "id": "0476db931aab", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 22, "in": 8675, "cached": 9728, "out": 963, "failed": null}
+{"at": "2026-12-27T16:49:02", "step": "grades-second", "id": "2e5c89a5f0c7", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 3268, "cached": 0, "out": 782, "failed": null}
+{"at": "2026-12-27T16:49:09", "step": "grades-second", "id": "99781a9ff40b", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 2077, "cached": 0, "out": 493, "failed": null}
+{"at": "2026-12-27T16:53:20", "step": "grades", "id": "1d4e4f008ac6", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 4253, "cached": 9728, "out": 268, "failed": null}
+{"at": "2026-12-27T16:53:27", "step": "grades", "id": "241749ee7bcf", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 13692, "cached": 0, "out": 200, "failed": null}
+{"at": "2026-12-27T16:53:29", "step": "grades", "id": "eabaeec84f3c", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 17, "in": 8440, "cached": 27830, "out": 671, "failed": null}
+{"at": "2026-12-27T16:53:32", "step": "grades", "id": "9d5b56779935", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 20, "in": 17192, "cached": 0, "out": 857, "failed": null}
+{"at": "2026-12-27T16:53:53", "step": "grades-second", "id": "91832332e3b3", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 10, "in": 4137, "cached": 0, "out": 1518, "failed": null}
+{"at": "2026-12-27T16:54:02", "step": "grades-second", "id": "00c24b4011f0", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 4, "in": 2232, "cached": 0, "out": 490, "failed": null}
+{"at": "2026-12-27T16:59:16", "step": "grades", "id": "fac7d9228a36", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 4528, "cached": 9728, "out": 335, "failed": null}
+{"at": "2026-12-27T16:59:20", "step": "grades", "id": "c3fdf045892e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 14, "in": 8911, "cached": 28308, "out": 508, "failed": null}
+{"at": "2026-12-27T16:59:22", "step": "grades", "id": "be74f2893c78", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 10906, "cached": 30279, "out": 557, "failed": null}
+{"at": "2026-12-27T16:59:26", "step": "grades", "id": "51695523c7d7", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 16461, "cached": 16403, "out": 314, "failed": null}
+{"at": "2026-12-27T16:59:40", "step": "grades-second", "id": "9eaa71365bae", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 2556, "cached": 0, "out": 586, "failed": null}
+{"at": "2026-12-27T16:59:49", "step": "grades-second", "id": "2bdff9011e0e", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 5493, "cached": 0, "out": 673, "failed": null}
+{"at": "2026-12-27T17:08:36", "step": "grades", "id": "f4f72c1dac7e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 10, "in": 5484, "cached": 24884, "out": 332, "failed": null}
+{"at": "2026-12-27T17:08:36", "step": "grades", "id": "aa27fa9034ab", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 9576, "cached": 28970, "out": 410, "failed": null}
+{"at": "2026-12-27T17:08:45", "step": "grades", "id": "52b5e4d7715a", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 4514, "cached": 9728, "out": 172, "failed": null}
+{"at": "2026-12-27T17:09:03", "step": "grades", "id": "0086087181cb", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 26, "in": 19654, "cached": 19595, "out": 1118, "failed": null}
+{"at": "2026-12-27T17:09:24", "step": "grades-second", "id": "372a218e46cd", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 1811, "cached": 0, "out": 684, "failed": null}
+{"at": "2026-12-27T17:09:36", "step": "grades-second", "id": "5d7bc84cf880", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 5368, "cached": 0, "out": 691, "failed": null}
+{"at": "2026-12-27T17:13:52", "step": "grades", "id": "8fdb1c80a3fe", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 8040, "cached": 9728, "out": 444, "failed": null}
+{"at": "2026-12-27T17:13:53", "step": "grades", "id": "2655eb07ab39", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 12, "in": 3832, "cached": 23229, "out": 400, "failed": null}
+{"at": "2026-12-27T17:13:57", "step": "grades", "id": "dbfa4ea60b32", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 15, "in": 9964, "cached": 29323, "out": 518, "failed": null}
+{"at": "2026-12-27T17:14:04", "step": "grades", "id": "87638cdc4203", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 11, "in": 4932, "cached": 9728, "out": 434, "failed": null}
+{"at": "2026-12-27T17:14:24", "step": "grades-second", "id": "2d24391ada34", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 13, "in": 5113, "cached": 0, "out": 1950, "failed": null}
+{"at": "2026-12-27T17:14:24", "step": "grades-second", "id": "bd49ec404bea", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 6, "in": 2085, "cached": 0, "out": 810, "failed": null}
+{"at": "2026-12-27T17:17:36", "step": "grades", "id": "3083e762f609", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 15456, "cached": 0, "out": 332, "failed": null}
+{"at": "2026-12-27T17:17:41", "step": "grades", "id": "7a9e562aae79", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 4, "in": 12196, "cached": 0, "out": 55, "failed": null}
+{"at": "2026-12-27T17:17:45", "step": "grades", "id": "087b6b94bb86", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 18, "in": 15917, "cached": 0, "out": 758, "failed": null}
+{"at": "2026-12-27T17:17:51", "step": "grades", "id": "02db4445909d", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 25, "in": 19255, "cached": 0, "out": 1099, "failed": null}
+{"at": "2026-12-27T17:18:05", "step": "grades-second", "id": "b24f666789b9", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 7, "in": 5537, "cached": 0, "out": 1030, "failed": null}
+{"at": "2026-12-27T17:18:08", "step": "grades-second", "id": "4663f5c18ecb", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 3, "in": 2081, "cached": 0, "out": 316, "failed": null}
+{"at": "2026-12-27T17:22:19", "step": "grades", "id": "9d89b835736b", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 14689, "cached": 0, "out": 265, "failed": null}
+{"at": "2026-12-27T17:22:27", "step": "grades", "id": "d4a116eb8cb7", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 16, "in": 10312, "cached": 29705, "out": 600, "failed": null}
+{"at": "2026-12-27T17:22:28", "step": "grades", "id": "57281e11c268", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 9, "in": 13352, "cached": 13290, "out": 267, "failed": null}
+{"at": "2026-12-27T17:22:30", "step": "grades", "id": "63aabd6eaf4b", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 20, "in": 10156, "cached": 9728, "out": 876, "failed": null}
+{"at": "2026-12-27T17:22:49", "step": "grades-second", "id": "35b95061256f", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 11, "in": 3251, "cached": 0, "out": 1547, "failed": null}
+{"at": "2026-12-27T17:23:00", "step": "grades-second", "id": "b935942aafa0", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 12, "in": 5651, "cached": 0, "out": 1730, "failed": null}
+{"at": "2026-12-27T17:29:17", "step": "grades", "id": "8ff08f18ede7", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 13, "in": 6852, "cached": 26249, "out": 468, "failed": null}
+{"at": "2026-12-27T17:29:21", "step": "grades", "id": "b0cc193035bd", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 16, "in": 10633, "cached": 30030, "out": 601, "failed": null}
+{"at": "2026-12-27T17:29:25", "step": "grades", "id": "ce0e6185425e", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 7, "in": 14859, "cached": 0, "out": 221, "failed": null}
+{"at": "2026-12-27T17:29:29", "step": "grades", "id": "46f454ac27b9", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 25, "in": 10934, "cached": 30328, "out": 1062, "failed": null}
+{"at": "2026-12-27T17:29:47", "step": "grades-second", "id": "3477455fb32c", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 11, "in": 4598, "cached": 0, "out": 1562, "failed": null}
+{"at": "2026-12-27T17:29:50", "step": "grades-second", "id": "ef605c598956", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 8, "in": 5808, "cached": 0, "out": 1090, "failed": null}
+{"at": "2026-12-27T17:33:27", "step": "grades", "id": "85b19ab07896", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 6, "in": 3099, "cached": 9728, "out": 160, "failed": null}
+{"at": "2026-12-27T17:33:36", "step": "grades", "id": "72c9a85cdbf0", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 8, "in": 4495, "cached": 9728, "out": 250, "failed": null}
+{"at": "2026-12-27T17:33:42", "step": "grades", "id": "b452670e3d77", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 20, "in": 10181, "cached": 9728, "out": 881, "failed": null}
+{"at": "2026-12-27T17:33:52", "step": "grades", "id": "aa09a5e67766", "model": "gpt-6.2-sol", "attempt": 1, "seconds": 30, "in": 20477, "cached": 20414, "out": 1307, "failed": null}
+{"at": "2026-12-27T17:34:01", "step": "grades-second", "id": "0430088a5d2d", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 5, "in": 2605, "cached": 0, "out": 690, "failed": null}
+{"at": "2026-12-27T17:34:10", "step": "grades-second", "id": "ccf2ae0913b4", "model": "claude-sonnet-5-6", "attempt": 1, "seconds": 10, "in": 4849, "cached": 0, "out": 1463, "failed": null}

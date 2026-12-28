@@ -1,0 +1,3340 @@
+{
+ "24:00 UTC": {
+  "projects": [
+   "p01",
+   "p02",
+   "p03",
+   "p04",
+   "p05",
+   "p06",
+   "p07",
+   "p08",
+   "p09",
+   "p10",
+   "p11",
+   "p12",
+   "p13",
+   "p14",
+   "p15",
+   "p16",
+   "p17",
+   "p18",
+   "p19",
+   "p20",
+   "p21",
+   "p22",
+   "p23",
+   "p24",
+   "p25",
+   "p26",
+   "p27",
+   "p28",
+   "p29",
+   "p30",
+   "p31",
+   "p32",
+   "p33",
+   "p34",
+   "p35",
+   "p36",
+   "p37",
+   "p38",
+   "p39",
+   "p40",
+   "p41",
+   "p42",
+   "p43",
+   "p44",
+   "p45",
+   "p46",
+   "p47",
+   "p48",
+   "p49",
+   "p50",
+   "p51",
+   "p52",
+   "p53",
+   "p54",
+   "p55",
+   "p56",
+   "p57",
+   "p59",
+   "p60"
+  ],
+  "readers": {
+   "qwen": {
+    "answerable": {
+     "questions": 1143,
+     "projects": 59,
+     "accuracy": {
+      "conversation": {
+       "percent": 37.36,
+       "interval": [
+        34.13,
+        40.6
+       ]
+      },
+      "full": {
+       "percent": 38.06,
+       "interval": [
+        34.38,
+        41.99
+       ]
+      },
+      "balanced": {
+       "percent": 39.2,
+       "interval": [
+        35.73,
+        42.74
+       ]
+      },
+      "failures": {
+       "percent": 37.18,
+       "interval": [
+        33.98,
+        40.44
+       ]
+      },
+      "headers": {
+       "percent": 38.06,
+       "interval": [
+        34.38,
+        41.74
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -0.7,
+       "interval": [
+        -3.65,
+        2.1
+       ],
+       "only conversation right": 120,
+       "only the other right": 128
+      },
+      "balanced": {
+       "points": -1.84,
+       "interval": [
+        -4.39,
+        0.78
+       ],
+       "only conversation right": 96,
+       "only the other right": 117
+      },
+      "failures": {
+       "points": 0.17,
+       "interval": [
+        -1.31,
+        1.75
+       ],
+       "only conversation right": 37,
+       "only the other right": 35
+      },
+      "headers": {
+       "points": -0.7,
+       "interval": [
+        -2.1,
+        0.7
+       ],
+       "only conversation right": 30,
+       "only the other right": 38
+      },
+      "none": {
+       "points": 37.36,
+       "interval": [
+        34.13,
+        40.6
+       ],
+       "only conversation right": 427,
+       "only the other right": 0
+      }
+     }
+    },
+    "not answerable": {
+     "questions": 32,
+     "projects": 26,
+     "accuracy": {
+      "conversation": {
+       "percent": 81.25,
+       "interval": [
+        63.64,
+        95.12
+       ]
+      },
+      "full": {
+       "percent": 81.25,
+       "interval": [
+        65.52,
+        93.94
+       ]
+      },
+      "balanced": {
+       "percent": 81.25,
+       "interval": [
+        64.29,
+        93.94
+       ]
+      },
+      "failures": {
+       "percent": 78.12,
+       "interval": [
+        60.61,
+        93.1
+       ]
+      },
+      "headers": {
+       "percent": 71.88,
+       "interval": [
+        51.85,
+        88.37
+       ]
+      },
+      "none": {
+       "percent": 100.0,
+       "interval": [
+        100.0,
+        100.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": 0.0,
+       "interval": [
+        -20.0,
+        18.75
+       ],
+       "only conversation right": 4,
+       "only the other right": 4
+      },
+      "balanced": {
+       "points": 0.0,
+       "interval": [
+        -18.18,
+        17.86
+       ],
+       "only conversation right": 3,
+       "only the other right": 3
+      },
+      "failures": {
+       "points": 3.12,
+       "interval": [
+        0.0,
+        10.0
+       ],
+       "only conversation right": 1,
+       "only the other right": 0
+      },
+      "headers": {
+       "points": 9.38,
+       "interval": [
+        0.0,
+        21.43
+       ],
+       "only conversation right": 3,
+       "only the other right": 0
+      },
+      "none": {
+       "points": -18.75,
+       "interval": [
+        -36.36,
+        -4.88
+       ],
+       "only conversation right": 0,
+       "only the other right": 6
+      }
+     }
+    },
+    "by label": {
+     "conversation only": {
+      "questions": 298,
+      "projects": 56,
+      "accuracy": {
+       "conversation": {
+        "percent": 51.68,
+        "interval": [
+         45.97,
+         57.65
+        ]
+       },
+       "full": {
+        "percent": 43.29,
+        "interval": [
+         38.18,
+         48.32
+        ]
+       },
+       "balanced": {
+        "percent": 44.97,
+        "interval": [
+         39.93,
+         49.84
+        ]
+       },
+       "failures": {
+        "percent": 49.33,
+        "interval": [
+         43.63,
+         55.12
+        ]
+       },
+       "headers": {
+        "percent": 50.0,
+        "interval": [
+         43.91,
+         56.02
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 8.39,
+        "interval": [
+         3.92,
+         12.89
+        ],
+        "only conversation right": 44,
+        "only the other right": 19
+       },
+       "balanced": {
+        "points": 6.71,
+        "interval": [
+         1.97,
+         11.7
+        ],
+        "only conversation right": 37,
+        "only the other right": 17
+       },
+       "failures": {
+        "points": 2.35,
+        "interval": [
+         -0.77,
+         5.65
+        ],
+        "only conversation right": 16,
+        "only the other right": 9
+       },
+       "headers": {
+        "points": 1.68,
+        "interval": [
+         -1.15,
+         4.51
+        ],
+        "only conversation right": 13,
+        "only the other right": 8
+       },
+       "none": {
+        "points": 51.68,
+        "interval": [
+         45.97,
+         57.65
+        ],
+        "only conversation right": 154,
+        "only the other right": 0
+       }
+      }
+     },
+     "more than one": {
+      "questions": 262,
+      "projects": 57,
+      "accuracy": {
+       "conversation": {
+        "percent": 59.54,
+        "interval": [
+         53.45,
+         65.67
+        ]
+       },
+       "full": {
+        "percent": 56.11,
+        "interval": [
+         49.26,
+         63.51
+        ]
+       },
+       "balanced": {
+        "percent": 58.02,
+        "interval": [
+         51.11,
+         65.35
+        ]
+       },
+       "failures": {
+        "percent": 59.92,
+        "interval": [
+         53.42,
+         66.54
+        ]
+       },
+       "headers": {
+        "percent": 61.07,
+        "interval": [
+         54.63,
+         67.39
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 3.44,
+        "interval": [
+         -2.21,
+         9.06
+        ],
+        "only conversation right": 34,
+        "only the other right": 25
+       },
+       "balanced": {
+        "points": 1.53,
+        "interval": [
+         -3.6,
+         6.86
+        ],
+        "only conversation right": 26,
+        "only the other right": 22
+       },
+       "failures": {
+        "points": -0.38,
+        "interval": [
+         -3.81,
+         3.09
+        ],
+        "only conversation right": 9,
+        "only the other right": 10
+       },
+       "headers": {
+        "points": -1.53,
+        "interval": [
+         -4.84,
+         1.82
+        ],
+        "only conversation right": 7,
+        "only the other right": 11
+       },
+       "none": {
+        "points": 59.54,
+        "interval": [
+         53.45,
+         65.67
+        ],
+        "only conversation right": 156,
+        "only the other right": 0
+       }
+      }
+     },
+     "reasoning only": {
+      "questions": 8,
+      "projects": 5,
+      "accuracy": {
+       "conversation": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "full": {
+        "percent": 12.5,
+        "interval": [
+         0.0,
+         37.5
+        ]
+       },
+       "balanced": {
+        "percent": 12.5,
+        "interval": [
+         0.0,
+         37.5
+        ]
+       },
+       "failures": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "headers": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 12.5,
+        "interval": [
+         0.0,
+         50.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 1
+       },
+       "balanced": {
+        "points": 12.5,
+        "interval": [
+         0.0,
+         50.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 1
+       },
+       "failures": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "headers": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "none": {
+        "points": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 0
+       }
+      }
+     },
+     "several together": {
+      "questions": 212,
+      "projects": 57,
+      "accuracy": {
+       "conversation": {
+        "percent": 27.83,
+        "interval": [
+         21.68,
+         34.33
+        ]
+       },
+       "full": {
+        "percent": 25.47,
+        "interval": [
+         19.43,
+         31.65
+        ]
+       },
+       "balanced": {
+        "percent": 25.94,
+        "interval": [
+         19.87,
+         32.04
+        ]
+       },
+       "failures": {
+        "percent": 27.36,
+        "interval": [
+         21.27,
+         33.63
+        ]
+       },
+       "headers": {
+        "percent": 29.72,
+        "interval": [
+         23.55,
+         36.04
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 2.36,
+        "interval": [
+         -3.93,
+         9.01
+        ],
+        "only conversation right": 23,
+        "only the other right": 18
+       },
+       "balanced": {
+        "points": 1.89,
+        "interval": [
+         -4.35,
+         8.29
+        ],
+        "only conversation right": 18,
+        "only the other right": 14
+       },
+       "failures": {
+        "points": 0.47,
+        "interval": [
+         -2.53,
+         3.76
+        ],
+        "only conversation right": 8,
+        "only the other right": 7
+       },
+       "headers": {
+        "points": -1.89,
+        "interval": [
+         -5.33,
+         1.52
+        ],
+        "only conversation right": 5,
+        "only the other right": 9
+       },
+       "none": {
+        "points": 27.83,
+        "interval": [
+         21.68,
+         34.33
+        ],
+        "only conversation right": 59,
+        "only the other right": 0
+       }
+      }
+     },
+     "tool text only": {
+      "questions": 363,
+      "projects": 56,
+      "accuracy": {
+       "conversation": {
+        "percent": 15.43,
+        "interval": [
+         11.17,
+         20.0
+        ]
+       },
+       "full": {
+        "percent": 28.65,
+        "interval": [
+         22.19,
+         35.71
+        ]
+       },
+       "balanced": {
+        "percent": 29.2,
+        "interval": [
+         22.93,
+         36.0
+        ]
+       },
+       "failures": {
+        "percent": 16.8,
+        "interval": [
+         12.46,
+         21.34
+        ]
+       },
+       "headers": {
+        "percent": 16.8,
+        "interval": [
+         12.26,
+         21.65
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -13.22,
+        "interval": [
+         -18.54,
+         -8.27
+        ],
+        "only conversation right": 17,
+        "only the other right": 65
+       },
+       "balanced": {
+        "points": -13.77,
+        "interval": [
+         -18.48,
+         -9.47
+        ],
+        "only conversation right": 13,
+        "only the other right": 63
+       },
+       "failures": {
+        "points": -1.38,
+        "interval": [
+         -2.94,
+         0.25
+        ],
+        "only conversation right": 4,
+        "only the other right": 9
+       },
+       "headers": {
+        "points": -1.38,
+        "interval": [
+         -3.37,
+         0.52
+        ],
+        "only conversation right": 5,
+        "only the other right": 10
+       },
+       "none": {
+        "points": 15.43,
+        "interval": [
+         11.17,
+         20.0
+        ],
+        "only conversation right": 56,
+        "only the other right": 0
+       }
+      }
+     }
+    },
+    "stress set": {
+     "questions": 150,
+     "projects": 57,
+     "accuracy": {
+      "conversation": {
+       "percent": 9.33,
+       "interval": [
+        5.04,
+        14.1
+       ]
+      },
+      "full": {
+       "percent": 62.0,
+       "interval": [
+        53.7,
+        70.0
+       ]
+      },
+      "balanced": {
+       "percent": 54.67,
+       "interval": [
+        45.68,
+        63.64
+       ]
+      },
+      "failures": {
+       "percent": 16.0,
+       "interval": [
+        10.74,
+        21.58
+       ]
+      },
+      "headers": {
+       "percent": 12.0,
+       "interval": [
+        7.25,
+        17.09
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -52.67,
+       "interval": [
+        -61.18,
+        -43.84
+       ],
+       "only conversation right": 3,
+       "only the other right": 82
+      },
+      "balanced": {
+       "points": -45.33,
+       "interval": [
+        -54.35,
+        -36.15
+       ],
+       "only conversation right": 3,
+       "only the other right": 71
+      },
+      "failures": {
+       "points": -6.67,
+       "interval": [
+        -10.71,
+        -2.72
+       ],
+       "only conversation right": 1,
+       "only the other right": 11
+      },
+      "headers": {
+       "points": -2.67,
+       "interval": [
+        -5.37,
+        -0.64
+       ],
+       "only conversation right": 0,
+       "only the other right": 4
+      },
+      "none": {
+       "points": 9.33,
+       "interval": [
+        5.04,
+        14.1
+       ],
+       "only conversation right": 14,
+       "only the other right": 0
+      }
+     }
+    }
+   },
+   "inkling": {
+    "answerable": {
+     "questions": 1143,
+     "projects": 59,
+     "accuracy": {
+      "conversation": {
+       "percent": 37.88,
+       "interval": [
+        34.87,
+        40.94
+       ]
+      },
+      "full": {
+       "percent": 35.52,
+       "interval": [
+        32.2,
+        39.04
+       ]
+      },
+      "balanced": {
+       "percent": 38.06,
+       "interval": [
+        34.77,
+        41.41
+       ]
+      },
+      "failures": {
+       "percent": 36.83,
+       "interval": [
+        33.83,
+        39.81
+       ]
+      },
+      "headers": {
+       "percent": 37.8,
+       "interval": [
+        34.91,
+        40.69
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": 2.36,
+       "interval": [
+        -0.35,
+        5.12
+       ],
+       "only conversation right": 135,
+       "only the other right": 108
+      },
+      "balanced": {
+       "points": -0.17,
+       "interval": [
+        -2.71,
+        2.35
+       ],
+       "only conversation right": 104,
+       "only the other right": 106
+      },
+      "failures": {
+       "points": 1.05,
+       "interval": [
+        -0.18,
+        2.2
+       ],
+       "only conversation right": 32,
+       "only the other right": 20
+      },
+      "headers": {
+       "points": 0.09,
+       "interval": [
+        -1.05,
+        1.31
+       ],
+       "only conversation right": 18,
+       "only the other right": 17
+      },
+      "none": {
+       "points": 37.88,
+       "interval": [
+        34.87,
+        40.94
+       ],
+       "only conversation right": 433,
+       "only the other right": 0
+      }
+     }
+    },
+    "not answerable": {
+     "questions": 32,
+     "projects": 26,
+     "accuracy": {
+      "conversation": {
+       "percent": 71.88,
+       "interval": [
+        53.33,
+        87.18
+       ]
+      },
+      "full": {
+       "percent": 87.5,
+       "interval": [
+        73.33,
+        97.22
+       ]
+      },
+      "balanced": {
+       "percent": 78.12,
+       "interval": [
+        61.29,
+        91.43
+       ]
+      },
+      "failures": {
+       "percent": 71.88,
+       "interval": [
+        53.57,
+        87.1
+       ]
+      },
+      "headers": {
+       "percent": 78.12,
+       "interval": [
+        62.07,
+        91.43
+       ]
+      },
+      "none": {
+       "percent": 100.0,
+       "interval": [
+        100.0,
+        100.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -15.62,
+       "interval": [
+        -29.63,
+        -3.45
+       ],
+       "only conversation right": 0,
+       "only the other right": 5
+      },
+      "balanced": {
+       "points": -6.25,
+       "interval": [
+        -16.13,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 2
+      },
+      "failures": {
+       "points": 0.0,
+       "interval": [
+        -8.82,
+        9.38
+       ],
+       "only conversation right": 1,
+       "only the other right": 1
+      },
+      "headers": {
+       "points": -6.25,
+       "interval": [
+        -19.44,
+        6.06
+       ],
+       "only conversation right": 1,
+       "only the other right": 3
+      },
+      "none": {
+       "points": -28.12,
+       "interval": [
+        -46.67,
+        -12.82
+       ],
+       "only conversation right": 0,
+       "only the other right": 9
+      }
+     }
+    },
+    "by label": {
+     "conversation only": {
+      "questions": 298,
+      "projects": 56,
+      "accuracy": {
+       "conversation": {
+        "percent": 51.01,
+        "interval": [
+         44.34,
+         57.59
+        ]
+       },
+       "full": {
+        "percent": 38.26,
+        "interval": [
+         32.74,
+         43.7
+        ]
+       },
+       "balanced": {
+        "percent": 44.3,
+        "interval": [
+         38.75,
+         49.69
+        ]
+       },
+       "failures": {
+        "percent": 47.65,
+        "interval": [
+         41.22,
+         54.1
+        ]
+       },
+       "headers": {
+        "percent": 50.0,
+        "interval": [
+         43.73,
+         56.49
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 12.75,
+        "interval": [
+         7.86,
+         17.52
+        ],
+        "only conversation right": 52,
+        "only the other right": 14
+       },
+       "balanced": {
+        "points": 6.71,
+        "interval": [
+         2.52,
+         10.88
+        ],
+        "only conversation right": 35,
+        "only the other right": 15
+       },
+       "failures": {
+        "points": 3.36,
+        "interval": [
+         0.36,
+         6.11
+        ],
+        "only conversation right": 14,
+        "only the other right": 4
+       },
+       "headers": {
+        "points": 1.01,
+        "interval": [
+         -1.84,
+         4.19
+        ],
+        "only conversation right": 7,
+        "only the other right": 4
+       },
+       "none": {
+        "points": 51.01,
+        "interval": [
+         44.34,
+         57.59
+        ],
+        "only conversation right": 152,
+        "only the other right": 0
+       }
+      }
+     },
+     "more than one": {
+      "questions": 262,
+      "projects": 57,
+      "accuracy": {
+       "conversation": {
+        "percent": 60.31,
+        "interval": [
+         53.7,
+         67.05
+        ]
+       },
+       "full": {
+        "percent": 54.96,
+        "interval": [
+         47.62,
+         62.41
+        ]
+       },
+       "balanced": {
+        "percent": 56.11,
+        "interval": [
+         48.67,
+         63.67
+        ]
+       },
+       "failures": {
+        "percent": 59.92,
+        "interval": [
+         53.74,
+         66.38
+        ]
+       },
+       "headers": {
+        "percent": 59.92,
+        "interval": [
+         53.36,
+         66.52
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 5.34,
+        "interval": [
+         -0.75,
+         12.02
+        ],
+        "only conversation right": 40,
+        "only the other right": 26
+       },
+       "balanced": {
+        "points": 4.2,
+        "interval": [
+         -1.48,
+         10.34
+        ],
+        "only conversation right": 34,
+        "only the other right": 23
+       },
+       "failures": {
+        "points": 0.38,
+        "interval": [
+         -2.0,
+         2.95
+        ],
+        "only conversation right": 7,
+        "only the other right": 6
+       },
+       "headers": {
+        "points": 0.38,
+        "interval": [
+         -2.44,
+         3.48
+        ],
+        "only conversation right": 7,
+        "only the other right": 6
+       },
+       "none": {
+        "points": 60.31,
+        "interval": [
+         53.7,
+         67.05
+        ],
+        "only conversation right": 158,
+        "only the other right": 0
+       }
+      }
+     },
+     "reasoning only": {
+      "questions": 8,
+      "projects": 5,
+      "accuracy": {
+       "conversation": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "full": {
+        "percent": 37.5,
+        "interval": [
+         14.29,
+         62.5
+        ]
+       },
+       "balanced": {
+        "percent": 50.0,
+        "interval": [
+         14.29,
+         87.5
+        ]
+       },
+       "failures": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "headers": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -12.5,
+        "interval": [
+         -27.27,
+         0.0
+        ],
+        "only conversation right": 1,
+        "only the other right": 2
+       },
+       "balanced": {
+        "points": -25.0,
+        "interval": [
+         -40.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 2
+       },
+       "failures": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "headers": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "none": {
+        "points": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 0
+       }
+      }
+     },
+     "several together": {
+      "questions": 212,
+      "projects": 57,
+      "accuracy": {
+       "conversation": {
+        "percent": 27.36,
+        "interval": [
+         20.97,
+         33.96
+        ]
+       },
+       "full": {
+        "percent": 21.7,
+        "interval": [
+         16.28,
+         27.32
+        ]
+       },
+       "balanced": {
+        "percent": 25.0,
+        "interval": [
+         19.4,
+         30.8
+        ]
+       },
+       "failures": {
+        "percent": 25.94,
+        "interval": [
+         20.0,
+         31.98
+        ]
+       },
+       "headers": {
+        "percent": 26.89,
+        "interval": [
+         20.35,
+         33.64
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 5.66,
+        "interval": [
+         0.81,
+         10.81
+        ],
+        "only conversation right": 20,
+        "only the other right": 8
+       },
+       "balanced": {
+        "points": 2.36,
+        "interval": [
+         -2.46,
+         7.36
+        ],
+        "only conversation right": 17,
+        "only the other right": 12
+       },
+       "failures": {
+        "points": 1.42,
+        "interval": [
+         -0.5,
+         3.46
+        ],
+        "only conversation right": 6,
+        "only the other right": 3
+       },
+       "headers": {
+        "points": 0.47,
+        "interval": [
+         -1.03,
+         2.08
+        ],
+        "only conversation right": 2,
+        "only the other right": 1
+       },
+       "none": {
+        "points": 27.36,
+        "interval": [
+         20.97,
+         33.96
+        ],
+        "only conversation right": 58,
+        "only the other right": 0
+       }
+      }
+     },
+     "tool text only": {
+      "questions": 363,
+      "projects": 56,
+      "accuracy": {
+       "conversation": {
+        "percent": 17.36,
+        "interval": [
+         12.57,
+         22.28
+        ]
+       },
+       "full": {
+        "percent": 27.27,
+        "interval": [
+         21.11,
+         34.09
+        ]
+       },
+       "balanced": {
+        "percent": 27.27,
+        "interval": [
+         21.65,
+         33.53
+        ]
+       },
+       "failures": {
+        "percent": 17.91,
+        "interval": [
+         13.18,
+         22.7
+        ]
+       },
+       "headers": {
+        "percent": 18.46,
+        "interval": [
+         13.71,
+         23.28
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -9.92,
+        "interval": [
+         -15.47,
+         -4.69
+        ],
+        "only conversation right": 22,
+        "only the other right": 58
+       },
+       "balanced": {
+        "points": -9.92,
+        "interval": [
+         -14.92,
+         -5.1
+        ],
+        "only conversation right": 18,
+        "only the other right": 54
+       },
+       "failures": {
+        "points": -0.55,
+        "interval": [
+         -2.65,
+         1.45
+        ],
+        "only conversation right": 5,
+        "only the other right": 7
+       },
+       "headers": {
+        "points": -1.1,
+        "interval": [
+         -2.6,
+         0.3
+        ],
+        "only conversation right": 2,
+        "only the other right": 6
+       },
+       "none": {
+        "points": 17.36,
+        "interval": [
+         12.57,
+         22.28
+        ],
+        "only conversation right": 63,
+        "only the other right": 0
+       }
+      }
+     }
+    },
+    "stress set": {
+     "questions": 150,
+     "projects": 57,
+     "accuracy": {
+      "conversation": {
+       "percent": 10.0,
+       "interval": [
+        5.93,
+        14.38
+       ]
+      },
+      "full": {
+       "percent": 62.0,
+       "interval": [
+        53.15,
+        70.59
+       ]
+      },
+      "balanced": {
+       "percent": 54.67,
+       "interval": [
+        44.87,
+        64.19
+       ]
+      },
+      "failures": {
+       "percent": 14.67,
+       "interval": [
+        9.29,
+        20.57
+       ]
+      },
+      "headers": {
+       "percent": 10.0,
+       "interval": [
+        5.93,
+        14.38
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -52.0,
+       "interval": [
+        -60.67,
+        -43.15
+       ],
+       "only conversation right": 4,
+       "only the other right": 82
+      },
+      "balanced": {
+       "points": -44.67,
+       "interval": [
+        -54.36,
+        -34.31
+       ],
+       "only conversation right": 4,
+       "only the other right": 71
+      },
+      "failures": {
+       "points": -4.67,
+       "interval": [
+        -8.9,
+        -0.66
+       ],
+       "only conversation right": 3,
+       "only the other right": 10
+      },
+      "headers": {
+       "points": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 0
+      },
+      "none": {
+       "points": 10.0,
+       "interval": [
+        5.93,
+        14.38
+       ],
+       "only conversation right": 15,
+       "only the other right": 0
+      }
+     }
+    }
+   }
+  },
+  "size": {
+   "conversation sealed": 13755634,
+   "full sealed": 146427541,
+   "failures sealed": 18422339,
+   "headers sealed": 14137615,
+   "conversation": 161505280,
+   "conversation text": 47051093,
+   "full": 2635517952,
+   "full text": 1129002986,
+   "failures": 250851328,
+   "failures text": 72182202,
+   "headers": 168644608,
+   "headers text": 47772024
+  },
+  "size ratio": 0.0613,
+  "mean tokens": {
+   "none": {
+    "counted by the program": 0.0,
+    "read by the reader, with the prompt": 125.9
+   },
+   "conversation": {
+    "counted by the program": 876.4,
+    "read by the reader, with the prompt": 1036.2
+   },
+   "failures": {
+    "counted by the program": 889.0,
+    "read by the reader, with the prompt": 1050.9
+   },
+   "headers": {
+    "counted by the program": 881.4,
+    "read by the reader, with the prompt": 1044.3
+   },
+   "full": {
+    "counted by the program": 955.6,
+    "read by the reader, with the prompt": 1137.6
+   },
+   "balanced": {
+    "counted by the program": 914.4,
+    "read by the reader, with the prompt": 1089.6
+   }
+  },
+  "accuracy verdict": "inconclusive",
+  "verdict": "inconclusive"
+ },
+ "22:00 UTC": {
+  "projects": [
+   "p01",
+   "p02",
+   "p03",
+   "p05",
+   "p06",
+   "p09",
+   "p10",
+   "p11",
+   "p13",
+   "p14",
+   "p16",
+   "p17",
+   "p18",
+   "p20",
+   "p21",
+   "p22",
+   "p23",
+   "p24",
+   "p25",
+   "p26",
+   "p27",
+   "p28",
+   "p29",
+   "p30",
+   "p34",
+   "p35",
+   "p36",
+   "p38",
+   "p39",
+   "p40",
+   "p41",
+   "p42",
+   "p43",
+   "p44",
+   "p45",
+   "p46",
+   "p47",
+   "p48",
+   "p49",
+   "p50",
+   "p51",
+   "p52",
+   "p54",
+   "p55",
+   "p57",
+   "p59",
+   "p60"
+  ],
+  "readers": {
+   "qwen": {
+    "answerable": {
+     "questions": 911,
+     "projects": 47,
+     "accuracy": {
+      "conversation": {
+       "percent": 35.68,
+       "interval": [
+        32.11,
+        39.25
+       ]
+      },
+      "full": {
+       "percent": 36.77,
+       "interval": [
+        32.68,
+        41.19
+       ]
+      },
+      "balanced": {
+       "percent": 38.97,
+       "interval": [
+        35.01,
+        43.14
+       ]
+      },
+      "failures": {
+       "percent": 36.11,
+       "interval": [
+        32.45,
+        39.87
+       ]
+      },
+      "headers": {
+       "percent": 36.55,
+       "interval": [
+        32.43,
+        40.66
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -1.1,
+       "interval": [
+        -4.42,
+        2.08
+       ],
+       "only conversation right": 88,
+       "only the other right": 98
+      },
+      "balanced": {
+       "points": -3.29,
+       "interval": [
+        -6.19,
+        -0.44
+       ],
+       "only conversation right": 67,
+       "only the other right": 97
+      },
+      "failures": {
+       "points": -0.44,
+       "interval": [
+        -1.98,
+        1.21
+       ],
+       "only conversation right": 27,
+       "only the other right": 31
+      },
+      "headers": {
+       "points": -0.88,
+       "interval": [
+        -2.41,
+        0.77
+       ],
+       "only conversation right": 21,
+       "only the other right": 29
+      },
+      "none": {
+       "points": 35.68,
+       "interval": [
+        32.11,
+        39.25
+       ],
+       "only conversation right": 325,
+       "only the other right": 0
+      }
+     }
+    },
+    "not answerable": {
+     "questions": 24,
+     "projects": 20,
+     "accuracy": {
+      "conversation": {
+       "percent": 87.5,
+       "interval": [
+        70.83,
+        100.0
+       ]
+      },
+      "full": {
+       "percent": 79.17,
+       "interval": [
+        60.0,
+        95.0
+       ]
+      },
+      "balanced": {
+       "percent": 75.0,
+       "interval": [
+        52.38,
+        91.67
+       ]
+      },
+      "failures": {
+       "percent": 87.5,
+       "interval": [
+        70.83,
+        100.0
+       ]
+      },
+      "headers": {
+       "percent": 75.0,
+       "interval": [
+        54.55,
+        91.43
+       ]
+      },
+      "none": {
+       "percent": 100.0,
+       "interval": [
+        100.0,
+        100.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": 8.33,
+       "interval": [
+        -7.69,
+        25.0
+       ],
+       "only conversation right": 3,
+       "only the other right": 1
+      },
+      "balanced": {
+       "points": 12.5,
+       "interval": [
+        0.0,
+        28.57
+       ],
+       "only conversation right": 3,
+       "only the other right": 0
+      },
+      "failures": {
+       "points": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 0
+      },
+      "headers": {
+       "points": 12.5,
+       "interval": [
+        0.0,
+        28.57
+       ],
+       "only conversation right": 3,
+       "only the other right": 0
+      },
+      "none": {
+       "points": -12.5,
+       "interval": [
+        -29.17,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 3
+      }
+     }
+    },
+    "by label": {
+     "conversation only": {
+      "questions": 241,
+      "projects": 44,
+      "accuracy": {
+       "conversation": {
+        "percent": 50.21,
+        "interval": [
+         43.6,
+         57.14
+        ]
+       },
+       "full": {
+        "percent": 42.74,
+        "interval": [
+         36.86,
+         48.4
+        ]
+       },
+       "balanced": {
+        "percent": 44.81,
+        "interval": [
+         39.13,
+         50.55
+        ]
+       },
+       "failures": {
+        "percent": 46.89,
+        "interval": [
+         40.69,
+         53.54
+        ]
+       },
+       "headers": {
+        "percent": 48.13,
+        "interval": [
+         41.18,
+         55.03
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 7.47,
+        "interval": [
+         2.67,
+         12.5
+        ],
+        "only conversation right": 33,
+        "only the other right": 15
+       },
+       "balanced": {
+        "points": 5.39,
+        "interval": [
+         0.0,
+         11.28
+        ],
+        "only conversation right": 27,
+        "only the other right": 14
+       },
+       "failures": {
+        "points": 3.32,
+        "interval": [
+         -0.46,
+         7.31
+        ],
+        "only conversation right": 16,
+        "only the other right": 8
+       },
+       "headers": {
+        "points": 2.07,
+        "interval": [
+         -0.99,
+         5.24
+        ],
+        "only conversation right": 10,
+        "only the other right": 5
+       },
+       "none": {
+        "points": 50.21,
+        "interval": [
+         43.6,
+         57.14
+        ],
+        "only conversation right": 121,
+        "only the other right": 0
+       }
+      }
+     },
+     "more than one": {
+      "questions": 189,
+      "projects": 45,
+      "accuracy": {
+       "conversation": {
+        "percent": 59.26,
+        "interval": [
+         51.72,
+         66.67
+        ]
+       },
+       "full": {
+        "percent": 56.08,
+        "interval": [
+         48.41,
+         63.86
+        ]
+       },
+       "balanced": {
+        "percent": 59.26,
+        "interval": [
+         50.79,
+         67.58
+        ]
+       },
+       "failures": {
+        "percent": 61.9,
+        "interval": [
+         54.17,
+         69.62
+        ]
+       },
+       "headers": {
+        "percent": 60.85,
+        "interval": [
+         53.3,
+         68.13
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 3.17,
+        "interval": [
+         -3.17,
+         9.88
+        ],
+        "only conversation right": 24,
+        "only the other right": 18
+       },
+       "balanced": {
+        "points": 0.0,
+        "interval": [
+         -5.65,
+         6.01
+        ],
+        "only conversation right": 17,
+        "only the other right": 17
+       },
+       "failures": {
+        "points": -2.65,
+        "interval": [
+         -5.75,
+         0.46
+        ],
+        "only conversation right": 4,
+        "only the other right": 9
+       },
+       "headers": {
+        "points": -1.59,
+        "interval": [
+         -5.06,
+         1.84
+        ],
+        "only conversation right": 5,
+        "only the other right": 8
+       },
+       "none": {
+        "points": 59.26,
+        "interval": [
+         51.72,
+         66.67
+        ],
+        "only conversation right": 112,
+        "only the other right": 0
+       }
+      }
+     },
+     "reasoning only": {
+      "questions": 8,
+      "projects": 5,
+      "accuracy": {
+       "conversation": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "full": {
+        "percent": 12.5,
+        "interval": [
+         0.0,
+         37.5
+        ]
+       },
+       "balanced": {
+        "percent": 12.5,
+        "interval": [
+         0.0,
+         37.5
+        ]
+       },
+       "failures": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "headers": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 12.5,
+        "interval": [
+         0.0,
+         50.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 1
+       },
+       "balanced": {
+        "points": 12.5,
+        "interval": [
+         0.0,
+         50.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 1
+       },
+       "failures": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "headers": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "none": {
+        "points": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 0
+       }
+      }
+     },
+     "several together": {
+      "questions": 172,
+      "projects": 45,
+      "accuracy": {
+       "conversation": {
+        "percent": 25.58,
+        "interval": [
+         18.5,
+         32.87
+        ]
+       },
+       "full": {
+        "percent": 24.42,
+        "interval": [
+         17.69,
+         31.4
+        ]
+       },
+       "balanced": {
+        "percent": 26.16,
+        "interval": [
+         19.16,
+         33.14
+        ]
+       },
+       "failures": {
+        "percent": 26.16,
+        "interval": [
+         18.99,
+         33.33
+        ]
+       },
+       "headers": {
+        "percent": 28.49,
+        "interval": [
+         21.35,
+         35.76
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 1.16,
+        "interval": [
+         -6.21,
+         8.77
+        ],
+        "only conversation right": 15,
+        "only the other right": 13
+       },
+       "balanced": {
+        "points": -0.58,
+        "interval": [
+         -7.78,
+         6.96
+        ],
+        "only conversation right": 12,
+        "only the other right": 13
+       },
+       "failures": {
+        "points": -0.58,
+        "interval": [
+         -3.55,
+         2.5
+        ],
+        "only conversation right": 4,
+        "only the other right": 5
+       },
+       "headers": {
+        "points": -2.91,
+        "interval": [
+         -6.47,
+         0.53
+        ],
+        "only conversation right": 2,
+        "only the other right": 7
+       },
+       "none": {
+        "points": 25.58,
+        "interval": [
+         18.5,
+         32.87
+        ],
+        "only conversation right": 44,
+        "only the other right": 0
+       }
+      }
+     },
+     "tool text only": {
+      "questions": 301,
+      "projects": 44,
+      "accuracy": {
+       "conversation": {
+        "percent": 15.28,
+        "interval": [
+         10.31,
+         20.32
+        ]
+       },
+       "full": {
+        "percent": 27.57,
+        "interval": [
+         20.21,
+         35.65
+        ]
+       },
+       "balanced": {
+        "percent": 29.57,
+        "interval": [
+         22.57,
+         37.05
+        ]
+       },
+       "failures": {
+        "percent": 17.28,
+        "interval": [
+         12.34,
+         22.3
+        ]
+       },
+       "headers": {
+        "percent": 16.94,
+        "interval": [
+         11.72,
+         22.32
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -12.29,
+        "interval": [
+         -18.71,
+         -6.54
+        ],
+        "only conversation right": 14,
+        "only the other right": 51
+       },
+       "balanced": {
+        "points": -14.29,
+        "interval": [
+         -19.86,
+         -9.42
+        ],
+        "only conversation right": 9,
+        "only the other right": 52
+       },
+       "failures": {
+        "points": -1.99,
+        "interval": [
+         -3.82,
+         -0.33
+        ],
+        "only conversation right": 3,
+        "only the other right": 9
+       },
+       "headers": {
+        "points": -1.66,
+        "interval": [
+         -4.0,
+         0.63
+        ],
+        "only conversation right": 4,
+        "only the other right": 9
+       },
+       "none": {
+        "points": 15.28,
+        "interval": [
+         10.31,
+         20.32
+        ],
+        "only conversation right": 46,
+        "only the other right": 0
+       }
+      }
+     }
+    },
+    "stress set": {
+     "questions": 116,
+     "projects": 45,
+     "accuracy": {
+      "conversation": {
+       "percent": 10.34,
+       "interval": [
+        5.17,
+        16.03
+       ]
+      },
+      "full": {
+       "percent": 62.93,
+       "interval": [
+        52.99,
+        72.65
+       ]
+      },
+      "balanced": {
+       "percent": 52.59,
+       "interval": [
+        41.44,
+        63.64
+       ]
+      },
+      "failures": {
+       "percent": 16.38,
+       "interval": [
+        10.38,
+        22.55
+       ]
+      },
+      "headers": {
+       "percent": 12.93,
+       "interval": [
+        7.41,
+        18.92
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -52.59,
+       "interval": [
+        -62.81,
+        -42.62
+       ],
+       "only conversation right": 2,
+       "only the other right": 63
+      },
+      "balanced": {
+       "points": -42.24,
+       "interval": [
+        -53.47,
+        -31.4
+       ],
+       "only conversation right": 3,
+       "only the other right": 52
+      },
+      "failures": {
+       "points": -6.03,
+       "interval": [
+        -10.81,
+        -1.64
+       ],
+       "only conversation right": 1,
+       "only the other right": 8
+      },
+      "headers": {
+       "points": -2.59,
+       "interval": [
+        -5.69,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 3
+      },
+      "none": {
+       "points": 10.34,
+       "interval": [
+        5.17,
+        16.03
+       ],
+       "only conversation right": 12,
+       "only the other right": 0
+      }
+     }
+    }
+   },
+   "inkling": {
+    "answerable": {
+     "questions": 911,
+     "projects": 47,
+     "accuracy": {
+      "conversation": {
+       "percent": 36.33,
+       "interval": [
+        33.04,
+        39.7
+       ]
+      },
+      "full": {
+       "percent": 34.58,
+       "interval": [
+        30.8,
+        38.62
+       ]
+      },
+      "balanced": {
+       "percent": 37.21,
+       "interval": [
+        33.59,
+        41.09
+       ]
+      },
+      "failures": {
+       "percent": 35.57,
+       "interval": [
+        32.24,
+        38.82
+       ]
+      },
+      "headers": {
+       "percent": 36.22,
+       "interval": [
+        33.04,
+        39.43
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": 1.76,
+       "interval": [
+        -1.53,
+        4.93
+       ],
+       "only conversation right": 105,
+       "only the other right": 89
+      },
+      "balanced": {
+       "points": -0.88,
+       "interval": [
+        -3.87,
+        2.07
+       ],
+       "only conversation right": 79,
+       "only the other right": 87
+      },
+      "failures": {
+       "points": 0.77,
+       "interval": [
+        -0.66,
+        2.09
+       ],
+       "only conversation right": 24,
+       "only the other right": 17
+      },
+      "headers": {
+       "points": 0.11,
+       "interval": [
+        -1.21,
+        1.54
+       ],
+       "only conversation right": 15,
+       "only the other right": 14
+      },
+      "none": {
+       "points": 36.33,
+       "interval": [
+        33.04,
+        39.7
+       ],
+       "only conversation right": 331,
+       "only the other right": 0
+      }
+     }
+    },
+    "not answerable": {
+     "questions": 24,
+     "projects": 20,
+     "accuracy": {
+      "conversation": {
+       "percent": 70.83,
+       "interval": [
+        47.83,
+        88.89
+       ]
+      },
+      "full": {
+       "percent": 83.33,
+       "interval": [
+        65.0,
+        96.3
+       ]
+      },
+      "balanced": {
+       "percent": 75.0,
+       "interval": [
+        52.38,
+        91.67
+       ]
+      },
+      "failures": {
+       "percent": 70.83,
+       "interval": [
+        47.62,
+        88.46
+       ]
+      },
+      "headers": {
+       "percent": 75.0,
+       "interval": [
+        53.85,
+        91.67
+       ]
+      },
+      "none": {
+       "percent": 100.0,
+       "interval": [
+        100.0,
+        100.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -12.5,
+       "interval": [
+        -28.57,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 3
+      },
+      "balanced": {
+       "points": -4.17,
+       "interval": [
+        -14.29,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 1
+      },
+      "failures": {
+       "points": 0.0,
+       "interval": [
+        -12.5,
+        12.5
+       ],
+       "only conversation right": 1,
+       "only the other right": 1
+      },
+      "headers": {
+       "points": -4.17,
+       "interval": [
+        -20.0,
+        9.52
+       ],
+       "only conversation right": 1,
+       "only the other right": 2
+      },
+      "none": {
+       "points": -29.17,
+       "interval": [
+        -52.17,
+        -11.11
+       ],
+       "only conversation right": 0,
+       "only the other right": 7
+      }
+     }
+    },
+    "by label": {
+     "conversation only": {
+      "questions": 241,
+      "projects": 44,
+      "accuracy": {
+       "conversation": {
+        "percent": 49.38,
+        "interval": [
+         41.86,
+         56.83
+        ]
+       },
+       "full": {
+        "percent": 37.34,
+        "interval": [
+         31.0,
+         43.87
+        ]
+       },
+       "balanced": {
+        "percent": 43.15,
+        "interval": [
+         36.92,
+         49.17
+        ]
+       },
+       "failures": {
+        "percent": 45.64,
+        "interval": [
+         38.36,
+         53.0
+        ]
+       },
+       "headers": {
+        "percent": 48.55,
+        "interval": [
+         41.64,
+         55.83
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 12.03,
+        "interval": [
+         6.36,
+         17.65
+        ],
+        "only conversation right": 42,
+        "only the other right": 13
+       },
+       "balanced": {
+        "points": 6.22,
+        "interval": [
+         1.2,
+         11.25
+        ],
+        "only conversation right": 29,
+        "only the other right": 14
+       },
+       "failures": {
+        "points": 3.73,
+        "interval": [
+         0.37,
+         7.08
+        ],
+        "only conversation right": 13,
+        "only the other right": 4
+       },
+       "headers": {
+        "points": 0.83,
+        "interval": [
+         -2.3,
+         4.58
+        ],
+        "only conversation right": 5,
+        "only the other right": 3
+       },
+       "none": {
+        "points": 49.38,
+        "interval": [
+         41.86,
+         56.83
+        ],
+        "only conversation right": 119,
+        "only the other right": 0
+       }
+      }
+     },
+     "more than one": {
+      "questions": 189,
+      "projects": 45,
+      "accuracy": {
+       "conversation": {
+        "percent": 58.2,
+        "interval": [
+         50.0,
+         66.67
+        ]
+       },
+       "full": {
+        "percent": 52.38,
+        "interval": [
+         43.71,
+         60.95
+        ]
+       },
+       "balanced": {
+        "percent": 53.97,
+        "interval": [
+         45.07,
+         62.79
+        ]
+       },
+       "failures": {
+        "percent": 58.73,
+        "interval": [
+         51.09,
+         66.48
+        ]
+       },
+       "headers": {
+        "percent": 57.67,
+        "interval": [
+         49.25,
+         65.98
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 5.82,
+        "interval": [
+         -1.42,
+         13.83
+        ],
+        "only conversation right": 29,
+        "only the other right": 18
+       },
+       "balanced": {
+        "points": 4.23,
+        "interval": [
+         -2.31,
+         11.43
+        ],
+        "only conversation right": 24,
+        "only the other right": 16
+       },
+       "failures": {
+        "points": -0.53,
+        "interval": [
+         -3.14,
+         2.35
+        ],
+        "only conversation right": 3,
+        "only the other right": 4
+       },
+       "headers": {
+        "points": 0.53,
+        "interval": [
+         -3.11,
+         4.52
+        ],
+        "only conversation right": 6,
+        "only the other right": 5
+       },
+       "none": {
+        "points": 58.2,
+        "interval": [
+         50.0,
+         66.67
+        ],
+        "only conversation right": 110,
+        "only the other right": 0
+       }
+      }
+     },
+     "reasoning only": {
+      "questions": 8,
+      "projects": 5,
+      "accuracy": {
+       "conversation": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "full": {
+        "percent": 37.5,
+        "interval": [
+         14.29,
+         62.5
+        ]
+       },
+       "balanced": {
+        "percent": 50.0,
+        "interval": [
+         14.29,
+         87.5
+        ]
+       },
+       "failures": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "headers": {
+        "percent": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -12.5,
+        "interval": [
+         -27.27,
+         0.0
+        ],
+        "only conversation right": 1,
+        "only the other right": 2
+       },
+       "balanced": {
+        "points": -25.0,
+        "interval": [
+         -40.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 2
+       },
+       "failures": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "headers": {
+        "points": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ],
+        "only conversation right": 0,
+        "only the other right": 0
+       },
+       "none": {
+        "points": 25.0,
+        "interval": [
+         0.0,
+         60.0
+        ],
+        "only conversation right": 2,
+        "only the other right": 0
+       }
+      }
+     },
+     "several together": {
+      "questions": 172,
+      "projects": 45,
+      "accuracy": {
+       "conversation": {
+        "percent": 27.33,
+        "interval": [
+         19.88,
+         34.71
+        ]
+       },
+       "full": {
+        "percent": 20.93,
+        "interval": [
+         14.67,
+         27.27
+        ]
+       },
+       "balanced": {
+        "percent": 26.16,
+        "interval": [
+         19.66,
+         32.7
+        ]
+       },
+       "failures": {
+        "percent": 26.16,
+        "interval": [
+         19.05,
+         32.97
+        ]
+       },
+       "headers": {
+        "percent": 26.16,
+        "interval": [
+         18.35,
+         33.97
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": 6.4,
+        "interval": [
+         1.12,
+         11.92
+        ],
+        "only conversation right": 16,
+        "only the other right": 5
+       },
+       "balanced": {
+        "points": 1.16,
+        "interval": [
+         -4.24,
+         6.51
+        ],
+        "only conversation right": 10,
+        "only the other right": 8
+       },
+       "failures": {
+        "points": 1.16,
+        "interval": [
+         -1.09,
+         3.37
+        ],
+        "only conversation right": 4,
+        "only the other right": 2
+       },
+       "headers": {
+        "points": 1.16,
+        "interval": [
+         0.0,
+         2.87
+        ],
+        "only conversation right": 2,
+        "only the other right": 0
+       },
+       "none": {
+        "points": 27.33,
+        "interval": [
+         19.88,
+         34.71
+        ],
+        "only conversation right": 47,
+        "only the other right": 0
+       }
+      }
+     },
+     "tool text only": {
+      "questions": 301,
+      "projects": 44,
+      "accuracy": {
+       "conversation": {
+        "percent": 17.61,
+        "interval": [
+         12.29,
+         22.81
+        ]
+       },
+       "full": {
+        "percent": 28.9,
+        "interval": [
+         21.95,
+         36.54
+        ]
+       },
+       "balanced": {
+        "percent": 27.91,
+        "interval": [
+         21.51,
+         34.82
+        ]
+       },
+       "failures": {
+        "percent": 18.6,
+        "interval": [
+         13.33,
+         23.75
+        ]
+       },
+       "headers": {
+        "percent": 18.94,
+        "interval": [
+         13.73,
+         24.13
+        ]
+       },
+       "none": {
+        "percent": 0.0,
+        "interval": [
+         0.0,
+         0.0
+        ]
+       }
+      },
+      "conversation minus": {
+       "full": {
+        "points": -11.3,
+        "interval": [
+         -17.43,
+         -5.47
+        ],
+        "only conversation right": 17,
+        "only the other right": 51
+       },
+       "balanced": {
+        "points": -10.3,
+        "interval": [
+         -16.03,
+         -4.81
+        ],
+        "only conversation right": 16,
+        "only the other right": 47
+       },
+       "failures": {
+        "points": -1.0,
+        "interval": [
+         -3.46,
+         1.34
+        ],
+        "only conversation right": 4,
+        "only the other right": 7
+       },
+       "headers": {
+        "points": -1.33,
+        "interval": [
+         -3.15,
+         0.36
+        ],
+        "only conversation right": 2,
+        "only the other right": 6
+       },
+       "none": {
+        "points": 17.61,
+        "interval": [
+         12.29,
+         22.81
+        ],
+        "only conversation right": 53,
+        "only the other right": 0
+       }
+      }
+     }
+    },
+    "stress set": {
+     "questions": 116,
+     "projects": 45,
+     "accuracy": {
+      "conversation": {
+       "percent": 11.21,
+       "interval": [
+        6.48,
+        16.15
+       ]
+      },
+      "full": {
+       "percent": 61.21,
+       "interval": [
+        50.88,
+        71.19
+       ]
+      },
+      "balanced": {
+       "percent": 54.31,
+       "interval": [
+        42.5,
+        65.77
+       ]
+      },
+      "failures": {
+       "percent": 15.52,
+       "interval": [
+        9.48,
+        22.02
+       ]
+      },
+      "headers": {
+       "percent": 11.21,
+       "interval": [
+        6.48,
+        16.15
+       ]
+      },
+      "none": {
+       "percent": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "conversation minus": {
+      "full": {
+       "points": -50.0,
+       "interval": [
+        -59.83,
+        -40.42
+       ],
+       "only conversation right": 2,
+       "only the other right": 60
+      },
+      "balanced": {
+       "points": -43.1,
+       "interval": [
+        -54.92,
+        -31.36
+       ],
+       "only conversation right": 3,
+       "only the other right": 53
+      },
+      "failures": {
+       "points": -4.31,
+       "interval": [
+        -9.32,
+        0.79
+       ],
+       "only conversation right": 3,
+       "only the other right": 8
+      },
+      "headers": {
+       "points": 0.0,
+       "interval": [
+        0.0,
+        0.0
+       ],
+       "only conversation right": 0,
+       "only the other right": 0
+      },
+      "none": {
+       "points": 11.21,
+       "interval": [
+        6.48,
+        16.15
+       ],
+       "only conversation right": 13,
+       "only the other right": 0
+      }
+     }
+    }
+   }
+  },
+  "size": {
+   "conversation sealed": 11885746,
+   "full sealed": 124590726,
+   "failures sealed": 16218487,
+   "headers sealed": 12220187,
+   "conversation": 137629696,
+   "conversation text": 40597833,
+   "full": 2109247488,
+   "full text": 886932094,
+   "failures": 219783168,
+   "failures text": 63966065,
+   "headers": 143855616,
+   "headers text": 41231350
+  },
+  "size ratio": 0.0653,
+  "mean tokens": {
+   "none": {
+    "counted by the program": 0.0,
+    "read by the reader, with the prompt": 125.7
+   },
+   "conversation": {
+    "counted by the program": 868.8,
+    "read by the reader, with the prompt": 1026.9
+   },
+   "failures": {
+    "counted by the program": 883.3,
+    "read by the reader, with the prompt": 1043.2
+   },
+   "headers": {
+    "counted by the program": 874.6,
+    "read by the reader, with the prompt": 1036.3
+   },
+   "full": {
+    "counted by the program": 954.8,
+    "read by the reader, with the prompt": 1138.3
+   },
+   "balanced": {
+    "counted by the program": 913.2,
+    "read by the reader, with the prompt": 1089.5
+   }
+  },
+  "accuracy verdict": "inconclusive",
+  "verdict": "inconclusive"
+ },
+ "size of all indexed": {
+  "projects": [
+   "p01",
+   "p02",
+   "p03",
+   "p04",
+   "p05",
+   "p06",
+   "p07",
+   "p08",
+   "p09",
+   "p10",
+   "p11",
+   "p12",
+   "p13",
+   "p14",
+   "p15",
+   "p16",
+   "p17",
+   "p18",
+   "p19",
+   "p20",
+   "p21",
+   "p22",
+   "p23",
+   "p24",
+   "p25",
+   "p26",
+   "p27",
+   "p28",
+   "p29",
+   "p30",
+   "p31",
+   "p32",
+   "p33",
+   "p34",
+   "p35",
+   "p36",
+   "p37",
+   "p38",
+   "p39",
+   "p40",
+   "p41",
+   "p42",
+   "p43",
+   "p44",
+   "p45",
+   "p46",
+   "p47",
+   "p48",
+   "p49",
+   "p50",
+   "p51",
+   "p52",
+   "p53",
+   "p54",
+   "p55",
+   "p56",
+   "p57",
+   "p59",
+   "p60"
+  ],
+  "size": {
+   "conversation sealed": 13755634,
+   "full sealed": 146427541,
+   "failures sealed": 18422339,
+   "headers sealed": 14137615,
+   "conversation": 161505280,
+   "conversation text": 47051093,
+   "full": 2635517952,
+   "full text": 1129002986,
+   "failures": 250851328,
+   "failures text": 72182202,
+   "headers": 168644608,
+   "headers text": 47772024
+  },
+  "size ratio": 0.0613
+ }
+}

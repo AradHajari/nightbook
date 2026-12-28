@@ -1,0 +1,9 @@
+{
+ "tool": "rg-best",
+ "version": "16.0.0",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "nothing to do",
+ "seconds": 0.0,
+ "disk_mb": 0.0
+}

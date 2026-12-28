@@ -1,0 +1,9 @@
+{
+ "tool": "rg-best",
+ "version": "16.0.0",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "nothing to do",
+ "seconds": 0.0,
+ "disk_mb": 0.0
+}

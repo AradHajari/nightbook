@@ -1,0 +1,14 @@
+load average 119
+
+| the first model | passages a second, best | median |
+|---|---|---|
+| groups of 1 | 19 | 16 |
+| groups of 2 | 16 | 15 |
+| groups of 4 | 17 | 12 |
+| groups of 8 | 17 | 14 |
+| groups of 16 | 19 | 13 |
+| groups of 1, sleep | 29 | 23 |
+| groups of 2, sleep | 25 | 22 |
+| groups of 4, sleep | 33 | 25 |
+| groups of 8, sleep | 32 | 26 |
+| groups of 16, sleep | 29 | 27 |

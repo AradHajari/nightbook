@@ -1,0 +1,9 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "indexed sessions=153 skipped=0 chunks=72617 embedded=72617 | memory: ~/nbc/h/funes-scp/.funes/memory chunks: 72617 languages: eng 67%, por 33% sessions: 153 last indexed: 2026-12-27 12:54 UTC (just now)",
+ "seconds": 141.5,
+ "disk_mb": 1703.7
+}

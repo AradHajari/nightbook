@@ -1,0 +1,2 @@
+{"timestamp":"2026-03-01T10:00:00.000Z","ordinal":0,"type":"session_meta","payload":{"id":"99999999-9999-7999-8999-999999999999","timestamp":"2026-03-01T10:00:00.000Z","cwd":"/work/app","originator":"codex_exec","source":"exec","thread_source":"user"}}
+{"timestamp":"2026-03-01T10:00:01.000Z","ordinal":1,"type":"response_item","payload":{"type":"message","role":"user","id":"e1","content":[{"type":"input_text","text":"Run by a script"}],"internal_chat_message_metadata_passthrough":{"turn_id":"019ca8d7-30e8-7000-8000-000000000000","content_item_kinds":["user.text"]}}}

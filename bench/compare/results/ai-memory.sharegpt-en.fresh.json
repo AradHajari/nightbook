@@ -1,0 +1,10 @@
+{
+ "tool": "ai-memory",
+ "version": "3.8.3",
+ "set": "sharegpt-en",
+ "repeats": [
+  {"seconds": 312.5, "disk_mb": 140.6, "memory_mb": 748, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 6.1, "load_after": 7.7, "said": " token pages: 2000 (all versions: 2000) sessions: 2000 observations: 10738 fts: pages 2000/2000; observations 10738/10738 embeddings: 2000 rows; 0 latest pages missing local/all-MiniLM-L6-v2 dim 384: 2000 rows storage: 35.0 MiB on disk, 4.0 KiB reclaimable (0.0%) filesystem free: 73.3 GiB links: 0 l", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 315.9, "disk_mb": 139.7, "memory_mb": 743, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 6.6, "load_after": 9.6, "said": " token pages: 2000 (all versions: 2000) sessions: 2000 observations: 10738 fts: pages 2000/2000; observations 10738/10738 embeddings: 2000 rows; 0 latest pages missing local/all-MiniLM-L6-v2 dim 384: 2000 rows storage: 35.0 MiB on disk, 0 B reclaimable (0.0%) filesystem free: 73.2 GiB links: 0 lates", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 310.6, "disk_mb": 139.9, "memory_mb": 705, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 6.6, "load_after": 7.2, "said": " token pages: 2000 (all versions: 2000) sessions: 2000 observations: 10738 fts: pages 2000/2000; observations 10738/10738 embeddings: 2000 rows; 0 latest pages missing local/all-MiniLM-L6-v2 dim 384: 2000 rows storage: 35.1 MiB on disk, 80.0 KiB reclaimable (0.2%) filesystem free: 72.0 GiB links: 0 ", "asked_searching": [], "past_the_proxy_searching": []}
+ ]
+}

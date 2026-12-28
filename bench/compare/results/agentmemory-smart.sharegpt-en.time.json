@@ -1,0 +1,11 @@
+{
+ "tool": "agentmemory-smart",
+ "version": "0.9.40",
+ "set": "sharegpt-en",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 7.7, "ms_p95": 10.2, "started_mb": 685, "answering_mb": 711, "idle_mb": 724, "load_before": 5.7, "load_after": 6.1, "cpu_percent_of_mac": 47.5},
+  {"ms_median": 5.2, "ms_p95": 6.5, "started_mb": 665, "answering_mb": 686, "idle_mb": 695, "load_before": 6.3, "load_after": 5.9, "cpu_percent_of_mac": 17.7},
+  {"ms_median": 5.2, "ms_p95": 6.8, "started_mb": 676, "answering_mb": 697, "idle_mb": 708, "load_before": 5.2, "load_after": 4.9, "cpu_percent_of_mac": 13.3}
+ ]
+}

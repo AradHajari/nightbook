@@ -1,0 +1,715 @@
+{
+ "dropped": {
+  "sessions: no tool output": 4588,
+  "sessions: in a place that is not a project": 624,
+  "sessions: another copy": 103,
+  "sessions: nothing a person typed": 342,
+  "sessions: a sub-agent's": 978,
+  "sessions: started by a program": 2467,
+  "projects: too small": 365,
+  "projects: in recall-eval": 2,
+  "sessions: of those projects": 2
+ },
+ "qualify": [
+  {
+   "publisher": "A99311",
+   "name": "vedicpanchanga-com",
+   "sessions": 13
+  },
+  {
+   "publisher": "AlinCiocan",
+   "name": "[MEDIA_EVENT]",
+   "sessions": 6
+  },
+  {
+   "publisher": "Becks723",
+   "name": "gogobar",
+   "sessions": 13
+  },
+  {
+   "publisher": "Becks723",
+   "name": "StreamCore",
+   "sessions": 5
+  },
+  {
+   "publisher": "Becks723",
+   "name": "实习",
+   "sessions": 7
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Agentic-Among-Us--master",
+   "sessions": 23
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Among-Us-AI-master",
+   "sessions": 13
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "chat-ui",
+   "sessions": 21
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "ChatGRM",
+   "sessions": 5
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "KingOfSeas",
+   "sessions": 7
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Lecto",
+   "sessions": 6
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "llm-mafia-game-main",
+   "sessions": 9
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "MadeByChatGPT",
+   "sessions": 7
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "mindcraft-develop",
+   "sessions": 14
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Minecraft",
+   "sessions": 6
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Playground",
+   "sessions": 12
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Rede Neural e AIs",
+   "sessions": 10
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "RocketSimVis-og-3",
+   "sessions": 5
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "UE",
+   "sessions": 13
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Voxels",
+   "sessions": 6
+  },
+  {
+   "publisher": "DedeProGames",
+   "name": "Voyager-main",
+   "sessions": 5
+  },
+  {
+   "publisher": "LarsEckart",
+   "name": "approvaltests-java",
+   "sessions": 13
+  },
+  {
+   "publisher": "MRiabov",
+   "name": "business",
+   "sessions": 60
+  },
+  {
+   "publisher": "MRiabov",
+   "name": "CAD-QA",
+   "sessions": 60
+  },
+  {
+   "publisher": "Neurips-2026-MLIntern-Repro",
+   "name": "HF_Neurips",
+   "sessions": 8
+  },
+  {
+   "publisher": "Ouzhang",
+   "name": "shiying",
+   "sessions": 5
+  },
+  {
+   "publisher": "Ruo-ning",
+   "name": "neurips-2026-mlintern-repro-<user>",
+   "sessions": 16
+  },
+  {
+   "publisher": "T0X1N",
+   "name": "NeuripsXMLIntern",
+   "sessions": 5
+  },
+  {
+   "publisher": "aaaaliou",
+   "name": "pi-sessions-viewer",
+   "sessions": 5
+  },
+  {
+   "publisher": "aaaaliou",
+   "name": "pi-synthetic",
+   "sessions": 36
+  },
+  {
+   "publisher": "aadishvdotdev",
+   "name": "music-test-3",
+   "sessions": 12
+  },
+  {
+   "publisher": "allallallal",
+   "name": "gridcraft",
+   "sessions": 29
+  },
+  {
+   "publisher": "allallallal",
+   "name": "ilce-5000-research",
+   "sessions": 6
+  },
+  {
+   "publisher": "allallallal",
+   "name": "omp-archive",
+   "sessions": 11
+  },
+  {
+   "publisher": "build-small-hackathon",
+   "name": "Kirana Detective",
+   "sessions": 11
+  },
+  {
+   "publisher": "cfahlgren1",
+   "name": "pi-diff-review",
+   "sessions": 6
+  },
+  {
+   "publisher": "championswimmer",
+   "name": "TwoFac",
+   "sessions": 22
+  },
+  {
+   "publisher": "chans",
+   "name": "hf-neurips-repro",
+   "sessions": 31
+  },
+  {
+   "publisher": "gutenbergpbc",
+   "name": "masterclass",
+   "sessions": 60
+  },
+  {
+   "publisher": "jdsouza",
+   "name": "council-of-chuckles",
+   "sessions": 5
+  },
+  {
+   "publisher": "julien-c",
+   "name": "huggingface.js",
+   "sessions": 7
+  },
+  {
+   "publisher": "kaofelix",
+   "name": "video-scissors",
+   "sessions": 14
+  },
+  {
+   "publisher": "lane",
+   "name": "Blindbot",
+   "sessions": 6
+  },
+  {
+   "publisher": "lane",
+   "name": "cc",
+   "sessions": 7
+  },
+  {
+   "publisher": "lane",
+   "name": "GR",
+   "sessions": 6
+  },
+  {
+   "publisher": "lane",
+   "name": "MythosMini",
+   "sessions": 20
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "deepfake",
+   "sessions": 5
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "dictionary-learning-demo",
+   "sessions": 26
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "masterclass",
+   "sessions": 9
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "masterclass-baskerville-good-start-labs-summarize-simple-scripts-sae-pipeline",
+   "sessions": 5
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "masterclass-baskerville-redteam-paper",
+   "sessions": 9
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "multimodal-sae",
+   "sessions": 29
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "sae-experiments",
+   "sessions": 7
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "saege",
+   "sessions": 11
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "vienna-protocol",
+   "sessions": 6
+  },
+  {
+   "publisher": "michaelwaves",
+   "name": "ViT-Prisma",
+   "sessions": 5
+  },
+  {
+   "publisher": "moikapy",
+   "name": "0xKobolds",
+   "sessions": 18
+  },
+  {
+   "publisher": "naazimsnh02",
+   "name": "tutordesk_ai",
+   "sessions": 6
+  },
+  {
+   "publisher": "nixjoe",
+   "name": "nexus",
+   "sessions": 8
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "autosub",
+   "sessions": 6
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "BCBPParser",
+   "sessions": 6
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "constrained-diffusion",
+   "sessions": 9
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "fosswallet",
+   "sessions": 26
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "grammars",
+   "sessions": 7
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "grammars4",
+   "sessions": 53
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "GreyscaleScheduler",
+   "sessions": 6
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "langlib",
+   "sessions": 60
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "llmeval",
+   "sessions": 10
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "local-street-db",
+   "sessions": 27
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "mathlib4",
+   "sessions": 12
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "minifix",
+   "sessions": 5
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "opshin",
+   "sessions": 60
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "pdf-injection-scanner",
+   "sessions": 8
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "playground",
+   "sessions": 10
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "site",
+   "sessions": 7
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "streetdb",
+   "sessions": 9
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "text_to_calendar",
+   "sessions": 5
+  },
+  {
+   "publisher": "nmuendler",
+   "name": "uplc-viewer",
+   "sessions": 10
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "ados",
+   "sessions": 10
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "all-codex",
+   "sessions": 7
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "announcement-video",
+   "sessions": 6
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "art-compute-micro-grants",
+   "sessions": 6
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "ArtAgents",
+   "sessions": 45
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "Astrid",
+   "sessions": 28
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "brain-of-bndc",
+   "sessions": 22
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "brief",
+   "sessions": 5
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "dataclaw",
+   "sessions": 7
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "desloppify",
+   "sessions": 60
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "Headless-Wan2GP",
+   "sessions": 60
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "Headless-WGP-Orchestrator",
+   "sessions": 6
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "hermes-agent",
+   "sessions": 22
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "megaplan",
+   "sessions": 57
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "newer-banodoco-website",
+   "sessions": 6
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "personal_website",
+   "sessions": 11
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "reigh",
+   "sessions": 60
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "reigh-app",
+   "sessions": 28
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "reigh-worker",
+   "sessions": 14
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "reigh-worker-orchestrator",
+   "sessions": 8
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "reigh-workspace",
+   "sessions": 60
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "Veas",
+   "sessions": 60
+  },
+  {
+   "publisher": "peteromallet",
+   "name": "vibecomfy",
+   "sessions": 6
+  },
+  {
+   "publisher": "rgruchalski",
+   "name": "combust-labs/pi-mono-docker",
+   "sessions": 25
+  },
+  {
+   "publisher": "segin",
+   "name": "efgrabber",
+   "sessions": 8
+  },
+  {
+   "publisher": "segin",
+   "name": "genteel",
+   "sessions": 29
+  },
+  {
+   "publisher": "segin",
+   "name": "progman",
+   "sessions": 7
+  },
+  {
+   "publisher": "segin",
+   "name": "test",
+   "sessions": 39
+  },
+  {
+   "publisher": "victor",
+   "name": "car-game",
+   "sessions": 32
+  },
+  {
+   "publisher": "woctordho",
+   "name": "amdgpu",
+   "sessions": 24
+  },
+  {
+   "publisher": "woctordho",
+   "name": "baltamjit",
+   "sessions": 33
+  },
+  {
+   "publisher": "woctordho",
+   "name": "baltammfem",
+   "sessions": 47
+  },
+  {
+   "publisher": "woctordho",
+   "name": "comfy-aimdo",
+   "sessions": 5
+  },
+  {
+   "publisher": "woctordho",
+   "name": "ComfyUI",
+   "sessions": 57
+  },
+  {
+   "publisher": "woctordho",
+   "name": "comfyui-featherops",
+   "sessions": 60
+  },
+  {
+   "publisher": "woctordho",
+   "name": "comfyui-frontend",
+   "sessions": 11
+  },
+  {
+   "publisher": "woctordho",
+   "name": "dataclaw",
+   "sessions": 26
+  },
+  {
+   "publisher": "woctordho",
+   "name": "flash-attention",
+   "sessions": 8
+  },
+  {
+   "publisher": "woctordho",
+   "name": "llama-cpp",
+   "sessions": 6
+  },
+  {
+   "publisher": "woctordho",
+   "name": "llama.cpp",
+   "sessions": 5
+  },
+  {
+   "publisher": "woctordho",
+   "name": "mgpusim",
+   "sessions": 6
+  },
+  {
+   "publisher": "woctordho",
+   "name": "nunchaku",
+   "sessions": 5
+  },
+  {
+   "publisher": "woctordho",
+   "name": "pytorch",
+   "sessions": 7
+  },
+  {
+   "publisher": "woctordho",
+   "name": "rdna35-isa-markdown",
+   "sessions": 8
+  },
+  {
+   "publisher": "woctordho",
+   "name": "rocm-libraries",
+   "sessions": 6
+  },
+  {
+   "publisher": "woctordho",
+   "name": "rocm-systems",
+   "sessions": 20
+  },
+  {
+   "publisher": "woctordho",
+   "name": "SageAttention",
+   "sessions": 12
+  },
+  {
+   "publisher": "woctordho",
+   "name": "sd-scripts",
+   "sessions": 18
+  },
+  {
+   "publisher": "woctordho",
+   "name": "test_dataclaw",
+   "sessions": 5
+  },
+  {
+   "publisher": "woctordho",
+   "name": "test_nunchaku",
+   "sessions": 6
+  },
+  {
+   "publisher": "woctordho",
+   "name": "test_opencode",
+   "sessions": 13
+  },
+  {
+   "publisher": "woctordho",
+   "name": "test_unsloth",
+   "sessions": 7
+  },
+  {
+   "publisher": "woctordho",
+   "name": "transformers-qwen3-moe-fused",
+   "sessions": 56
+  },
+  {
+   "publisher": "woctordho",
+   "name": "triton",
+   "sessions": 41
+  },
+  {
+   "publisher": "wop",
+   "name": "Costi",
+   "sessions": 13
+  },
+  {
+   "publisher": "xhochy",
+   "name": "conda-forge",
+   "sessions": 15
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "blog",
+   "sessions": 7
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "graduate",
+   "sessions": 34
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "HUSTPaperTemp-master",
+   "sessions": 15
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "openbmb",
+   "sessions": 60
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "probe-sala",
+   "sessions": 14
+  },
+  {
+   "publisher": "zhiyaowang",
+   "name": "week10",
+   "sessions": 10
+  }
+ ]
+}

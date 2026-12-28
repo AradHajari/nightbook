@@ -1,0 +1,60 @@
+{"id": "p01", "name": "gogobar", "publisher": "Becks723", "sessions": 13, "messages": 3847, "bytes": 7103126, "first": "2026-05-24", "last": "2026-07-15", "licence": ["none stated"]}
+{"id": "p02", "name": "实习", "publisher": "Becks723", "sessions": 7, "messages": 251, "bytes": 364615, "first": "2026-05-23", "last": "2026-05-31", "licence": ["none stated"]}
+{"id": "p03", "name": "ChatGRM", "publisher": "DedeProGames", "sessions": 5, "messages": 570, "bytes": 710860, "first": "2026-04-19", "last": "2026-05-11", "licence": ["none stated"]}
+{"id": "p04", "name": "llm-mafia-game-main", "publisher": "DedeProGames", "sessions": 9, "messages": 1216, "bytes": 2354872, "first": "2026-02-08", "last": "2026-03-05", "licence": ["none stated"]}
+{"id": "p05", "name": "MadeByChatGPT", "publisher": "DedeProGames", "sessions": 7, "messages": 2188, "bytes": 2881027, "first": "2026-02-12", "last": "2026-03-11", "licence": ["none stated"]}
+{"id": "p06", "name": "Minecraft", "publisher": "DedeProGames", "sessions": 6, "messages": 885, "bytes": 1098157, "first": "2026-02-21", "last": "2026-02-21", "licence": ["none stated"]}
+{"id": "p07", "name": "RocketSimVis-og-3", "publisher": "DedeProGames", "sessions": 5, "messages": 1286, "bytes": 1982535, "first": "2026-02-13", "last": "2026-05-09", "licence": ["none stated"]}
+{"id": "p08", "name": "approvaltests-java", "publisher": "LarsEckart", "sessions": 13, "messages": 1794, "bytes": 1282326, "first": "2025-12-01", "last": "2026-04-06", "licence": ["other"]}
+{"id": "p09", "name": "HF_Neurips", "publisher": "Neurips-2026-MLIntern-Repro", "sessions": 8, "messages": 3382, "bytes": 3798593, "first": "2026-12-01", "last": "2026-12-13", "licence": ["cc-by-4.0"]}
+{"id": "p10", "name": "shiying", "publisher": "Ouzhang", "sessions": 5, "messages": 6838, "bytes": 12616461, "first": "2026-07-20", "last": "2026-07-28", "licence": ["other"]}
+{"id": "p11", "name": "neurips-2026-mlintern-repro-<user>", "publisher": "Ruo-ning", "sessions": 16, "messages": 2490, "bytes": 3325484, "first": "2026-11-23", "last": "2026-12-08", "licence": ["mit"]}
+{"id": "p12", "name": "music-test-3", "publisher": "aadishvdotdev", "sessions": 12, "messages": 806, "bytes": 1365948, "first": "2026-05-07", "last": "2026-05-15", "licence": ["none stated"]}
+{"id": "p13", "name": "gridcraft", "publisher": "allallallal", "sessions": 29, "messages": 20471, "bytes": 22819336, "first": "2026-10-17", "last": "2026-11-09", "licence": ["mit", "none stated"]}
+{"id": "p14", "name": "omp-archive", "publisher": "allallallal", "sessions": 11, "messages": 6007, "bytes": 7845778, "first": "2026-10-09", "last": "2026-10-27", "licence": ["mit"]}
+{"id": "p15", "name": "Kirana Detective", "publisher": "build-small-hackathon", "sessions": 11, "messages": 1252, "bytes": 2234419, "first": "2026-06-10", "last": "2026-06-11", "licence": ["mit"]}
+{"id": "p16", "name": "huggingface.js", "publisher": "julien-c", "sessions": 7, "messages": 603, "bytes": 558338, "first": "2026-04-24", "last": "2026-04-24", "licence": ["cc-by-4.0"]}
+{"id": "p17", "name": "Blindbot", "publisher": "lane", "sessions": 6, "messages": 273, "bytes": 280473, "first": "2026-06-11", "last": "2026-06-12", "licence": ["mit"]}
+{"id": "p18", "name": "cc", "publisher": "lane", "sessions": 7, "messages": 626, "bytes": 406688, "first": "2026-06-10", "last": "2026-06-10", "licence": ["agpl-3.0"]}
+{"id": "p19", "name": "GR", "publisher": "lane", "sessions": 6, "messages": 1931, "bytes": 1948752, "first": "2026-06-12", "last": "2026-06-13", "licence": ["agpl-3.0", "mit"]}
+{"id": "p20", "name": "masterclass-baskerville-good-start-labs-summarize-simple-scripts-sae-pipeline", "publisher": "michaelwaves", "sessions": 5, "messages": 635, "bytes": 860849, "first": "2026-01-21", "last": "2026-01-29", "licence": ["mit"]}
+{"id": "p21", "name": "sae-experiments", "publisher": "michaelwaves", "sessions": 7, "messages": 411, "bytes": 403973, "first": "2026-02-25", "last": "2026-02-27", "licence": ["mit"]}
+{"id": "p22", "name": "saege", "publisher": "michaelwaves", "sessions": 11, "messages": 1051, "bytes": 1314076, "first": "2026-02-05", "last": "2026-02-26", "licence": ["mit"]}
+{"id": "p23", "name": "tutordesk_ai", "publisher": "naazimsnh02", "sessions": 6, "messages": 931, "bytes": 933146, "first": "2026-06-11", "last": "2026-06-14", "licence": ["mit"]}
+{"id": "p24", "name": "nexus", "publisher": "nixjoe", "sessions": 8, "messages": 41851, "bytes": 27919297, "first": "2026-03-03", "last": "2026-03-09", "licence": ["mit"]}
+{"id": "p25", "name": "BCBPParser", "publisher": "nmuendler", "sessions": 6, "messages": 740, "bytes": 762462, "first": "2026-02-23", "last": "2026-05-18", "licence": ["cc-by-4.0"]}
+{"id": "p26", "name": "constrained-diffusion", "publisher": "nmuendler", "sessions": 9, "messages": 898, "bytes": 1159237, "first": "2025-11-13", "last": "2026-02-27", "licence": ["cc-by-4.0"]}
+{"id": "p27", "name": "fosswallet", "publisher": "nmuendler", "sessions": 26, "messages": 10007, "bytes": 11628004, "first": "2026-02-11", "last": "2026-05-18", "licence": ["cc-by-4.0"]}
+{"id": "p28", "name": "grammars", "publisher": "nmuendler", "sessions": 7, "messages": 1322, "bytes": 946930, "first": "2025-12-25", "last": "2025-12-28", "licence": ["cc-by-4.0"]}
+{"id": "p29", "name": "grammars4", "publisher": "nmuendler", "sessions": 53, "messages": 8284, "bytes": 16330027, "first": "2026-01-01", "last": "2026-04-09", "licence": ["cc-by-4.0"]}
+{"id": "p30", "name": "GreyscaleScheduler", "publisher": "nmuendler", "sessions": 6, "messages": 490, "bytes": 377477, "first": "2026-01-30", "last": "2026-01-30", "licence": ["cc-by-4.0"]}
+{"id": "p31", "name": "langlib", "publisher": "nmuendler", "sessions": 60, "messages": 84245, "bytes": 220339470, "first": "2026-05-02", "last": "2026-08-06", "licence": ["cc-by-4.0"]}
+{"id": "p32", "name": "llmeval", "publisher": "nmuendler", "sessions": 10, "messages": 992, "bytes": 1415570, "first": "2026-01-22", "last": "2026-01-23", "licence": ["cc-by-4.0"]}
+{"id": "p33", "name": "mathlib4", "publisher": "nmuendler", "sessions": 12, "messages": 1739, "bytes": 2371986, "first": "2026-01-16", "last": "2026-03-25", "licence": ["cc-by-4.0"]}
+{"id": "p34", "name": "opshin", "publisher": "nmuendler", "sessions": 60, "messages": 18683, "bytes": 27709418, "first": "2025-12-23", "last": "2026-05-20", "licence": ["cc-by-4.0"]}
+{"id": "p35", "name": "uplc-viewer", "publisher": "nmuendler", "sessions": 10, "messages": 1014, "bytes": 774203, "first": "2025-10-20", "last": "2025-10-22", "licence": ["cc-by-4.0"]}
+{"id": "p36", "name": "ados", "publisher": "peteromallet", "sessions": 10, "messages": 1010, "bytes": 3918489, "first": "2026-03-22", "last": "2026-04-21", "licence": ["mit"]}
+{"id": "p37", "name": "all-codex", "publisher": "peteromallet", "sessions": 7, "messages": 728, "bytes": 2098559, "first": "2026-05-02", "last": "2026-05-05", "licence": ["mit"]}
+{"id": "p38", "name": "brain-of-bndc", "publisher": "peteromallet", "sessions": 22, "messages": 12412, "bytes": 24689272, "first": "2026-03-24", "last": "2026-05-14", "licence": ["mit"]}
+{"id": "p39", "name": "dataclaw", "publisher": "peteromallet", "sessions": 7, "messages": 8504, "bytes": 12492102, "first": "2026-02-24", "last": "2026-05-15", "licence": ["mit"]}
+{"id": "p40", "name": "Headless-Wan2GP", "publisher": "peteromallet", "sessions": 60, "messages": 78618, "bytes": 147178730, "first": "2026-01-16", "last": "2026-03-18", "licence": ["mit"]}
+{"id": "p41", "name": "hermes-agent", "publisher": "peteromallet", "sessions": 22, "messages": 8595, "bytes": 18691624, "first": "2026-03-13", "last": "2026-04-13", "licence": ["mit"]}
+{"id": "p42", "name": "newer-banodoco-website", "publisher": "peteromallet", "sessions": 6, "messages": 3450, "bytes": 4669014, "first": "2026-02-12", "last": "2026-03-02", "licence": ["mit"]}
+{"id": "p43", "name": "reigh", "publisher": "peteromallet", "sessions": 60, "messages": 71231, "bytes": 128041190, "first": "2026-03-06", "last": "2026-03-20", "licence": ["mit"]}
+{"id": "p44", "name": "reigh-workspace", "publisher": "peteromallet", "sessions": 60, "messages": 82263, "bytes": 143630075, "first": "2026-04-10", "last": "2026-05-13", "licence": ["mit"]}
+{"id": "p45", "name": "Veas", "publisher": "peteromallet", "sessions": 60, "messages": 19198, "bytes": 36968639, "first": "2026-05-01", "last": "2026-05-15", "licence": ["mit"]}
+{"id": "p46", "name": "combust-labs/pi-mono-docker", "publisher": "rgruchalski", "sessions": 25, "messages": 2698, "bytes": 1183754, "first": "2026-04-16", "last": "2026-04-26", "licence": ["apache-2.0"]}
+{"id": "p47", "name": "efgrabber", "publisher": "segin", "sessions": 8, "messages": 4703, "bytes": 5326900, "first": "2026-02-07", "last": "2026-02-27", "licence": ["none stated"]}
+{"id": "p48", "name": "progman", "publisher": "segin", "sessions": 7, "messages": 7743, "bytes": 16480377, "first": "2026-01-12", "last": "2026-02-12", "licence": ["none stated"]}
+{"id": "p49", "name": "test", "publisher": "segin", "sessions": 39, "messages": 99476, "bytes": 135780591, "first": "2025-12-31", "last": "2026-03-07", "licence": ["none stated"]}
+{"id": "p50", "name": "llama-cpp", "publisher": "woctordho", "sessions": 6, "messages": 329, "bytes": 669067, "first": "2026-01-12", "last": "2026-03-03", "licence": ["mit"]}
+{"id": "p51", "name": "rocm-libraries", "publisher": "woctordho", "sessions": 6, "messages": 1132, "bytes": 2750347, "first": "2026-01-08", "last": "2026-04-13", "licence": ["mit"]}
+{"id": "p52", "name": "rocm-systems", "publisher": "woctordho", "sessions": 20, "messages": 7220, "bytes": 17404769, "first": "2026-01-28", "last": "2026-04-13", "licence": ["mit"]}
+{"id": "p53", "name": "test_nunchaku", "publisher": "woctordho", "sessions": 6, "messages": 1193, "bytes": 2148010, "first": "2026-01-20", "last": "2026-01-21", "licence": ["mit"]}
+{"id": "p54", "name": "test_unsloth", "publisher": "woctordho", "sessions": 7, "messages": 1945, "bytes": 4034726, "first": "2026-03-16", "last": "2026-04-06", "licence": ["mit"]}
+{"id": "p55", "name": "transformers-qwen3-moe-fused", "publisher": "woctordho", "sessions": 56, "messages": 7841, "bytes": 18531833, "first": "2025-11-06", "last": "2026-03-17", "licence": ["mit"]}
+{"id": "p56", "name": "conda-forge", "publisher": "xhochy", "sessions": 15, "messages": 1517, "bytes": 2528445, "first": "2026-06-18", "last": "2026-07-23", "licence": ["bsd-3-clause"]}
+{"id": "p57", "name": "blog", "publisher": "zhiyaowang", "sessions": 7, "messages": 324, "bytes": 574962, "first": "2026-04-29", "last": "2026-05-15", "licence": ["mit"]}
+{"id": "p58", "name": "graduate", "publisher": "zhiyaowang", "sessions": 34, "messages": 40372, "bytes": 63363544, "first": "2026-03-16", "last": "2026-05-21", "licence": ["mit"]}
+{"id": "p59", "name": "HUSTPaperTemp-master", "publisher": "zhiyaowang", "sessions": 15, "messages": 5805, "bytes": 8094752, "first": "2026-03-12", "last": "2026-03-12", "licence": ["mit"]}
+{"id": "p60", "name": "probe-sala", "publisher": "zhiyaowang", "sessions": 14, "messages": 810, "bytes": 892846, "first": "2026-04-03", "last": "2026-04-27", "licence": ["mit"]}

@@ -1,0 +1,9 @@
+{
+ "tool": "funes",
+ "version": "1.15.0",
+ "set": "sharegpt-en",
+ "given": {"sessions": 2000, "lines": 6738},
+ "said": "indexed sessions=2000 skipped=0 chunks=9173 embedded=9173 | memory: ~/nbc/h/funes-se/.funes/memory chunks: 9173 languages: eng 100% sessions: 2000 last indexed: 2026-12-27 12:36 UTC (1 minute ago)",
+ "seconds": 137.3,
+ "disk_mb": 1077.4
+}
