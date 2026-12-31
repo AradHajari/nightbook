@@ -222,11 +222,12 @@ it if they are not equally long.
 **Computers that still have 0.1.** It does not know the title of a note, its place and the one before, and how often it was used.
 It leaves them out of what it reads, and shares the rest again as the same version. So of two copies of one version, the
 one that has them counts, and nobody loses them through an old computer. If two copies of one version have different
-ones, no honest computer wrote both, and nobody keeps either. Three things follow:
+ones, no honest computer wrote both, and nobody keeps either. Four things follow:
 
 - 0.1 takes a kind of record that it does not know for a mistake, and tells the person. So how often a note was used
   comes as a mark on something that does not exist, which 0.1 passes over.
 - 0.1 has read the files of the others already. So the first time a newer version starts, it reads all of them again.
+- What 0.1 saves has no title and no place, also when it corrects a note that has them. It is shown as not sorted.
 - If two computers hear of each other only through one with 0.1, each sees what the other moved as not sorted until that
   one is updated.
 
