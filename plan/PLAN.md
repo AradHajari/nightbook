@@ -68,6 +68,7 @@ existing record), or say plainly that all computers have to be updated.
 
 - `recall {query, chats?, since?}`: "Look in the user's memory. …" `chats: true`: "Also search the words of past chats". `project` and `budget` still work when
   given but are not in the list.
+  `recall unsorted` lists the memories that nobody has put into a topic, so that an agent can do what the grey section tells the person to ask for.
 - `read {id}`: as today.
 - `remember {text, title, place, about?, quote?, replaces?, id?}`.
   - `place`: one string, "Section/Topic" or "Section/Topic/Subtopic", with the sections named in its description.
@@ -92,7 +93,7 @@ existing record), or say plainly that all computers have to be updated.
 ### Recall
 
 1. **Memories first.** Search only them. What clearly matches is returned, best first, one line each: `[id] Projects › Harbor · Title: sentence (said by the user / unconfirmed, date)`. Without
-   filler: a memory that does not clearly match is not shown. If two disagree, say so as today.
+   filler: a memory that does not clearly match is not shown, except when it is nearly as good as the best. Then past chats are searched too. If two disagree, say so as today.
 2. **Past chats only when they are needed**: when no memory clearly matches, or with `chats: true`. Then the excerpts as today, under the heading `From past chats (not saved as a memory):`.
    If memories matched and chats were not searched, one short line at the end says that `chats: true` looks there too.
 3. **Never the asker's own chat.** The agent has it in its context already, and today it gets its own question back. Leave out the asker's session, wherever it is known:
@@ -113,7 +114,7 @@ As in `docs/API.md`, with these changes. What is not named here stays.
 
 ```ts
 type Note = { …as today…, title: string; place: string[]; placed: boolean; strength: number }   // title and place are never empty
-type Place = { place: string[]; notes: number }
+                                                                       // and `was: string[] | null`, below
 ```
 
 | Request | Answer |
@@ -122,16 +123,21 @@ type Place = { place: string[]; notes: number }
 | `GET /api/around?ids&near` | `{ notes: { note: Note, newer: Note \| null }[], near: Note[], others: number, mayChange: boolean }`. `near`: the strongest others of the same topic, and if there are fewer than three, of the topic above it. 12 at most if not given. `others`: how many there are in all. Nothing of chats |
 | `GET /api/search?q&typing&chats` | Memories only. With `chats=true` only passages of past chats, for the person only (Settings) |
 | `PUT /api/notes/{id}` `{text?, title?, place?, about?}` | Changes it, as the person, and so approves it. Answers with the `Note`; a new `id` if the sentence changed |
-| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with all in it, in one step. If `to` exists they become one. Answers `{ moved: number }`. The same call the other way round undoes it only if `to` did not exist, so it also answers `{ before: {id, place}[] }`, and `POST /api/places {notes: {id, place}[]}` puts those back |
+| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with all in it, in one step. If `to` exists they become one. Answers `{ moved: number }`. The same call the other way round undoes it only if `to` did not exist, so it also answers `{ before: {id, place}[] }`, and `POST /api/places {notes: {id, place, title?}[]}` puts those back. With `agent` beside `notes` it is what `nightbook place` does: nothing is approved, and only a section that is there |
 | `GET /api/chats` | `{ projects: Project[] }`, what `/api/map` gave before. For Settings, only for the person |
-| `GET /api/state` | `counts` gets `memories` (what the map shows) and `unsorted`; `review` stays |
+| `GET /api/state` | `counts` gets `memories` (what the map shows) and `unsorted` (those in the grey section); `review` and `notes` (the same number as `memories`) stay |
+
+`was`: the place a memory had until its last change, if that moved it, and otherwise null. It is a field of the record, written
+with the change. The card needs it for "from where to where", and takes no words from what an `Activity` says, because a
+card never shows text that did not come from the memory itself.
 
 Agents (`ui://nightbook/api/…`) may read `state`, `map`, `notes`, `search` (memories only) and `around`. Sessions are no longer among them.
 
-A memory of `GET /api/notes/{id}` still says the message it came from, but only the sentence that was quoted and its date, for "You said: …". Not the conversation.
+A memory of `GET /api/notes/{id}` still says the message it came from, but only the sentence that was quoted and its date, for "You said: …": `message: { text: string; said: number } | null`.
+There is no `session` any more. `history` and `newer` stay.
 
 `nightbook` on the command line: whatever lists notes shows place and title too. Add `nightbook place <id> <place> [title]`, so that a list of them can be sorted in one go (`nightbook place --file list.txt`, lines `id | place | title`).
-That command acts as the program, not as the person: it does **not** approve anything.
+That command acts as the program, not as the person: it does **not** approve anything. Without arguments it lists what is not sorted.
 
 ## The window (web)
 
