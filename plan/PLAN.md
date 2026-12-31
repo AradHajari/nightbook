@@ -113,6 +113,7 @@ As in `docs/API.md`, with these changes. What is not named here stays.
 
 ```ts
 type Note = { …as today…, title: string; place: string[]; placed: boolean; strength: number }   // title and place are never empty
+                                                                       // and `was: string[] | null`, below
 type Place = { place: string[]; notes: number }
 ```
 
@@ -125,6 +126,10 @@ type Place = { place: string[]; notes: number }
 | `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with all in it, in one step. If `to` exists they become one. Answers `{ moved: number }`. The same call the other way round undoes it only if `to` did not exist, so it also answers `{ before: {id, place}[] }`, and `POST /api/places {notes: {id, place}[]}` puts those back |
 | `GET /api/chats` | `{ projects: Project[] }`, what `/api/map` gave before. For Settings, only for the person |
 | `GET /api/state` | `counts` gets `memories` (what the map shows) and `unsorted`; `review` stays |
+
+`was`: the place a memory had until its last change, if that moved it, and otherwise null. It is a field of the record, written
+with the change. The card needs it for "from where to where", and takes no words from what an `Activity` says, because a
+card never shows text that did not come from the memory itself.
 
 Agents (`ui://nightbook/api/…`) may read `state`, `map`, `notes`, `search` (memories only) and `around`. Sessions are no longer among them.
 
