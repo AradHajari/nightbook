@@ -1,26 +1,18 @@
-import type { Note, Project } from "../../src/api/types"
-
-export function project(name: string, sessions = 10, more: Partial<Project> = {}): Project {
-  return {
-    id: `id of ${name}`,
-    name,
-    sessions,
-    messages: sessions * 20,
-    notes: 0,
-    last: 1000,
-    hidden: false,
-    ...more,
-  }
-}
+import type { Note } from "../../src/api/types"
 
 let made = 0
 
-export function note(id: string, of: string | null = null, more: Partial<Note> = {}): Note {
+/** A memory in a place such as "Projects/Harbour". */
+export function note(id: string, place = "Unsorted", more: Partial<Note> = {}): Note {
   return {
     id,
+    title: `Title of ${id}`,
     text: `The sentence of ${id}`,
+    place: place.split("/"),
+    placed: place !== "Unsorted",
+    strength: 0.5,
     about: [],
-    project: of,
+    project: null,
     quote: null,
     source: null,
     agent: "claude",
