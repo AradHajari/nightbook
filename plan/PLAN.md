@@ -113,7 +113,6 @@ As in `docs/API.md`, with these changes. What is not named here stays.
 
 ```ts
 type Note = { …as today…, title: string; place: string[]; placed: boolean; strength: number }   // title and place are never empty
-type Place = { place: string[]; notes: number }
 ```
 
 | Request | Answer |
@@ -128,7 +127,8 @@ type Place = { place: string[]; notes: number }
 
 Agents (`ui://nightbook/api/…`) may read `state`, `map`, `notes`, `search` (memories only) and `around`. Sessions are no longer among them.
 
-A memory of `GET /api/notes/{id}` still says the message it came from, but only the sentence that was quoted and its date, for "You said: …". Not the conversation.
+A memory of `GET /api/notes/{id}` still says the message it came from, but only the sentence that was quoted and its date, for "You said: …": `message: { text: string; said: number } | null`.
+There is no `session` any more. `history` and `newer` stay.
 
 `nightbook` on the command line: whatever lists notes shows place and title too. Add `nightbook place <id> <place> [title]`, so that a list of them can be sorted in one go (`nightbook place --file list.txt`, lines `id | place | title`).
 That command acts as the program, not as the person: it does **not** approve anything.
