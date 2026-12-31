@@ -1508,7 +1508,9 @@ impl Store {
         for (id, change) in changes {
             if let Some(Found::Note(NoteView { note: old, spot, .. })) = self.find(id.as_str())? {
                 let mut note = old.clone();
-                change.apply(&mut note);
+                // What it is called without a title of its own is no title.
+                let title = change.title.filter(|title| old.title.is_some() || *title != spot.title);
+                Change { title, ..change }.apply(&mut note);
                 if note != old {
                     note.was = if note.place == old.place { vec![] } else { spot.place };
                     bodies.push(Body::Note(note));

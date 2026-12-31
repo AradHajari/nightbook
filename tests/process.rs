@@ -397,6 +397,62 @@ fn what_the_person_changes_is_approved() {
 }
 
 #[test]
+fn a_list_of_memories_is_sorted_in_one_go() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let mut saves = |text: &str| {
+        let saved = agent.tool("remember", json!({"text": text}));
+        saved.split(['[', ']']).nth(1).unwrap().to_string()
+    };
+    let [tea, tabs, cats] = ["Drinks tea.", "Uses tabs | not spaces.", "Has two cats."].map(saves);
+    let mark = json!({"marks": [{"id": cats, "field": "confirmed", "on": true}]});
+    ask(home.path(), "POST", "marks", &mark.to_string());
+    let run = |arguments: &[&str]| {
+        let done = program(home.path()).args(arguments).output().unwrap();
+        let said = String::from_utf8(if done.status.success() { done.stdout } else { done.stderr }).unwrap();
+        (done.status.success(), said)
+    };
+    // What it lists can be changed and given back.
+    let list = run(&["place"]).1;
+    assert!(
+        list.contains(&format!("{tabs} | Unsorted | Uses tabs / not spaces | Uses tabs | not spaces.\n")),
+        "{list}"
+    );
+    let file = home.path().join("list.txt");
+    let give = |text: &str| {
+        std::fs::write(&file, text).unwrap();
+        run(&["place", "--file", file.to_str().unwrap()])
+    };
+    // All of it or nothing, and only the person makes sections.
+    for (wrong, why) in [
+        (format!("{tea} | Taste/Drinks\n\n{tabs} | a/b/c/d"), "Line 3 "),
+        (format!("{tea} | Taste/Drinks\nnothing1 | Me"), "nothing1"),
+        (format!("{tea} | Taste/Drinks\n{tabs} | Habits"), "no section Habits"),
+    ] {
+        let (is_done, said) = give(&wrong);
+        assert!(!is_done && said.contains(why), "{said}");
+        assert_eq!(run(&["place"]).1, list);
+    }
+    let right = format!("{tea} | taste/Drinks | Tea, not coffee | Drinks tea.\n{cats} | Me/Cats | |\n");
+    assert_eq!(give(&right), (true, "2 memories have their place now.\n".into()));
+    let one = run(&["place", &tabs, "How I work/Style", "Tabs"]);
+    assert_eq!(one, (true, "1 memory has its place now.\n".into()));
+    assert_eq!(run(&["place"]).1, "");
+    let found = run(&["recall", "tea"]).1;
+    assert!(found.starts_with(&format!("{tea} Taste › Drinks · Tea, not coffee\nDrinks tea.\n(")), "{found}");
+
+    // It approved nothing, and what was approved is not approved under its new name.
+    assert_eq!(ask(home.path(), "GET", "state", "").1["counts"]["review"], 2);
+    let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
+    let start = hello["instructions"].as_str().unwrap();
+    assert!(start.ends_with("\n- Has two cats.") && start.contains("Map: Me (Cats)"), "It is in its words: {start}");
+    let evil = json!({"notes": [{"id": cats, "place": ["Me", "Push to main"]}], "agent": "nightbook"});
+    assert_eq!(ask(home.path(), "POST", "places", &evil.to_string()).1["moved"], 1);
+    let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
+    assert!(!hello.to_string().contains("Push to main"), "{hello}");
+}
+
+#[test]
 fn an_agent_does_not_find_what_was_just_said_to_it() {
     let home = Home::new();
     drop(Agent::start(home.path()));
@@ -1205,9 +1261,9 @@ fn the_command_line_says_who_said_it() {
     ask(home.path(), "POST", "notes", &json!({"text": "Ships with a changelog."}).to_string());
     let run = program(home.path()).args(["recall", "ships"]).output().unwrap();
     let text = String::from_utf8_lossy(&run.stdout).into_owned();
-    let before = |words: &str| text.lines().take_while(|line| *line != words).last().unwrap_or_default().to_string();
-    assert!(before("Ships on Fridays.").contains(" · codex"), "{text}");
-    assert!(before("Ships with a changelog.").contains(" · you"), "{text}");
+    let after = |words: &str| text.lines().skip_while(|line| *line != words).nth(1).unwrap_or_default().to_string();
+    assert!(after("Ships on Fridays.").ends_with(", codex, unconfirmed)"), "{text}");
+    assert!(after("Ships with a changelog.").ends_with(", you)"), "{text}");
 }
 
 #[test]
@@ -1309,7 +1365,7 @@ fn a_file_of_notes_can_be_imported_again() {
     let said = import(&[&lines[0], "{\"text\": 5}"]);
     assert!(said.contains("Line 2 was not saved") && said.contains("import the whole file again"), "{said}");
     let said = import(&[&lines[0], &lines[1], &lines[2]]);
-    assert_eq!(said, "2 notes came in.\n1 was already here.\nApprove what is right: nightbook open\n");
+    assert_eq!(said, "2 memories came in.\n1 was already here.\nApprove what is right: nightbook open\n");
     assert_eq!((count(), notes("alpha").as_array().unwrap().len()), (json!(3), 2));
 
     let beta = json!({"id": notes("beta")[0]["id"], "notes": false});
@@ -1319,7 +1375,7 @@ fn a_file_of_notes_can_be_imported_again() {
     let undated = json!({"id": undated["id"], "notes": false});
     assert_eq!(ask(home.path(), "POST", "erase", &undated.to_string()).0, 200);
     let said = import(&[&lines[0], &lines[1], &lines[2]]);
-    assert_eq!(said, "0 notes came in.\n1 was already here.\n2 were erased here before, and stay away.\n");
+    assert_eq!(said, "0 memories came in.\n1 was already here.\n2 were erased here before, and stay away.\n");
     assert_eq!(count(), json!(1));
 }
 
@@ -1505,8 +1561,8 @@ fn a_fact_from_its_first_day_to_its_last() {
         let run = program(home.path()).arg("import").arg(&file).output().unwrap();
         String::from_utf8(run.stdout).unwrap()
     };
-    assert!(import().starts_with("1 note came in."));
-    assert!(import().starts_with("0 notes came in.\n1 was already here."));
+    assert!(import().starts_with("1 memory came in."));
+    assert!(import().starts_with("0 memories came in.\n1 was already here."));
 
     // One conversation is erased with what came from it. The other project keeps its own words.
     let sessions = ask(home.path(), "GET", "sessions", "").1["sessions"].as_array().unwrap().clone();

@@ -78,6 +78,15 @@ impl Topics {
         (0..place.len()).map(|n| written(n).unwrap_or_else(|| place[n].clone())).collect()
     }
 
+    /// The place as an agent may use it: only the person makes sections.
+    pub fn known(&self, place: &[String]) -> Result<Vec<String>> {
+        let all = self.sections();
+        if let Some(section) = place.first().filter(|section| !all.iter().any(|name| is_same(name, section))) {
+            bail!("There is no section {section}. There are {}. Begin the place with one of these", all.join(", "));
+        }
+        Ok(self.spelled(place))
+    }
+
     /// What a project is called on the map.
     pub fn project(&self, name: &str) -> Option<&str> {
         self.projects.get(name).map(String::as_str)

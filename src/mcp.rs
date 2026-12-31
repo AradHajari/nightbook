@@ -442,13 +442,7 @@ fn place_in(store: &Store, place: &Value) -> Result<Option<Vec<String>>> {
         }
         place => topics::parse(place.as_str().context("place must be text, such as Projects/Harbor")?)?,
     };
-    let Some(section) = place.first() else { return Ok(None) };
-    let topics = store.topics()?;
-    let all = topics.sections();
-    if !all.iter().any(|name| is_same(name, section)) {
-        bail!("There is no section {section}. There are {}. Begin the place with one of these", all.join(", "));
-    }
-    Ok(Some(topics.spelled(&place)))
+    if place.is_empty() { Ok(None) } else { store.topics()?.known(&place).map(Some) }
 }
 
 /// Says where a memory is now. `before` is the map without it: if its topic was not on it, one of the others may fit.

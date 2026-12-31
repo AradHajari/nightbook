@@ -716,7 +716,10 @@ fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change
         new = Note { title: old.title.clone(), place: old.place.clone(), about: old.about.clone(), ..new };
         new.quote = old.quote.clone();
     }
-    let change = spelled(store, change)?;
+    let change = match (&new.agent, change.place) {
+        (Some(_), Some(place)) => Change { place: Some(store.topics()?.known(&place)?), ..change },
+        (_, place) => spelled(store, Change { place, ..change })?,
+    };
     change.apply(&mut new);
     let mut bodies: Vec<Body> = links.into_iter().map(|link| Body::Link(Link { note: id.clone(), ..link })).collect();
     if new.agent.is_none() {
@@ -760,9 +763,11 @@ fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
     Ok(changed)
 }
 
-/// Renames or moves a topic with all that is in it, or puts notes back where they were. It approves nothing.
+/// Renames or moves a topic with all that is in it, or puts single notes into places. It approves nothing.
 fn move_topic(app: &App, body: &Value) -> Result<Value> {
     let place = |body: &Value, name: &str| topics::checked(&names_in(body, name)?.context("Which place?")?);
+    // As the person, unless it says who else it is.
+    let agent = text_in(body, "agent")?;
     let mut store = lock(&app.store);
     let every = Page { limit: usize::MAX, ..Page::default() };
     let standing = store.standing()?;
@@ -772,8 +777,13 @@ fn move_topic(app: &App, body: &Value) -> Result<Value> {
     let mut before = vec![];
     if let Some(back) = body["notes"].as_array() {
         for one in back {
-            let view = find_note(&store, one["id"].as_str().context("Which memories?")?)?;
-            moves.push((view, place(one, "place")?));
+            let id = one["id"].as_str().context("Which memories?")?;
+            let view =
+                find_note(&store, id).with_context(|| Missing(format!("There is no memory with the id {id}")))?;
+            let place = place(one, "place")?;
+            let place = if agent.is_some() { store.topics()?.known(&place)? } else { place };
+            before.push(json!({"id": view.note.id, "place": view.note.place}));
+            moves.push((view, Change { place: Some(place), title: text_in(one, "title")?, about: None }));
         }
     } else {
         let unsorted = |place: Vec<String>| if place.is_empty() { vec![UNSORTED.to_string()] } else { place };
@@ -789,17 +799,15 @@ fn move_topic(app: &App, body: &Value) -> Result<Value> {
             let rest = if to.is_empty() { &[] } else { &view.spot.place[from.len()..] };
             let new = topics::checked(&[&to[..], rest].concat())?;
             before.push(json!({"id": view.note.id, "place": view.note.place}));
-            moves.push((view, new));
+            moves.push((view, Change { place: Some(new), ..Change::default() }));
         }
     }
     let moved = moves.iter().filter(|(view, _)| standing.iter().any(|one| one.note.id == view.note.id)).count();
-    let change = |(view, place): &(NoteView, Vec<String>)| {
-        (view.note.id.clone(), Change { place: Some(place.clone()), ..Change::default() })
-    };
-    store.change(moves.iter().map(change).collect())?;
-    // Where the person had said that it is right, it still is, with this name.
-    let right = moves.into_iter().filter(|(view, _)| view.confirmed).map(|(view, _)| view.note.id);
-    let marks = right.map(|target| Body::Mark { target, field: Field::Confirmed, on: true, used: None });
+    // Where the person had said that it is right, it still is, with the name that they give it now.
+    let right = moves.iter().filter(|(view, _)| view.confirmed && agent.is_none());
+    let right: Vec<Id> = right.map(|(view, _)| view.note.id.clone()).collect();
+    store.change(moves.into_iter().map(|(view, change)| (view.note.id, change)).collect())?;
+    let marks = right.into_iter().map(|target| Body::Mark { target, field: Field::Confirmed, on: true, used: None });
     store.write(marks.collect())?;
     drop(store);
     app.changed();
