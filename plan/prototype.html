@@ -1,0 +1,177 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nightbook 0.2, the design (made-up memories)</title><style>
+:root{font-family:var(--font-sans,Inter,system-ui,sans-serif)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#eee);font-size:14px;line-height:1.45}
+.map{position:relative;height:600px;overflow:hidden;border-radius:14px}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+canvas.on{cursor:pointer}
+.top{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.top>*{pointer-events:auto}
+input{font:inherit;color:inherit;background:color-mix(in srgb,var(--background,#0a0a0a) 82%,transparent);border:1px solid var(--border,#333);border-radius:9px;padding:7px 11px;width:210px;outline-offset:1px}
+input::placeholder{color:var(--muted-foreground,#999)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.crumbs{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted-foreground,#999);background:color-mix(in srgb,var(--background,#0a0a0a) 82%,transparent);border-radius:9px;padding:6px 10px;white-space:nowrap}
+.crumbs:empty{display:none}
+.crumbs button:hover{color:var(--foreground,#fff)}
+.crumbs b{color:var(--foreground,#fff);font-weight:560}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;border:1px solid var(--border,#333);border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--background,#0a0a0a) 82%,transparent)}
+.zoom button{width:34px;height:32px;font-size:17px;color:var(--muted-foreground,#aaa)}
+.zoom button:hover{color:var(--foreground,#fff)}
+.side{position:absolute;right:12px;top:12px;width:286px;max-height:calc(100% - 70px);overflow:auto;background:var(--card,#111);border:1px solid var(--border,#2a2a2a);border-radius:12px;padding:16px;transform:translateX(12px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.side.is{transform:none;opacity:1;pointer-events:auto}
+.side h2{font-size:17px;line-height:1.25;margin:0 24px 8px 0;font-weight:620;letter-spacing:-.01em;text-wrap:balance}
+.side p{margin:0 0 14px;color:color-mix(in srgb,var(--foreground,#eee) 82%,transparent)}
+.side small{display:block;font-size:12.5px;color:var(--muted-foreground,#999);margin-bottom:3px}
+.side .x{position:absolute;right:12px;top:12px;width:26px;height:26px;color:var(--muted-foreground,#999);font-size:17px}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.links button{border:1px solid var(--border,#333);border-radius:20px;padding:3px 10px;font-size:12.5px}
+.links button:hover{border-color:currentColor}
+.do{display:flex;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border,#2a2a2a);font-size:13px}
+.do span{color:var(--muted-foreground,#999)}
+h3{font-size:15px;font-weight:620;margin:30px 0 4px;letter-spacing:-.005em}
+.lead{margin:0 0 12px;color:var(--muted-foreground,#999)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.card{border:1px solid var(--border,#2a2a2a);border-radius:12px;padding:12px 14px;background:var(--card,transparent)}
+.card header{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted-foreground,#999);margin-bottom:6px}
+.card header button:hover{color:var(--foreground,#fff)}
+.branch{display:grid;grid-template-columns:26px 1fr;position:relative}
+.branch svg{position:absolute;left:0;top:0;width:26px;height:100%;overflow:visible}
+.branch .where{grid-column:2;font-size:12.5px;padding:2px 0 3px}
+.branch .m{grid-column:2;padding:4px 0;font-weight:540;text-align:left;display:block}
+.none{font-size:13px;color:var(--muted-foreground,#999);padding:9px 14px}
+.under{font-size:12.5px;color:var(--muted-foreground,#999);margin:6px 0 0 26px}
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
+</style></head><body>
+<div class="map"><canvas tabindex="0" aria-label="Map of your memories"></canvas>
+<div class="top"><input type="search" placeholder="Search memories" aria-label="Search memories"><div class="crumbs"></div></div>
+<aside class="side"></aside>
+<div class="zoom"><button aria-label="Closer" data-z="1.4">+</button><button aria-label="Farther" data-z=".714">−</button><button aria-label="Everything" data-z="0" style="font-size:12px;width:44px">Fit</button></div></div>
+<h3>In a chat</h3><p class="lead">The same branches, only what was used. Press one to see it on the map above.</p>
+<div class="cards"></div>
+<script>
+const DATA=[{"id": "a01", "path": ["Projects", "Tidemark"], "t": "Tide data comes from SMHI", "text": "Tidemark takes its tide data from the open SMHI service, never from scraped pages.", "about": ["SMHI"], "by": "claude", "on": "the Mac mini", "made": 1795299815575, "used": 9}, {"id": "a02", "path": ["Projects", "Tidemark"], "t": "Works fully offline", "text": "Tidemark has to open and show the next three days without a connection.", "about": ["Offline"], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1793571815575, "used": 14}, {"id": "a03", "path": ["Projects", "Tidemark"], "t": "Ships on Tuesdays", "text": "Tidemark releases go out on Tuesday mornings, so that a bad one is seen before the weekend.", "about": ["Releases"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1797719015575, "used": 4}, {"id": "a04", "path": ["Projects", "Tidemark"], "t": "Heights in centimetres", "text": "Tidemark shows heights in centimetres and wind in metres per second.", "about": [], "by": "You", "on": "the Mac mini", "made": 1790979815575, "used": 3}, {"id": "a05", "path": ["Projects", "Tidemark", "Anchor alarm"], "t": "Alarm must wake a phone on silent", "text": "The anchor alarm has to sound when the phone is on silent, with the critical alert permission.", "about": ["iPhone 17"], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1797027815575, "used": 6}, {"id": "a06", "path": ["Projects", "Tidemark", "Anchor alarm"], "t": "Radius starts at 30 metres", "text": "A new anchor alarm starts with a radius of 30 metres.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1796595815575, "used": 1}, {"id": "a07", "path": ["Projects", "Tidemark", "Anchor alarm"], "t": "GPS every 20 seconds at night", "text": "The anchor alarm asks for the place every 20 seconds, to save the battery at night.", "about": [], "by": "Codex", "on": "the Mac mini", "made": 1796855015575, "used": 2}, {"id": "a08", "path": ["Projects", "Tidemark", "Tide curve"], "t": "One curve, no second axis", "text": "The tide curve never gets a second axis; wind has a strip of its own.", "about": ["Charts"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1795904615575, "used": 5}, {"id": "a09", "path": ["Projects", "Tidemark", "Tide curve"], "t": "Drawn in Canvas, not SVG", "text": "The tide curve is drawn in Canvas because SVG was slow on old phones.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1792707815575, "used": 2}, {"id": "a10", "path": ["Projects", "Fernleaf shop"], "t": "Klarna is the default at checkout", "text": "Fernleaf's checkout offers Klarna first, then cards, then Swish.", "about": ["Payments"], "by": "OpenCode", "on": "the Mac mini", "made": 1795731815575, "used": 7}, {"id": "a11", "path": ["Projects", "Fernleaf shop"], "t": "No parcels below minus five", "text": "Fernleaf holds back plants when it is colder than -5 °C where they go.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1797200615575, "used": 3}, {"id": "a12", "path": ["Projects", "Fernleaf shop"], "t": "Emails sound like a gardener", "text": "Emails from Fernleaf are short and sound like a gardener, not like a shop.", "about": ["Writing"], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1794435815575, "used": 2}, {"id": "a13", "path": ["Projects", "Fernleaf shop"], "t": "Stock is counted on Sundays", "text": "Ivar counts Fernleaf's stock on Sunday evenings; nothing is deployed then.", "about": ["Ivar"], "by": "claude", "on": "the Mac mini", "made": 1794954215575, "used": 1}, {"id": "a14", "path": ["Projects", "Kettle"], "t": "Written in Go, one binary", "text": "Kettle is a Go program without anything to install beside it.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1791843815575, "used": 4}, {"id": "a15", "path": ["Projects", "Kettle"], "t": "Config is TOML", "text": "Kettle's settings are in kettle.toml, and never in YAML.", "about": [], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1792103015575, "used": 2}, {"id": "a16", "path": ["Projects", "Kettle"], "t": "Errors say what to do next", "text": "Every error in Kettle ends with what the person can do.", "about": ["Writing"], "by": "claude", "on": "the Mac mini", "made": 1796163815575, "used": 3}, {"id": "a17", "path": ["Projects", "Inkwell press"], "t": "Footnotes in the margin", "text": "Inkwell shows footnotes in the margin on wide screens.", "about": [], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1793226215575, "used": 1}, {"id": "a18", "path": ["Projects", "Inkwell press"], "t": "No tracking at all", "text": "Inkwell has no analytics, no cookies and no fonts from other servers.", "about": ["Privacy"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1793744615575, "used": 2}, {"id": "a19", "path": ["Projects", "Greenhouse"], "t": "Sensors report every ten minutes", "text": "The greenhouse sensors wake up every ten minutes and sleep in between.", "about": [], "by": "You", "on": "the Mac mini", "made": 1795213415575, "used": 1}, {"id": "a20", "path": ["Projects", "Greenhouse"], "t": "Pump never runs over two minutes", "text": "The water pump stops after two minutes whatever the sensors say.", "about": [], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1795386215575, "used": 2}, {"id": "a21", "path": ["How I work", "Tools"], "t": "Uses pnpm in every project", "text": "Mara uses pnpm in every project, never npm or yarn.", "about": ["Kettle"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1790115815575, "used": 19}, {"id": "a22", "path": ["How I work", "Tools"], "t": "Zed, not VS Code", "text": "Mara writes in Zed since the spring.", "about": [], "by": "Codex", "on": "the Mac mini", "made": 1793053415575, "used": 2}, {"id": "a23", "path": ["How I work", "Tools"], "t": "Ghostty as terminal", "text": "Mara's terminal is Ghostty with a light theme.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1790979815575, "used": 1}, {"id": "a24", "path": ["How I work", "Testing"], "t": "Runs tests before saying done", "text": "An agent runs the tests before it says that something is done.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1794867815575, "used": 16}, {"id": "a25", "path": ["How I work", "Testing"], "t": "Real devices before a release", "text": "Mara tries each release on a real old phone, not only in a simulator.", "about": ["iPhone 17"], "by": "OpenCode", "on": "the Mac mini", "made": 1796336615575, "used": 5}, {"id": "a26", "path": ["How I work", "Testing"], "t": "No mocks for the database", "text": "Tests use a real SQLite file and no mock.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1794263015575, "used": 3}, {"id": "a27", "path": ["How I work", "Writing"], "t": "Short and plain", "text": "Mara wants short, plain sentences and no exclamation marks.", "about": [], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1792275815575, "used": 12}, {"id": "a28", "path": ["How I work", "Writing"], "t": "British spelling", "text": "Texts are in British English.", "about": [], "by": "claude", "on": "the Mac mini", "made": 1792275815575, "used": 6}, {"id": "a29", "path": ["How I work", "Git"], "t": "Squash, one commit per change", "text": "Pull requests are squashed into one commit that says why.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1793571815575, "used": 8}, {"id": "a30", "path": ["How I work", "Git"], "t": "Never pushes on Fridays", "text": "Nothing is merged on a Friday after lunch.", "about": ["Releases"], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1796077415575, "used": 4}, {"id": "a31", "path": ["How I work", "Design"], "t": "Dark mode comes second", "text": "Mara designs in light first and checks dark after.", "about": [], "by": "claude", "on": "the Mac mini", "made": 1797459815575, "used": 1}, {"id": "a32", "path": ["Me", "Home"], "t": "Lives in Gothenburg", "text": "Mara lives in Majorna in Gothenburg.", "about": [], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1788387815575, "used": 5}, {"id": "a33", "path": ["Me", "Home"], "t": "A cat called Pixel", "text": "Mara has a cat called Pixel, who walks over the keyboard.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1789251815575, "used": 1}, {"id": "a34", "path": ["Me", "Health"], "t": "Allergic to nuts", "text": "Mara is allergic to nuts; recipes need another idea.", "about": ["Cooking"], "by": "You", "on": "the Mac mini", "made": 1790547815575, "used": 3}, {"id": "a35", "path": ["Me", "Boat"], "t": "Sails a 1978 Albin Vega", "text": "Mara's boat is an Albin Vega from 1978 called Skum.", "about": ["Tidemark"], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1791152615575, "used": 4}, {"id": "a36", "path": ["Me", "Boat"], "t": "Berth in Långedrag", "text": "Skum lies in Långedrag from May to October.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1791239015575, "used": 1}, {"id": "a37", "path": ["People"], "t": "Ivar runs the plant shop", "text": "Ivar is Mara's brother. He owns Fernleaf.", "about": ["Fernleaf shop"], "by": "Codex", "on": "the Mac mini", "made": 1790202215575, "used": 4}, {"id": "a38", "path": ["People"], "t": "Noor reviews the design", "text": "Noor looks at each new screen of Tidemark.", "about": ["Tidemark"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1793831015575, "used": 2}, {"id": "a39", "path": ["Work", "Clinic app"], "t": "Two days a week", "text": "Mara works Mondays and Tuesdays on an app for a clinic.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1792707815575, "used": 2}, {"id": "a40", "path": ["Work", "Clinic app"], "t": "No real patients in tests", "text": "Test data of the clinic app is always made up.", "about": ["Testing"], "by": "OpenCode", "on": "the Mac mini", "made": 1794608615575, "used": 5}, {"id": "a41", "path": ["Work", "Invoices"], "t": "Sent on the last weekday", "text": "Mara sends invoices on the last weekday of the month.", "about": [], "by": "claude", "on": "Mara’s MacBook Air", "made": 1795904615575, "used": 1}, {"id": "a42", "path": ["Taste", "Music"], "t": "Works to ambient, no lyrics", "text": "Mara listens to ambient without words while working.", "about": [], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1793485415575, "used": 1}, {"id": "a43", "path": ["Taste", "Cooking"], "t": "Rye bread every Saturday", "text": "Mara bakes rye bread on Saturdays.", "about": [], "by": "claude", "on": "the Mac mini", "made": 1794090215575, "used": 2}, {"id": "a44", "path": ["Taste", "Cooking"], "t": "Coffee without milk", "text": "Mara drinks filter coffee without milk.", "about": [], "by": "You", "on": "Mara’s MacBook Air", "made": 1794176615575, "used": 1}, {"id": "a45", "path": ["Taste", "Books"], "t": "Reads sea stories", "text": "Mara likes true stories about the sea.", "about": [], "by": "OpenCode", "on": "Mara’s MacBook Air", "made": 1794522215575, "used": 1}, {"id": "a46", "path": ["Devices & tools", "iPhone 17"], "t": "The phone for daily use", "text": "Mara's own phone is an iPhone 17.", "about": [], "by": "claude", "on": "the Mac mini", "made": 1795559015575, "used": 2}, {"id": "a47", "path": ["Devices & tools", "iPhone SE"], "t": "The old phone for tests", "text": "An iPhone SE from 2020 is the slow phone for tests.", "about": ["Testing"], "by": "Codex", "on": "Mara’s MacBook Air", "made": 1795645415575, "used": 4}, {"id": "a48", "path": ["Devices & tools", "MacBook Air"], "t": "Has 16 GB, builds are slow", "text": "Mara's MacBook Air has 16 GB; large builds run on the Mac mini.", "about": ["Mac mini"], "by": "claude", "on": "Mara’s MacBook Air", "made": 1796509415575, "used": 3}, {"id": "a49", "path": ["Devices & tools", "Mac mini"], "t": "Runs the builds at night", "text": "The Mac mini under the desk makes the nightly builds.", "about": ["Releases"], "by": "You", "on": "the Mac mini", "made": 1796682215575, "used": 2}];
+const HUE={'Me':[84,'#e9b44c'],'How I work':[150,'#62cf8f'],'Projects':[250,'#6da8ff'],'Work':[30,'#ff8a65'],'People':[290,'#a78bfa'],'Taste':[340,'#f286c4'],'Devices & tools':[200,'#4cc9d8']};
+const ORDER=['Projects','Work','Me','Taste','People','How I work','Devices & tools'];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+const rgb=c=>{probe.fillStyle='#000';probe.fillStyle=c;probe.clearRect(0,0,1,1);probe.fillRect(0,0,1,1);return [...probe.getImageData(0,0,1,1).data].slice(0,3)};
+const bg=rgb(css('--background')||'#0a0a0a'),fg=rgb(css('--foreground')||'#eee');
+const light=bg[0]+bg[1]+bg[2]>380;
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const str=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const col=s=>{const c=rgb(HUE[s][1]);return light?mix(c,[0,0,0],.32):c};
+// the tree
+const root={id:'you',name:'You',kind:'you',kids:[],depth:0,w:DATA.length};
+const all=[root],byId=new Map([['you',root]]),notes=[];
+for(const s of ORDER){const n={id:s,name:s,kind:'section',kids:[],depth:1,sec:s,up:root,w:0};root.kids.push(n);all.push(n);byId.set(s,n)}
+for(const d of DATA){let at=byId.get(d.path[0]);at.w++;for(let i=1;i<d.path.length;i++){const id=d.path.slice(0,i+1).join('/');let n=byId.get(id);if(!n){n={id,name:d.path[i],kind:'topic',kids:[],depth:i+1,sec:d.path[0],up:at,w:0};at.kids.push(n);all.push(n);byId.set(id,n)}n.w++;at=n}
+ const age=(Date.now()-d.made)/864e5;const n={id:d.id,name:d.t,kind:'note',kids:[],depth:at.depth+1,sec:d.path[0],up:at,w:1,d,power:Math.min(1,.35+.28*Math.log2(1+d.used)+.35*Math.pow(.5,age/20))};at.kids.push(n);all.push(n);byId.set(d.id,n);notes.push(n)}
+// one memory alone on a topic is that topic
+const topics=all.filter(n=>n.kind==='topic');
+const key=s=>s.toLowerCase();
+const alias=Object.fromEntries(topics.map(t=>[key(t.name),t.id]));
+for(const n of notes){const seen=new Set();let p=n.up;while(p){seen.add(p.id);p=p.up}
+ n.also=[...new Set(n.d.about.map(a=>alias[key(a)]).filter(id=>id&&byId.has(id)&&!seen.has(id)))].map(id=>byId.get(id)).filter(t=>![...n.d.about].some(a=>{const o=byId.get(alias[key(a)]);return o&&o!==t&&o.up===t}))}
+// places
+const size=n=>n.kind==='you'?26:n.kind==='section'?11+1.5*Math.sqrt(n.w):n.kind==='topic'?4.5+1.35*Math.sqrt(n.w):2.4+3*n.power;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+(function place(){root.x=root.y=0;
+ const W=n=>n.kids.length?n.kids.reduce((s,k)=>s+W(k),0)+1.2:1;
+ const total=root.kids.reduce((s,k)=>s+Math.pow(W(k),.72),0);let a=-.62;
+ const put=(n,a0,a1,r)=>{const mid=(a0+a1)/2;n.x=Math.cos(mid)*r*1.45;n.y=Math.sin(mid)*r;n.a=mid;
+  const sum=n.kids.reduce((s,k)=>s+W(k),0);let at=a0;for(const k of n.kids){const span=(a1-a0)*W(k)/sum;const far=k.kind==='note'?62+36*rnd():n.kind==='section'?135+12*(k.w>8):105;put(k,at,at+span,r+far);at+=span}};
+ for(const s of root.kids){const span=Math.PI*2*Math.pow(W(s),.72)/total;put(s,a,a+span,150);a+=span}
+ const wide=n=>n.kind==='note'?0:n.name.length*(n.kind==='section'?9:7);
+ for(let i=0;i<420;i++){const cool=1-i/420;
+  for(const n of all){if(n===root)continue;const want=n.kind==='note'?46+4*Math.min(14,n.up.kids.length):n.kind==='section'?(150+3*n.w**.8):n.up.kind==='section'?96+3*Math.sqrt(n.w)*3:88;
+   const dx=n.x-n.up.x,dy=n.y-n.up.y,d=Math.hypot(dx,dy)||1,f=(want-d)/d*.12*cool;n.x+=dx*f;n.y+=dy*f*1;if(n.up!==root){n.up.x-=dx*f*.12;n.up.y-=dy*f*.12}}
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const p=all[i],q=all[j];let dx=(q.x-p.x),dy=(q.y-p.y);const both=p.kind==='note'&&q.kind==='note';
+   const needX=both?26:30+(size(p)+size(q))+(wide(p)+wide(q))*.36,needY=both?17:22+(size(p)+size(q))*.8;
+   const e=Math.hypot(dx/needX,dy/needY);if(e<1){const k=(1-e)*.5*(both?.6:.5);const l=Math.hypot(dx,dy)||1;const mx=dx/l*needX*k*.4,my=dy/l*needY*k*.4;if(p!==root){p.x-=mx;p.y-=my}if(q!==root){q.x+=mx;q.y+=my}}}
+ }
+ for(const n of all){n.hx=n.x;n.hy=n.y}})();
+// view
+const cv=document.querySelector('canvas'),c=cv.getContext('2d'),box=document.querySelector('.map'),side=document.querySelector('.side'),crumbs=document.querySelector('.crumbs'),field=document.querySelector('input');
+let W=0,H=0,cam={x:0,y:0,k:1},goal=null,open=null,chosen=null,over=null,found=null,moved=false,raf=0,shift=1,used=new Set();
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const under=(n,t)=>{while(n){if(n===t)return true;n=n.up}return false};
+function fitTo(list,pad=1){const xs=list.map(n=>n.tx??n.hx),ys=list.map(n=>n.ty??n.hy);const x0=Math.min(...xs)-50*pad,x1=Math.max(...xs)+50*pad,y0=Math.min(...ys)-26*pad,y1=Math.max(...ys)+26*pad;
+ const right=side.classList.contains('is')?300:0,top=46;const k=Math.min((W-right-24)/(x1-x0),(H-top-24)/(y1-y0),2.4);return{k,x:(x0+x1)/2+(right/2)/k,y:(y0+y1)/2-(top/2)/k}}
+const fly=to=>{goal={from:{...cam},to,t:still?1:0};draw()};
+function arrange(){for(const n of all){n.tx=n.hx;n.ty=n.hy}
+ if(open&&open.kids.some(k=>k.kind==='note')){const free=W-(chosen?300:0),ks=open.kids,two=ks.length>5&&free>560,row=26;const high=Math.ceil(ks.length/(two?2:1))*row/2;let up=open.up,by=high+34;while(up){up.tx=open.hx;up.ty=open.hy-by;by+=78;up=up.up}const l=ks.filter((_,i)=>two&&i%2),r=ks.filter((_,i)=>!two||!(i%2));
+  for(const[side,s]of[[r,1],[l,-1]])side.forEach((n,i)=>{const o=i-(side.length-1)/2,b=Math.sqrt(1-(o/(side.length/2+.7))**2);n.tx=open.hx+s*((two?64:62)+36*b);n.ty=open.hy+o*row;n.sideways=s})}
+ for(const n of all){n.fx=n.x;n.fy=n.y}shift=still?1:0}
+function go(n){if(n&&n.kind==='note'){chosen=n;open=n.up}else{chosen=null;open=n&&n!==root?n:null}found=null;field.value='';panel();arrange();trail();
+ const list=open?all.filter(k=>under(k,open)):all;const to=fitTo(list,open?1.6:1);if(open&&open.kids.some(k=>k.kind==='note')){const right=side.classList.contains('is')?300:0;const two=open.kids.length>5&&W-right>560,high=Math.ceil(open.kids.length/(two?2:1))*26,all=high+34+90;to.k=Math.max(.7,Math.min(1.25,(H-100)/all));const sx=two?(W-right)/2:right&&W<900?96:(W-right)*.3;to.x=open.hx-(sx-W/2)/to.k;to.y=open.hy-(34+90)/2+high*0-8/to.k}fly(to)}
+function trail(){crumbs.textContent='';if(!open||(chosen&&W<900))return;const path=[];let n=open;while(n){path.unshift(n);n=n.up}path.forEach((p,i)=>{if(i)crumbs.append('›');const last=i===path.length-1;const e=document.createElement(last?'b':'button');e.textContent=p.name;if(!last)e.onclick=()=>go(p);crumbs.append(e)})}
+function panel(){side.classList.toggle('is',!!chosen);if(!chosen)return;const d=chosen.d;side.textContent='';
+ const add=(t,s,cl)=>{const e=document.createElement(t);if(s)e.textContent=s;if(cl)e.className=cl;side.append(e);return e};
+ const w=add('small',d.path.join(' › '));w.style.color=str(col(chosen.sec));w.style.marginBottom='8px';add('h2',d.t);add('p',d.text);
+ const x=add('button','×','x');x.setAttribute('aria-label','Close');x.onclick=()=>go(open);
+ add('small',`${d.by==='You'?'You said this':'Saved by '+(d.by==='claude'?'Claude Code':d.by)} on ${d.on.replace(/^.*?’s /,'')}, ${new Date(d.made).toLocaleDateString('en',{day:'numeric',month:'long'})}`);
+ add('small',d.used?`Used ${d.used} time${d.used>1?'s':''}`:'Not used yet');
+ if(chosen.also.length){const l=add('div',null,'links');for(const t of chosen.also){const b=document.createElement('button');b.textContent=t.name;b.style.color=str(col(t.sec));b.onclick=()=>go(t);l.append(b)}}
+ const a=add('div',null,'do');a.innerHTML='<button>Edit</button><button>Move</button><button>Forget</button>'}
+// drawing
+const X=x=>(x-cam.x)*cam.k+W/2,Y=y=>(y-cam.y)*cam.k+H/2;
+function branch(p,q,w0,w1,color,a){const x0=X(p.x),y0=Y(p.y),x1=X(q.x),y1=Y(q.y),dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1;
+ const bend=q.bend??(q.bend=((q.id.charCodeAt(0)*7+q.id.length*13+(q.id.charCodeAt(2)||0))%11-5)/28);const mx=(x0+x1)/2-dy*bend,my=(y0+y1)/2+dx*bend;const nx=-dy/l,ny=dx/l;
+ c.beginPath();c.moveTo(x0+nx*w0,y0+ny*w0);c.quadraticCurveTo(mx+nx*(w0*.38+w1*.4),my+ny*(w0*.38+w1*.4),x1+nx*w1,y1+ny*w1);c.lineTo(x1-nx*w1,y1-ny*w1);c.quadraticCurveTo(mx-nx*(w0*.38+w1*.4),my-ny*(w0*.38+w1*.4),x0-nx*w0,y0-ny*w0);c.closePath();c.fillStyle=str(color,a);c.fill()}
+function strength(n){if(found)return found.has(n)||[...found].some(f=>under(f,n))?1:.1;if(chosen){if(n===chosen||under(chosen,n))return 1;return n.up===open?.62:.05}if(open)return under(n,open)||under(open,n)?1:open.kids.some(k=>k.kind==='note')?.05:.12;if(over&&over!==root)return under(n,over)||under(over,n)||(over.also||[]).includes(n)?1:.32;return 1}
+function frame(){raf=0;let more=false;
+ if(shift<1){shift=Math.min(1,shift+1/26);const e=1-(1-shift)**3;for(const n of all){n.x=n.fx+(n.tx-n.fx)*e;n.y=n.fy+(n.ty-n.fy)*e}more=true}
+ if(goal){goal.t=Math.min(1,goal.t+1/30);const e=1-(1-goal.t)**3,{from:f,to:t}=goal;cam={k:Math.exp(Math.log(f.k)+(Math.log(t.k)-Math.log(f.k))*e),x:f.x+(t.x-f.x)*e,y:f.y+(t.y-f.y)*e};if(goal.t>=1)goal=null;more=true}
+ for(const n of all){const s=strength(n);n.s=n.s===undefined?s:n.s+(s-n.s)*(still?1:.2);if(Math.abs(n.s-s)>.01)more=true}
+ c.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);c.clearRect(0,0,W,H);const k=cam.k,g=Math.pow(k,.55);
+ const tidyNow=open&&open.kids.some(k=>k.kind==='note');for(const n of all){if(!n.up||(tidyNow&&!under(n,open)&&!under(open,n)&&(under(open,n.up))))continue;const color=col(n.sec);const w0=(n.kind==='section'?6.5:n.kind==='topic'?1.3+.5*Math.sqrt(n.w):.75)*g,w1=(n.kind==='section'?2+.35*Math.sqrt(n.w):n.kind==='topic'?.9:.35)*g;branch(n.up,n,w0,w1,color,(n.kind==='note'?.38+.3*n.power:.62)*Math.max(.05,n.s)*(light?1:.95))}
+ for(const n of notes){const on=!open&&n===over;if(!on)continue;for(const t of n.also){c.beginPath();c.setLineDash([3,4]);c.lineWidth=on?1.2:.7;c.strokeStyle=str(col(t.sec),on?.85:.22);const x0=X(n.x),y0=Y(n.y),x1=X(t.x),y1=Y(t.y);c.moveTo(x0,y0);c.quadraticCurveTo((x0+x1)/2+(y1-y0)*.18,(y0+y1)/2-(x1-x0)*.18,x1,y1);c.stroke();c.setLineDash([])}}
+ for(const n of all){const x=X(n.x),y=Y(n.y);n.r=size(n)*(n.kind==='note'?Math.pow(k,.5):Math.pow(k,.6));if(x<-80||x>W+80||y<-60||y>H+60)continue;const color=n===root?fg:col(n.sec),a=Math.max(.06,n.s);
+  if(n.kind!=='note'||n.power>.7||n===chosen||n===over){const R=n.r*(n.kind==='note'?4:2.6);const gl=c.createRadialGradient(x,y,n.r*.4,x,y,R);gl.addColorStop(0,str(color,(n===chosen?.55:.26)*a));gl.addColorStop(1,str(color,0));c.fillStyle=gl;c.beginPath();c.arc(x,y,R,0,7);c.fill()}
+  c.beginPath();c.arc(x,y,n.r,0,7);c.fillStyle=str(mix(bg,color,n.kind==='note'?(light?.8:.55+.45*n.power):1),1);c.globalAlpha=a;c.fill();c.globalAlpha=1;
+  if(n.kind==='you'){c.beginPath();c.arc(x,y,n.r+5*g,0,7);c.strokeStyle=str(fg,.25*a);c.lineWidth=1;c.stroke()}
+  if(n===chosen){c.beginPath();c.arc(x,y,n.r+4,0,7);c.strokeStyle=str(color,.9);c.lineWidth=1.4;c.stroke()}}
+ // names: what matters first, and only where there is room
+ const dots=notes.filter(n=>n.s>.3).map(n=>[X(n.x),Y(n.y)]);const taken=all.filter(n=>n.r&&n.kind!=='note'&&n.s>.3).map(n=>[X(n.x)-n.r,Y(n.y)-n.r,X(n.x)+n.r,Y(n.y)+n.r]);
+ for(const e of [field,crumbs,document.querySelector('.zoom'),chosen?side:null]){if(!e||!e.offsetWidth)continue;const a=e.getBoundingClientRect(),b=box.getBoundingClientRect();taken.push([a.x-b.x-4,a.y-b.y-4,a.right-b.x+4,a.bottom-b.y+4])}
+ const rank=n=>n===over||n===chosen?-1:n.kind==='you'?0:n.kind==='section'?1:n.kind==='topic'?2-n.w/200:open&&n.up===open?2.5:3-n.power;
+ for(const n of [...all].sort((a,b)=>rank(a)-rank(b))){const x=X(n.x),y=Y(n.y);if(x<0||x>W||y<0||y>H||n.s<.25)continue;const isOpen=open&&n.up===open;
+  if(n.kind==='note'&&k<1.5&&!isOpen&&n!==over&&n!==chosen&&!(found&&found.has(n)))continue;if(n.kind==='topic'&&n.depth>2&&k<.55&&!open)continue;
+  const px=n.kind==='you'?16:n.kind==='section'?Math.min(21,15+3*k):n.kind==='topic'?Math.min(15,11.8+1.5*k):12.5;const wt=n.kind==='section'||n.kind==='you'?640:n.kind==='topic'||n===chosen?560:430;
+  c.font=`${wt} ${px}px ${getComputedStyle(document.body).fontFamily}`;const count=n.kind==='topic'&&n!==open&&(open||n===over)?' '+n.w:'';let name=n.name;
+  if(isOpen&&n.sideways){const room=(n.sideways>0?(chosen?W-302:W-6)-(x+n.r+6):x-n.r-12);while(name.length>4&&c.measureText(name).width>room)name=name.replace(/…$/,'').slice(0,-1).trimEnd()+'…'}
+  const main=c.measureText(name).width,w=main+(count?c.measureText(count).width+2:0),h=px*1.2,gap=6;
+  const tidy=open&&open.kids.some(k=>k.kind==='note');const spots=n===root?(tidy?[[x+n.r+10,y-h/2]]:[[x-w/2,y+n.r+8]]):tidy&&n===open?[[x-w/2,y+n.r+7],[x+n.r+gap,y-h/2]]:[[x+n.r+gap,y-h/2],[x-n.r-gap-w,y-h/2],[x-w/2,y+n.r+4],[x-w/2,y-n.r-h-3]];const left=isOpen&&n.sideways?n.sideways<0:n.x<(n.up?n.up.x:0);if(left&&n!==root)[spots[0],spots[1]]=[spots[1],spots[0]];
+  if(isOpen&&n.sideways)spots.length=1;
+  const fits=spots.filter(([a,b])=>a>2&&a+w<W-2&&b>2&&b+h<H-2&&!taken.some(t=>a<t[2]+3&&a+w>t[0]-3&&b<t[3]+1&&b+h>t[1]-1));if(!fits.length)continue;
+  const over_=([a,b])=>dots.filter(([u,v])=>u>a-4&&u<a+w+4&&v>b-2&&v<b+h+2).length;const[a,b]=n.kind==='topic'&&!tidy?fits.reduce((m,s)=>over_(s)<over_(m)?s:m):fits[0];taken.push([a,b,a+w,b+h]);n.lab=[a,b,a+w,b+h];
+  c.lineJoin='round';c.lineWidth=4;c.strokeStyle=str(bg,.85);c.textBaseline='middle';c.globalAlpha=Math.max(.2,n.s);c.strokeText(name,a,b+h/2);c.fillStyle=str(n.kind==='note'?mix(bg,fg,light?.78:.8):n===root?fg:n.kind==='section'?mix(col(n.sec),fg,.35):fg);c.fillText(name,a,b+h/2);if(count){c.fillStyle=str(mix(bg,fg,.55));c.fillText(count,a+main+2,b+h/2)}c.globalAlpha=1}
+ if(more)draw()}
+const draw=()=>{raf||=requestAnimationFrame(()=>{for(const n of all)n.lab=null;frame()})};
+const at=(x,y)=>{let best=null,d=16;for(const n of all){if(n.s<.09)continue;if(n.lab&&x>n.lab[0]-3&&x<n.lab[2]+3&&y>n.lab[1]-3&&y<n.lab[3]+3)return n;const e=Math.hypot(X(n.x)-x,Y(n.y)-y)-n.r;if(e<d){d=e;best=n}}return best};
+const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.x,e.clientY-b.y]};
+const zoom=(f,x=W/2,y=H/2)=>{const wx=(x-W/2)/cam.k+cam.x,wy=(y-H/2)/cam.k+cam.y,k=Math.max(.3,Math.min(4,cam.k*f));cam={k,x:wx-(x-W/2)/k,y:wy-(y-H/2)/k};goal=null;moved=true;draw()};
+let hold=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[x,y]=pos(e);hold={x,y,cx:cam.x,cy:cam.y,far:0}};
+cv.onpointermove=e=>{const[x,y]=pos(e);if(hold){hold.far=Math.max(hold.far,Math.hypot(x-hold.x,y-hold.y));if(hold.far>4){goal=null;moved=true;cam.x=hold.cx-(x-hold.x)/cam.k;cam.y=hold.cy-(y-hold.y)/cam.k;draw()}return}const n=at(x,y);if(n!==over){over=n;cv.classList.toggle('on',!!n);draw()}};
+cv.onpointerup=e=>{const h=hold;hold=null;if(!h||h.far>4)return;const n=at(...pos(e));if(n)go(n===open&&!chosen?n.up:n);else go(chosen?open:null)};
+cv.onpointerleave=()=>{over=null;draw()};
+cv.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoom(Math.exp(-e.deltaY*.01),...pos(e))},{passive:false});
+cv.ondblclick=e=>zoom(1.6,...pos(e));
+cv.onkeydown=e=>{if(e.key==='Escape')go(chosen?open:open?.up)};
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>+b.dataset.z?zoom(+b.dataset.z):go(null));
+field.oninput=()=>{const q=field.value.trim().toLowerCase();chosen=null;open=null;panel();trail();arrange();found=q.length<2?null:new Set(notes.filter(n=>q.split(/\s+/).every(w=>(n.d.t+' '+n.d.text+' '+n.d.path.join(' ')+' '+n.d.about.join(' ')).toLowerCase().includes(w))));fly(found&&found.size?fitTo([...found,root],1.6):fitTo(all))};
+new ResizeObserver(()=>{W=box.clientWidth;H=box.clientHeight;cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;if(!moved&&!open)cam=fitTo(all);draw()}).observe(box);
+// the cards in a chat
+const cards=document.querySelector('.cards');
+function card(head,ids,after){const e=document.createElement('div');e.className='card';if(!ids.length){e.className='card none';e.textContent=head;cards.append(e);return}
+ e.innerHTML='<header><span></span><button>Open map</button></header>';e.querySelector('span').textContent=head;const ns=ids.map(i=>byId.get(i));e.querySelector('button').onclick=()=>{go(ns[0].up);box.scrollIntoView({block:'center',behavior:'smooth'})};
+ const groups=new Map();for(const n of ns)groups.set(n.up,[...(groups.get(n.up)||[]),n]);
+ for(const[t,list]of groups){const b=document.createElement('div');b.className='branch';const w=document.createElement('div');w.className='where';w.textContent=t.id.split('/').join(' › ');w.style.color=str(col(t.sec));b.append(w);
+  for(const n of list){const m=document.createElement('button');m.className='m';m.textContent=n.name;m.title=n.d.text;m.onclick=()=>{go(n);box.scrollIntoView({block:'center',behavior:'smooth'})};b.append(m)}e.append(b);
+  requestAnimationFrame(()=>{const o=b.getBoundingClientRect(),y0=12;let s='';for(const m of b.querySelectorAll('.m')){const r=m.getBoundingClientRect(),y=r.y-o.y+r.height/2;s+=`<path d="M6 ${y0}C6 ${y} 8 ${y} 16 ${y}" fill="none" stroke="${str(col(t.sec),.6)}" stroke-width="1.5"/><circle cx="17" cy="${y}" r="3.2" fill="${str(col(t.sec))}"/>`}b.insertAdjacentHTML('afterbegin',`<svg>${s}<circle cx="6" cy="${y0}" r="5" fill="${str(col(t.sec))}"/></svg>`)})}
+ if(after){const u=document.createElement('div');u.className='under';u.innerHTML=after;e.append(u)}cards.append(e)}
+card('Claude used 3 memories',['a01','a02','a11']);
+card('Claude saved a memory',['a21'],'<button style="font-weight:560;color:var(--foreground)">Undo</button>');
+card('Codex looked in the memory. Nothing saved about this yet.',[]);
+window.go=go;window.byId=byId;
+</script></body></html>
