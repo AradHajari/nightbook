@@ -196,12 +196,12 @@ fn two_that_start_at_the_same_moment_become_one() {
         }
         slowest = slowest.max(start.elapsed());
         let status = run(home, &["status"]);
-        assert!(String::from_utf8_lossy(&status.stdout).contains("2 notes"), "round {round}: {status:?}");
+        assert!(String::from_utf8_lossy(&status.stdout).contains("2 memories"), "round {round}: {status:?}");
         let log = std::fs::read_to_string(home.join("log.txt")).unwrap();
         assert_eq!(log, "", "losing the race is no error");
         run(home, &["stop"]);
     }
-    println!("50 times two at once: always one process, both notes saved, at most {slowest:?}");
+    println!("50 times two at once: always one process, both memories saved, at most {slowest:?}");
 }
 
 /// A small disk of its own, taken away at the end.
