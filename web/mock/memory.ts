@@ -1,9 +1,9 @@
-import { now as clock } from "./clock"
+import { now as clock } from "./clock.ts"
 import { createHash } from "node:crypto"
 import type { Message, Note, Session } from "../src/api/types.ts"
-import { seeded } from "../src/sky/seeded.ts"
-import { CONFLICT, NOTES, PROJECTS, type Seed } from "./notes.ts"
-import { SENTENCES, SUBJECTS } from "./subjects.ts"
+import { ALL, CONFLICT, PROJECTS, type Seed } from "./notes.ts"
+import { seeded } from "./seeded.ts"
+import { CORNERS, SENTENCES, SUBJECTS } from "./subjects.ts"
 import { talk, VERBS, type Line } from "./talk.ts"
 
 const DAY = 86_400_000
@@ -16,7 +16,10 @@ export const MINI = { id: "computer-mini", name: "Mac mini", waits: false }
 export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false }
 
 export type StoredSession = Session & { talk: Message[] }
-export type StoredNote = Omit<Note, "replacedBy" | "conflictsWith" | "replaces"> & { replaces: string[] }
+export type StoredNote = Omit<
+  Note,
+  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength"
+> & { title: string | null; place: string[] | null; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 
 export const idOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 26)
@@ -27,10 +30,10 @@ const unquoted = (said: string) => said.replace(/[[\]]/g, "")
 const quoted = (said: string) => /\[(.+?)\]/.exec(said)![1]
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
 
-/** 12 projects, 500 sessions and 60 notes, the same every time apart from the dates, which end today. */
+/** 500 sessions and some 100 memories, the same every time apart from the dates, which end today. */
 export function madeUpMemory(now = clock()): Memory {
   const random = seeded("nightbook demo")
-  const seeds = [...NOTES, ...CONFLICT.sides]
+  const seeds = [...ALL, ...CONFLICT.sides]
   const sessions = PROJECTS.flatMap(([project, number, topics], order) => {
     const waiting = seeds
       .filter((seed) => seed.project === project && seed.said)
@@ -113,7 +116,8 @@ function makeNotes(seed: Seed, sessions: StoredSession[], now: number): StoredNo
     ? sessions.flatMap((session) => session.talk).find((message) => message.text === words)
     : undefined
   const computer = seed.computer === "air" ? AIR.id : PRO.id
-  const shared = { about: seed.about, project, computer, hidden: false, used: null }
+  const { about, title = null, place = null } = seed
+  const shared = { title, place, about, project, computer, hidden: false, used: null }
   const earlier = (seed.before ?? []).map((old) => ({
     ...shared,
     id: idOf(`note ${old.text}`),
@@ -143,35 +147,82 @@ function makeNotes(seed: Seed, sessions: StoredSession[], now: number): StoredNo
   return [note, ...earlier]
 }
 
-/** Some notes are found often, some long ago, and some never. */
-function usesOf({ text, confirmed, days }: Seed, now: number) {
+/** Some are used often, some long ago, and some never. */
+function usesOf({ text, confirmed, days, used }: Seed, now: number) {
   const random = seeded(text)
-  const times = confirmed === false ? 0 : Math.floor(30 * random() ** 2.5)
+  const some = confirmed === false ? 0 : Math.floor(16 * random() ** 3)
+  const times = used ?? some
   return times ? { times, at: now - Math.min(days, 80 * random() ** 2) * DAY } : null
 }
 
-/** A memory far larger than anybody's, to see that the map stays smooth. */
-export function hugeMemory(notes: number, now = clock()): Memory {
+/** What the program works out from the uses, their age and the approval. */
+export function strengthOf({ used, made, confirmed }: StoredNote, now = clock()) {
+  const fresh = (at: number) => 0.5 ** ((now - at) / DAY / 60)
+  const uses = used ? 0.1 + 0.5 * Math.min(1, Math.log2(1 + used.times) / 4.5) : 0
+  const strength = used ? uses + 0.35 * fresh(used.at) : 0.3 * fresh(made)
+  return Math.round(100 * Math.min(1, strength + (confirmed ? 0.05 : 0))) / 100
+}
+
+function allSubjects(isDeep: boolean) {
+  const lists = Object.entries(SUBJECTS).map(([place, names]) => {
+    const words = names.split(", ")
+    const flat = words.map((name) => ({ name, place: [...place.split("/"), capital(name)] }))
+    if (!isDeep || place.includes("/")) return flat
+    const deep = CORNERS.flatMap((corner) =>
+      flat.map((one) => ({ name: `${one.name} ${corner}`, place: [...one.place, capital(corner)] })),
+    )
+    return [...flat, ...deep]
+  })
+  const longest = Math.max(...lists.map((list) => list.length))
+  return Array.from({ length: longest }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat()
+}
+
+/** So many memories, made up from a few sentences when Mara has not enough. */
+export function memoryOf(number: number, now = clock()): Memory {
   const memory = madeUpMemory(now)
-  const like = memory.notes.filter((note) => note.confirmed)
-  const subjects = Object.entries(SUBJECTS).flatMap(([project, names]) =>
-    names.split(", ").map((name) => ({ name, project, most: 3 + seeded(name)() * (SENTENCES.length - 3) })),
-  )
-  const more = SENTENCES.flatMap((say, round) =>
+  const replaced = new Set(memory.notes.flatMap((note) => note.replaces))
+  const [old, live] = [
+    memory.notes.filter((note) => replaced.has(note.id)),
+    memory.notes.filter((note) => !replaced.has(note.id)),
+  ]
+  const step = Math.max(1, live.length / number)
+  if (step > 1) {
+    // Some of each section, and not all of one.
+    const some = Array.from({ length: number }, (_, i) => live[Math.floor(i * step)])
+    return { ...memory, notes: some.map((note) => ({ ...note, replaces: [] })) }
+  }
+  const missing = number - live.length
+  // A little of everything first, so that a small memory has all sections.
+  const subjects = allSubjects(missing > 1800)
+    .slice(0, Math.ceil(missing / 8))
+    .map((subject) => ({
+      ...subject,
+      most: 1 + Math.ceil(seeded(subject.name)() ** 1.2 * (SENTENCES.length - 1)),
+    }))
+  const made = SENTENCES.flatMap(([title, say], round) =>
     subjects
       .filter(({ most }) => round < most)
-      .map(({ name, project }) => ({ text: say(name), name, project })),
+      .map((subject) => ({ ...subject, title: title(subject.name), text: say(subject.name) })),
   )
-  const made = more.slice(0, notes).map(({ text, name, project }, i): StoredNote => ({
-    ...like[i % like.length],
-    id: idOf(`more ${text}`),
-    text,
-    about: [name],
-    project: repository(project),
-    quote: null,
-    source: null,
-    made: now - (400 + i) * 3_600_000,
-    replaces: [],
-  }))
-  return { ...memory, notes: [...memory.notes, ...made] }
+    .slice(0, missing)
+    .map(({ place, name, title, text }, i): StoredNote => {
+      const seed: Seed = { project: null, text, about: [], days: 3 + ((i * 7) % 400), used: undefined }
+      const like = live[i % live.length]
+      return {
+        ...like,
+        id: idOf(`more ${text}`),
+        title: capital(title),
+        text,
+        place,
+        about: i % 9 ? [] : [subjects[(i * 7) % subjects.length].name],
+        project: null,
+        quote: null,
+        source: null,
+        made: now - seed.days * DAY,
+        confirmed: like.confirmed || like.accepted || name.length % 2 === 0,
+        used: usesOf(seed, now),
+        replaces: [],
+      }
+    })
+  return { ...memory, notes: [...live, ...made, ...old] }
 }

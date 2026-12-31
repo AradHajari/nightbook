@@ -15,12 +15,13 @@ The made-up program in `mock/` belongs to Mara, who does not exist. A ticket in 
 
 |                                      |                                                                                                       |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `#ticket=demo`                       | 12 projects, 60 notes, 500 sessions, two computers                                                    |
+| `#ticket=demo`                       | 100 memories, 500 past chats, two computers                                                           |
+| `#ticket=137`                        | So many memories: `0` to `5000`                                                                       |
 | `#ticket=fresh`                      | The first run, while sessions are being read                                                          |
 | `#ticket=pair` and `#ticket=new`     | Adding a computer, from both sides, in two windows                                                    |
-| `#ticket=huge`                       | 2,000 notes                                                                                           |
+| `#ticket=huge`                       | 5,000 memories                                                                                        |
 | `#ticket=member` and `stranger`      | Another computer took over, one of three or one from outside                                          |
-| `#ticket=odd`                        | What every real memory has sooner or later: other chats, removed computers, words nobody said         |
+| `#ticket=odd`                        | What every real memory has sooner or later: a topic with 60 memories, long titles, other scripts      |
 | `#ticket=stopped`                    | Sharing stopped after two computers took over, on a computer without git and without the small window |
 | `#ticket=troubles`                   | Everything about sharing that can be the matter, all at once                                          |
 | `#ticket=empty`, `trouble`, `broken` | Nothing yet, sharing problems, a memory that cannot be read                                           |

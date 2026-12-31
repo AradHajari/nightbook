@@ -1,62 +1,73 @@
-/** What the made-up notes of a very large memory are about, for each project. */
+/** What the made-up memories of a very large memory are about, for each place. */
 export const SUBJECTS: Record<string, string> = {
-  tidemark:
+  "Projects/Tidemark":
     "buoys, lighthouses, tide tables, currents, wind gusts, wave height, swell, ferry lanes, marinas, moorings, " +
     "shallow water, bridges, locks, night colours, map tiles, zoom levels, routes, waypoints, logbook, sail plan, " +
-    "coast guard, radio channels, water temperature, air pressure, fog, storm warnings, crew list, fuel stops, " +
-    "season pass, Danish waters, seabed, night sailing, offline search",
-  "fernleaf-shop":
+    "coast guard, radio channels, water temperature, air pressure, fog, storm warnings",
+  "How I work":
+    "naming, reviews, branches, comments, logging, refactoring, planning, estimates, meetings, screenshots, " +
+    "changelogs, code style, error handling, documentation, prompts, sketches, pairing, checklists",
+  "Projects/Fernleaf shop":
     "bulbs, orchids, ferns, pots, soil mix, watering, winter care, gift wrap, discounts, refunds, invoices, parcels, " +
-    "pickup points, frost delays, newsletter, order numbers, sizes, bundles, reviews, stock alerts, wholesale, VAT, " +
-    "cut flowers, seeds",
-  kettle:
+    "pickup points, frost delays, newsletter, order numbers, sizes, bundles, stock alerts, wholesale",
+  Me: "sleep, running, languages, travel, family, savings, garden, holidays, eyesight, school years, first jobs, swimming",
+  "Projects/Kettle":
     "flags, exit codes, colours in the terminal, retries, log files, dry runs, plugins, Windows, Homebrew, man pages, " +
-    "aliases, time limits, parallel tasks, environment files, completions, warnings, folder names, first run",
-  "inkwell-press":
+    "aliases, time limits, parallel tasks, environment files, completions, warnings",
+  Taste:
+    "films, typefaces, tea, furniture, podcasts, magazines, bread, cheese, photography, jackets, board games, poetry, " +
+    "restaurants, colours",
+  "Work/Clinic app":
+    "appointments, reminders, waiting room, prescriptions, consent forms, translations, accessibility, audit log, " +
+    "staff accounts, phone calls, opening hours, lab results",
+  "Projects/Inkwell press":
     "footnotes, drop caps, reading time, tags, archives, drafts, book covers, quotes, code samples, hyphens, " +
-    "page speed, link checks, paper sizes, guest posts, translations, dark pages, book fairs, printers",
-  "greenhouse-sensors":
+    "page speed, link checks, paper sizes, guest posts",
+  People: "Ivar, Noor, Elin, Jonas, Karin, Anton, neighbours, the sailing club, old colleagues, the landlord",
+  "Projects/Greenhouse":
     "soil moisture, humidity, light sensors, solder joints, water pump, vents, mould, seedlings, solar panel, " +
-    "deep sleep, spare parts, wiring, enclosure, growth charts, heat mat, rain barrel",
-  "recipe-box":
-    "sourdough, rye bread, soups, pickles, spices, oven heat, portions, allergies, shopping list, leftovers, " +
-    "jam jars, summer cakes, coffee, weekly menu, mushrooms",
-  loopstation:
-    "drum loops, metronome, latency test, foot pedal, headphones, microphone, fade out, key changes, takes, mixing, " +
-    "bass line, choir, sample rate, tempo, tape sounds",
-  dotfiles:
-    "window rules, git aliases, key bindings, fonts, prompt, clipboard, backups, ssh keys, file search, editor themes, " +
-    "startup time, notifications, wallpaper, screen brightness",
-  "thesis-figures":
-    "axis labels, error bars, legends, colour maps, sources, chapter two, survey data, line widths, captions, " +
-    "footers, tables, appendix, page numbers",
-  "tidemark-watch":
-    "glances, haptics, big digits, cold hands, crown, night mode, wrist gestures, small screens, complications, " +
-    "swim lock, morning summary, battery life",
-  contour:
-    "peaks, ridges, rivers, forest edges, shading, print sizes, heights, footpaths, huts, snow lines, lake depth, " +
-    "map folds, grid lines, bog paths, viewpoints",
-  scratch: "tiny games, word lists, clocks, sorting, puzzles",
+    "deep sleep, spare parts, wiring, enclosure",
+  "Devices & tools":
+    "router, printer, headphones, keyboard, camera, e-reader, backup disk, charger, monitor, soldering iron, " +
+    "label maker, sewing machine",
+  "Projects/Recipe box":
+    "sourdough, rye bread, soups, pickles, spices, oven heat, portions, allergies, shopping list, leftovers, jam jars",
+  Work: "contracts, taxes, clients, office, hours, expenses, insurance, bookkeeping, proposals, late payments",
+  "Projects/Loopstation":
+    "drum loops, metronome, latency test, foot pedal, microphone, fade out, key changes, takes, mixing, bass line",
+  "Projects/Contour":
+    "peaks, ridges, rivers, forest edges, shading, print sizes, footpaths, huts, snow lines, lake depth, map folds",
 }
 
-/** Sentences that are true of all of them. */
-export const SENTENCES: ((subject: string) => string)[] = [
-  (subject) => `Questions about ${subject} go to Jonas first.`,
-  (subject) => `Tests for ${subject} run every night.`,
-  (subject) => `Nothing about ${subject} changes in the last week before a release.`,
-  (subject) => `Wants examples for ${subject} with real numbers.`,
-  (subject) => `Ideas for ${subject} are collected on paper before anything is built.`,
-  (subject) => `The page on ${subject} stays shorter than one screen.`,
-  (subject) => `Old work on ${subject} is kept in its own folder.`,
-  (subject) => `Names for ${subject} are in English everywhere.`,
-  (subject) => `Pictures of ${subject} are drawn by hand and scanned.`,
-  (subject) => `Prefers one small change at a time for ${subject}.`,
-  (subject) => `Mistakes in ${subject} are written down with the date.`,
-  (subject) => `Work on ${subject} starts with a short list of what can go wrong.`,
-  (subject) => `Uses the same words for ${subject} in the app and in the help.`,
-  (subject) => `Notes on ${subject} are read again at the start of each season.`,
-  (subject) => `New ideas about ${subject} wait until Monday.`,
-  (subject) => `Anything about ${subject} has to work without a connection.`,
-  (subject) => `Likes a drawing with every plan for ${subject}.`,
-  (subject) => `Decided that ${subject} can wait until the summer.`,
+/** Where the topics of a section can be split once more. */
+export const CORNERS = ["at home", "on the boat", "at the clinic", "in the shop"]
+
+type About = (subject: string) => string
+
+/** A title and a sentence that are true of all of them. */
+export const SENTENCES: [title: About, sentence: About][] = [
+  [(it) => `Jonas knows most about ${it}`, (it) => `Questions about ${it} go to Jonas first.`],
+  [(it) => `Nightly tests for ${it}`, (it) => `Tests for ${it} run every night.`],
+  [() => "Nothing changes before a release", (it) => `Nothing about ${it} changes in the last week.`],
+  [(it) => `Real numbers for ${it}`, (it) => `Wants examples for ${it} with real numbers.`],
+  [() => "On paper before anything is built", (it) => `Ideas for ${it} are collected on paper first.`],
+  [() => "Shorter than one screen", (it) => `The page on ${it} stays shorter than one screen.`],
+  [() => "Old work has its own folder", (it) => `Old work on ${it} is kept in its own folder.`],
+  [() => "Names are in English", (it) => `Names for ${it} are in English everywhere.`],
+  [() => "Drawn by hand and scanned", (it) => `Pictures of ${it} are drawn by hand and scanned.`],
+  [() => "One small change at a time", (it) => `Prefers one small change at a time for ${it}.`],
+  [() => "Mistakes are written down", (it) => `Mistakes in ${it} are written down with the date.`],
+  [() => "First, what can go wrong", (it) => `Work on ${it} starts with a list of what can go wrong.`],
+  [() => "The same words in app and help", (it) => `Uses the same words for ${it} in the app and the help.`],
+  [() => "Read again each season", (it) => `What is said on ${it} is read again each season.`],
+  [() => "New ideas wait until Monday", (it) => `New ideas about ${it} wait until Monday.`],
+  [() => "Has to work offline", (it) => `Anything about ${it} has to work without a connection.`],
+  [() => "A drawing with every plan", (it) => `Likes a drawing with every plan for ${it}.`],
+  [() => "Can wait until the summer", (it) => `Decided that ${it} can wait until the summer.`],
+  [() => "Noor looks at it last", (it) => `Noor looks at ${it} before anybody else sees it.`],
+  [() => "Never on a Friday", (it) => `Nothing about ${it} is changed on a Friday.`],
+  [() => "Costs less than fifty euros", (it) => `Spends at most fifty euros a year on ${it}.`],
+  [() => "Two people have to agree", (it) => `Two people agree before ${it} changes.`],
+  [() => "Kept for ten years", (it) => `Papers about ${it} are kept for ten years.`],
+  [() => "Measured, not guessed", (it) => `Wants ${it} measured and not guessed.`],
 ]

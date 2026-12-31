@@ -23,6 +23,9 @@ const SCENARIOS: Scenario[] = [
   "troubles",
 ]
 
+const scenarioOf = (name: string) =>
+  SCENARIOS.find((one) => one === name) ?? (/^\d+$/.test(name) ? (name as Scenario) : undefined)
+
 /** Answers /api in `npm run dev` and `npm run demo` as the program would. It is never part of the build. */
 export function madeUpProgram(): Plugin {
   const worlds = new Map<string, World>()
@@ -61,7 +64,7 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
   const body = await read(request)
 
   if (path === "session") {
-    const scenario = SCENARIOS.find((name) => name === body.ticket)
+    const scenario = scenarioOf(String(body.ticket))
     if (!scenario) throw new Refusal("This link was already used or is too old", "Run: nightbook open", 401)
     const token = `${scenario}.${crypto.randomUUID()}`
     worlds.set(token, new World(scenario))
@@ -70,7 +73,7 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
 
   const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
   // A window that was open before this server started goes on with a new world.
-  const scenario = SCENARIOS.find((name) => token.startsWith(`${name}.`))
+  const scenario = scenarioOf(token.split(".")[0])
   if (!scenario) throw new Refusal("This window is not signed in", "Run: nightbook open", 401)
   const world = worlds.get(token) ?? new World(scenario)
   worlds.set(token, world)
