@@ -250,11 +250,11 @@ meanwhile.
 
 If a page of `memory.db` is damaged, the window and `nightbook status` say so, and what is on other pages can still be read.
 `nightbook repair`, or the button in the window, makes a new file from them and keeps the damaged one beside it. A test
-damages each page of a memory in turn: most take a few messages, and only the first page of a table takes all of it.
-What is lost here comes back from the agents' logs, or from another computer. If the list of what was erased is not
-whole, nothing from before the last look at the logs is taken from them again, then or later, because something that was
-erased could come back that way. What was said more than two seconds after that look comes. A line that was only half
-written during that look stays out too, and is still in the agent's log.
+damages each page of a memory in turn: most take a few messages, and only the first page of a table takes all of it. What is lost here comes
+back from the agents' logs, or from another computer. If the list of what was erased is not whole, nothing from before the last look
+at the logs is taken from them again, then or later, because something that was erased could come back that way. What was said
+more than two seconds after that look comes. A line that was only half written during that look stays out too, and is still in the
+agent's log.
 
 ## 6. Sharing
 
@@ -268,33 +268,29 @@ delete files by name, and nobody has to trust it. Several work at once.
 | Folder | iCloud Drive, Dropbox, OneDrive, Syncthing, a disk | nothing |
 | S3 | R2, B2, MinIO, AWS | a bucket and a key |
 
-**One rule.** Each computer keeps a folder of files that together hold its whole memory, copies it to every way, and
-reads the folders of the others. It writes and deletes only in its own. So no computer has to know what another one
-holds, there is no main computer, an old backup or a crash loses nothing, and a computer with two ways carries news from
-one to the other. The price is space: five computers with 100,000 messages take about 125 MB on a way.
-[SHARING.md](SHARING.md) has the details and the proof.
+**One rule.** Each computer keeps a folder of files that together hold its whole memory, copies it to every way, and reads the
+folders of the others. It writes and deletes only in its own. So no computer has to know what another one holds, there is no main
+computer, an old backup or a crash loses nothing, and a computer with two ways carries news from one to the other. The price is space:
+five computers with 100,000 messages take about 125 MB on a way. [SHARING.md](SHARING.md) has the details and the proof.
 
-Earlier designs stored everything once and let any computer clean up, and lost records. [The paper](PAPER.md) tells that
-story.
+Earlier designs stored everything once and let any computer clean up, and lost records. [The paper](PAPER.md) tells that story.
 
-**Who belongs.** The *owner* is the computer that made the 24 recovery words. It signs the *roster*: the computers and
-the keys that all files are encrypted with. Only the owner adds or removes computers. Everything else works without it.
+**Who belongs.** The *owner* is the computer that made the 24 recovery words. It signs the *roster*: the computers and the keys that
+all files are encrypted with. Only the owner adds or removes computers. Everything else works without it.
 
-**Adding a computer.** The owner shows a code, and the person pastes it on the new computer. Both show the same three
-numbers, and the person approves on both. The code is no secret. Somebody in between who swaps a key makes the numbers
-differ.
+**Adding a computer.** The owner shows a code, and the person pastes it on the new computer. Both show the same three numbers, and the
+person approves on both. The code is no secret. Somebody in between who swaps a key makes the numbers differ.
 
 **Removing a computer** changes the keys. It keeps what it had. If it could sign in to the way itself, that sign-in has to end
 too; the window says where.
 
-**The 24 words**, written down once, bring everything back on a new computer after all others are lost, and let another
-computer take over from an owner that is gone. Then every computer that it keeps asks whether that was you, and sends
-nothing until you answer. One that it leaves out stops and says what happened. The words are replaced by new ones when
-they were used.
+**The 24 words**, written down once, bring everything back on a new computer after all others are lost, and let another computer
+take over from an owner that is gone. Then every computer that it keeps asks whether that was you, and sends nothing until you
+answer. One that it leaves out stops and says what happened. The words are replaced by new ones when they were used.
 
 **Erasing** replaces the shared files that hold the text. Copies outside our reach can remain: a git host keeps
-unreachable objects for a while, and backups and switched-off computers keep more. Shared copies are encrypted, but the
-docs say it plainly.
+unreachable objects for a while, and backups and switched-off computers keep more. Shared copies are encrypted, but the docs say it
+plainly.
 
 **What a way can see**: sizes, times, the number of computers, and when something is erased. **What it can do**: withhold.
 
@@ -340,8 +336,7 @@ It is off until the person wants it. Linux has no web view that is always there.
   pressed, never which one. Windows does not tell a key from the mouse, so there the card stays and has to be dragged.
 - **Everything can be reached.** What an agent saved is one list. Each note has its time, then the next one comes, and
   an answer goes on to the next at once. The arrows go back and forth, first through what the agent touched, then
-  through up to 500 other notes of the project, the nearest first. They keep their place, so they can be pressed without
-  looking.
+  through up to 500 other notes of the project, the nearest first. They keep their place, so they can be pressed without looking.
 - **It is not a log.** A lookup is shown at most every 30 seconds, never when a note waits, and not at all when it found
   nothing certain. Of a long one the first five come by themselves.
 - **Seen is what counts.** With automatic approval a note is accepted six seconds after it came, more if it is long.
