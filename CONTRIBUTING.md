@@ -36,7 +36,9 @@ opens.
 | `src/store.rs` | The database |
 | `src/sources/` | Readers for each agent's session files. `cargo run --release --example sources` counts what they find |
 | `src/project.rs` | Which project a folder belongs to |
+| `src/topics.rs` | The place of a note on the map, and its strength |
 | `src/recall.rs`, `src/model.rs`, `src/text.rs` | Finding and laying out what is relevant |
+| `src/asker.rs` | Which chat asks, so that it does not find itself |
 | `src/share/` | Keys, files, pairing and the four ways to share ([docs/SHARING.md](docs/SHARING.md)) |
 | `src/server.rs`, `src/mcp.rs` | The local API ([docs/API.md](docs/API.md)) and the agents' tools |
 | `src/float/` | The small window in the corner of an app |
