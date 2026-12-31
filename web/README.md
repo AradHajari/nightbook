@@ -35,6 +35,7 @@ T3 Code and Vixi. There it talks to the app with the [MCP Apps](https://github.c
 protocol, and the app passes everything on to the program. Nothing comes from the network.
 
 - In a chat it is a card: the map, the search, and what was clicked. In fullscreen it is the whole window.
+- Where an agent used the memory it is a smaller card with only those memories.
 - It can only be read, unless the app says `nightbook: { write: true }` in its `hostContext`.
 - Without an answer from the app within a second it talks to the program itself.
 
@@ -44,9 +45,10 @@ address, such as `/host?theme=light&query=charts`.
 ## The floating window
 
 `float.html` is a page of its own, small so that it starts quickly: the card that `nightbook float` shows above other
-windows. It draws with the same fan and words. `src/float/line.ts` decides what is worth showing and in which order,
-`use-float.ts` when, and `native.ts` is all it can ask of its window. In a browser, open `/float.html#ticket=demo` and
-let an agent do something with `POST /api/pretend` and `{"text": "Uses pnpm."}`, as `test/flows/float.test.ts` does.
+windows. It draws the same branches as the card in a chat. `src/float/line.ts` decides what is worth showing and in
+which order, `use-float.ts` when, and `native.ts` is all it can ask of its window. In a browser, open
+`/float.html#ticket=demo` and let an agent do something with `POST /api/pretend` and
+`{"text": "Uses pnpm.", "place": ["How I work"]}`, as `test/flows/float.test.ts` does.
 
 ## Where things are
 
@@ -58,6 +60,7 @@ let an agent do something with `POST /api/pretend` and `{"text": "Uses pnpm."}`,
 | `src/list/`, `src/details/`, `src/search/` | Review, notes and sessions, one of them opened, and finding them                                      |
 | `src/settings/`, `src/start/`              | Agents, search and computers, and the first run                                                       |
 | `src/api/`                                 | The only place that calls the program. `transport.ts` is what the two ways have in common             |
+| `src/branch/`                              | A piece of the map: some memories at the tips of the branches of their topics                         |
 | `src/call/`, `src/float/`                  | What one call of an agent did: as a card in a chat, and in the floating window                        |
 | `src/host/`                                | The app around the window, and what it allows                                                         |
 | `embedded.ts`                              | Puts the build into one file                                                                          |

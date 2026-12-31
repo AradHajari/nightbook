@@ -7,59 +7,66 @@ const MANY = 3
 const LEFT_ALONE = 60_000
 const SAME_AGAIN = 5 * 60_000
 
-/** What the window shows: new notes, all those that came together, or one lookup. */
-export type Turn = { kind: "notes" | "found"; activities: Activity[] }
+/** What the window shows: all that was saved or forgotten together, or one lookup, or one that was moved. */
+export type Turn = { kind: "saved" | "forgotten" | "found" | "moved"; activities: Activity[] }
+
+const KIND = { remember: "saved", forget: "forgotten", recall: "found", move: "moved" } as const
 
 /** What something new changes: another turn, or more in this one. */
 export type Change = "next" | "more" | null
 
 /**
- * Decides what is worth a window, and in which order. New notes always are. A lookup is only shown when nothing else is,
- * and not too often.
+ * Decides what is worth a window, and in which order. What was saved or forgotten always is. The rest is only shown
+ * when there is nothing else, and not too often: an agent that sorts the memory moves dozens.
  */
 export class Line {
   current: Turn | null = null
-  private notes: Activity[] = []
-  private found: Activity | null = null
-  private lastFound = -Infinity
-  private lookups: number[] = []
+  private saved: Activity[] = []
+  private forgotten: Activity[] = []
+  private small: Activity | null = null
+  private lastSmall = -Infinity
+  private times: number[] = []
   private quietUntil = -Infinity
   private readonly results = new Map<string, number>()
 
   add(activity: Activity, now: number): Change {
-    const isShowingNotes = this.current?.kind === "notes"
-    if (activity.tool === "remember") {
-      const line = isShowingNotes ? this.current!.activities : this.notes
+    const kind = KIND[activity.tool]
+    if (!activity.notes.length) return null
+    if (kind === "saved" || kind === "forgotten") {
+      const isShown = this.current?.kind === kind
+      const line = isShown ? this.current!.activities : this[kind]
       if (line.some((one) => one.notes[0] === activity.notes[0])) return null
       line.push(activity)
-      return isShowingNotes ? "more" : "next"
+      return isShown ? "more" : "next"
     }
     if (!this.isWorthIt(activity, now)) return null
-    this.found = activity
-    this.lastFound = now
+    this.small = activity
+    this.lastSmall = now
     this.results.set(resultOf(activity), now)
     return "next"
   }
 
   next(): Turn | null {
-    const [notes, found] = [this.notes, this.found]
-    this.notes = []
-    this.found = null
-    if (notes.length) this.current = { kind: "notes", activities: notes }
-    else this.current = found && { kind: "found", activities: [found] }
+    const small = this.small
+    this.small = null
+    this.current = null
+    for (const kind of ["saved", "forgotten"] as const) {
+      if (!this[kind].length) continue
+      this.current = { kind, activities: this[kind] }
+      this[kind] = []
+      return this.current
+    }
+    if (small) this.current = { kind: KIND[small.tool], activities: [small] }
     return this.current
   }
 
   private isWorthIt(activity: Activity, now: number) {
-    if (activity.tool !== "recall") return false
-    this.lookups = [...this.lookups.filter((at) => now - at < QUIET), now]
-    if (this.lookups.length > MANY) this.quietUntil = now + LEFT_ALONE
-    if (now < this.quietUntil || activity.weak) return false
-    if (!activity.notes.length && !activity.sessions.length) return false
-    if (this.current || this.notes.length || this.found || now - this.lastFound < QUIET) return false
+    this.times = [...this.times.filter((at) => now - at < QUIET), now]
+    if (this.times.length > MANY) this.quietUntil = now + LEFT_ALONE
+    if (now < this.quietUntil || now - this.lastSmall < QUIET) return false
+    if (this.current || this.small || this.saved.length || this.forgotten.length) return false
     return now - (this.results.get(resultOf(activity)) ?? -Infinity) >= SAME_AGAIN
   }
 }
 
-const resultOf = ({ agent, project, notes, sessions }: Activity) =>
-  JSON.stringify([agent, project, [...notes].sort(), [...sessions].sort()])
+const resultOf = ({ tool, agent, notes }: Activity) => JSON.stringify([tool, agent, [...notes].sort()])

@@ -19,7 +19,7 @@ import "./styles/details.css"
 import "./styles/pages.css"
 import "./styles/card.css"
 import "./styles/call.css"
-import "./styles/fan.css"
+import "./styles/branch.css"
 import { Connecting } from "./start/door"
 import { applyTheme, followHostLook } from "./theme"
 

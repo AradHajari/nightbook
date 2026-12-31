@@ -250,11 +250,24 @@ folded in their project. Every star is something in the memory and has a name. I
 agents found it, and how long ago: what is used shines, what is not fades, and nothing is ever deleted or ranked lower for
 that. A glow means one thing: this needs you.
 
+### The card in a chat
+
+Where an agent used the memory, the chat shows a small piece of the map: the topic, and at the tips of its branch the
+memories that were found, saved, moved or forgotten. Nothing else is on it: not what was asked, not what was said in past
+chats, and no words the agent sent, except while they are being saved.
+
+- **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
+  seven, six are shown.
+- **It says how things are now** and not how they were: approved, changed or forgotten since, or at odds with another.
+- Beside a single memory up to four others of its topic hang on the branch, dim and without their names. They show where
+  this is, and never look like a result.
+- Nothing found is one line without a frame. Until the program has answered, bones as high as the memories hold their room.
+
 ### The floating window
 
-On macOS and Windows a small card can show for some seconds what an agent did: the sentence it saved or found, and
-the project with the notes nearest to it, each with its name. Pointing at one shows what it says, and a click opens it.
-It is off until the person wants it. Linux has no web view that is always there.
+On macOS and Windows a small card can show for some seconds what an agent did: the same piece of the map, with one memory
+at a time to read. A click on its title opens the big window there. It is off until the person wants it. Linux has no web
+view that is always there.
 
 - **It stands in the app in which the agent works**, at the bottom right above the box in which the person types.
   `nightbook mcp` says which process it is, and the first of its parents with windows of its own is the app. An agent
@@ -268,13 +281,14 @@ It is off until the person wants it. Linux has no web view that is always there.
   in the app it stands in, the card fades, and it is back two seconds after the last key. Its time stands still
   meanwhile. A lookup that is away for a minute does not come back. The program asks the system how long ago a key was
   pressed, never which one. Windows does not tell a key from the mouse, so there the card stays and has to be dragged.
-- **Everything can be reached.** What an agent saved is one list. Each note has its time, then the next one comes, and
-  an answer goes on to the next at once. The arrows go back and forth, first through what the agent touched, then
-  through up to 500 other notes of the project, the nearest first. They keep their place, so they can be pressed without looking.
-- **It is not a log.** A lookup is shown at most every 30 seconds, never when a note waits, and not at all when it found
-  nothing certain. Of a long one the first five come by themselves.
-- **Seen is what counts.** With automatic approval a note is accepted six seconds after it came, more if it is long.
-  Only time in which the page was visible counts, and pointing at the card stops it. A note that did not fit, one
+- **Everything can be reached.** What an agent saved together is on one card, and so is what it forgot, which can be taken
+  back there. Three titles are in view, and the current one has its sentence. Each has its time, then the next one
+  comes, and an answer goes on to the next at once. The arrows go back and forth through what the agent touched, and
+  through nothing else. They keep their place, so they can be pressed without looking.
+- **It is not a log.** A lookup or a move is shown at most every 30 seconds, never when something new waits, and not at
+  all when nothing was found. Of a long one the first five come by themselves.
+- **Seen is what counts.** With automatic approval a memory is accepted six seconds after it came, more if it is long.
+  Only time in which the page was visible counts, and pointing at the card stops it. One that did not fit, one
   that disagrees with another, or one nobody could see stays unconfirmed.
 - The page (`web/src/float`) decides all of this. The program only gives it a window (`src/float`), and the page can
   ask that window to show, hide, move, open the big window and end. It cannot go to another address.

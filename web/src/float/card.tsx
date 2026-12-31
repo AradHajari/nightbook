@@ -7,35 +7,34 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react"
-import type { Around, Note } from "../api/types"
-import { sayStar } from "../call/say"
-import { Fan } from "../fan/fan"
-import { Steps } from "../fan/steps"
-import { useSteps } from "../fan/use-steps"
+import { Branches } from "../branch/branch"
+import { branchesOf, type Below, type Leaf } from "../branch/branch-of"
+import { headOf, leavesOf, wasOf } from "../call/say"
+import { inkOf } from "../map/colours"
 import { Icon } from "../parts/icon"
-import { Shortened } from "../parts/shortened"
 import { useCountdown } from "../parts/use-countdown"
 import { useTheme } from "../theme"
-import { unmarked } from "../words"
-import { routeOf, type Content } from "./content"
+import type { Content } from "./content"
 import { ask } from "./native"
-import { isDense, readsFromRight } from "./text"
+import { firstInView, Steps } from "./steps"
 import { answered, useAnswers, type Answer } from "./use-answers"
 import { useFloat, type FloatActions } from "./use-float"
 import { useDrag, usePointer } from "./use-window"
 
 const FADE = 0.16
 /** So long each is shown. An answer is seen for a moment, and longer if nothing comes after it. */
-const TIME = { note: 7000, itself: 6000, lookup: 6000, oneOfMany: 4000, answered: 2000, last: 4000 }
+const TIME = { one: 7000, itself: 6000, lookup: 6000, oneOfMany: 4000, answered: 2000, last: 4000 }
 /** A longer sentence gets the time it takes to read it. */
 const LONG = 80
 const PER_LETTER = 40
 /** Of a lookup no more than so many come by themselves. The arrows lead to the others. */
 const FOUND = 5
-/** So much room the names have. */
-const ROOM = 84
-/** Who is asked for an answer sees more of a sentence. */
-const LINES = { asked: 6, told: 3 }
+/** So many titles are in view. */
+const ROOM = 3
+/** A longer sentence is cut after so many lines, and read in the big window. */
+const LINES = 6
+const READ = { label: "Read all of it", marks: [] }
+const TOOL = { saved: "remember", forgotten: "forget", found: "recall", moved: "move" } as const
 
 export function Float() {
   const float = useFloat()
@@ -63,30 +62,33 @@ export function Float() {
 
 type CardProps = { content: Content; float: FloatActions; runs: boolean; over: boolean }
 
-/** What an agent saved or found, one after the other, and around it what lies near. */
+/** What an agent saved, forgot or used, one after the other, each where it is on the map. */
 function Card({ content, float, runs, over }: CardProps) {
-  const { kind, own, process } = content
+  const { kind, order, did, process } = content
   const box = useRef<HTMLElement>(null)
   // Once is enough, also when it stepped aside and is back.
   const arrived = useRef(false)
   arrived.current ||= float.visible
-  const [isCut, setCut] = useState(false)
-  const [pointed, setPointed] = useState<string | null>(null)
+  const [cut, setCut] = useState<string | null>(null)
+  const [current, show] = useState(order[0])
   const { answers, decide, approveItself, undo } = useAnswers()
   const around = useMemo(() => answered(content.around, answers), [content.around, answers])
-  const { fan, at, star, show, step } = useSteps(around, float.readAll)
-  const { id } = star!
-  const note = noteOf(around, id)
+
+  // The current one is known by its id, because others can come and go meanwhile.
+  const at = Math.max(0, order.indexOf(current))
+  const id = order[at]
+  const note = around.notes.map(({ note, newer }) => newer ?? note).find((one) => one.id === id)!
   const answer = answers.get(id) ?? null
-  const isAsked = note !== null && !note.confirmed && !note.accepted && !note.hidden && answer !== "failed"
-  const disagrees = note !== null && note.conflictsWith.length > 0
+  const isAsked =
+    kind !== "forgotten" && !note.confirmed && !note.accepted && !note.hidden && answer !== "failed"
+  const disagrees = note.conflictsWith.length > 0
   // Nobody can say yes in silence to what they could not read.
-  const maySettle = kind === "notes" && own.has(id) && content.approvesItself
-  const approvesItself = maySettle && isAsked && !answer && !disagrees && !isCut
+  const maySettle = kind === "saved" && content.approvesItself
+  const approvesItself = maySettle && isAsked && !answer && !disagrees && cut !== id
 
   // Each thing the agent touched has its time, also one that somebody went past. Then the card goes.
   const seen = useRef(new Set<string>())
-  const turns = [...own.keys()].slice(0, kind === "found" ? FOUND : undefined)
+  const turns = order.slice(0, kind === "found" ? FOUND : undefined)
   const left = turns.filter((one) => one !== id && !seen.current.has(one))
   const goOn = () => {
     seen.current.add(id)
@@ -97,13 +99,13 @@ function Card({ content, float, runs, over }: CardProps) {
   const end = async () => {
     if (!approvesItself || !(await approveItself(id))) goOn()
   }
-  const text = textOf(around, id)
   const isSettled = answer === "approved" || answer === "forgotten"
+  const isLookup = kind === "found" || kind === "moved"
   const forLookup = turns.length > 1 ? TIME.oneOfMany : TIME.lookup
-  const forOne = approvesItself ? TIME.itself : kind === "found" ? forLookup : TIME.note
+  const forOne = approvesItself ? TIME.itself : isLookup ? forLookup : TIME.one
   const time = isSettled
     ? TIME[left.length ? "answered" : "last"]
-    : forOne + Math.max(0, text.length - LONG) * PER_LETTER
+    : forOne + Math.max(0, note.text.length - LONG) * PER_LETTER
   const turn = `${id} ${answer}`
   // Who answers goes through them, so the next one comes under the pointer too.
   const goesOn = runs && (!over || (isSettled && left.length > 0))
@@ -120,54 +122,45 @@ function Card({ content, float, runs, over }: CardProps) {
     return () => resized.disconnect()
   }, [process, dark])
 
-  const captionOf = (id: string) => own.get(id) ?? sayStar(around, id)!.facts.join(" · ")
-  const open = (id: string) => void float.open(routeOf(around, id))
-  const other = pointed && pointed !== id ? textOf(around, pointed) : null
-  const status = () => {
-    if (other !== null) return stateOf(around, pointed!)
-    if (answer && answer !== "waits") return SAID[answer]
-    if (!isAsked) return stateOf(around, id)
-    if (disagrees) return "Disagrees with another note"
-    if (!approvesItself) return "Waits for your yes"
-    return over ? "Paused" : "Approves by itself"
+  const belowOf = ({ id: one, below, gone }: Leaf): Below | null => {
+    const answer = answers.get(one)
+    if (answer && answer !== "waits") return { text: SAID[answer] }
+    if (kind === "forgotten") return { text: gone ? "Forgotten" : "You brought it back" }
+    if (one === id && approvesItself) return { text: over ? "Paused" : "Approves by itself" }
+    return below
   }
-  /** A button below opens the whole note already. */
-  const hasOpen = isAsked ? disagrees : !isSettled
+  const first = firstInView(at, order.length, ROOM)
+  const inView = order.slice(first, first + ROOM)
+  const leaves = leavesOf(around.notes, { ...around, mayChange: false }, { tool: TOOL[kind] })
+    .filter((leaf) => inView.includes(leaf.id))
+    .map((leaf) => {
+      const below = belowOf(leaf)
+      return cut === leaf.id ? { ...leaf, below: { text: "", ...below, acts: [READ] } } : { ...leaf, below }
+    })
+  const who = did.get(id)!
+  const together = order.filter((one) => headOf(did.get(one)!, 1) === headOf(who, 1)).length
+  const was = kind === "moved" ? wasOf(note) : null
+  const open = (id: string) => void float.open({ page: "note", id })
+  const canUndo = isSettled || (kind === "forgotten" && note.hidden)
   return (
     <article ref={box} className="card" data-kind={kind}>
-      <Fan
-        of={fan!}
-        at={at}
-        room={ROOM}
+      <header>
+        <h1>{headOf(who, together, was)}</h1>
+        <button className="link" onClick={() => open(id)}>
+          Open map
+        </button>
+      </header>
+      <Branches
+        of={branchesOf(leaves, order.length === 1 ? around.near : [])}
+        open={new Set([id])}
+        onPress={(one) => (one === id ? open(id) : show(one))}
+        lines={LINES}
+        onCut={(isCut) => setCut(isCut ? id : null)}
+        onAct={open}
         arrives={arrived.current}
-        pointed={pointed}
-        onPoint={setPointed}
-        onOpen={open}
+        oneByOne
       />
-      <div className="words" {...script(text)}>
-        <h1 className="caption">
-          <bdi>{captionOf(pointed ?? id)}</bdi>
-        </h1>
-        <div className="large">
-          <button onClick={() => open(id)} data-away={other !== null || undefined}>
-            <Shortened text={text} lines={LINES[isAsked || answer ? "asked" : "told"]} onCut={setCut} />
-          </button>
-          {other !== null && (
-            <p {...script(other)}>
-              <Shortened text={other} lines={LINES.told} />
-            </p>
-          )}
-        </div>
-        <div className="small">
-          <p role="status" data-answer={(other === null && answer) || undefined}>
-            {status()}
-          </p>
-          {isCut && other === null && !hasOpen && (
-            <button className="link" onClick={() => open(id)}>
-              Read the whole note
-            </button>
-          )}
-        </div>
+      {(!isLookup || isAsked || canUndo || order.length > 1) && (
         <div className="actions">
           {isAsked && (
             <>
@@ -182,33 +175,22 @@ function Card({ content, float, runs, over }: CardProps) {
               </button>
             </>
           )}
-          {isSettled && (
-            <button className="button" onClick={once(() => undo(id))}>
+          {canUndo && (
+            <button className="button" onClick={once(() => undo(id, [{ id, field: "hidden", on: false }]))}>
               Undo
             </button>
           )}
-          {!isAsked && !isSettled && (
-            <button className="button" onClick={() => open(id)}>
-              Open
-            </button>
-          )}
-          <Steps
-            fan={fan!}
-            at={at}
-            pointed={pointed}
-            did={kind === "found" ? "found" : "saved"}
-            onStep={(by) => void step(by)}
-          />
+          <Steps at={at} of={order.length} onStep={(by) => show(order.at((at + by) % order.length)!)} />
         </div>
-        {approvesItself && (
-          <i
-            key={turn}
-            className="time"
-            style={{ "--time": `${time}ms` } as CSSProperties}
-            data-runs={goesOn || undefined}
-          />
-        )}
-      </div>
+      )}
+      {approvesItself && (
+        <i
+          key={turn}
+          className="time"
+          style={{ "--time": `${time}ms`, "--ink": inkOf(note.place[0]) } as CSSProperties}
+          data-runs={goesOn || undefined}
+        />
+      )}
     </article>
   )
 }
@@ -219,33 +201,8 @@ const SAID: Record<Exclude<Answer, "waits">, string> = {
   failed: "That did not work. It waits in Nightbook.",
 }
 
-/** The second click of a double one would answer for the next note. */
+/** The second click of a double one would answer for the next memory. */
 const once = (act: () => unknown) => (event: MouseEvent) => void (event.detail < 2 && act())
-
-const script = (text: string) => ({
-  dir: readsFromRight(text) ? "rtl" : "ltr",
-  "data-dense": isDense(text) || undefined,
-})
-
-function noteOf({ notes, near }: Around, id: string): Note | null {
-  return [...notes.map(({ note, newer }) => newer ?? note), ...near].find((note) => note.id === id) ?? null
-}
-
-/** What became of a note, or where the rest comes from. */
-function stateOf(around: Around, id: string) {
-  const note = noteOf(around, id)
-  if (note?.hidden) return "Forgotten"
-  if (note?.confirmed) return "Approved by you"
-  if (note) return note.accepted ? "Approved by itself" : "Waits for your yes"
-  const { facts } = sayStar(around, id)!
-  return `${facts[0]} · ${facts.at(-1)}`
-}
-
-/** Of a conversation the sentence that was found, as somebody said it. */
-function textOf(around: Around, id: string) {
-  const { passage } = around
-  return passage?.session === id ? unmarked(passage.text) : sayStar(around, id)!.main
-}
 
 function MenuButton({ isOpen, onToggle }: { isOpen: boolean; onToggle: (open: boolean) => void }) {
   return (

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest"
 import type { Activity } from "../../src/api/types"
 import { Line } from "../../src/float/line"
-import { isDense, readsFromRight } from "../../src/float/text"
+import { firstInView } from "../../src/float/steps"
 
 const SECOND = 1000
 let line: Line
@@ -12,25 +12,21 @@ const did = (more: Partial<Activity>): Activity => ({
   at: 0,
   tool: "recall",
   agent: "codex",
-  project: "tidemark",
   query: "tides",
-  weak: false,
   notes: [],
-  sessions: [],
-  passage: null,
   ...more,
 })
 const saved = (note: string) => did({ tool: "remember", notes: [note] })
 const found = (...notes: string[]) => did({ notes })
 
-/** Goes on, and says which notes come now. */
+/** Goes on, and says which memories come now. */
 const show = () => line.next()?.activities.map(({ notes }) => notes[0]) ?? null
 
 beforeEach(() => {
   line = new Line()
 })
 
-describe("new notes", () => {
+describe("new memories", () => {
   test("that come together are shown together, and one that comes later joins them", () => {
     expect(line.add(saved("a"), 0)).toBe("next")
     line.add(saved("b"), 0)
@@ -59,6 +55,24 @@ describe("new notes", () => {
   })
 })
 
+test("what was forgotten comes together too, after what was saved", () => {
+  line.add(did({ tool: "forget", notes: ["a"] }), 0)
+  line.add(did({ tool: "forget", notes: ["b"] }), 0)
+  line.add(saved("c"), 0)
+  expect(show()).toEqual(["c"])
+  expect(show()).toEqual(["a", "b"])
+  expect(line.current?.kind).toBe("forgotten")
+})
+
+test("one that was moved is as small a thing as a lookup", () => {
+  const moved = (note: string) => did({ tool: "move", notes: [note] })
+  expect(line.add(moved("a"), 0)).toBe("next")
+  expect(line.add(moved("b"), 0)).toBe(null)
+  expect(show()).toEqual(["a"])
+  expect(line.current?.kind).toBe("moved")
+  expect(line.add(moved("c"), 10 * SECOND)).toBe(null)
+})
+
 describe("lookups", () => {
   const isShown = (activity: Activity, at: number) => {
     line.add(activity, at)
@@ -67,10 +81,8 @@ describe("lookups", () => {
     return isOne
   }
 
-  test("that found nothing certain are left out", () => {
+  test("that found nothing are left out", () => {
     expect(isShown(found(), 0)).toBe(false)
-    expect(isShown(did({ notes: ["a"], weak: true }), 0)).toBe(false)
-    expect(isShown(did({ sessions: ["talk"] }), 0)).toBe(true)
   })
 
   test("come at most every 30 seconds, and the same one after 5 minutes", () => {
@@ -88,10 +100,8 @@ describe("lookups", () => {
   })
 })
 
-describe("text", () => {
-  test("the first letter says where it begins", () => {
-    expect(readsFromRight("12 — تُحفظ في tidemark")).toBe(true)
-    expect(readsFromRight("tidemark تُحفظ")).toBe(false)
-    expect([isDense("潮汐时间"), isDense("Tide")]).toEqual([true, false])
-  })
+test("the current one of many is in view, with one before it where there is one", () => {
+  const first = (at: number, of: number) => firstInView(at, of, 3)
+  expect([0, 1, 2, 3, 4].map((at) => first(at, 5))).toEqual([0, 0, 1, 2, 2])
+  expect([first(0, 1), first(1, 2)]).toEqual([0, 0])
 })

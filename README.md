@@ -102,16 +102,15 @@ hold everywhere, up to about 300 tokens.
 
 ## What you see
 
-- **In the chat.** Apps that can show windows in a conversation, such as T3 Code and Vixi, show a card where an agent
-  found or saved something: the words, and its stars on the map, each with its name. A new card goes through them once
-  by itself, and its arrows lead to up to 500 others in the project. In Vixi you approve there too. Other apps cannot tell
-  your click from an agent's, so there you approve in the window, which `nightbook open` opens.
+- **In the chat.** Apps that can show windows in a chat, such as T3 Code and Vixi, show a card where an agent used or saved
+  something: the memories, each at its place on the map. In Vixi you approve there too. Other apps cannot tell your
+  click from an agent's, so there you approve in the window, which `nightbook open` opens.
 - **On your screen** (macOS and Windows, off until you turn it on). For a few seconds, a small window in the bottom
-  corner of the app your agent works in shows what it saved or found, one note after the other, and what is near it.
-  Approve or forget it there, or go back and forth with the arrows. It never takes the focus, and its menu can keep it
+  corner of the app your agent works in shows what it saved, used or forgot, one memory after the other. Approve or
+  forget it there, or go back and forth with the arrows. It never takes the focus, and its menu can keep it
   out of screenshots and shared screens.
-- **Automatic approval** (off until you turn it on). Say nothing while that window shows a new note, and it is approved. An
-  agent that hears something newer can still correct such a note, unlike one you approved yourself.
+- **Automatic approval** (off until you turn it on). Say nothing while that window shows a new memory, and it is approved. An
+  agent that hears something newer can still correct such a memory, unlike one you approved yourself.
 
 All three are under **Settings**.
 

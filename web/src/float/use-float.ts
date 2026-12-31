@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { changed, listen } from "../api/changes"
 import { api, followChanges } from "../api/client"
-import { MOST } from "../fan/fan-of"
 import { writeRoute, type Route } from "../route"
 import { read, type Content } from "./content"
 import { Line } from "./line"
@@ -22,7 +21,6 @@ const HOUR = 60 * 60_000
 export function useFloat() {
   const [shown, setShown] = useState<Content | null>(null)
   const known = useRef(new Set<string>())
-  const near = useRef<number | undefined>(undefined)
   const [leaving, setLeaving] = useState(false)
   const line = useRef(new Line())
   const newest = useRef(Date.now() - JUST_NOW)
@@ -38,27 +36,19 @@ export function useFloat() {
   }
 
   const put = (content: Content) => {
-    known.current = new Set(content.own.keys())
+    known.current = new Set(content.order)
     setShown(content)
   }
   /** The same turn again, with what has come to it. */
   const readAgain = async () => {
     const [mine, now] = [turn.current, line.current.current]
-    const content = now && (await read(now, known.current, near.current).catch(() => null))
-    if (!content || mine !== turn.current) return null
-    put(content)
-    return content.around
-  }
-  /** Also all that lies around it in a large project. */
-  const readAll = () => {
-    near.current = MOST
-    return readAgain()
+    const content = now && (await read(now, known.current).catch(() => null))
+    if (content && mine === turn.current) put(content)
   }
 
   const next = async () => {
     const mine = ++turn.current
     let content: Content | null = null
-    near.current = undefined
     while (!content) {
       const now = line.current.next()
       if (!now) break
@@ -108,7 +98,7 @@ export function useFloat() {
   }, [])
 
   const seen = useRef("")
-  const lookup = shown?.kind === "found" ? shown.key : null
+  const lookup = shown?.kind === "found" || shown?.kind === "moved" ? shown.key : null
   useEffect(() => {
     if (!lookup) return
     if (visible) return void (seen.current = lookup)
@@ -137,7 +127,6 @@ export function useFloat() {
     leaving,
     visible,
     next,
-    readAll,
     open,
     showInPictures,
     hideForAnHour: () => turnOff({ floatingAfter: Date.now() + HOUR }),
