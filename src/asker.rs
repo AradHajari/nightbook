@@ -77,6 +77,8 @@ mod tests {
         assert_eq!(ask("codex", None, None, json!({"threadId": "two"})), Some(Session::id("codex", "two")));
         let meta = json!({"ai.opencode/sessionID": "three"});
         assert_eq!(ask("opencode", None, None, meta), Some(Session::id("opencode", "three")));
+        // A helper has a thread of its own, so it can find what the person said in the one that sent it.
+        assert_ne!(ask("claude", Some("helper"), None, nothing()), ask("claude", Some("one"), None, nothing()));
         // Codex that Claude started in a thread of T3 is neither of them.
         assert_eq!(ask("codex", Some("one"), Some("t"), nothing()), None);
         assert_eq!(ask("claude", None, Some("no such thread"), nothing()), None);

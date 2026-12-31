@@ -400,7 +400,7 @@ fn what_the_person_changes_is_approved() {
 fn a_list_of_memories_is_sorted_in_one_go() {
     let home = Home::new();
     let mut agent = Agent::start(home.path());
-    let mut saves = |text: &str| {
+    let saves = |text: &str| {
         let saved = agent.tool("remember", json!({"text": text}));
         saved.split(['[', ']']).nth(1).unwrap().to_string()
     };

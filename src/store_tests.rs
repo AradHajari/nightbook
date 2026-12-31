@@ -369,6 +369,55 @@ fn a_note_knows_how_often_agents_found_it() {
     store.use_notes(std::slice::from_ref(&kept.id), 5).unwrap();
     store.use_notes(std::slice::from_ref(&kept.id), 9).unwrap();
     assert_eq!(store.uses(&kept).unwrap(), Some((2, 9)));
+
+    // The other computers hear of it once an hour, and nothing of it is lost until then.
+    let shared = |store: &Store| {
+        let marks = store.records().unwrap().into_iter().filter_map(|record| match record.body {
+            Body::Mark { used, .. } => used.map(|used| (used.times, used.at)),
+            _ => None,
+        });
+        marks.collect::<Vec<_>>()
+    };
+    assert_eq!(shared(&store), [(1, 5)]);
+    store.db.execute("UPDATE mark SET at=at-?", [HOUR]).unwrap();
+    store.use_notes(&[Id::random()], 10).unwrap();
+    assert_eq!((shared(&store).len(), store.uses(&kept).unwrap()), (2, Some((2, 9))));
+    assert!(shared(&store).contains(&(2, 9)));
+
+    // What it was used for on another computer counts too, and so does what it corrects.
+    let there = Used { note: kept.id.clone(), times: 3, at: 7 }.record(&Id::random());
+    store.apply(&[Record::new(Stamp { at: 8, by: Id::random(), tag: 0 }, there)]).unwrap();
+    assert_eq!(store.uses(&kept).unwrap(), Some((5, 9)));
+    let new = note("Uses pnpm 9", &[&kept]);
+    store.write(vec![Body::Note(new.clone())]).unwrap();
+    store.use_notes(std::slice::from_ref(&new.id), 11).unwrap();
+    assert_eq!(store.uses(&new).unwrap(), Some((6, 11)));
+}
+
+#[test]
+fn what_the_person_approved_again_after_a_move_is_right_under_its_new_name() {
+    let mut store = Store::in_memory().unwrap();
+    let kept = note("Uses pnpm", &[]);
+    store.write(vec![Body::Note(kept.clone()), mark(&kept.id, Field::Confirmed, true)]).unwrap();
+    assert!(view(&store, &kept).named);
+    let to = |title: &str, place: &str| Change {
+        title: Some(title.into()),
+        place: Some(topics::parse(place).unwrap()),
+        about: None,
+    };
+    store.change(vec![(kept.id.clone(), to("Pnpm", "Projects/Harbor"))]).unwrap();
+    let moved = view(&store, &kept);
+    assert!(moved.confirmed && !moved.named);
+    assert_eq!((moved.spot.title.as_str(), moved.note.was), ("Pnpm", vec!["Unsorted".to_string()]));
+    // The same once more is no change, and neither is what it is called without a title.
+    let before = store.records().unwrap();
+    store.change(vec![(kept.id.clone(), to("Pnpm", "Projects/Harbor"))]).unwrap();
+    let other = note("Drinks tea.", &[]);
+    store.write(vec![Body::Note(other.clone())]).unwrap();
+    store.change(vec![(other.id.clone(), Change { title: Some("Drinks tea".into()), ..Change::default() })]).unwrap();
+    assert_eq!((store.records().unwrap().len(), view(&store, &other).note.title), (before.len() + 1, None));
+    store.mark(&[(kept.id.clone(), Field::Confirmed, true)]).unwrap();
+    assert!(view(&store, &kept).named);
 }
 
 #[test]

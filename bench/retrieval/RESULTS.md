@@ -659,6 +659,21 @@ that are read. Places for notes there, with 300 other notes in the store: 4 plac
 instead of 0.667, and 19 rules instead of 17 come back, +0.067 [+0.000, +0.167]. That is two questions, so it is not built. It costs nothing visible on the set's own
 100 questions (+0.000 [-0.040, +0.040]); if real notes get lost, try it first. Once found, notes stand first in the answer.
 
+**Since 0.2 memories are searched alone, before past chats.** The same 30 notes with their subjects, by the program itself
+(`cargo run --release --example memories`, `memories.log`). *Clearly* is a score of at least -2, *nearly* one of at least -4 that is at
+most 3 below the best. Past chats are searched too unless one is clearly about it.
+
+| | the question, 30 | the agents' queries, 32 | queries about something else, 97 |
+|---|---|---|---|
+| right one found, clearly alone | 16 | 15 | |
+| right one found, with nearly | 19 | 23 | |
+| other memories shown, in all | 2 | 2 | 25 |
+| past chats searched too | 14 | 17 | 89 |
+
+All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. A memory that is not about the
+question is worse than none, so the bar for them is higher than for past chats. The agents' queries are the 32
+different ones of `asked_short.jsonl` about the rules, and the 97 others in it ask for what no rule says.
+
 **What to know before trusting it**
 
 - 30 rules written by hand are few, and the 79 queries of the agents are about the same 30, so their intervals are too narrow.

@@ -116,7 +116,7 @@ pub fn too_long(id: Value) -> Value {
 /// With `cards`, an app that can show windows in a chat puts a small one at each call that used the memory.
 pub fn tools(cards: bool) -> Value {
     let place = format!(
-        "\"Section/Topic\" or \"Section/Topic/Subtopic\", a topic that is there if one fits. Sections: {}.",
+        "\"Section/Topic\" or \"Section/Topic/Subtopic\": a topic that exists if one fits. Sections: {}.",
         SECTIONS.join(", ")
     );
     let mut tools = json!([
@@ -126,27 +126,27 @@ pub fn tools(cards: bool) -> Value {
             "annotations": {"readOnlyHint": true, "openWorldHint": false},
             "inputSchema": {"type": "object", "required": ["query"], "properties": {
                 "query": {"type": "string", "description": "One short question that names the thing you mean, in the user's own words if they asked it. Not a list of keywords."},
-                "chats": {"type": "boolean", "description": "Also search the words of past chats."},
-                "since": {"type": "string", "description": "Only from this date on, YYYY-MM-DD."}
+                "chats": {"type": "boolean", "description": "Also search past chats."},
+                "since": {"type": "string", "description": "Only from this date, YYYY-MM-DD."}
             }}
         },
         {
             "name": "read",
-            "description": "Open a memory, or the past chat around an id from recall.",
+            "description": "Open a memory, or a past chat around an id from recall.",
             "annotations": {"readOnlyHint": true, "openWorldHint": false},
             "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}
         },
         {
             "name": "remember",
-            "description": "Save one lasting fact about the user, their work or a project. Not task progress, and not what the code already shows.",
+            "description": "Save one lasting fact about the user, their work or a project. Not progress, and not what the code shows.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "required": ["place"], "properties": {
-                "text": {"type": "string", "description": "One sentence that makes sense on its own, with names instead of \"it\", and the reason if given."},
-                "title": {"type": "string", "description": "About six words that say it: \"Commits as Ada, never as AI\"."},
+                "text": {"type": "string", "description": "One sentence that stands on its own: names instead of \"it\", and the reason if given."},
+                "title": {"type": "string", "description": "About six words: \"Commits as Ada, never as AI\"."},
                 "place": {"type": "string", "description": place},
-                "about": {"type": "array", "items": {"type": "string"}, "description": "Other topics it also concerns."},
-                "quote": {"type": "string", "description": "The user's own words it comes from, copied exactly."},
-                "replaces": {"type": "string", "description": "Id of the memory this corrects or updates."},
+                "about": {"type": "array", "items": {"type": "string"}, "description": "Other topics it concerns."},
+                "quote": {"type": "string", "description": "The user's own words, copied exactly."},
+                "replaces": {"type": "string", "description": "Id of a memory that this corrects."},
                 "id": {"type": "string", "description": "Only to move or rename a memory: its id, without text."}
             }}
         },
@@ -158,7 +158,7 @@ pub fn tools(cards: bool) -> Value {
         },
         {
             "name": "show",
-            "description": "Show the user the map of their memory. Only when they ask to see it.",
+            "description": "Show the user the map of their memory, only when they ask.",
             "annotations": {"readOnlyHint": true, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}},
             "_meta": {"ui": {"resourceUri": WINDOW_URI}}
@@ -1043,6 +1043,20 @@ mod tests {
         assert_eq!((text.as_str(), &did["notes"]), ("Nothing about this in the memory or in past chats.", &json!([])));
         let keys = did.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();
         assert_eq!(keys, ["id", "at", "tool", "agent", "query", "notes"]);
+    }
+
+    #[test]
+    fn a_project_can_still_be_named_and_its_topic_is_part_of_it() {
+        let agent = Agent::new();
+        agent.remember(json!({"text": "The mast is nine metres.", "scope": "project"}));
+        agent.remember(json!({"text": "The mast is painted.", "title": "Painted", "place": "Projects/Harbor"}));
+        agent.remember(json!({"text": "The mast of Kettle leaks.", "title": "Leaks", "place": "Projects/Kettle"}));
+        for project in ["this", "harbor"] {
+            let found = agent.call("recall", json!({"query": "mast", "project": project})).0;
+            assert!(found.contains("nine metres") && found.contains("is painted"), "{project}: {found}");
+            assert!(!found.contains("leaks"), "{project}: {found}");
+        }
+        assert!(agent.call("recall", json!({"query": "mast"})).0.contains("leaks"));
     }
 
     #[test]
