@@ -62,11 +62,17 @@ impl Agent {
     fn start_in(home: &Path, folder: &Path) -> Agent {
         std::fs::write(home.join("settings.json"), r#"{"models": false}"#).unwrap();
         let mut command = program(home);
-        command.arg("mcp").current_dir(folder).stdin(Stdio::piped()).stdout(Stdio::piped());
-        let mut child = command.spawn().unwrap();
+        command.current_dir(folder);
+        Agent::begin(command, "codex-mcp-client")
+    }
+
+    /// `name` is what the agent calls itself.
+    fn begin(mut command: Command, name: &str) -> Agent {
+        let mut child = command.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let (input, output) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
         let mut agent = Agent { child, input, output, id: 0 };
-        let hello = json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "codex-mcp-client", "version": "1"}, "capabilities": {}});
+        let hello =
+            json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": name, "version": "1"}, "capabilities": {}});
         let answer = agent.call("initialize", hello);
         assert_eq!(answer["protocolVersion"], "2025-06-18");
         agent
@@ -109,32 +115,34 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     let home = Home::new();
     let mut agent = Agent::start(home.path());
     assert_eq!(agent.call("tools/list", json!({}))["tools"].as_array().unwrap().len(), 5);
-    assert!(agent.tool("recall", json!({"query": "package manager"})).starts_with("Nothing relevant"));
+    let nothing = "Nothing about this in the memory or in past chats.";
+    assert_eq!(agent.tool("recall", json!({"query": "package manager"})), nothing);
 
+    let place = "How I work/Packages";
     let saved =
-        agent.tool("remember", json!({"text": "Installs packages with npm.", "about": ["npm"], "scope": "everywhere"}));
+        agent.tool("remember", json!({"text": "Installs packages with npm.", "title": "Uses npm", "place": place}));
+    assert!(saved.ends_with("] in How I work › Packages (new topic)."), "{saved}");
     let old = saved.split(['[', ']']).nth(1).unwrap().to_string();
     let again =
-        agent.tool("remember", json!({"text": "installs packages with NPM", "about": [], "scope": "everywhere"}));
+        agent.tool("remember", json!({"text": "installs packages with NPM", "title": "Uses npm", "place": place}));
     assert!(again.starts_with("Already known"), "{again}");
     // The second time says nothing new, as when an agent did not hear the answer.
     for begins in ["Saved as", "Already known"] {
-        let new =
-            json!({"text": "Installs packages with pnpm.", "about": ["pnpm"], "scope": "everywhere", "replaces": old});
+        let new = json!({"text": "Installs packages with pnpm.", "title": "Uses pnpm", "replaces": old});
         let answer = agent.tool("remember", new);
         assert!(answer.starts_with(begins), "{answer}");
     }
     let found = agent.tool("recall", json!({"query": "how are packages installed"}));
-    assert!(found.contains("] Installs packages with pnpm. (") && !found.contains("] Installs packages with npm."));
+    assert!(found.contains("] How I work › Packages · Uses pnpm: Installs packages with pnpm. (unconfirmed, "));
+    assert!(!found.contains("Uses npm"), "{found}");
     assert!(found.contains("before: Installs packages with npm."), "{found}");
-    assert!(found.contains("unconfirmed"), "{found}");
 
     // Also while the person is still typing the old one.
     let typed = ask(home.path(), "GET", "search?q=npm&typing=true", "").1;
     assert_eq!(typed["hits"].as_array().unwrap().len(), 1, "{typed}");
     assert_eq!(typed["hits"][0]["text"], "Installs packages with pnpm.");
-    // The same words for one project are another fact.
-    let here = json!({"text": "Installs packages with pnpm.", "about": [], "scope": "project"});
+    // The same words about one project are another fact. A chat from before the update says it so.
+    let here = json!({"text": "Installs packages with pnpm.", "title": "Uses pnpm", "place": "Projects/Harbor"});
     assert!(agent.tool("remember", here).starts_with("Saved"));
     assert!(agent.tool("recall", json!({"query": "pnpm", "project": "nowhere"})).contains("no project called nowhere"));
 
@@ -148,15 +156,13 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         let shown = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/around?ids={ids}")}));
         serde_json::from_str::<Value>(shown["contents"][0]["text"].as_str().unwrap()).unwrap()
     };
-    // One holds everywhere, and the other in chats outside of projects. So neither lies near the other.
     let mut places = [0, 1].map(|n| {
         let one = piece(&mut agent, did["notes"][n].as_str().unwrap());
         assert_eq!((one["notes"].as_array().unwrap().len(), one["near"].as_array().unwrap().len()), (1, 0), "{one}");
-        one["place"].to_string()
+        one["notes"][0]["note"]["place"].to_string()
     });
     places.sort();
-    let place = |project: Value| json!({"project": project, "subject": null, "notes": 1}).to_string();
-    assert_eq!(places, [place(json!("no project")), place(Value::Null)]);
+    assert_eq!(places, [r#"["How I work","Packages"]"#, r#"["Projects","Harbor"]"#]);
     let replaced = piece(&mut agent, &format!("{old},nothing1"));
     assert_eq!(replaced["notes"][0]["newer"]["text"], "Installs packages with pnpm.", "{replaced}");
     // An agent reads this too, so it may not change anything, and the person may.
@@ -225,7 +231,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     assert!(agent.tool("forget", json!({"id": old})).contains("only they can"));
 
     // An agent that disagrees does not silence the person. They decide.
-    agent.tool("remember", json!({"text": "Uses yarn.", "about": ["yarn"], "scope": "everywhere", "replaces": old}));
+    agent.tool("remember", json!({"text": "Uses yarn.", "title": "Uses yarn", "replaces": old}));
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     let standing = hello["instructions"].as_str().unwrap();
     assert!(standing.contains("Installs packages with npm.") && !standing.contains("yarn"), "{standing}");
@@ -241,24 +247,6 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         &json!({"marks": [{"id": old, "field": "confirmed", "on": true}]}).to_string(),
     );
     assert_eq!(kept.1, json!({"hid": [yarn["id"]]}));
-
-    // There is little room, so what is about the person alone goes before what has a subject.
-    for n in 0..20 {
-        let text =
-            format!("Wants the tables of part {n} sorted by date, the newest first, with the total in the last row.");
-        ask(
-            home.path(),
-            "POST",
-            "notes",
-            &json!({"text": text, "about": if n == 0 { vec![] } else { vec!["tables"] }}).to_string(),
-        );
-    }
-    let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
-    let standing = hello["instructions"].as_str().unwrap();
-    assert!(
-        standing.contains("part 0 ") && standing.contains("part 19 ") && !standing.contains("part 1 "),
-        "{standing}"
-    );
 
     // Without a name it would count as the person's own.
     assert_eq!(ask(home.path(), "POST", "notes", r#"{"text": "Likes tabs.", "agent": " "}"#).0, 400);
@@ -276,94 +264,158 @@ fn ask(home: &Path, method: &str, path: &str, body: &str) -> (u16, Value) {
 }
 
 fn save(agent: &mut Agent, text: &str) -> String {
-    let saved = agent.tool("remember", json!({"text": text, "about": [], "scope": "everywhere"}));
+    let saved = agent.tool("remember", json!({"text": text, "title": text, "place": "Me"}));
     saved.split(['[', ']']).nth(1).unwrap_or_else(|| panic!("{saved}")).to_string()
 }
 
 #[test]
-fn a_card_shows_the_sentence_that_was_found_as_long_as_it_is_there() {
+fn a_card_shows_a_memory_among_the_strongest_of_its_topic() {
     let home = Home::new();
-    // The folder has to be Nightbook's before there is something else in it.
-    drop(Agent::start(home.path()));
-    program(home.path()).arg("stop").output().unwrap();
-    let folder = home.path().join(".claude/projects/-work-app");
-    std::fs::create_dir_all(&folder).unwrap();
-    let line = |who: &str, text: &str| {
-        json!({"type": who, "uuid": who, "timestamp": "2026-03-01T10:00:01.000Z", "cwd": "/work/app", "sessionId": "one",
-               "entrypoint": "cli", "origin": {"kind": "human"}, "message": {"id": who, "role": who, "content": [{"type": "text", "text": text}]}})
-    };
-    let talk =
-        [line("user", "What works offline?"), line("assistant", "Look. **Charts** cover the harbours of Orust.")];
-    std::fs::write(folder.join("one.jsonl"), talk.map(|line| line.to_string()).join("\n") + "\n").unwrap();
-
     let mut agent = Agent::start(home.path());
-    let question = json!({"name": "recall", "arguments": {"query": "charts of the harbours"}});
-    let begun = Instant::now();
-    let did = loop {
-        let did = agent.call("tools/call", question.clone())["_meta"]["nightbook/activity"].clone();
-        if did["sessions"][0].is_string() {
-            break did;
-        }
-        assert!(begun.elapsed() < Duration::from_secs(10), "{did}");
-        std::thread::sleep(Duration::from_millis(50));
-    };
-    let (session, passage) = (did["sessions"][0].as_str().unwrap(), did["passage"].as_str().unwrap());
-    let path = format!("around?ids={session}&passage={passage}");
-    let card = |agent: &mut Agent| {
-        let answer = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/{path}")}));
-        serde_json::from_str::<Value>(answer["contents"][0]["text"].as_str().unwrap()).unwrap()
-    };
-    assert_eq!(card(&mut agent)["passage"]["text"], "Charts cover the harbours of Orust.");
-
-    // A saved note is shown with the conversation it came from, and with the notes about the same before newer ones.
-    let mut remember = |text: &str, about: &str| {
+    let mut remember = |title: &str, place: &str| {
         // Two of the same millisecond have no order.
         std::thread::sleep(Duration::from_millis(2));
-        let note = json!({"text": text, "about": [about], "scope": "everywhere", "quote": "What works offline?"});
+        let note = json!({"text": format!("{title}."), "title": title, "place": place});
         agent.tool("remember", note).split(['[', ']']).nth(1).unwrap().to_string()
     };
-    let first = remember("Sails around Orust in July.", "sailing");
-    remember("Reads the weather at six.", "sailing");
-    for text in ["Eats no fish.", "Plays the cello.", "Has two cats."] {
-        remember(text, "home");
-    }
-    let saved = ask(home.path(), "GET", &format!("around?ids={first}"), "").1;
-    assert_eq!(saved["notes"][0]["from"]["id"], session, "{saved}");
-    assert_eq!(saved["place"], json!({"project": null, "subject": null, "notes": 5}));
-    let near: Vec<&str> = saved["near"].as_array().unwrap().iter().map(|note| note["text"].as_str().unwrap()).collect();
-    assert_eq!(near, ["Reads the weather at six.", "Has two cats.", "Plays the cello.", "Eats no fish."]);
-    let saved = ask(home.path(), "GET", &format!("around?ids={first}&near=1"), "").1;
-    assert_eq!((saved["near"].as_array().unwrap().len(), &saved["others"]), (1, &json!(4)), "{saved}");
-
-    // A chat outside of any project is no place: there a note hangs on what it is about, wherever that is.
-    let mut note = |text: &str, about: &[&str]| {
-        let note = json!({"text": text, "about": about, "scope": "project"});
-        agent.tool("remember", note).split(['[', ']']).nth(1).unwrap().to_string()
+    let sails = remember("Sails around Orust in July", "Projects/Boat/Sailing");
+    remember("Reads the weather at six", "Projects/Boat/Sailing");
+    let mast = remember("The mast is nine metres", "Projects/Boat");
+    remember("Has two cats", "Me");
+    let titles = |around: &Value| {
+        let near = around["near"].as_array().unwrap().iter();
+        near.map(|note| note["title"].as_str().unwrap().to_string()).collect::<Vec<_>>()
     };
-    note("The mast is nine metres.", &["mast"]);
-    let sail = note("The new sail comes in May.", &["May", "sailing"]);
-    let saved = ask(home.path(), "GET", &format!("around?ids={sail}"), "").1;
-    assert_eq!(saved["place"], json!({"project": null, "subject": "sailing", "notes": 3}), "{saved}");
-    let near: Vec<&str> = saved["near"].as_array().unwrap().iter().map(|note| note["text"].as_str().unwrap()).collect();
-    assert_eq!(near, ["Reads the weather at six.", "Sails around Orust in July."]);
-
-    // What belongs elsewhere and is about a project counts as one of its notes, as on the map.
-    let here = json!({"text": "Charts are drawn at night.", "about": [], "project": "app"});
-    let here = ask(home.path(), "POST", "notes", &here.to_string()).1["id"].as_str().unwrap().to_string();
-    let about = json!({"text": "The harbours come from one table.", "about": ["App"], "scope": "everywhere"});
-    agent.tool("remember", about);
-    let saved = ask(home.path(), "GET", &format!("around?ids={here}"), "").1;
-    assert_eq!(saved["place"], json!({"project": "app", "subject": null, "notes": 2}), "{saved}");
-    assert_eq!(saved["near"][0]["text"], "The harbours come from one table.");
+    // There are few in its topic, so those of the one above come too. A newer one is a little larger.
+    let around = ask(home.path(), "GET", &format!("around?ids={sails}"), "").1;
+    assert_eq!(titles(&around), ["Reads the weather at six", "The mast is nine metres"]);
+    assert_eq!((&around["others"], &around["mayChange"]), (&json!(2), &json!(true)));
+    let fields = around.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();
+    assert_eq!(fields, ["notes", "near", "others", "mayChange"], "Nothing of chats");
+    let around = ask(home.path(), "GET", &format!("around?ids={sails}&near=1"), "").1;
+    assert_eq!((titles(&around).len(), &around["others"]), (1, &json!(2)), "{around}");
+    // What was used is the largest.
+    let ask_for_mast = json!({"name": "recall", "arguments": {"query": "how long is the mast"}});
+    let did = agent.call("tools/call", ask_for_mast)["_meta"]["nightbook/activity"].clone();
+    assert!(did["notes"][0].as_str().unwrap().starts_with(&mast), "{did}");
+    let around = read(&mut agent, &format!("around?ids={sails}"));
+    assert_eq!(titles(&around), ["Reads the weather at six", "The mast is nine metres"], "Its own topic goes first");
+    let map = read(&mut agent, "map");
+    let of = |title: &str| {
+        let note = map["notes"].as_array().unwrap().iter().find(|note| note["title"] == title).unwrap();
+        note["strength"].as_f64().unwrap()
+    };
+    assert!(of("The mast is nine metres") > of("Reads the weather at six"), "{map}");
 
     // What was forgotten is quoted no more, and the card can say what it was to the person who brings it back.
-    let forgot = agent.call("tools/call", json!({"name": "forget", "arguments": {"id": session}}));
-    assert_eq!(forgot["_meta"]["nightbook/activity"]["sessions"][0], session);
-    assert_eq!(card(&mut agent)["passage"], Value::Null);
-    assert_eq!(ask(home.path(), "GET", &path, "").1["sessions"][0]["hidden"], true);
-    // It is in the list of what was forgotten and in no other.
-    assert_eq!(ask(home.path(), "GET", "sessions", "").1["sessions"], json!([]));
-    assert_eq!(ask(home.path(), "GET", "sessions?hidden=true", "").1["sessions"][0]["id"], session);
+    let forgot = agent.call("tools/call", json!({"name": "forget", "arguments": {"id": sails}}));
+    assert_eq!(forgot["_meta"]["nightbook/activity"]["tool"], "forget");
+    let path = format!("around?ids={sails}");
+    assert_eq!(read(&mut agent, &path)["notes"], json!([]));
+    let around = ask(home.path(), "GET", &path, "").1;
+    assert_eq!(around["notes"][0]["note"]["hidden"], true);
+}
+
+#[test]
+fn a_topic_is_renamed_with_all_in_it_and_put_back() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let mut remember = |text: &str, place: &str| {
+        let note = json!({"text": text, "title": text, "place": place});
+        agent.tool("remember", note).split(['[', ']']).nth(1).unwrap().to_string()
+    };
+    remember("Has a mast", "Projects/Boat");
+    remember("Sails in July", "Projects/Boat/Sailing");
+    let forgotten = remember("Leaks", "Projects/Boat");
+    remember("Has two cats", "Me");
+    let mark = |id: &str, field: &str| {
+        let marks = json!({"marks": [{"id": id, "field": field, "on": true}]});
+        assert_eq!(ask(home.path(), "POST", "marks", &marks.to_string()).0, 200);
+    };
+    mark(&forgotten, "hidden");
+    let places = || {
+        let map = ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().clone();
+        let mut all: Vec<_> = map.iter().map(|note| (note["title"].clone(), note["place"].clone())).collect();
+        all.sort_by_key(|(title, _)| title.to_string());
+        all.into_iter().map(|(_, place)| place).collect::<Vec<_>>()
+    };
+    let before = places();
+    let put = |body: Value| ask(home.path(), "POST", "places", &body.to_string());
+    let (status, answer) = put(json!({"from": ["projects", "boat"], "to": ["Projects", "Elin"]}));
+    assert_eq!((status, &answer["moved"]), (200, &json!(2)), "{answer}");
+    let moved = [json!(["Projects", "Elin"]), json!(["Me"]), json!(["Projects", "Elin", "Sailing"])];
+    assert_eq!(places(), moved);
+    let one = ask(home.path(), "GET", &format!("notes/{forgotten}"), "").1["note"].clone();
+    // The forgotten one went along. Nobody said that it or the others are right.
+    assert_eq!((&one["place"], &one["was"]), (&moved[0], &json!(["Projects", "Boat"])));
+    assert_eq!(ask(home.path(), "GET", "state", "").1["counts"]["review"], 3);
+    assert_eq!(put(json!({"notes": answer["before"]})).0, 200);
+    assert_eq!(places(), before);
+    // Into one that is there, and it becomes a topic in it. Nothing goes into itself, or too deep.
+    assert_eq!(put(json!({"from": ["Projects", "Boat"], "to": ["me", "Boat"]})).1["moved"], 2);
+    assert_eq!(places()[0], json!(["Me", "Boat"]));
+    for (from, to) in
+        [(json!(["Me"]), json!(["Me", "Boat"])), (json!(["Me"]), json!(["a", "b"])), (json!(["Me"]), json!("x"))]
+    {
+        assert_eq!(put(json!({"from": from, "to": to})).0, 400);
+    }
+}
+
+#[test]
+fn what_the_person_changes_is_approved() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let id = save(&mut agent, "Drinks tea.");
+    let put = |id: &str, body: Value| ask(home.path(), "PUT", &format!("notes/{id}"), &body.to_string());
+    let (status, note) = put(&id, json!({"place": ["Taste", "Drinks"], "title": "Tea", "about": ["Kitchen"]}));
+    assert_eq!((status, &note["place"], &note["was"]), (200, &json!(["Taste", "Drinks"]), &json!(["Me"])), "{note}");
+    assert_eq!(
+        (&note["title"], &note["about"], &note["confirmed"]),
+        (&json!("Tea"), &json!(["Kitchen"]), &json!(true))
+    );
+    assert!(note["id"].as_str().unwrap().starts_with(&id));
+    // Another sentence is another memory in the same place.
+    let new = put(&id, json!({"text": "Drinks coffee."})).1;
+    assert_ne!(new["id"], note["id"]);
+    assert_eq!((&new["title"], &new["place"], &new["agent"]), (&json!("Tea"), &note["place"], &Value::Null));
+    assert_eq!(new["replaces"][0]["id"], note["id"]);
+    // The person may make sections, and take a title away again.
+    let id = new["id"].as_str().unwrap();
+    let new = put(id, json!({"place": ["Kitchen"], "title": ""})).1;
+    assert_eq!(
+        (&new["place"], &new["title"], &new["placed"]),
+        (&json!(["Kitchen"]), &json!("Drinks coffee"), &json!(true))
+    );
+    let state = ask(home.path(), "GET", "state", "").1["counts"].clone();
+    assert_eq!((&state["memories"], &state["unsorted"], &state["review"]), (&json!(1), &json!(0), &json!(0)));
+    for (body, status) in
+        [(json!({"place": "Me"}), 400), (json!({"place": ["a", "b", "c", "d"]}), 400), (json!({"text": ""}), 400)]
+    {
+        assert_eq!(put(id, body.clone()).0, status, "{body}");
+    }
+    assert_eq!(put("nothing1", json!({"title": "x"})).0, 404);
+}
+
+#[test]
+fn an_agent_does_not_find_what_was_just_said_to_it() {
+    let home = Home::new();
+    drop(Agent::start(home.path()));
+    talk(home.path(), "/work/app", "old", &["The charts of Orust are in the drawer."]);
+    talk(home.path(), "/work/app", "own", &["Where are the charts of Orust?"]);
+    let sessions = wait_for(home.path(), "chats", |chats| chats["projects"][0]["sessions"] == 2);
+    assert!(sessions["projects"][0]["name"] == "app");
+    let ask_in = |session: Option<&str>| {
+        let mut command = program(home.path());
+        command.env_remove("CLAUDE_CODE_SESSION_ID").env_remove("T3CODE_THREAD_ID");
+        session.map(|session| command.env("CLAUDE_CODE_SESSION_ID", session));
+        let mut agent = Agent::begin(command, "claude-code");
+        agent.tool("recall", json!({"query": "charts of Orust"}))
+    };
+    let own = ask_in(Some("own"));
+    assert!(own.contains("From past chats") && own.contains("in the drawer") && !own.contains("Where are"), "{own}");
+    assert!(ask_in(None).contains("Where are the charts of Orust?"));
+    // An old chat that the person goes on with has it before it too.
+    assert!(!ask_in(Some("old")).contains("in the drawer"));
 }
 
 /// What an agent's window in a chat reads.
@@ -412,18 +464,18 @@ fn a_forgotten_project_that_is_erased_begins_anew() {
     drop(Agent::start(home.path()));
     talk(home.path(), "/work/app", "one", &["What is the plan?"]);
     let project = |map: &Value| map["projects"][0].clone();
-    let app = project(&wait_for(home.path(), "map", |map| project(map)["sessions"] == 1));
+    let app = project(&wait_for(home.path(), "chats", |map| project(map)["sessions"] == 1));
     let forget = json!({"marks": [{"id": app["id"], "field": "hidden", "on": true}]});
     assert_eq!(ask(home.path(), "POST", "marks", &forget.to_string()).0, 200);
-    assert_eq!(project(&ask(home.path(), "GET", "map", "").1)["hidden"], true);
+    assert_eq!(project(&ask(home.path(), "GET", "chats", "").1)["hidden"], true);
     let erase = json!({"id": app["id"], "notes": false});
     assert_eq!(ask(home.path(), "POST", "erase", &erase.to_string()).0, 200);
-    assert_eq!(ask(home.path(), "GET", "map", "").1["projects"], json!([]));
+    assert_eq!(ask(home.path(), "GET", "chats", "").1["projects"], json!([]));
 
     // Said to the person before: new conversations are remembered, and the rest of the old one is not.
     talk(home.path(), "/work/app", "one", &["What is the plan?", "And then?"]);
     talk(home.path(), "/work/app", "two", &["Where are the charts?"]);
-    let app = project(&wait_for(home.path(), "map", |map| project(map)["sessions"] == 1));
+    let app = project(&wait_for(home.path(), "chats", |map| project(map)["sessions"] == 1));
     assert_eq!((&app["hidden"], &app["messages"]), (&json!(false), &json!(1)));
     let sessions = ask(home.path(), "GET", "sessions?project=app", "").1["sessions"].clone();
     assert_eq!((sessions.as_array().unwrap().len(), &sessions[0]["title"]), (1, &json!("Where are the charts?")));
@@ -438,14 +490,9 @@ fn a_forgotten_message_can_be_brought_back_and_is_quoted_nowhere() {
     let session = sessions["sessions"][0]["id"].as_str().unwrap();
     let said = ask(home.path(), "GET", &format!("sessions/{session}"), "").1["messages"][1]["id"].clone();
     let said = said.as_str().unwrap();
-    let path = format!("around?ids={said}&passage={said}.0.34");
-    let before = ask(home.path(), "GET", &path, "").1;
-    assert_eq!(before["passage"]["text"], "The harbour master is called Elin.");
-    let shown = |hidden: bool| {
-        let session = &sessions["sessions"][0];
-        json!([{"id": said, "text": "The harbour master is called Elin.", "hidden": hidden, "session": session}])
-    };
-    assert_eq!((&before["sessions"][0]["id"], &before["messages"]), (&json!(session), &shown(false)));
+    let found = || ask(home.path(), "GET", "search?q=harbour+master&chats=true", "").1["hits"].clone();
+    assert_eq!((&found()[0]["id"], &found()[0]["session"]["id"]), (&json!(said), &json!(session)));
+    assert_eq!(ask(home.path(), "GET", "search?q=harbour+master", "").1["hits"], json!([]), "It is not a memory");
     let forgotten = || ask(home.path(), "GET", "state", "").1["forgotten"].clone();
     let only =
         |what: &str| json!({"notes": what == "notes", "sessions": what == "sessions", "messages": what == "messages"});
@@ -453,10 +500,7 @@ fn a_forgotten_message_can_be_brought_back_and_is_quoted_nowhere() {
 
     let mut agent = Agent::start(home.path());
     assert!(agent.tool("forget", json!({"id": said})).starts_with("Forgotten"));
-    let after = ask(home.path(), "GET", &path, "").1;
-    assert_eq!((&after["passage"], &after["sessions"]), (&Value::Null, &json!([])));
-    assert_eq!(after["messages"], shown(true));
-    assert_eq!(read(&mut agent, &path)["messages"], json!([]));
+    assert_eq!(found(), json!([]));
     // It is in the list of what was forgotten, for the person alone.
     assert_eq!(forgotten(), only("messages"));
     let list = || ask(home.path(), "GET", "messages?hidden=true", "").1["messages"].clone();
@@ -468,11 +512,10 @@ fn a_forgotten_message_can_be_brought_back_and_is_quoted_nowhere() {
     let mark = |id: &str, on: bool| json!({"marks": [{"id": id, "field": "hidden", "on": on}]}).to_string();
     ask(home.path(), "POST", "marks", &mark(session, true));
     assert_eq!((list(), forgotten()), (json!([]), only("sessions")));
-    assert_eq!(ask(home.path(), "GET", &path, "").1["messages"][0]["session"]["hidden"], true);
     ask(home.path(), "POST", "marks", &mark(session, false));
     assert_eq!(list(), listed);
     ask(home.path(), "POST", "marks", &mark(said, false));
-    assert_eq!(ask(home.path(), "GET", &path, "").1, before);
+    assert_eq!(found()[0]["id"], said);
     // When its conversation is erased there is nothing to bring back.
     ask(home.path(), "POST", "marks", &mark(said, true));
     assert_eq!(ask(home.path(), "POST", "erase", &json!({"id": session, "notes": false}).to_string()).0, 200);
@@ -497,7 +540,7 @@ fn what_was_forgotten_by_itself_does_not_come_back_with_its_project() {
         ask(home.path(), "POST", "notes", &note.to_string()).1["id"].as_str().unwrap().to_string()
     };
     let [note, note_with_it] = ["Charts are blue.", "Tides are green."].map(write);
-    let project = || ask(home.path(), "GET", "map", "").1["projects"][0].clone();
+    let project = || ask(home.path(), "GET", "chats", "").1["projects"][0].clone();
     let app = project()["id"].as_str().unwrap().to_string();
     let hide = |id: &str| {
         let marks = json!({"marks": [{"id": id, "field": "hidden", "on": true}]});
@@ -523,7 +566,7 @@ fn what_was_forgotten_by_itself_does_not_come_back_with_its_project() {
     let nothing = json!({"notes": false, "sessions": false, "messages": false});
     assert_eq!((project(), &ask(home.path(), "GET", "state", "").1["forgotten"]), (Value::Null, &nothing));
     talk(home.path(), "/work/app", "three", &["Which harbour?"]);
-    let app = wait_for(home.path(), "map", |map| map["projects"][0]["sessions"] == 1)["projects"][0].clone();
+    let app = wait_for(home.path(), "chats", |map| map["projects"][0]["sessions"] == 1)["projects"][0].clone();
     assert_eq!(app["hidden"], false);
 }
 
@@ -579,19 +622,6 @@ fn an_approved_note_that_stands_is_not_past() {
 }
 
 #[test]
-fn a_note_from_a_chat_outside_of_projects_belongs_there() {
-    let home = Home::new();
-    let mut agent = Agent::start(home.path());
-    save(&mut agent, "Drinks tea.");
-    let note = json!({"text": "Keeps these notes short.", "about": [], "scope": "project"});
-    let note = agent.tool("remember", note).split(['[', ']']).nth(1).unwrap().to_string();
-    let around = ask(home.path(), "GET", &format!("around?ids={note}"), "").1;
-    assert_eq!(around["place"], json!({"project": "no project", "subject": null, "notes": 1}), "{around}");
-    let map = ask(home.path(), "GET", "map", "").1;
-    assert_eq!((&map["projects"][0]["name"], &map["projects"][0]["notes"]), (&json!("no project"), &json!(1)));
-}
-
-#[test]
 fn while_the_person_types_all_words_count_that_say_something() {
     let home = Home::new();
     let _agent = Agent::start(home.path());
@@ -631,7 +661,7 @@ fn an_agent_cannot_see_what_was_hidden() {
     let mut agent = Agent::start(home.path());
     let id = save(&mut agent, "Visits a doctor on Mondays.");
     agent.tool("forget", json!({"id": id}));
-    assert!(agent.tool("recall", json!({"query": "doctor on mondays"})).starts_with("Nothing relevant"));
+    assert!(agent.tool("recall", json!({"query": "doctor on mondays"})).starts_with("Nothing about this"));
     assert!(agent.tool("read", json!({"id": id})).contains("nothing with the id"));
     for path in ["notes/{id}", "notes?hidden=true", "sessions?hidden=true"].map(|path| path.replace("{id}", &id)) {
         let answer = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/{path}")}));
@@ -645,7 +675,7 @@ fn an_agent_cannot_see_what_was_hidden() {
 
     // What a note replaced is hidden in it too.
     let old = save(&mut agent, "Lives in Lyon.");
-    let new = json!({"text": "Lives in Lille.", "about": [], "scope": "everywhere", "replaces": old});
+    let new = json!({"text": "Lives in Lille.", "title": "Lives in Lille", "replaces": old});
     let new = agent.tool("remember", new).split(['[', ']']).nth(1).unwrap().to_string();
     let everywhere = |agent: &mut Agent| -> usize {
         let paths = [format!("notes/{new}"), "notes".into(), "map".into(), "search?q=lille".into()];
@@ -678,7 +708,7 @@ fn the_person_is_told_what_an_erasure_takes() {
     let first = ask(home.path(), "POST", "notes", &first.to_string()).1["id"].clone();
     let next = json!({"text": "Reads old charts.", "project": "app", "replaces": first});
     let next = ask(home.path(), "POST", "notes", &next.to_string()).1["id"].clone();
-    let app = || ask(home.path(), "GET", "map", "").1["projects"][0].clone();
+    let app = || ask(home.path(), "GET", "chats", "").1["projects"][0].clone();
     let forget = json!({"marks": [{"id": app()["id"], "field": "hidden", "on": true}]});
     for hidden in [false, true] {
         let app = app();
@@ -700,9 +730,6 @@ fn the_person_is_told_what_an_erasure_takes() {
     ask(home.path(), "POST", "marks", &forget.to_string());
     let forgotten = ask(home.path(), "GET", "notes?project=app&hidden=true", "").1["notes"].clone();
     assert_eq!((forgotten.as_array().unwrap().len(), &forgotten[0]["id"]), (1, &next));
-    // A card about it can say that it went with its project.
-    let around = ask(home.path(), "GET", &format!("around?ids={}", next.as_str().unwrap()), "").1;
-    assert_eq!(around["projects"], json!([{"name": "app", "title": "app", "hidden": true}]));
 }
 
 /// Only the person's own folder can be the reason, so another question would not help.
@@ -974,7 +1001,7 @@ fn erase_damage_and_repair(is_running: bool) {
     assert_eq!(title, words[1], "{is_running}");
 
     // Every log is read from its start when a project is shown again.
-    let farm = ask(home.path(), "GET", "map", "").1["projects"][0]["id"].clone();
+    let farm = ask(home.path(), "GET", "chats", "").1["projects"][0]["id"].clone();
     for on in [true, false] {
         let mark = json!({"marks": [{"id": farm, "field": "hidden", "on": on}]});
         assert_eq!(ask(home.path(), "POST", "marks", &mark.to_string()).0, 200);
@@ -1060,7 +1087,7 @@ fn an_agent_does_not_notice_when_the_process_ends() {
             }
         });
         while Instant::now() < end {
-            assert!(agent.tool("recall", json!({"query": "package manager"})).starts_with("Nothing relevant"));
+            assert!(agent.tool("recall", json!({"query": "package manager"})).starts_with("Nothing about this"));
         }
     });
 }
@@ -1082,7 +1109,8 @@ fn a_budget_holds_for_everything_that_is_said() {
         assert!(answer.contains("Rule"), "{answer}");
     }
     let tools = first.call("tools/list", json!({}))["tools"].clone();
-    assert_eq!(tools[0]["inputSchema"]["properties"]["budget"]["minimum"], 200);
+    // Every word of the list costs in every chat.
+    assert!(tools[0]["name"] == "recall" && !tools[0].to_string().contains("budget"), "{tools}");
     let long = first.tool("remember", json!({"text": "x ".repeat(600), "about": [], "scope": "everywhere"}));
     assert!(long.contains("one sentence"), "{long}");
 }
@@ -1408,7 +1436,7 @@ fn a_correction_that_is_sent_again_is_no_second_note() {
     assert!(first.starts_with("Saved as ["), "{first}");
     let known = format!("Already known: [{}]", first.split(['[', ']']).nth(1).unwrap());
     assert!(save().starts_with(&known));
-    let projects = ask(home.path(), "GET", "map", "").1["projects"].as_array().unwrap().clone();
+    let projects = ask(home.path(), "GET", "chats", "").1["projects"].as_array().unwrap().clone();
     let app = projects.iter().find(|one| one["name"].as_str().unwrap().contains("harbor")).unwrap();
     let forget = json!({"marks": [{"id": app["id"], "field": "hidden", "on": true}]});
     ask(home.path(), "POST", "marks", &forget.to_string());
@@ -1432,7 +1460,7 @@ fn a_note_that_is_sent_again_does_not_bring_up_what_was_forgotten() {
     let (_, may) = save("The launch is in May.", None);
     let (_, june) = save("The launch is in June.", Some(&may));
     save("The launch is in July, in Ottawa.", Some(&june));
-    let map = ask(home.path(), "GET", "map", "").1;
+    let map = ask(home.path(), "GET", "chats", "").1;
     let forget = json!({"marks": [{"id": map["projects"][0]["id"], "field": "hidden", "on": true}]});
     ask(home.path(), "POST", "marks", &forget.to_string());
     let (answer, id) = save("The launch is in June.", Some(&may));

@@ -189,6 +189,18 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
+/// Whether a name is in a text, in any form of its words: "Testing" in "Run the tests first".
+pub fn names(text: &str, name: &str) -> bool {
+    let stems = |text: &str| words(&text.to_lowercase()).map(|word| stem(word).to_string()).collect::<Vec<_>>();
+    let (text, name) = (stems(text), stems(name));
+    !name.is_empty() && text.windows(name.len()).any(|some| some == name)
+}
+
+/// Whether these are the same words, whatever stands between them.
+pub fn is_same(one: &str, other: &str) -> bool {
+    only_words(one) == only_words(other)
+}
+
 /// A text for `says`, for many quotes.
 pub struct Said(String);
 

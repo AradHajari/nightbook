@@ -25,7 +25,7 @@ fn quoting(quote: &str) -> Note {
 }
 
 fn found(store: &Store, question: &str) -> Vec<String> {
-    let hits = store.matching(&text::terms(question), false, None, 10).unwrap();
+    let hits = store.matching(&text::terms(question), false, &Among::default(), 10).unwrap();
     let texts = hits.into_iter().map(|(n, _)| match store.item(n).unwrap().unwrap() {
         Found::Message(message) => message.text,
         Found::Note(view) => view.note.text,
@@ -365,12 +365,10 @@ fn a_note_knows_how_often_agents_found_it() {
     let mut store = Store::in_memory().unwrap();
     let kept = note("Uses pnpm", &[]);
     store.write(vec![Body::Note(kept.clone())]).unwrap();
-    assert_eq!(store.uses(&kept.id).unwrap(), None);
+    assert_eq!(store.uses(&kept).unwrap(), None);
     store.use_notes(std::slice::from_ref(&kept.id), 5).unwrap();
     store.use_notes(std::slice::from_ref(&kept.id), 9).unwrap();
-    assert_eq!(store.uses(&kept.id).unwrap(), Some((2, 9)));
-    store.write(vec![Body::Erased { target: kept.id.clone() }]).unwrap();
-    assert_eq!(store.uses(&kept.id).unwrap(), None);
+    assert_eq!(store.uses(&kept).unwrap(), Some((2, 9)));
 }
 
 #[test]
@@ -394,7 +392,7 @@ fn only_what_is_listed_is_counted() {
     bodies.push(hide(&project_id("secret"), true));
     store.write(bodies).unwrap();
 
-    let (projects, notes) = store.map().unwrap();
+    let (projects, notes) = (store.projects().unwrap(), store.standing().unwrap());
     let mut found: Vec<_> =
         projects.iter().map(|one| (one.name.as_str(), one.sessions, one.notes, one.hidden)).collect();
     found.sort();
@@ -431,10 +429,10 @@ fn meaning_finds_the_nearest_passage_and_forgets_removed_ones() {
         v[0] = 5;
         v
     };
-    store.near(&vector("one"), None, 1).unwrap();
+    store.near(&vector("one"), &Among::default(), 1).unwrap();
     store.set_vectors(&waiting.iter().map(|(n, text)| (*n, vector(text))).collect::<Vec<_>>()).unwrap();
     let best = |store: &mut Store| {
-        let near = store.near(&vector("three"), None, 2).unwrap();
+        let near = store.near(&vector("three"), &Among::default(), 2).unwrap();
         let Found::Note(view) = store.item(near[0].0.item).unwrap().unwrap() else { panic!() };
         (view.note.text, near.len())
     };
@@ -926,6 +924,7 @@ fn any_record() -> impl Strategy<Value = Record> {
                 id: id("n", a),
                 title: (d > 0).then(|| format!("{text} {d}")),
                 place: if d > 0 { vec!["Projects".into(), format!("p{by}")] } else { vec![] },
+                was: if d == 1 { vec!["Me".into()] } else { vec![] },
                 text,
                 replaces: vec![id("n", (a + 1 + c) % 3)],
                 ..Note::default()

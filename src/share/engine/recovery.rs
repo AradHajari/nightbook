@@ -129,7 +129,7 @@ impl Engine {
         let (vault, store) = self.read_aside(list, places, visits, None)?;
         let (sessions, notes) = {
             let store = lock(&store);
-            (store.counts()?.0, store.map()?.1.len() as i64)
+            (store.counts()?.0, store.standing()?.len() as i64)
         };
         let failed = visits.iter().filter_map(|visit| visit.error.as_ref());
         let mut missing = vault.unread(|_| true)?;

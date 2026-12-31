@@ -21,6 +21,9 @@ pub fn databases() -> Vec<PathBuf> {
     homes().into_iter().map(|home| home.join("statev2.sqlite")).filter(|path| path.exists()).collect()
 }
 
+/// What T3 calls Claude Code. The others have the same name here and there.
+pub const CLAUDE: &str = "claudeAgent";
+
 /// The threads T3 ran with one agent, by that agent's own session id.
 pub struct Threads {
     /// T3's name for the agent.
@@ -95,6 +98,16 @@ impl Threads {
         }
         self.found[native].as_ref()
     }
+}
+
+/// The agent's own id of the session that it runs in a thread now.
+pub fn session_of(databases: &[PathBuf], agent: &str, thread: &str) -> Option<String> {
+    let driver = if agent == "claude" { CLAUDE } else { agent };
+    let sql = "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId')
+               FROM orchestration_v2_projection_provider_threads
+               WHERE thread_id = ?1 AND driver = ?2 AND json_valid(payload_json) ORDER BY updated_at DESC LIMIT 1";
+    let ask = |path: &PathBuf| open(path).ok()?.query_row(sql, [thread, driver], |row| row.get(0)).ok();
+    databases.iter().find_map(ask)
 }
 
 /// Whether a text is this prompt. T3 lists attachments after a prompt. When it moves a thread to another agent, it

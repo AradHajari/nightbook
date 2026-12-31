@@ -6,7 +6,7 @@
 
 use nightbook::{
     model::Models,
-    recall::{Hit, Question, is_weak, recall, render, words_of},
+    recall::{Answer, Hit, Question, is_weak, recall, render, words_of},
     record::{Body, Id, Message, Session, Who},
     store::{Found, Store},
     text,
@@ -112,8 +112,9 @@ fn main() -> anyhow::Result<()> {
                 store = remember(&format!("{set}-{}", question["id"].as_str().unwrap()), Some(haystack))?;
             }
             let start = Instant::now();
-            let asked = Question { text: question["question"].as_str().unwrap().into(), ..Question::default() };
-            let answer = recall(&store, Some(&models), &asked)?;
+            let asked =
+                Question { text: question["question"].as_str().unwrap().into(), chats: true, ..Question::default() };
+            let hits = recall(&store, Some(&models), &asked)?;
             time.push(start.elapsed());
             let gold: Vec<Id> = question["gold"]
                 .as_array()
@@ -122,10 +123,11 @@ fn main() -> anyhow::Result<()> {
                 .map(|gold| message(gold["session_id"].as_str().unwrap(), gold["message"].as_i64().unwrap()))
                 .collect();
             let is_gold = |found: &Found| matches!(found, Found::Message(message) if gold.contains(&message.id));
-            if let Some(rank) = answer.hits.iter().take(8).position(|hit| is_gold(&hit.found)) {
+            if let Some(rank) = hits.iter().take(8).position(|hit| is_gold(&hit.found)) {
                 [1, 5, 8].iter().zip(&mut first).for_each(|(most, count)| *count += (rank < *most) as usize);
                 reciprocal += 1.0 / (rank + 1) as f64;
             }
+            let answer = Answer { memories: vec![], chats: Some(hits.clone()) };
             let mut read = vec![];
             for (at, budget) in BUDGETS.into_iter().enumerate() {
                 let text = render(&answer, budget, "").0;
@@ -135,14 +137,14 @@ fn main() -> anyhow::Result<()> {
                 let is_whole = |hit: &&Hit| {
                     is_gold(&hit.found) && text.contains(&text::quoted(&words_of(&hit.found)[hit.range.clone()]))
                 };
-                whole[at] += answer.hits.iter().any(|hit| is_whole(&hit)) as usize;
+                whole[at] += hits.iter().any(|hit| is_whole(&hit)) as usize;
                 read.push(inside);
                 cost[at].push(text::tokens(&text));
             }
             let native = |hit: &Hit| hit.session.as_ref().map(|view| view.session.native.clone());
             let line = json!({
-                "question": question["question"], "gold": answer.hits.iter().map(|hit| is_gold(&hit.found)).collect::<Vec<_>>(),
-                "sessions": answer.hits.iter().map(native).collect::<Vec<_>>(), "within": read, "weak": is_weak(&answer.hits),
+                "question": question["question"], "gold": hits.iter().map(|hit| is_gold(&hit.found)).collect::<Vec<_>>(),
+                "sessions": hits.iter().map(native).collect::<Vec<_>>(), "within": read, "weak": is_weak(&hits),
                 "ms": time.last().unwrap().as_millis() as u64,
             });
             writeln!(lines, "{line}")?;

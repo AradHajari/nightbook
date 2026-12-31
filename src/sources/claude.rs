@@ -2,7 +2,7 @@
 //! agents talking to agents, and are not read.
 
 use super::jsonl::Log;
-use super::t3::Threads;
+use super::t3::{self, Threads};
 use super::{About, Batch, Source, Turn, files, millis, prompt, prose, string};
 use crate::record::Who;
 use anyhow::Result;
@@ -34,7 +34,7 @@ impl Source for Claude {
     fn read(&self, place: &Path, cursor: &str) -> Result<Batch> {
         let log = Log::open(place)?;
         let own = place.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let mut threads = Threads::new("claudeAgent", &self.t3);
+        let mut threads = Threads::new(t3::CLAUDE, &self.t3);
         let mut title = None;
         let mut given = None;
         let (cursor, was_named) = cursor.strip_suffix(NAMED).map_or((cursor, false), |cursor| (cursor, true));

@@ -61,19 +61,15 @@ mod tests {
     }
 
     fn saved(app: &App) {
-        let (project, query) = (None, None);
         app.did(Activity {
             id: Id::random(),
             at: now(),
             tool: "remember",
             agent: "codex".into(),
-            project,
-            query,
-            weak: false,
+            query: None,
             notes: vec![Id::random()],
-            passage: None,
+            known: false,
             process: None,
-            sessions: vec![],
         });
     }
 

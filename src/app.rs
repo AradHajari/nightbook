@@ -112,24 +112,22 @@ pub struct Settings {
     pub window: serde_json::Map<String, serde_json::Value>,
 }
 
-/// Something an agent did with the memory: for the card in its chat, and for the floating window. It names what was found
-/// and does not repeat the words, because a chat keeps it after the person erased them here.
+/// Something an agent did with the memory: for the card in its chat, and for the floating window. It names the memories
+/// and does not repeat their words, because a chat keeps it after the person erased them here.
 #[derive(Clone, Debug, Serialize)]
 pub struct Activity {
     pub id: Id,
     pub at: i64,
+    /// `recall`, `remember`, `move` or `forget`.
     pub tool: &'static str,
     pub agent: String,
-    /// Where the agent works.
-    pub project: Option<String>,
     /// What it looked for.
     pub query: Option<String>,
-    pub weak: bool,
-    /// What it saved, found (the best first) or forgot.
+    /// What it found (the best first), saved, moved or forgot.
     pub notes: Vec<Id>,
-    pub sessions: Vec<Id>,
-    /// The sentence that matched best in what somebody said, as its place: message, first and last byte.
-    pub passage: Option<String>,
+    /// It wanted to save what was there already.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub known: bool,
     /// The program that the agent started. The floating window stands in the app it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub process: Option<u32>,
@@ -138,11 +136,7 @@ pub struct Activity {
 impl Activity {
     /// Whether the floating window has something to say about it.
     pub fn is_worth_showing(&self) -> bool {
-        match self.tool {
-            "remember" => !self.notes.is_empty(),
-            "recall" => !self.weak && !(self.notes.is_empty() && self.sessions.is_empty()),
-            _ => false,
-        }
+        self.tool != "forget" && !self.notes.is_empty()
     }
 }
 
@@ -214,7 +208,8 @@ impl App {
             changes,
             activity: Mutex::default(),
             for_float: Notify::new(),
-            reader: Mutex::new(Reader::new(crate::sources::all())),
+            // A test never reads the chats of the person who runs it.
+            reader: Mutex::new(Reader::new(if cfg!(test) { vec![] } else { crate::sources::all() })),
             reading: AtomicBool::new(true),
             start_over: AtomicBool::new(false),
             look_at_all: AtomicBool::new(false),

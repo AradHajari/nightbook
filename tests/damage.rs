@@ -8,7 +8,7 @@ use nightbook::{
     recall::lock,
     record::{Body, Field, Id, Message, Note, Record, Session, Stamp, Who, now},
     sources::{About, Batch, Source},
-    store::{DIMENSIONS, Found, Store},
+    store::{Among, DIMENSIONS, Found, Store},
 };
 use rusqlite::Connection;
 use std::{
@@ -78,7 +78,7 @@ fn what_nothing_can_be_newer_than_is_an_error_to_change_and_can_be_erased() {
     receive(&mut store, &[Record::new(last, hide(&kept, true))]);
     let error = store.write(vec![Body::Note(note("Drinks tea.")), hide(&kept, false)]).unwrap_err();
     assert!(error.to_string().contains("9999"), "{error:#}");
-    assert_eq!(store.map().unwrap().1.len(), 0, "all of it or nothing");
+    assert_eq!(store.standing().unwrap().len(), 0, "all of it or nothing");
 
     let undated = Note { made: -1, ..note("Wears hats.") };
     assert!(store.write(vec![Body::Note(undated)]).is_err());
@@ -134,17 +134,17 @@ fn vectors_in_memory_are_those_in_the_file_also_after_a_failure() {
     store.write(vec![Body::Note(note("Uses pnpm.")), Body::Note(note("Drinks tea."))]).unwrap();
     let vector = vec![1; DIMENSIONS];
     let rows: Vec<_> = store.waiting(2).unwrap().0.into_iter().map(|(n, _)| (n, vector.clone())).collect();
-    assert!(store.near(&vector, None, 2).unwrap().is_empty());
+    assert!(store.near(&vector, &Among::default(), 2).unwrap().is_empty());
     let second = rows[1].0;
     let stop = format!(
         "CREATE TRIGGER stop BEFORE UPDATE ON passage WHEN old.n={second} BEGIN SELECT RAISE(ROLLBACK,'no'); END"
     );
     other.execute_batch(&stop).unwrap();
     assert!(store.set_vectors(&rows).is_err());
-    assert_eq!(store.near(&vector, None, 2).unwrap().len(), 0);
+    assert_eq!(store.near(&vector, &Among::default(), 2).unwrap().len(), 0);
     other.execute_batch("DROP TRIGGER stop").unwrap();
     store.set_vectors(&rows).unwrap();
-    assert_eq!(store.near(&vector, None, 2).unwrap().len(), 2);
+    assert_eq!(store.near(&vector, &Among::default(), 2).unwrap().len(), 2);
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn a_damaged_vector_is_made_again() {
         store.set_vectors(&rows).unwrap();
         other.execute(&format!("UPDATE passage SET vector={damage} WHERE n={}", rows[0].0), []).unwrap();
         store.rest();
-        let near = store.near(&vector, None, 2).unwrap();
+        let near = store.near(&vector, &Among::default(), 2).unwrap();
         assert_eq!(near.iter().map(|(passage, _)| passage.n).collect::<Vec<_>>(), [rows[1].0], "{damage}");
         assert_eq!(store.waiting(2).unwrap().1, 1, "{damage} waits to be made again");
         assert!(store.set_vectors(&[(rows[0].0, vec![1; 3])]).is_err(), "none is written damaged");

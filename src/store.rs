@@ -1,7 +1,7 @@
 //! The database: what you get by applying records in any order. Everything else in it can be rebuilt from them.
 
 use crate::{
-    cuts::Cuts,
+    cuts::{Cuts, GONE},
     home::create_private,
     record::{
         Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Used, Who, notes_of, now, project_id,
@@ -9,13 +9,16 @@ use crate::{
     redact::{self, redact},
     share::{Trouble, limits},
     text,
+    topics::{self, Spot, Topics, is_in, is_same},
 };
 use anyhow::{Context, Result, bail, ensure};
-use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params, params_from_iter};
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
     ops::Range,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 mod repair;
@@ -111,6 +114,8 @@ pub struct Store {
     pub news: bool,
     /// Another number after every change. A window without a stream sees by it that there is something to read again.
     pub revision: i64,
+    /// The names on the map, and at which revision.
+    topics: RefCell<(i64, Arc<Topics>)>,
 }
 
 /// All vectors, side by side, so that a question can be compared with every one of them in a few milliseconds.
@@ -122,6 +127,8 @@ struct Vectors {
 }
 
 /// A message or note found by its id, or by the short form agents see.
+// Few are in memory at a time.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
     Message(Message),
@@ -132,6 +139,10 @@ pub enum Found {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteView {
     pub note: Note,
+    /// Its title and place as the map shows them.
+    pub spot: Spot,
+    /// Whether the person said that it is right since it has them. Otherwise an agent may have written them.
+    pub named: bool,
     /// The message its quote is in.
     pub source: Option<Id>,
     pub computer: Id,
@@ -145,6 +156,25 @@ pub struct NoteView {
     pub conflicts_with: Vec<Id>,
     /// What the note said that this one replaced.
     pub before: Option<String>,
+}
+
+/// What is to become of a note. `None` stays as it is.
+#[derive(Clone, Debug, Default)]
+pub struct Change {
+    pub title: Option<String>,
+    /// As [`topics::checked`] gives it. Empty takes it out of its place.
+    pub place: Option<Vec<String>>,
+    pub about: Option<Vec<String>>,
+}
+
+impl Change {
+    pub fn apply(self, note: &mut Note) {
+        if let Some(title) = self.title {
+            note.title = Some(topics::called(&title)).filter(|title| !title.is_empty());
+        }
+        note.place = self.place.unwrap_or(std::mem::take(&mut note.place));
+        note.about = self.about.map_or(std::mem::take(&mut note.about), topics::names);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -173,6 +203,19 @@ pub struct Passage {
     pub n: i64,
     pub item: i64,
     pub range: Range<usize>,
+}
+
+/// Which messages and notes a search may find, by their numbers. By default all.
+#[derive(Clone, Debug, Default)]
+pub struct Among {
+    pub only: Option<HashSet<i64>>,
+    pub not: HashSet<i64>,
+}
+
+impl Among {
+    pub fn has(&self, item: i64) -> bool {
+        self.only.as_ref().is_none_or(|only| only.contains(&item)) && !self.not.contains(&item)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -215,7 +258,15 @@ impl Store {
             ),
         }
         db.execute_batch(HELPERS)?;
-        let mut store = Store { db, me: Id::default(), vectors: None, heard: true, news: false, revision: now() };
+        let mut store = Store {
+            db,
+            me: Id::default(),
+            vectors: None,
+            heard: true,
+            news: false,
+            revision: now(),
+            topics: Default::default(),
+        };
         store.me = match store.meta("computer")?.and_then(|id| Id::parse(&id)) {
             Some(id) => id,
             None => store.set_me(Id::random())?,
@@ -318,10 +369,13 @@ impl Store {
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
             let at = match self.stored(&body)? {
-                Some(old) if old.body == body => continue,
+                Some(old) if old.body == body && !self.approves_more(&old)? => continue,
                 Some(old) => time.max(old.stamp.at.saturating_add(1)),
                 None => time,
             };
+            // What an approval was for is never later than it.
+            let confirmed = if let Body::Note(note) = &body { self.confirmed(&note.id)? } else { None };
+            let at = at.max(confirmed.map_or(0, |confirmed| confirmed.saturating_add(1)));
             if at > Stamp::LAST {
                 stuck += 1;
             } else {
@@ -329,6 +383,15 @@ impl Store {
             }
         }
         Ok((records, stuck))
+    }
+
+    /// Whether saying it once more says something new: the note got another title or place since it was approved.
+    fn approves_more(&self, mark: &Record) -> Result<bool> {
+        let Body::Mark { target, field: Field::Confirmed, on: true, .. } = &mark.body else {
+            return Ok(false);
+        };
+        let sql = "SELECT 1 FROM item WHERE id=? AND note IS NOT NULL AND at>?";
+        Ok(self.db.prepare_cached(sql)?.exists(params![target.as_str(), mark.stamp.at])?)
     }
 
     fn merge(&mut self, records: &[Record]) -> Result<Applied> {
@@ -698,9 +761,9 @@ impl Store {
             if self.is_hidden(&[&id, &session, project_id(&project).as_str()])? {
                 continue;
             }
-            let about =
-                note.map(|json| serde_json::from_str::<Note>(&json)).transpose()?.map(|note| note.about.join(", "));
-            let words = format!("{text}\n{}", about.unwrap_or_default());
+            let note = note.map(|json| serde_json::from_str::<Note>(&json)).transpose()?;
+            let words = note.map_or(String::new(), |note| in_words(&note).join(", "));
+            let words = format!("{text}\n{words}");
             self.db
                 .prepare_cached("INSERT INTO words(rowid,text) VALUES(?,?)")?
                 .execute(params![n, text::indexable(&words)])?;
@@ -790,7 +853,7 @@ impl Store {
 
     /// The passages closest in meaning, with nearly their cosine: rounding to bytes changes the lengths a little. `among`
     /// keeps the search to some items.
-    pub fn near(&mut self, question: &[i8], among: Option<&HashSet<i64>>, limit: usize) -> Result<Vec<(Passage, f32)>> {
+    pub fn near(&mut self, question: &[i8], among: &Among, limit: usize) -> Result<Vec<(Passage, f32)>> {
         if self.vectors.is_none() {
             let (all, damaged) = self.load_vectors()?;
             // Search goes on without them, also when they cannot be marked now.
@@ -901,12 +964,32 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The messages of a session.
+    pub fn items_in(&self, session: &Id) -> Result<HashSet<i64>> {
+        Ok(self.items("session=?", session.as_str())?.into_iter().collect())
+    }
+
     /// The messages and notes of one project, from one time on. Replaced notes stay in, because they lead to newer ones.
     pub fn items_of(&self, project: Option<&str>, since: Option<i64>) -> Result<HashSet<i64>> {
         let sql = "SELECT n FROM item WHERE (?1 IS NULL OR project=?1 OR session IN (SELECT id FROM session WHERE project=?1))
                    AND (?2 IS NULL OR said>=?2 OR id IN (SELECT old FROM replaces))";
         let mut query = self.db.prepare_cached(sql)?;
-        Ok(query.query_map(params![project, since], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+        let mut found: HashSet<i64> =
+            query.query_map(params![project, since], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        if let Some(project) = project {
+            // Those that were put into its topic say nothing of the project itself.
+            let topics = self.topics()?;
+            let there = topics.spot(&Note { project: Some(project.into()), ..Note::default() }).place;
+            for n in self.all_notes()?.into_iter().filter(|_| there.len() > 1) {
+                if let Some(Found::Note(view)) = self.item(n)?
+                    && is_in(&view.spot.place, &there)
+                    && since.is_none_or(|since| view.note.made >= since || view.replaced_by.is_some())
+                {
+                    found.insert(n);
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Whether an item may be found. Hidden ones are not in the index.
@@ -916,13 +999,7 @@ impl Store {
 
     /// Items that contain any of the words, best first. With `typing` they contain all of them, and the last one may be
     /// unfinished.
-    pub fn matching(
-        &self,
-        terms: &[String],
-        typing: bool,
-        among: Option<&HashSet<i64>>,
-        limit: usize,
-    ) -> Result<Vec<(i64, f64)>> {
+    pub fn matching(&self, terms: &[String], typing: bool, among: &Among, limit: usize) -> Result<Vec<(i64, f64)>> {
         let Some(last) = terms.last() else { return Ok(vec![]) };
         let words = terms.iter().map(|term| as_query(term));
         let query = if typing {
@@ -932,10 +1009,10 @@ impl Store {
             words.collect::<Vec<_>>().join(" OR ")
         };
         let sql = "SELECT rowid, -bm25(words) FROM words WHERE words MATCH ? ORDER BY rank LIMIT ?";
-        let most = if among.is_some() { i64::MAX } else { limit as i64 };
+        let most = if among.only.is_some() { i64::MAX } else { (limit + among.not.len()) as i64 };
         let mut found = self.db.prepare_cached(sql)?;
         let rows = found.query_map(params![query, most], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        let wanted = rows.filter(|row| row.as_ref().map_or(true, |(n, _)| among.is_none_or(|among| among.contains(n))));
+        let wanted = rows.filter(|row| row.as_ref().map_or(true, |(n, _)| among.has(*n)));
         Ok(wanted.take(limit).collect::<rusqlite::Result<_>>()?)
     }
 
@@ -994,9 +1071,16 @@ impl Store {
         let record = self.db.prepare_cached(sql)?.query_row(values, read_item).optional()?;
         Ok(match record {
             Some(Record { body: Body::Message(message), .. }) => Some(Found::Message(message)),
-            Some(Record { body: Body::Note(note), stamp, .. }) => Some(Found::Note(self.note_view(note, stamp.by)?)),
+            Some(Record { body: Body::Note(note), stamp, .. }) => Some(Found::Note(self.note_view(note, stamp)?)),
             _ => None,
         })
+    }
+
+    /// Whether no other chat with the same agent about the same project began after the last word in this one.
+    pub fn is_going_on(&self, session: &Id) -> Result<bool> {
+        let sql = "SELECT 1 FROM session s JOIN session o ON o.project=s.project AND o.agent=s.agent
+                   WHERE s.id=?1 AND o.started>(SELECT max(said) FROM item WHERE session=?1)";
+        Ok(!self.db.prepare_cached(sql)?.exists([session.as_str()])?)
     }
 
     pub fn session(&self, id: &Id) -> Result<Option<SessionView>> {
@@ -1031,7 +1115,7 @@ impl Store {
         Ok(SessionView { last: session.started.max(last), session, computer: record.stamp.by, messages, hidden })
     }
 
-    fn note_view(&self, note: Note, computer: Id) -> Result<NoteView> {
+    fn note_view(&self, note: Note, Stamp { at, by: computer, .. }: Stamp) -> Result<NoteView> {
         let project = project_id(note.project.as_deref().unwrap_or_default());
         let hidden = self.is_hidden(&[note.id.as_str(), project.as_str()])?;
         let replaced_by = self.replaced_by(&note.id)?;
@@ -1052,7 +1136,55 @@ impl Store {
                    WHERE l.note=? ORDER BY i.id IS NULL, coalesce(s.project<>?,0), l.source LIMIT 1";
         let mut query = self.db.prepare_cached(sql)?;
         let source = query.query_row(params![note.id.as_str(), note.project], |row| read_id(row, 0)).optional()?;
-        Ok(NoteView { note, source, computer, confirmed, accepted, hidden, replaced_by, conflicts_with, before })
+        let spot = self.topics()?.spot(&note);
+        let named = self.confirmed(&note.id)?.is_some_and(|confirmed| confirmed >= at);
+        Ok(NoteView {
+            note,
+            spot,
+            named,
+            source,
+            computer,
+            confirmed,
+            accepted,
+            hidden,
+            replaced_by,
+            conflicts_with,
+            before,
+        })
+    }
+
+    /// When the person last said that a note is right.
+    fn confirmed(&self, note: &Id) -> Result<Option<i64>> {
+        let sql = "SELECT max(at) FROM mark WHERE target=? AND field='confirmed' AND is_on";
+        Ok(self.db.prepare_cached(sql)?.query_row([note.as_str()], |row| row.get(0))?)
+    }
+
+    /// The names on the map, from the notes that stand.
+    pub fn topics(&self) -> Result<Arc<Topics>> {
+        if self.topics.borrow().0 != self.revision {
+            let sql = "SELECT note, id IN (SELECT old FROM replaces) FROM item WHERE note IS NOT NULL
+                       AND id NOT IN (SELECT target FROM mark WHERE field='hidden' AND is_on)";
+            let mut query = self.db.prepare_cached(sql)?;
+            let mut rows = query.query([])?;
+            let (mut projects, mut notes) = (self.names()?, vec![]);
+            projects.retain(|name| self.is_project_hidden(name).is_ok_and(|hidden| !hidden));
+            loop {
+                let row = match rows.next() {
+                    Ok(Some(row)) => row,
+                    Ok(None) => break,
+                    // In a damaged file, the names that can be read. Another place says that it is damaged.
+                    Err(error) if error.sqlite_error_code() == Some(ErrorCode::DatabaseCorrupt) => break,
+                    Err(error) => return Err(error.into()),
+                };
+                let note: Note = read_json(0, row.get_ref(0)?.as_str()?)?;
+                let is_here = note.project.as_ref().is_none_or(|project| projects.contains(project));
+                if is_here && !(row.get(1)? && self.replaced_by(&note.id)?.is_some()) {
+                    notes.push(note);
+                }
+            }
+            self.topics.replace((self.revision, Arc::new(Topics::new(notes, &self.names()?))));
+        }
+        Ok(self.topics.borrow().1.clone())
     }
 
     /// Notes that claim the same place: all that replaced the same one, however long ago, and that nothing replaced since.
@@ -1166,18 +1298,24 @@ impl Store {
         Ok(again)
     }
 
-    /// The note that says the same already, for the same project, also when all of that is forgotten. A correction is the same
-    /// only if it corrects the same note, also when it was replaced since.
+    /// The note that says the same already, in the same topic, also when all of that is forgotten. If one of the two is in no
+    /// topic yet, that is enough. A correction is the same only if it corrects the same note, also when it was replaced
+    /// since.
     pub fn same(&self, note: &Note) -> Result<Option<NoteView>> {
-        let sql = "SELECT id, text FROM item WHERE note IS NOT NULL AND project IS ?";
-        let mut query = self.db.prepare_cached(sql)?;
-        let mut rows = query.query([&note.project])?;
+        let mut query = self.db.prepare_cached("SELECT id, text FROM item WHERE note IS NOT NULL")?;
+        let mut rows = query.query([])?;
         let text = text::plain(&redact(&note.text));
+        let new = self.topics()?.spot(note).place;
+        let is_here = |old: &[String]| {
+            let is_nowhere = |place: &[String]| place.len() < 2;
+            is_nowhere(old) || is_nowhere(&new) || is_in(old, &new) || is_in(&new, old)
+        };
         while let Some(row) = rows.next()? {
             if text::plain(row.get_ref(1)?.as_str()?) != text {
                 continue;
             }
             if let Some(Found::Note(view)) = self.find(&row.get::<_, String>(0)?)?
+                && is_here(&view.spot.place)
                 && !self.is_hidden(&[view.note.id.as_str()])?
                 && match note.replaces.first() {
                     Some(old) => view.note.replaces.first() == Some(old),
@@ -1227,7 +1365,7 @@ impl Store {
             |view: &NoteView| view.note.made,
             |Record { stamp, body, .. }| {
                 let Body::Note(note) = body else { return Ok(None) };
-                let view = self.note_view(note, stamp.by)?;
+                let view = self.note_view(note, stamp)?;
                 Ok((view.hidden == hidden && view.replaced_by.is_none()).then_some(view))
             },
         )
@@ -1358,9 +1496,31 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Every project, the last used first, and every note that stands. One in which nothing is left to see is left out.
-    pub fn map(&self) -> Result<(Vec<ProjectView>, Vec<NoteView>)> {
-        let (notes, _) = self.notes(&Page { limit: usize::MAX, ..Page::default() }, false)?;
+    /// Every note that stands, newest first.
+    pub fn standing(&self) -> Result<Vec<NoteView>> {
+        Ok(self.notes(&Page { limit: usize::MAX, ..Page::default() }, false)?.0)
+    }
+
+    /// Gives notes another title or place, or says what else they are about. All of it is one step. Who does it as the person
+    /// says afterwards that they are right.
+    pub fn change(&mut self, changes: Vec<(Id, Change)>) -> Result<()> {
+        let mut bodies = vec![];
+        for (id, change) in changes {
+            if let Some(Found::Note(NoteView { note: old, spot, .. })) = self.find(id.as_str())? {
+                let mut note = old.clone();
+                change.apply(&mut note);
+                if note != old {
+                    note.was = if note.place == old.place { vec![] } else { spot.place };
+                    bodies.push(Body::Note(note));
+                }
+            }
+        }
+        self.write(bodies).map(drop)
+    }
+
+    /// Every project, the last used first. One in which nothing is left to see is left out.
+    pub fn projects(&self) -> Result<Vec<ProjectView>> {
+        let notes = self.standing()?;
         let mut standing: HashMap<&str, i64> = HashMap::new();
         for project in notes.iter().filter_map(|view| view.note.project.as_deref()) {
             *standing.entry(project).or_default() += 1;
@@ -1382,7 +1542,7 @@ impl Store {
                 projects.push(ProjectView { name, sessions, messages, notes, last, hidden });
             }
         }
-        Ok((projects, notes))
+        Ok(projects)
     }
 
     /// The conversations that are listed, and the messages and notes in which something can be found.
@@ -1407,22 +1567,53 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Agents found these notes.
+    /// Agents used these notes.
     pub fn use_notes(&mut self, notes: &[Id], at: i64) -> Result<()> {
-        let db = self.db.transaction()?;
-        for note in notes {
-            db.prepare_cached(
-                "INSERT INTO used VALUES(?,1,?) ON CONFLICT DO UPDATE SET times=times+1, at=excluded.at",
-            )?
-            .execute(params![note.as_str(), at])?;
-        }
-        Ok(db.commit()?)
+        self.whole(|store| {
+            for note in notes {
+                let sql = "INSERT INTO used VALUES(?,1,?) ON CONFLICT DO UPDATE SET times=times+1, at=excluded.at";
+                store.db.prepare_cached(sql)?.execute(params![note.as_str(), at])?;
+            }
+            store.write_uses()
+        })
     }
 
-    /// How often agents found a note on this computer, and when last.
-    pub fn uses(&self, note: &Id) -> Result<Option<(i64, i64)>> {
-        let mut query = self.db.prepare_cached("SELECT times, at FROM used WHERE note=?")?;
-        Ok(query.query_row([note.as_str()], |row| Ok((row.get(0)?, row.get(1)?))).optional()?)
+    /// Writes for the other computers what was used here, at most once an hour for each note.
+    fn write_uses(&mut self) -> Result<()> {
+        let mut query = self.db.prepare("SELECT note, times, at FROM used")?;
+        let read = |row: &Row| Ok(Used { note: read_id(row, 0)?, times: row.get(1)?, at: row.get(2)? });
+        let waiting = query.query_map([], read)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        drop(query);
+        let mut bodies = vec![];
+        for mut used in waiting {
+            let before = self.stored(&used.clone().record(&self.me))?;
+            if let Some(Record { stamp, body: Body::Mark { used: Some(before), .. }, .. }) = before {
+                if (now() - stamp.at).abs() < HOUR {
+                    continue;
+                }
+                used = Used { times: used.times + before.times, at: used.at.max(before.at), ..used };
+            }
+            self.db.prepare_cached("DELETE FROM used WHERE note=?")?.execute([used.note.as_str()])?;
+            bodies.push(used.record(&self.me));
+        }
+        let (records, _) = self.stamped(bodies)?;
+        self.take(&records, false).map(drop)
+    }
+
+    /// How often agents used a note or what it corrects, on all computers, and when last.
+    pub fn uses(&self, note: &Note) -> Result<Option<(i64, i64)>> {
+        let sql = "SELECT sum(times), max(last) FROM (SELECT times, last FROM uses WHERE note=?1
+                   UNION ALL SELECT times, at FROM used WHERE note=?1)";
+        let mut query = self.db.prepare_cached(sql)?;
+        let mut all: Option<(i64, i64)> = None;
+        for id in note.line() {
+            let read = |row: &Row| Ok(row.get::<_, Option<i64>>(0)?.zip(row.get::<_, Option<i64>>(1)?));
+            if let Some((times, last)) = query.query_row([id.as_str()], read)? {
+                let (before, at) = all.unwrap_or_default();
+                all = Some((before + times, last.max(at)));
+            }
+        }
+        Ok(all)
     }
 
     /// The message in which the person typed the words that this note quotes. People type the same words in several
@@ -1660,10 +1851,10 @@ impl Vectors {
         self.data.truncate(last);
     }
 
-    fn nearest(&self, question: &[i8], among: Option<&HashSet<i64>>, limit: usize) -> Vec<(i64, f32)> {
+    fn nearest(&self, question: &[i8], among: &Among, limit: usize) -> Vec<(i64, f32)> {
         let dot = |row: &[i8]| row.iter().zip(question).map(|(a, b)| *a as i32 * *b as i32).sum::<i32>();
         let rows = self.data.as_chunks::<DIMENSIONS>().0.iter().zip(self.passage.iter().zip(&self.item));
-        let wanted = rows.filter(|(_, (_, item))| among.is_none_or(|among| among.contains(item)));
+        let wanted = rows.filter(|(_, (_, item))| among.has(**item));
         let mut scores: Vec<(i32, i64)> = wanted.map(|(row, (passage, _))| (dot(row), *passage)).collect();
         let limit = limit.min(scores.len());
         if limit == 0 {
@@ -1688,7 +1879,8 @@ impl Field {
 
 const SESSIONS: &str = "SELECT at,by,tag,cuts,id,agent,native,project,title,started FROM session";
 const ITEMS: &str = "SELECT at,by,tag,cuts,id,session,seq,who,said,text,note FROM item";
-const DAY: i64 = 24 * 60 * 60 * 1000;
+const HOUR: i64 = 60 * 60 * 1000;
+const DAY: i64 = 24 * HOUR;
 const TYPED: &str = "
 SELECT i.id, i.text, i.session, s.project, i.said
 FROM words w JOIN item i ON i.n=w.rowid LEFT JOIN session s ON s.id=i.session
@@ -1703,9 +1895,23 @@ const LINKS: &str = "SELECT at,by,0,'',note,source,session FROM link";
 const MARKS: &str = "SELECT at,by,tag,'',target,field,is_on,note,times,last FROM mark LEFT JOIN uses USING(target)";
 const ERASED: &str = "SELECT at,by,0,'',target FROM erased";
 
-/// A part of a note as the models read it. Its subjects are often not in its words.
+/// What else a note is found by: its title, its topics and what it is about. Often that is not in its words. The name of
+/// a section says too little.
+fn in_words(note: &Note) -> Vec<&str> {
+    let topics = note.place.iter().skip(1).chain(&note.about).chain(&note.title);
+    let mut out: Vec<&str> = vec![];
+    for name in topics.map(String::as_str).filter(|name| *name != GONE) {
+        if !out.iter().any(|other| is_same(other, name)) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// A part of a note as the models read it.
 pub fn with_subjects(note: &Note, part: &str) -> String {
-    if note.about.is_empty() { part.into() } else { format!("{}: {part}", note.about.join(", ")) }
+    let words = in_words(note);
+    if words.is_empty() { part.into() } else { format!("{}: {part}", words.join(", ")) }
 }
 
 /// A single Chinese or Japanese character is found where it begins a pair, or alone at the end of its run.

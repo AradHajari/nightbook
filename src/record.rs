@@ -6,7 +6,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fmt;
+use std::{fmt, mem::take};
 
 /// An identity: 128 bits as 26 lower-case letters and digits. Agents see the first [`Id::SHORT`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -148,8 +148,10 @@ impl Body {
         }
         if let Body::Note(note) = &mut self {
             note.title.take_if(|title| has_secret(title));
-            if note.place.iter().any(|name| has_secret(name)) {
-                note.place.clear();
+            for place in [&mut note.place, &mut note.was] {
+                if place.iter().any(|name| has_secret(name)) {
+                    place.clear();
+                }
             }
         }
         self
@@ -211,6 +213,7 @@ impl Message {
 pub struct Added {
     title: Option<String>,
     place: Vec<String>,
+    was: Vec<String>,
     used: Option<Used>,
 }
 
@@ -218,7 +221,9 @@ impl Added {
     /// Takes them out of a record.
     pub fn take(body: &mut Body) -> Added {
         match body {
-            Body::Note(note) => Added { title: note.title.take(), place: std::mem::take(&mut note.place), used: None },
+            Body::Note(Note { title, place, was, .. }) => {
+                Added { title: title.take(), place: take(place), was: take(was), used: None }
+            }
             Body::Mark { used, .. } => Added { used: used.take(), ..Added::default() },
             _ => Added::default(),
         }
@@ -226,7 +231,7 @@ impl Added {
 
     pub fn give(self, body: &mut Body) {
         match body {
-            Body::Note(note) => (note.title, note.place) = (self.title, self.place),
+            Body::Note(note) => (note.title, note.place, note.was) = (self.title, self.place, self.was),
             Body::Mark { used, .. } => *used = self.used,
             _ => {}
         }
@@ -245,6 +250,7 @@ impl Added {
         Added {
             title: both(self.title, other.title, Some(GONE.into())),
             place: both(self.place, other.place, vec![GONE.into()]),
+            was: both(self.was, other.was, vec![GONE.into()]),
             used: self.used.max(other.used),
         }
     }
@@ -254,14 +260,16 @@ impl Added {
         if let Some(title) = self.title.as_mut().filter(|title| has_secret(title)) {
             *title = GONE.into();
         }
-        if self.place.iter().any(|name| has_secret(name)) {
-            self.place = vec![GONE.into()];
+        for place in [&mut self.place, &mut self.was] {
+            if place.iter().any(|name| has_secret(name)) {
+                *place = vec![GONE.into()];
+            }
         }
         self
     }
 
-    fn is_gone(&self) -> (bool, bool) {
-        (self.title.as_deref() == Some(GONE), self.place == [GONE])
+    fn is_gone(&self) -> [bool; 3] {
+        [self.title.as_deref() == Some(GONE), self.place == [GONE], self.was == [GONE]]
     }
 }
 
@@ -319,6 +327,9 @@ pub struct Note {
     /// Its section, its topic, and perhaps a topic in that. Empty for a note that nobody has put anywhere yet.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub place: Vec<String>,
+    /// Where it was before its last change, if that moved it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub was: Vec<String>,
 }
 
 impl Note {
@@ -369,12 +380,12 @@ impl Record {
     }
 
     /// What was taken out of it later, because it is a secret.
-    pub fn gone(&self) -> (&Cuts, (bool, bool)) {
+    pub fn gone(&self) -> (&Cuts, [bool; 3]) {
         (&self.cuts, Added::take(&mut self.body.clone()).is_gone())
     }
 
     pub fn is_whole(&self) -> bool {
-        self.gone() == (&Cuts::default(), (false, false))
+        self.gone() == (&Cuts::default(), [false; 3])
     }
 }
 

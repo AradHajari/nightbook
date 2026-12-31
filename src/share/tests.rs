@@ -19,8 +19,8 @@ use super::roster::{Member, Roster, Signed};
 use super::vault::AWAKE;
 use super::*;
 use crate::record::{Body, Field, Identity, Message, Note, Record, SKEW, Session, Stamp, Who, now};
-use crate::store::Store;
 use crate::store::tests::pages;
+use crate::store::{Among, Store};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -818,7 +818,7 @@ fn seen(machine: &Machine) -> Vec<String> {
         out.extend(store.sessions(&page, hidden).unwrap().0.iter().map(|session| format!("{hidden} {session:?}")));
     }
     for hidden in [false, true] {
-        let found = store.matching(&crate::text::terms("text"), hidden, None, 10_000).unwrap();
+        let found = store.matching(&crate::text::terms("text"), hidden, &Among::default(), 10_000).unwrap();
         out.extend(found.into_iter().map(|(n, _)| format!("{hidden} {:?}", store.item(n).unwrap())));
     }
     out.sort();

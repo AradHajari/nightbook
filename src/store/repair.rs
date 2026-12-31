@@ -81,11 +81,12 @@ impl Store {
         {
             self.set_meta("state", &state)?;
         }
-        if old.prepare("SELECT * FROM uses").is_err() {
-            // 0.1 had no such table, and the marks are read with it.
-            old.execute_batch("CREATE TEMP TABLE uses(target, note, times, last)")?;
-        }
         let mut saved = Saved::default();
+        if old.query_row("SELECT sum(times), max(target) FROM uses", [], |_| Ok(())).is_err() {
+            // 0.1 had no such table. The marks are read with it, and are worth more than what it says.
+            saved.incomplete = old.execute_batch("SELECT 1 FROM uses LIMIT 0").is_ok();
+            let _ = old.execute_batch("CREATE TEMP TABLE uses(target PRIMARY KEY, note, times, last)");
+        }
         // First what must not come back.
         let (erased, all_erased) = from_both_ends(old, ERASED, "target", read_erased);
         self.merge(&erased)?;

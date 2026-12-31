@@ -5,11 +5,13 @@ pub mod sharing;
 use crate::{
     agents::{AGENTS, Agent},
     app::{self, App, Settings},
+    cuts::GONE,
     project::NONE,
     recall::{Question, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, now, project_id},
-    store::{Found, NoteView, Page, ProjectView, SessionView, Store},
+    store::{Change, Found, NoteView, Page, ProjectView, SessionView, Store},
     text,
+    topics::{self, UNSORTED, is_in},
 };
 use anyhow::{Context, Error, Result, bail};
 use serde_json::{Value, json};
@@ -21,7 +23,7 @@ use std::{
     time::Instant,
 };
 
-/// Who is looking. An agent never sees what the person hid.
+/// Who is looking. An agent sees only memories, and never what the person hid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Viewer {
     Person,
@@ -52,6 +54,9 @@ pub fn status(error: &Error) -> u16 {
     }
 }
 
+/// What an agent may read.
+const FOR_AGENTS: [&str; 5] = ["state", "map", "notes", "search", "around"];
+
 /// Answers one request. `path` is what follows `/api/`.
 pub fn handle(
     app: &App,
@@ -62,6 +67,9 @@ pub fn handle(
     body: &Value,
 ) -> Result<Value> {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    if viewer == Viewer::Agent && !(method == "GET" && parts.first().is_some_and(|part| FOR_AGENTS.contains(part))) {
+        bail!(Missing(format!("There is nothing at {path}")));
+    }
     let page = || Page {
         project: query.get("project").filter(|name| !name.is_empty()).cloned(),
         before: query.get("before").and_then(|time| time.parse().ok()),
@@ -76,9 +84,11 @@ pub fn handle(
         ("GET", ["state"]) => state(app),
         ("GET", ["map"]) => {
             let store = lock(&app.store);
-            let (all, notes) = store.map()?;
-            let projects: Vec<Value> = all.iter().filter(|one| may_see(viewer, one.hidden)).map(project).collect();
-            Ok(json!({"projects": projects, "notes": notes_json(&store, viewer, &notes)?}))
+            Ok(json!({"notes": notes_json(&store, viewer, &store.standing()?)?}))
+        }
+        ("GET", ["chats"]) => {
+            let projects = lock(&app.store).projects()?;
+            Ok(json!({"projects": projects.iter().map(project).collect::<Vec<_>>()}))
         }
         ("GET", ["notes"]) => {
             let store = lock(&app.store);
@@ -86,12 +96,14 @@ pub fn handle(
             Ok(json!({"notes": notes_json(&store, viewer, &notes)?, "more": more}))
         }
         ("GET", ["notes", id]) => one_note(&lock(&app.store), viewer, id),
+        ("PUT", ["notes", id]) => change_note(app, id, body),
+        ("POST", ["places"]) => move_topic(app, body),
         ("GET", ["sessions"]) => {
             let (sessions, more) = lock(&app.store).sessions(&page(), forgotten()?)?;
             Ok(json!({"sessions": sessions.iter().map(session).collect::<Vec<_>>(), "more": more}))
         }
         ("GET", ["sessions", id]) => {
-            one_session(&lock(&app.store), viewer, id, query.get("around").map(String::as_str), page().limit)
+            one_session(&lock(&app.store), id, query.get("around").map(String::as_str), page().limit)
         }
         ("GET", ["messages"]) => {
             if !forgotten()? {
@@ -108,7 +120,7 @@ pub fn handle(
         ("GET", ["around"]) => {
             let ids = query.get("ids").map(String::as_str).unwrap_or_default();
             let near = query.get("near").and_then(|near| near.parse().ok()).unwrap_or(NEAR).min(MOST_NEAR);
-            around(&lock(&app.store), viewer, ids, query.get("passage").map(String::as_str), near)
+            around(&lock(&app.store), viewer, ids, near)
         }
         ("POST", ["notes"]) => save_note(app, body),
         ("POST", ["marks"]) => {
@@ -192,15 +204,16 @@ fn yes_or_no(body: &Value, name: &str) -> Result<bool> {
 fn state(app: &App) -> Result<Value> {
     let store = lock(&app.store);
     let (sessions, messages, _) = app.as_far_as_possible(store.counts())?;
-    let every = Page { limit: usize::MAX, ..Page::default() };
-    let (all, _) = app.as_far_as_possible(store.notes(&every, false))?;
+    let all = app.as_far_as_possible(store.standing())?;
     let review =
         all.iter().filter(|view| !(view.confirmed || view.accepted) || !view.conflicts_with.is_empty()).count();
+    let unsorted = all.iter().filter(|view| view.spot.place[0] == UNSORTED).count();
     let mut projects = app.as_far_as_possible(store.names())?;
     projects.retain(|name| name != NONE && store.is_project_hidden(name).is_ok_and(|hidden| !hidden));
     let forgotten = app.as_far_as_possible(store.forgotten())?;
     let by_agent = app.as_far_as_possible(store.sessions_by_agent())?;
-    let counts = json!({"projects": projects.len(), "sessions": sessions, "messages": messages, "notes": all.len(), "review": review});
+    let counts = json!({"projects": projects.len(), "sessions": sessions, "messages": messages, "notes": all.len(), "memories": all.len(),
+                        "review": review, "unsorted": unsorted});
     let computer = json!({"id": store.me(), "name": app.name});
     let revision = store.revision;
     let waiting = app.as_far_as_possible(store.waiting(0))?.1;
@@ -292,9 +305,11 @@ fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
             replaces.push(json!({"id": old.note.id, "text": old.note.text, "made": old.note.made}));
         }
     }
-    let used = store.uses(&note.id)?.map(|(times, at)| json!({"times": times, "at": at}));
+    let was = Some(&note.was).filter(|was| !was.is_empty() && **was != [GONE]);
+    let used = store.uses(note)?.map(|(times, at)| json!({"times": times, "at": at}));
     Ok(json!({
-        "id": note.id, "text": note.text, "about": note.about, "project": note.project, "quote": note.quote, "source": view.source,
+        "id": note.id, "title": view.spot.title, "place": view.spot.place, "placed": view.spot.placed, "was": was,
+        "strength": strength(store, view)?, "text": note.text, "about": note.about, "project": note.project, "quote": note.quote, "source": view.source,
         "agent": note.agent, "computer": view.computer, "made": note.made, "confirmed": view.confirmed, "accepted": view.accepted,
         "hidden": view.hidden, "used": used,
         "replaces": replaces, "replacedBy": view.replaced_by, "conflictsWith": view.conflicts_with,
@@ -308,14 +323,14 @@ fn notes_json(store: &Store, viewer: Viewer, views: &[NoteView]) -> Result<Vec<V
 fn find_note(store: &Store, id: &str) -> Result<NoteView> {
     match store.find(id)? {
         Some(Found::Note(view)) => Ok(view),
-        _ => bail!(Missing("This note no longer exists".into())),
+        _ => bail!(Missing("This memory no longer exists".into())),
     }
 }
 
 fn one_note(store: &Store, viewer: Viewer, id: &str) -> Result<Value> {
     let view = find_note(store, id)?;
     if !may_see(viewer, view.hidden) {
-        bail!(Missing("This note no longer exists".into()));
+        bail!(Missing("This memory no longer exists".into()));
     }
     // All that came before it, and never round in a circle.
     let mut line = vec![view.clone()];
@@ -337,13 +352,9 @@ fn one_note(store: &Store, viewer: Viewer, id: &str) -> Result<Value> {
     for old in past {
         history.push(json!({"note": note(store, viewer, old)?, "until": held_until(old, &line)}));
     }
-    let source = source(store, viewer, &view)?;
-    let words = source.as_ref().map(|said| message(store, said)).transpose()?;
-    let talk = source.map(|said| store.session(&said.session)).transpose()?.flatten();
+    let said = typed_words(store, &view)?.map(|(message, words)| json!({"text": words, "said": message.said}));
     let newer = newer(store, viewer, &view)?.map(|new| note(store, viewer, &new)).transpose()?;
-    Ok(
-        json!({"note": note(store, viewer, &view)?, "newer": newer, "history": history, "message": words, "session": talk.as_ref().map(session)}),
-    )
+    Ok(json!({"note": note(store, viewer, &view)?, "newer": newer, "history": history, "message": said}))
 }
 
 /// When a note of the past was replaced: by the first one that could do that, as only an approved one replaces what was
@@ -364,12 +375,21 @@ fn held_until(old: &NoteView, line: &[NoteView]) -> Option<i64> {
     first(old.confirmed).or_else(|| first(false))
 }
 
-/// The message a note came from.
-fn source(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Option<Message>> {
-    match view.source.as_ref().map(|id| store.find(id.as_str())).transpose()?.flatten() {
-        Some(Found::Message(said)) if may_see(viewer, store.is_message_hidden(&said)?) => Ok(Some(said)),
-        _ => Ok(None),
+/// The message that a note quotes, and the whole sentences it quotes from it, as the person typed them. An agent that
+/// quotes "push to main" may have left out the "never" before it.
+pub fn typed_words(store: &Store, view: &NoteView) -> Result<Option<(Message, String)>> {
+    let (Some(quote), Some(source)) = (&view.note.quote, &view.source) else { return Ok(None) };
+    let Some(Found::Message(message)) = store.find(source.as_str())? else { return Ok(None) };
+    if store.is_message_hidden(&message)? {
+        return Ok(None);
     }
+    let typed = text::one_line(&message.text);
+    let sentences = text::sentences(&typed);
+    let found = (1..=3).flat_map(|many| sentences.windows(many)).find_map(|some| {
+        let words = &typed[some.first()?.start..some.last()?.end];
+        text::says(words, quote).then(|| words.to_string())
+    });
+    Ok(found.map(|words| (message, words)))
 }
 
 /// The note that replaced this one.
@@ -382,148 +402,58 @@ fn newer(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Option<NoteVi
 const NEAR: usize = 12;
 const MOST_NEAR: usize = 500;
 
-/// A small piece of the map, for one call of an agent: what has these ids, as far as it is still there, the project that
-/// most of it belongs to with the notes nearest to it, and the sentence that was found. It also says whether this viewer
-/// may change them.
-fn around(store: &Store, viewer: Viewer, ids: &str, passage: Option<&str>, most: usize) -> Result<Value> {
-    let (mut notes, mut sessions): (Vec<NoteView>, Vec<SessionView>) = (vec![], vec![]);
-    let mut messages = vec![];
+/// A small piece of the map, for one call of an agent: the memories with these ids, as far as they are still there, and
+/// the strongest others of the topic that most of them are in. It also says whether this viewer may change them.
+fn around(store: &Store, viewer: Viewer, ids: &str, most: usize) -> Result<Value> {
+    let (mut found, mut here) = (vec![], vec![]);
     for id in ids.split(',').take(100) {
-        let found = match store.find(id) {
-            Ok(Some(Found::Message(message))) => {
-                let hidden = store.has_mark(&message.id, Field::Hidden)?;
-                let talk = store.session(&message.session)?;
-                if let Some(talk) = talk.as_ref().filter(|talk| may_see(viewer, hidden || talk.hidden)) {
-                    let text = text::title(&message.text);
-                    messages.push(json!({"id": message.id, "text": text, "hidden": hidden, "session": session(talk)}));
-                }
-                talk.filter(|_| !hidden).map(Found::Session)
-            }
-            other => other.unwrap_or_default(),
-        };
-        match found {
-            Some(Found::Note(view)) if may_see(viewer, view.hidden) => notes.push(view),
-            Some(Found::Session(view)) if may_see(viewer, view.hidden) && !sessions.contains(&view) => {
-                sessions.push(view)
-            }
-            _ => {}
+        let Ok(Some(Found::Note(view))) = store.find(id) else { continue };
+        if may_see(viewer, view.hidden) {
+            let newer = newer(store, viewer, &view)?;
+            let new = newer.as_ref().map(|new| note(store, viewer, new)).transpose()?;
+            found.push(json!({"note": note(store, viewer, &view)?, "newer": new}));
+            here.extend(newer.into_iter().chain([view]));
         }
     }
-    let places: Vec<Option<String>> = (notes.iter().map(|view| view.note.project.clone()))
-        .chain(sessions.iter().map(|view| Some(view.session.project.clone())))
-        .collect();
-    // Of two with as much of it, the first.
+    let places: Vec<&Vec<String>> = here.iter().map(|view| &view.spot.place).collect();
+    // Of two with as many of them, the first.
     let place = places.iter().rev().max_by_key(|one| places.iter().filter(|other| other == one).count());
-    let place = place.cloned().flatten();
-    // Chats outside of any project have little in common. There it is what the first note is about, if that is anything.
-    let is_outside = place.as_deref() == Some(NONE);
-    let mut near = store.notes(&Page { limit: usize::MAX, ..Page::default() }, false)?.0;
-    let subject = is_outside.then(|| notes.first().and_then(|view| subject(&view.note, &near))).flatten();
-    let place = place.filter(|_| subject.is_none());
-    // As on the map: what belongs to a project or is about it, and to the person what holds everywhere.
-    let names = store.names()?;
-    let name = match (&subject, &place) {
-        (Some(name), _) => name.clone(),
-        (None, Some(project)) => title(project, &names),
-        (None, None) => "you".into(),
-    };
-    let is_here = |note: &Note| subject.is_none() && note.project == place;
-    near.retain(|view| is_here(&view.note) || is_about(&view.note, &name));
-    let all = near.len();
-
-    let talks: Vec<Value> = sessions.iter().map(session).collect();
-    let mut found = vec![];
-    for (i, view) in notes.iter().enumerate() {
-        let newer = newer(store, viewer, view)?;
-        let now = newer.as_ref().unwrap_or(view);
-        let from = match source(store, viewer, now)? {
-            Some(said) => store.session(&said.session)?.filter(|talk| !talk.hidden),
-            None => None,
-        };
-        near.retain(|other| other.note.id != now.note.id);
-        if i == 0 {
-            // Newest first, but before those what disagrees with it and what is about the same.
-            let same = |other: &NoteView| other.note.about.iter().any(|name| now.note.about.contains(name));
-            near.sort_by_key(|other| (!now.conflicts_with.contains(&other.note.id), !same(other)));
+    let place = place.map_or(&[][..], |place| place.as_slice());
+    let above = if place.len() > 1 { &place[..place.len() - 1] } else { place };
+    let (mut inside, mut beside) = (vec![], vec![]);
+    for view in store.standing()? {
+        if place.is_empty() || here.iter().any(|known| known.note.id == view.note.id) {
+            continue;
         }
-        let newer = newer.as_ref().map(|new| note(store, viewer, new)).transpose()?;
-        found.push(json!({"note": note(store, viewer, view)?, "newer": newer, "from": from.as_ref().map(session)}));
+        // What disagrees with one of them comes first.
+        let is_rival = here.iter().any(|known| known.conflicts_with.contains(&view.note.id));
+        let order = (is_rival, strength(store, &view)?);
+        if is_in(&view.spot.place, place) {
+            inside.push((order, view));
+        } else if is_in(&view.spot.place, above) {
+            beside.push((order, view));
+        }
     }
-    let others = near.len();
-    near.truncate(most);
-    let mut here: BTreeSet<&str> = near.iter().filter_map(|view| view.note.project.as_deref()).collect();
-    let own = found.iter().flat_map(|entry: &Value| ["note", "newer", "from"].map(|part| &entry[part]));
-    let said = messages.iter().map(|message: &Value| &message["session"]);
-    here.extend(own.chain(&talks).chain(said).filter_map(|one| one["project"].as_str()));
-    let called = |name: &str| -> Result<Value> {
-        Ok(json!({"name": name, "title": title(name, &names), "hidden": store.is_project_hidden(name)?}))
-    };
-    let projects = here.into_iter().map(called).collect::<Result<Vec<_>>>()?;
-    Ok(json!({
-        "notes": found,
-        "sessions": talks,
-        "messages": messages,
-        "projects": projects,
-        "place": {"project": place, "subject": subject, "notes": all},
-        "near": notes_json(store, viewer, &near)?,
-        "others": others,
-        "passage": passage.map(|place| words_at(store, place)).transpose()?.flatten(),
-        "mayChange": viewer == Viewer::Person,
-    }))
-}
-
-/// What the map calls a project: the last part of its name, and the one before it where two would look the same.
-fn title(project: &str, all: &[String]) -> String {
-    if project == NONE {
-        return "Other chats".into();
+    for part in [&mut inside, &mut beside] {
+        part.sort_by(|((a, large), _), ((b, larger), _)| b.cmp(a).then(larger.total_cmp(large)));
     }
-    let last = |name: &str| name.rsplit('/').next().unwrap_or(name).to_string();
-    if all.iter().filter(|name| last(name) == last(project)).count() < 2 {
-        return last(project);
+    if inside.len() < 3 {
+        inside.append(&mut beside);
     }
-    let parts: Vec<&str> = project.rsplitn(3, '/').take(2).collect();
-    parts.into_iter().rev().collect::<Vec<_>>().join("/")
+    let others = inside.len();
+    let near: Vec<NoteView> = inside.into_iter().take(most).map(|(_, view)| view).collect();
+    Ok(json!({"notes": found, "near": notes_json(store, viewer, &near)?, "others": others,
+              "mayChange": viewer == Viewer::Person}))
 }
 
-/// The same name, however it is written.
-fn is_about(note: &Note, name: &str) -> bool {
-    note.about.iter().any(|one| one.trim().to_lowercase() == name.trim().to_lowercase())
+/// How large a memory is on the map, now.
+pub fn strength(store: &Store, view: &NoteView) -> Result<f64> {
+    Ok(topics::strength(store.uses(&view.note)?, view.confirmed || view.accepted, view.note.made, now()))
 }
 
-/// The first thing a note is about that others are about too, or else the first.
-fn subject(note: &Note, all: &[NoteView]) -> Option<String> {
-    let is_shared = |name: &&String| all.iter().any(|view| view.note.id != note.id && is_about(&view.note, name));
-    note.about.iter().find(is_shared).or(note.about.first()).cloned()
-}
-
-/// Where a sentence is in what somebody said, so that it can be read again as long as it is there.
-pub fn passage(message: &Message, sentence: Range<usize>) -> String {
-    format!("{}.{}.{}", message.id, sentence.start, sentence.end)
-}
-
-/// The sentence at such a place. Nobody is shown one that was forgotten.
-fn words_at(store: &Store, place: &str) -> Result<Option<Value>> {
-    let mut parts = place.split('.');
-    let id = parts.next().unwrap_or_default();
-    let (Some(start), Some(end)) =
-        (parts.next().and_then(|n| n.parse().ok()), parts.next().and_then(|n| n.parse().ok()))
-    else {
-        return Ok(None);
-    };
-    let Ok(Some(Found::Message(message))) = store.find(id) else { return Ok(None) };
-    if store.is_message_hidden(&message)? {
-        return Ok(None);
-    }
-    let words = message.text.get(start..end);
-    Ok(words.map(
-        |text| json!({"text": unmarked(text), "message": message.id, "session": message.session, "who": message.who}),
-    ))
-}
-
-fn one_session(store: &Store, viewer: Viewer, id: &str, around: Option<&str>, limit: usize) -> Result<Value> {
-    let person = viewer == Viewer::Person;
+fn one_session(store: &Store, id: &str, around: Option<&str>, limit: usize) -> Result<Value> {
     let view = match store.find(id)? {
-        Some(Found::Session(view)) if person || !view.hidden => view,
+        Some(Found::Session(view)) => view,
         _ => bail!(Missing("This session no longer exists".into())),
     };
     let from = match around.map(|id| store.find(id)).transpose()?.flatten() {
@@ -532,34 +462,39 @@ fn one_session(store: &Store, viewer: Viewer, id: &str, around: Option<&str>, li
     };
     // One place is kept for the message itself.
     let back = (limit - 1) / 2;
-    let mut before = store.messages(&view.session.id, from.as_ref(), true, back + 1, person)?;
+    let mut before = store.messages(&view.session.id, from.as_ref(), true, back + 1, true)?;
     let more_before = before.len() > back;
     if more_before {
         before.remove(0);
     }
     let ahead = limit - before.len();
-    let mut after = store.messages(&view.session.id, from.as_ref(), false, ahead + 1, person)?;
+    let mut after = store.messages(&view.session.id, from.as_ref(), false, ahead + 1, true)?;
     let more_after = after.len() > ahead;
     after.truncate(ahead);
     let messages: Vec<Value> = before.iter().chain(&after).map(|m| message(store, m)).collect::<Result<_>>()?;
     Ok(json!({"session": session(&view), "messages": messages, "before": more_before, "after": more_after}))
 }
 
+/// Finds memories, or with `chats` what was said in past chats.
 fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: Option<String>) -> Result<Value> {
     let start = Instant::now();
+    let is_on = |name: &str| query.get(name).is_some_and(|value| value == "true");
     let words = query.get("q").map(|q| q.trim()).unwrap_or_default();
-    let terms = text::terms(words);
+    let (terms, chats) = (text::terms(words), is_on("chats"));
+    if chats && viewer == Viewer::Agent {
+        bail!("Only the user looks in past chats here");
+    }
     let telling = telling(&terms);
-    let typing = query.get("typing").is_some_and(|typing| typing == "true");
+    let question = Question { text: words.into(), project, chats, ..Question::default() };
     let mut hits = vec![];
     let mut weak = false;
     // While the person types, only words count: all that tell something, and the last one may be unfinished.
-    if typing {
+    if is_on("typing") {
         let store = lock(&app.store);
-        let among = project.map(|project| store.items_of(Some(&project), None)).transpose()?;
+        let among = question.among(&store)?;
         let mut seen: Vec<Found> = vec![];
-        for (item, _) in store.matching(&telling, true, among.as_ref(), 100)? {
-            let found = shown(&store, item, among.as_ref())?;
+        for (item, _) in store.matching(&telling, true, &among, 100)? {
+            let found = shown(&store, item, &among)?;
             let Some(found) = found.filter(|found| !seen.iter().any(|other| same(other, found))) else { continue };
             let session = if let Found::Message(m) = &found { store.session(&m.session)? } else { None };
             let words = words_of(&found);
@@ -572,11 +507,10 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
             }
         }
     } else {
-        let question = Question { text: words.into(), project, ..Question::default() };
         let answer = recall(&app.store, app.models(), &question)?;
-        weak = is_weak(&answer.hits);
+        weak = is_weak(&answer);
         let store = lock(&app.store);
-        for one in &answer.hits {
+        for one in &answer {
             hits.push(hit(&store, viewer, &one.found, one.session.as_ref(), one.range.clone(), &telling, false)?);
         }
     }
@@ -695,34 +629,57 @@ fn hit(
 /// More than a sentence belongs in the project's own documents.
 pub const LONGEST_NOTE: usize = 1000;
 
-fn save_note(app: &App, body: &Value) -> Result<Value> {
-    // A wrong type is a mistake to report, not something left out.
-    let text_in = |name: &str| match &body[name] {
+/// A text in a request. A wrong type is a mistake to report, not something left out.
+fn text_in(body: &Value, name: &str) -> Result<Option<String>> {
+    match &body[name] {
         Value::Null => Ok(None),
-        Value::String(text) => Ok(Some(text.trim()).filter(|text| !text.is_empty()).map(String::from)),
+        Value::String(text) => Ok(Some(text.trim().into())),
         _ => bail!("{name} must be text"),
-    };
-    let text = text_in("text")?.context("Write a sentence first")?;
-    if text.chars().count() > LONGEST_NOTE {
-        bail!("A note has at most {LONGEST_NOTE} characters");
     }
-    let about = match &body["about"] {
-        Value::Null => vec![],
-        list => serde_json::from_value(list.clone()).context("about must be a list of texts")?,
-    };
+}
+
+fn names_in(body: &Value, name: &str) -> Result<Option<Vec<String>>> {
+    match &body[name] {
+        Value::Null => Ok(None),
+        list => {
+            Ok(Some(serde_json::from_value(list.clone()).with_context(|| format!("{name} must be a list of texts"))?))
+        }
+    }
+}
+
+/// The title, place and other topics in a request.
+fn change_in(body: &Value) -> Result<Change> {
+    let place = names_in(body, "place")?.map(|place| topics::checked(&place)).transpose()?;
+    Ok(Change { title: text_in(body, "title")?, place, about: names_in(body, "about")? })
+}
+
+fn sentence(text: String) -> Result<String> {
+    if text.is_empty() {
+        bail!("Write a sentence first");
+    }
+    if text.chars().count() > LONGEST_NOTE {
+        bail!("A memory has at most {LONGEST_NOTE} characters");
+    }
+    Ok(text)
+}
+
+fn save_note(app: &App, body: &Value) -> Result<Value> {
+    let text_of = |name: &str| Ok::<_, Error>(text_in(body, name)?.filter(|text| !text.is_empty()));
+    let text = sentence(text_of("text")?.unwrap_or_default())?;
+    let change = change_in(body)?;
     let made = match &body["made"] {
         Value::Null => None,
         time => {
             Some(time.as_i64().filter(|time| (0..=now()).contains(time)).context("made must be a time in the past")?)
         }
     };
-    let agent = text_in("agent")?;
+    let agent = text_of("agent")?;
     if agent.is_none() && !body["agent"].is_null() {
-        bail!("agent must be a name, or left out for a note of the person");
+        bail!("agent must be a name, or left out for a memory of the person");
     }
     let mut store = lock(&app.store);
-    let old = text_in("replaces")?.map(|id| find_note(&store, &id)).transpose()?;
-    let project = text_in("project")?;
+    let old = text_of("replaces")?.map(|id| find_note(&store, &id)).transpose()?;
+    let project = text_of("project")?;
     let id = match &agent {
         // The same note brought in twice is one note, and one that was erased stays away.
         Some(agent) => {
@@ -740,33 +697,113 @@ fn save_note(app: &App, body: &Value) -> Result<Value> {
         }
         None => Id::random(),
     };
-    let (quote, links, mut replaces) = match &old {
-        Some(old) => (old.note.quote.clone(), store.links_of(&old.note.id)?, old.note.line()),
-        None => Default::default(),
-    };
-    replaces.retain(|old| *old != id);
-    let new = Note {
-        id: id.clone(),
-        text,
-        about,
-        project,
-        quote,
-        replaces,
-        agent,
-        made: made.unwrap_or_else(now),
-        ..Note::default()
-    };
+    let new = Note { id, text, project, agent, made: made.unwrap_or_else(now), ..Note::default() };
+    let id = save(&mut store, new, old.as_ref(), change)?;
+    let saved = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
+    drop(store);
+    app.changed();
+    Ok(saved)
+}
+
+/// Saves a note. One that corrects an `old` one takes over what the change does not say: its title, its place, what it is
+/// about, and where it came from. What the person writes is confirmed; what an agent wrote waits for them.
+fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change) -> Result<Id> {
+    let (id, mut links) = (new.id.clone(), vec![]);
+    if let Some(NoteView { note: old, .. }) = old {
+        links = store.links_of(&old.id)?;
+        new.replaces = old.line();
+        new.replaces.retain(|old| *old != id);
+        new = Note { title: old.title.clone(), place: old.place.clone(), about: old.about.clone(), ..new };
+        new.quote = old.quote.clone();
+    }
+    let change = spelled(store, change)?;
+    change.apply(&mut new);
     let mut bodies: Vec<Body> = links.into_iter().map(|link| Body::Link(Link { note: id.clone(), ..link })).collect();
-    // What the person writes is confirmed. What an agent wrote somewhere else waits for them.
     if new.agent.is_none() {
         bodies.push(Body::Mark { target: id.clone(), field: Field::Confirmed, on: true, used: None });
     }
     bodies.push(Body::Note(new));
     store.write(bodies)?;
-    let saved = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
+    Ok(id)
+}
+
+/// With the place as it is written on the map already.
+fn spelled(store: &Store, change: Change) -> Result<Change> {
+    let place = change.place.map(|place| Ok::<_, Error>(store.topics()?.spelled(&place))).transpose()?;
+    Ok(Change { place, ..change })
+}
+
+/// Changes a memory as the person, who says with that that it is right. Another sentence is a new memory in the place of
+/// this one.
+fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
+    let text = text_in(body, "text")?.map(sentence).transpose()?;
+    let change = change_in(body)?;
+    let mut store = lock(&app.store);
+    let old = find_note(&store, id)?;
+    let id = match text.filter(|text| *text != old.note.text) {
+        Some(text) => {
+            let new =
+                Note { id: Id::random(), text, project: old.note.project.clone(), made: now(), ..Note::default() };
+            save(&mut store, new, Some(&old), change)?
+        }
+        None => {
+            let id = old.note.id;
+            let change = spelled(&store, change)?;
+            store.change(vec![(id.clone(), change)])?;
+            store.mark(&[(id.clone(), Field::Confirmed, true)])?;
+            id
+        }
+    };
+    let changed = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
     drop(store);
     app.changed();
-    Ok(saved)
+    Ok(changed)
+}
+
+/// Renames or moves a topic with all that is in it, or puts notes back where they were. It approves nothing.
+fn move_topic(app: &App, body: &Value) -> Result<Value> {
+    let place = |body: &Value, name: &str| topics::checked(&names_in(body, name)?.context("Which place?")?);
+    let mut store = lock(&app.store);
+    let every = Page { limit: usize::MAX, ..Page::default() };
+    let standing = store.standing()?;
+    // What was forgotten goes along, so that it does not bring the old topic back.
+    let all: Vec<NoteView> = standing.iter().cloned().chain(store.notes(&every, true)?.0).collect();
+    let mut moves = vec![];
+    let mut before = vec![];
+    if let Some(back) = body["notes"].as_array() {
+        for one in back {
+            let view = find_note(&store, one["id"].as_str().context("Which memories?")?)?;
+            moves.push((view, place(one, "place")?));
+        }
+    } else {
+        let unsorted = |place: Vec<String>| if place.is_empty() { vec![UNSORTED.to_string()] } else { place };
+        let (from, mut to) = (unsorted(place(body, "from")?), place(body, "to")?);
+        if is_in(&to, &from) && to.len() > from.len() {
+            bail!("A topic cannot go into itself");
+        }
+        // Only the name of the place itself can get another spelling.
+        if !is_in(&to, &from) {
+            to = store.topics()?.spelled(&to);
+        }
+        for view in all.into_iter().filter(|view| is_in(&view.spot.place, &from)) {
+            let rest = if to.is_empty() { &[] } else { &view.spot.place[from.len()..] };
+            let new = topics::checked(&[&to[..], rest].concat())?;
+            before.push(json!({"id": view.note.id, "place": view.note.place}));
+            moves.push((view, new));
+        }
+    }
+    let moved = moves.iter().filter(|(view, _)| standing.iter().any(|one| one.note.id == view.note.id)).count();
+    let change = |(view, place): &(NoteView, Vec<String>)| {
+        (view.note.id.clone(), Change { place: Some(place.clone()), ..Change::default() })
+    };
+    store.change(moves.iter().map(change).collect())?;
+    // Where the person had said that it is right, it still is, with this name.
+    let right = moves.into_iter().filter(|(view, _)| view.confirmed).map(|(view, _)| view.note.id);
+    let marks = right.map(|target| Body::Mark { target, field: Field::Confirmed, on: true, used: None });
+    store.write(marks.collect())?;
+    drop(store);
+    app.changed();
+    Ok(json!({"moved": moved, "before": before}))
 }
 
 /// The full id of a note, session or message.
@@ -912,12 +949,6 @@ mod tests {
         }
         assert_eq!(excerpt("Uses pnpm.", "npm"), "Uses pnpm.");
         assert_eq!(unmarked("- **Charts** cover 25 km"), "Charts cover 25 km");
-    }
-
-    #[test]
-    fn a_project_is_called_what_the_map_calls_it() {
-        let all = ["github.com/ada/app", "github.com/bob/app", "/work/site"].map(String::from);
-        assert_eq!(all.each_ref().map(|name| title(name, &all)), ["ada/app", "bob/app", "site"]);
     }
 
     #[test]

@@ -8,7 +8,7 @@ mod gemini;
 mod jsonl;
 mod opencode;
 mod pi;
-mod t3;
+pub mod t3;
 
 pub use antigravity::Antigravity;
 pub use claude::Claude;
