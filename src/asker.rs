@@ -1,4 +1,4 @@
-//! Which chat asks. An agent has its own chat before it, so recall leaves that one out. docs/DESIGN.md, section 4.
+//! Which chat asks. An agent has its own chat before it, so recall leaves that one out. docs/DESIGN.md, section 3.
 
 use crate::{mcp::Client, recall::Asker, record::Session, sources::t3, store::Store};
 use anyhow::Result;

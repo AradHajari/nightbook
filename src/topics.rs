@@ -1,4 +1,4 @@
-//! Where each memory is on the map, what it is called there, and how large it is. docs/DESIGN.md, section 3.
+//! Where each memory is on the map, what it is called there, and how large it is. docs/DESIGN.md, section 1.
 
 use crate::{project::NONE, record::Note, text};
 use anyhow::{Result, bail};

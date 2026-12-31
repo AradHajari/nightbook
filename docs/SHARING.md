@@ -219,7 +219,7 @@ The same version of a text can have different things cut out as secrets. Then bo
 version differ in any other way, no honest computer wrote both. Then what is not the same in both is cut out, and all of
 it if they are not equally long.
 
-**Computers that still have 0.1.** It does not know the title and the place of a note, and not how often a note was used.
+**Computers that still have 0.1.** It does not know the title of a note, its place and the one before, and how often it was used.
 It leaves them out of what it reads, and shares the rest again as the same version. So of two copies of one version, the
 one that has them counts, and nobody loses them through an old computer. If two copies of one version have different
 ones, no honest computer wrote both, and nobody keeps either. Three things follow:

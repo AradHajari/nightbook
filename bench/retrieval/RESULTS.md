@@ -663,16 +663,16 @@ instead of 0.667, and 19 rules instead of 17 come back, +0.067 [+0.000, +0.167].
 (`cargo run --release --example memories`, `memories.log`). *Clearly* is a score of at least -2, *nearly* one of at least -4 that is at
 most 3 below the best. Past chats are searched too unless one is clearly about it.
 
-| | the question, 30 | the agents' queries, 32 | queries about something else, 97 |
+| | the question, 30 | the agents' queries, 32 | queries about something else, 96 |
 |---|---|---|---|
 | right one found, clearly alone | 16 | 15 | |
 | right one found, with nearly | 19 | 23 | |
-| other memories shown, in all | 2 | 2 | 25 |
-| past chats searched too | 14 | 17 | 89 |
+| other memories shown, in all | 2 | 2 | 24 |
+| past chats searched too | 14 | 17 | 88 |
 
 All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. A memory that is not about the
 question is worse than none, so the bar for them is higher than for past chats. The agents' queries are the 32
-different ones of `asked_short.jsonl` about the rules, and the 97 others in it ask for what no rule says.
+different ones of `asked_short.jsonl` about the rules, and the 96 others in it ask for what no rule says.
 
 **What to know before trusting it**
 
