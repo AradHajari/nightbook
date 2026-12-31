@@ -67,9 +67,8 @@ export const api = {
     call<Conversation>("GET", `/api/sessions/${id(session)}${query(ask)}`),
   search: (q: string, typing: boolean, signal: AbortSignal) =>
     call<Found>("GET", `/api/search${query({ q, typing: typing || null })}`, undefined, signal),
-  /** `near`: how many notes beside those at most, or a few. */
-  around: (ids: string[], passage: string | null, near: number | null = null) =>
-    call<Around>("GET", `/api/around${query({ ids: ids.join(","), passage, near })}`),
+  /** Some memories, and a few that lie beside them. */
+  around: (ids: string[]) => call<Around>("GET", `/api/around${query({ ids: ids.join(",") })}`),
 
   save: (note: { text: string; about: string[]; project: string | null; replaces?: string }) =>
     call<Note>("POST", "/api/notes", note),
