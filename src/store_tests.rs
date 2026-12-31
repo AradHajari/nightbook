@@ -1,5 +1,8 @@
 use super::*;
-use crate::record::LINE;
+use crate::{
+    cuts::GONE,
+    record::{Added, LINE},
+};
 use proptest::prelude::*;
 
 fn session(name: &str, project: &str) -> Session {
@@ -32,7 +35,7 @@ fn found(store: &Store, question: &str) -> Vec<String> {
 }
 
 fn mark(target: &Id, field: Field, on: bool) -> Body {
-    Body::Mark { target: target.clone(), field, on }
+    Body::Mark { target: target.clone(), field, on, used: None }
 }
 
 fn hide(target: &Id, on: bool) -> Body {
@@ -815,6 +818,43 @@ fn of_two_texts_with_one_stamp_everybody_keeps_the_same_one() {
     assert_eq!(both[0], both[1]);
 }
 
+/// 0.1 reads a note without its title and place, and shares it again like that, under the same stamp.
+#[test]
+fn a_copy_without_title_and_place_takes_them_from_nobody() {
+    let (key, id) = (format!("ghp_{}", "Ab1".repeat(13)), Id::random());
+    let named = |title: &str, place: &[&str]| {
+        let place = place.iter().map(|name| name.to_string()).collect();
+        let title = Some(title.to_string()).filter(|title| !title.is_empty());
+        record(8, "one", Body::Note(Note { id: id.clone(), title, place, made: 5, ..note("Uses pnpm", &[]) }))
+    };
+    let (new, old) = (named("Uses pnpm", &["Projects", "Harbor"]), named("", &[]));
+    let (leaked, other) = (named(&key, &["Projects", &key]), named("Something else", &["Projects", "Harbor"]));
+    let apply = |records: &[&Record]| {
+        let mut store = Store::in_memory().unwrap();
+        for record in records {
+            store.apply(std::slice::from_ref(record)).unwrap();
+        }
+        store.records().unwrap().remove(0)
+    };
+    assert_eq!(apply(&[&old]), old);
+    for order in [[&new, &old], [&old, &new], [&new, &new]] {
+        assert_eq!(apply(&order), new);
+    }
+    // A secret in one of them is gone as a whole, and the text stays.
+    for order in [[&leaked, &old, &new], [&new, &leaked, &old]] {
+        let Body::Note(note) = apply(&order).body else { panic!() };
+        assert_eq!(note.text, "Uses pnpm");
+        assert_eq!((note.title.as_deref(), note.place.join("/").as_str()), (Some(GONE), GONE));
+    }
+    // Only somebody who cheats writes two titles under one stamp. Everybody has the same then too.
+    let named = named(GONE, &["Projects", "Harbor"]);
+    assert_eq!([apply(&[&new, &other, &old]), apply(&[&other, &old, &new])], [named.clone(), named]);
+    // What this computer writes itself is not called by a secret at all.
+    let mut store = Store::in_memory().unwrap();
+    store.write(vec![leaked.body.clone()]).unwrap();
+    assert_eq!(store.records().unwrap()[0].body, old.body);
+}
+
 #[test]
 fn a_panic_in_the_middle_of_a_change_takes_it_back() {
     let mut store = Store::in_memory().unwrap();
@@ -873,22 +913,38 @@ fn seen(store: &Store) -> Vec<String> {
 
 fn any_record() -> impl Strategy<Value = Record> {
     let id = |kind: &'static str, n: u8| Id::of(&[kind, &n.to_string()]);
-    // `c` makes different records with the same identity and time, as a copy of this computer would.
-    (0u8..7, 0u8..3, 0u8..3, 1i64..4, 0u8..3, 0u8..2).prop_map(move |(kind, a, b, at, by, c)| {
+    // `c` makes different records with the same identity and time, as a copy of this computer would. `d` makes those that
+    // 0.1 wrote again without what it does not know, and one of somebody who cheats.
+    (0u8..8, 0u8..3, 0u8..3, 1i64..4, 0u8..3, 0u8..2, 0i64..3).prop_map(move |(kind, a, b, at, by, c, d)| {
         let text = format!("text {at} {by} {c}");
         let session =
             Session { id: id("s", a), title: text.clone(), ..session("x", ["app", "web", "api"][b as usize % 3]) };
         let body = match kind {
             0 => Body::Session(Session { project: format!("p{}", (at + (by + c) as i64) % 2), ..session }),
             1 => Body::Message(Message { id: id("m", a * 3 + b), ..message(&session, c as i64, Who::Person, &text) }),
-            2 => Body::Note(Note { id: id("n", a), text, replaces: vec![id("n", (a + 1 + c) % 3)], ..Note::default() }),
+            2 => Body::Note(Note {
+                id: id("n", a),
+                title: (d > 0).then(|| format!("{text} {d}")),
+                place: if d > 0 { vec!["Projects".into(), format!("p{by}")] } else { vec![] },
+                text,
+                replaces: vec![id("n", (a + 1 + c) % 3)],
+                ..Note::default()
+            }),
             3 => Body::Mark {
                 target: id(["s", "m", "n"][a as usize], b),
                 field: [Field::Hidden, Field::Confirmed, Field::Accepted][(at as usize + c as usize) % 3],
                 on: (at + (by + c) as i64) % 2 == 0,
+                used: None,
             },
-            4 => Body::Link(Link { note: id("n", a), source: id("m", b * 3 + c), session: id("s", b) }),
-            5 => Body::Erased { target: id(["s", "m", "n"][a as usize], b) },
+            4 => {
+                let mut used = Used { note: id("n", a), times: at + d, at }.record(&id("by", by));
+                if d == 0 {
+                    Added::take(&mut used);
+                }
+                used
+            }
+            5 => Body::Link(Link { note: id("n", a), source: id("m", b * 3 + c), session: id("s", b) }),
+            6 => Body::Erased { target: id(["s", "m", "n"][a as usize], b) },
             _ => Body::Erased { target: notes_of(&id(["s", "m", "m"][a as usize], b)) },
         };
         Record::new(Stamp { at, by: id("by", by), tag: c as u32 }, body)

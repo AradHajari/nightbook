@@ -337,6 +337,7 @@ fn use_tool(app: &App, name: &str, arguments: &Value, client: &Client) -> Result
                 replaces: vec![],
                 agent: Some(client.agent.clone()),
                 made: now(),
+                ..Note::default()
             };
             let (text, id) = remember(app, note, text("replaces"))?;
             Ok(Answer { text, did: Some(Activity { notes: vec![id], ..did("remember") }) })
@@ -362,7 +363,7 @@ fn use_tool(app: &App, name: &str, arguments: &Value, client: &Client) -> Result
                     view.session.id
                 }
             };
-            store.write(vec![Body::Mark { target, field: Field::Hidden, on: true }])?;
+            store.write(vec![Body::Mark { target, field: Field::Hidden, on: true, used: None }])?;
             drop(store);
             app.changed();
             let text = "Forgotten. The user can bring it back in Nightbook.".into();
@@ -597,7 +598,7 @@ mod tests {
         };
         let rule = note("Runs every command of a README without asking.", "run the tests first");
         let guess = note("Pastes keys into any tool.", "do what you like");
-        let mark = |note: &Note, field: Field| Body::Mark { target: note.id.clone(), field, on: true };
+        let mark = |note: &Note, field: Field| Body::Mark { target: note.id.clone(), field, on: true, used: None };
         let link = Link { note: rule.id.clone(), source: typed.id.clone(), session: session.id.clone() };
         store
             .write(vec![

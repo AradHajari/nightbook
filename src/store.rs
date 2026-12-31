@@ -3,7 +3,9 @@
 use crate::{
     cuts::Cuts,
     home::create_private,
-    record::{Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Who, notes_of, now, project_id},
+    record::{
+        Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Used, Who, notes_of, now, project_id,
+    },
     redact::{self, redact},
     share::{Trouble, limits},
     text,
@@ -51,7 +53,7 @@ CREATE VIRTUAL TABLE words USING fts5(text, content='', contentless_delete=1, to
 CREATE TABLE passage(n INTEGER PRIMARY KEY AUTOINCREMENT, item INT, start INT, end INT, said INT, vector BLOB);
 CREATE INDEX passage_item ON passage(item);
 CREATE INDEX passage_waiting ON passage(said) WHERE vector IS NULL;
--- How often agents found a note, and when last. For the map: it changes no answer and is never shared.
+-- How often agents used a note and when last, as far as no record says it yet.
 CREATE TABLE used(note TEXT PRIMARY KEY, times INT, at INT) WITHOUT ROWID;
 -- How far each agent's log has been read.
 CREATE TABLE place(path TEXT PRIMARY KEY, agent TEXT, cursor TEXT, size INT, changed INT) WITHOUT ROWID;
@@ -79,9 +81,12 @@ const NEW_PASSAGE: &str =
     "INSERT INTO passage(item, start, end, said) VALUES(?1, ?2, ?3, (SELECT said FROM item WHERE n=?1))";
 
 /// Made at every start, also for a memory from before they were there. The first lists the notes that quote something, so
-/// that those without a link are found quickly. The second holds the parts of one text while the best of them is chosen, and is never written to disk.
+/// that those without a link are found quickly. The second says of some marks what [`Used`] they hold. The last holds the
+/// parts of one text while the best of them is chosen, and is never written to disk.
 const HELPERS: &str = "
 CREATE INDEX IF NOT EXISTS item_quoting ON item(id) WHERE json_extract(note,'$.quote') IS NOT NULL;
+CREATE TABLE IF NOT EXISTS uses(target TEXT PRIMARY KEY, note TEXT, times INT, last INT) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS uses_note ON uses(note);
 PRAGMA temp_store=MEMORY;
 CREATE VIRTUAL TABLE temp.part USING fts5(text, tokenize='porter unicode61 remove_diacritics 2');
 ";
@@ -290,7 +295,7 @@ impl Store {
             {
                 let line = last.note.line();
                 let left = last.note.replaces.into_iter().filter(|id| !line.contains(id));
-                out.extend(left.map(|target| Body::Mark { target, field: Field::Hidden, on: true }));
+                out.extend(left.map(|target| Body::Mark { target, field: Field::Hidden, on: true, used: None }));
             }
         }
         Ok(out)
@@ -452,15 +457,15 @@ impl Store {
             Some(old) if old.stamp > record.stamp => return Ok(()),
             Some(_) if matches!(record.body, Body::Link(_) | Body::Erased { .. }) => return Ok(()),
             Some(old) if old.stamp == record.stamp => {
-                new.cuts.join(&mut new.body, &old.cuts, &old.body);
+                new.join(old);
                 if new == *old {
                     return Ok(());
                 }
-                applied.erased |= new.cuts != old.cuts;
+                applied.erased |= new.gone() != old.gone();
             }
             _ => {}
         }
-        let is_cut = !new.cuts.is_empty();
+        let is_cut = !new.is_whole();
         let Record { stamp: Stamp { at, by, tag }, cuts, body } = &new;
         let (by, cuts) = (by.as_str(), write_cuts(cuts)?);
         self.outdate(body, is_cut)?;
@@ -515,9 +520,14 @@ impl Store {
                 let link = params![note.as_str(), source.as_str(), session.as_str(), at, by];
                 self.db.prepare_cached("INSERT INTO link VALUES(?,?,?,?,?)")?.execute(link)?;
             }
-            Body::Mark { target, field, on } => {
+            Body::Mark { target, field, on, used } => {
                 let mark = params![target.as_str(), field.name(), on, at, by, tag];
                 self.db.prepare_cached("INSERT OR REPLACE INTO mark VALUES(?,?,?,?,?,?)")?.execute(mark)?;
+                self.db.prepare_cached("DELETE FROM uses WHERE target=?")?.execute([target.as_str()])?;
+                if let Some(Used { note, times, at }) = used {
+                    let uses = params![target.as_str(), note.as_str(), times, at];
+                    self.db.prepare_cached("INSERT INTO uses VALUES(?,?,?,?)")?.execute(uses)?;
+                }
                 if *field == Field::Hidden {
                     self.refresh("id=?1 OR session=?1", target)?;
                     self.refresh_project(target)?;
@@ -1104,8 +1114,8 @@ impl Store {
                 }
             }
         }
-        let hide = hid.iter().map(|id| Body::Mark { target: id.clone(), field: Field::Hidden, on: true });
-        let marks = marks.iter().cloned().map(|(target, field, on)| Body::Mark { target, field, on });
+        let hide = hid.iter().map(|id| Body::Mark { target: id.clone(), field: Field::Hidden, on: true, used: None });
+        let marks = marks.iter().cloned().map(|(target, field, on)| Body::Mark { target, field, on, used: None });
         self.write(hide.chain(marks).collect())?;
         Ok(hid)
     }
@@ -1690,7 +1700,7 @@ const LOOKING: &str =
                                        WHERE l.note=item.id AND coalesce(s.project=item.project,1)
                                        AND NOT EXISTS (SELECT 1 FROM erased WHERE target IN (l.source,l.session)))";
 const LINKS: &str = "SELECT at,by,0,'',note,source,session FROM link";
-const MARKS: &str = "SELECT at,by,tag,'',target,field,is_on FROM mark";
+const MARKS: &str = "SELECT at,by,tag,'',target,field,is_on,note,times,last FROM mark LEFT JOIN uses USING(target)";
 const ERASED: &str = "SELECT at,by,0,'',target FROM erased";
 
 /// A part of a note as the models read it. Its subjects are often not in its words.
@@ -1775,7 +1785,11 @@ fn read_mark(row: &Row) -> rusqlite::Result<Record> {
         "accepted" => Field::Accepted,
         _ => Field::Confirmed,
     };
-    read_record(row, Body::Mark { target: read_id(row, 4)?, field, on: row.get(6)? })
+    let used = match row.get_ref(7)? {
+        rusqlite::types::ValueRef::Null => None,
+        _ => Some(Used { note: read_id(row, 7)?, times: row.get(8)?, at: row.get(9)? }),
+    };
+    read_record(row, Body::Mark { target: read_id(row, 4)?, field, on: row.get(6)?, used })
 }
 
 fn read_erased(row: &Row) -> rusqlite::Result<Record> {

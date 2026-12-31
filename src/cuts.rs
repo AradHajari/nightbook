@@ -1,7 +1,10 @@
 //! What was cut out of a record after it was written, because a later rule, here or on another computer, knew it to be a
 //! secret. Two computers can cut different parts of the same record. Merging cuts both.
 
-use crate::{record::Body, redact::secrets};
+use crate::{
+    record::{Added, Body},
+    redact::secrets,
+};
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
@@ -10,7 +13,7 @@ use std::ops::Range;
 pub struct Cuts(Vec<(u32, u32, u32)>);
 
 /// Stands where something was cut out.
-const GONE: &str = "[secret removed]";
+pub const GONE: &str = "[secret removed]";
 
 type Places = Vec<Range<usize>>;
 
@@ -32,7 +35,8 @@ impl Cuts {
     /// cheats. What is not the same in both counts as cut, so it does not matter who hears of which first.
     pub fn join(&mut self, body: &mut Body, more: &Cuts, other: &Body) {
         let (mut first, mut second) = (body.clone(), other.clone());
-        let (one, two) = (frame(body), frame(other));
+        let added = Added::take(&mut first).join(Added::take(&mut second));
+        let (one, two) = (frame(&first), frame(&second));
         let mut cuts = Cuts::default();
         let (ours, theirs) = if one < two { (more, &*self) } else { (&*self, more) };
         if one < two {
@@ -47,6 +51,7 @@ impl Cuts {
             let common = other.map_or(Rest { pieces: vec![], long: rest.long }, |other| rest.common(&other));
             *out = common.write(n, &mut cuts);
         }
+        added.give(&mut result);
         (*self, *body) = (cuts, result);
     }
 
@@ -55,6 +60,7 @@ impl Cuts {
         if !self.fit(body) {
             *self = Cuts::default();
         }
+        Added::take(body).clean().give(body);
         // What is left can look like a secret once more. It gets shorter each time.
         loop {
             let (mut cuts, mut copy) = (Cuts::default(), body.clone());

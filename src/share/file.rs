@@ -41,7 +41,10 @@ impl File {
         ensure!(text.len() as u64 <= limits::UNPACKED && ring[n].hash(&text) == hash, "not what its name says");
         let lines = text.lines().map(serde_json::from_str);
         let (records, others): (Vec<serde_json::Result<Record>>, Vec<_>) = lines.partition(Result::is_ok);
-        let records = records.into_iter().flatten().collect();
+        let records = records.into_iter().flatten();
+        #[cfg(test)]
+        let records = records.map(crate::record::as_read_here);
+        let records = records.collect();
         let file = File { hash: hash.into(), sealed: sealed.into(), long: text.len(), records, refused: others.len() };
         Ok((file, n))
     }

@@ -745,11 +745,21 @@ fn save_note(app: &App, body: &Value) -> Result<Value> {
         None => Default::default(),
     };
     replaces.retain(|old| *old != id);
-    let new = Note { id: id.clone(), text, about, project, quote, replaces, agent, made: made.unwrap_or_else(now) };
+    let new = Note {
+        id: id.clone(),
+        text,
+        about,
+        project,
+        quote,
+        replaces,
+        agent,
+        made: made.unwrap_or_else(now),
+        ..Note::default()
+    };
     let mut bodies: Vec<Body> = links.into_iter().map(|link| Body::Link(Link { note: id.clone(), ..link })).collect();
     // What the person writes is confirmed. What an agent wrote somewhere else waits for them.
     if new.agent.is_none() {
-        bodies.push(Body::Mark { target: id.clone(), field: Field::Confirmed, on: true });
+        bodies.push(Body::Mark { target: id.clone(), field: Field::Confirmed, on: true, used: None });
     }
     bodies.push(Body::Note(new));
     store.write(bodies)?;
@@ -827,7 +837,7 @@ pub fn erase_all(store: &mut Store, id: &str, notes: bool) -> Result<()> {
     // be dropped unseen.
     let left = store.names()?;
     before.retain(|name| !left.contains(name) && store.is_project_hidden(name).unwrap_or(false));
-    let show = |name: &String| Body::Mark { target: project_id(name), field: Field::Hidden, on: false };
+    let show = |name: &String| Body::Mark { target: project_id(name), field: Field::Hidden, on: false, used: None };
     if !before.is_empty() {
         store.write(before.iter().map(show).collect())?;
     }

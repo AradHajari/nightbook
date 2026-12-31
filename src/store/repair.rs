@@ -81,6 +81,10 @@ impl Store {
         {
             self.set_meta("state", &state)?;
         }
+        if old.prepare("SELECT * FROM uses").is_err() {
+            // 0.1 had no such table, and the marks are read with it.
+            old.execute_batch("CREATE TEMP TABLE uses(target, note, times, last)")?;
+        }
         let mut saved = Saved::default();
         // First what must not come back.
         let (erased, all_erased) = from_both_ends(old, ERASED, "target", read_erased);

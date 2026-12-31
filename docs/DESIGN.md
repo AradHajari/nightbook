@@ -56,9 +56,9 @@ across.
 |---|---|---|
 | `session` | hash of agent + the agent's own session id | project, the title its agent gave it, start |
 | `message` | hash of session + the agent's own message id, or speaker, time and text if it has none | speaker, time, text |
-| `note` | random | sentence, subjects, project or everywhere, quote, the notes it replaces |
+| `note` | random | sentence, title, place, what else it is about, quote, the notes it replaces; from 0.1 also a project |
 | `link` | note + message | nothing: the quote of this note is in that message, of that session |
-| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off |
+| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off. One for each note and computer says how often agents used it there, and when last |
 | `erased` | hash of the target's identity | nothing |
 
 Links are only ever added. Two computers can find the words of a note in two messages, and erasing either message with

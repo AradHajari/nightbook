@@ -37,6 +37,9 @@ pub(super) const OUTDATED: &str = "UPDATE file SET goes=1 WHERE NOT goes AND n I
     SELECT file FROM held WHERE old GROUP BY file
     HAVING count(*)*2>(SELECT count(*) FROM held AS whole WHERE whole.file=held.file))";
 
+/// What [`Added`](crate::record::Added) has. After a change, the files of others are read once more.
+const READS: &str = "title place used";
+
 /// How each table is read, and the key of its records.
 type Read = fn(&Row) -> rusqlite::Result<Record>;
 const TABLES: [(&str, &str, &str, Read); 5] = [
@@ -79,7 +82,7 @@ impl Store {
                 let sql = "DELETE FROM known; DELETE FROM file; DELETE FROM held; DELETE FROM loose;";
                 store.db.execute_batch(sql)?;
                 for (sql, key, ..) in TABLES {
-                    let table = sql.rsplit(' ').next().unwrap_or_default();
+                    let (_, table) = sql.split_once(" FROM ").unwrap_or_default();
                     store.db.execute(&format!("INSERT OR IGNORE INTO loose SELECT {key}, 0 FROM {table}"), [])?;
                 }
             }
@@ -143,9 +146,19 @@ impl Store {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Those are read again, and those that were too large are written: perhaps this version can.
-    pub fn try_again(&self) -> Result<()> {
-        Ok(self.db.execute_batch("DELETE FROM known WHERE refused>0; UPDATE loose SET large=0 WHERE large")?)
+    /// Those are read again, and those that were too large are written: perhaps this version can. After 0.1, everything
+    /// from others is read again, because it says nothing of the fields that it leaves out.
+    pub fn try_again(&mut self) -> Result<()> {
+        self.whole(|store| {
+            if store.meta("reads")?.as_deref() != Some(READS) {
+                let sql =
+                    "DELETE FROM known WHERE length(name)=64 AND name NOT IN (SELECT substr(name,1,64) FROM file)";
+                store.db.execute(sql, [])?;
+                store.set_meta("reads", READS)?;
+            }
+            let sql = "DELETE FROM known WHERE refused>0; UPDATE loose SET large=0 WHERE large";
+            Ok(store.db.execute_batch(sql)?)
+        })
     }
 
     // ---- our folder ----
@@ -238,11 +251,15 @@ impl Store {
             Ordering::Less => Version::New,
             Ordering::Greater => Version::Old,
             _ if here == *record => Version::Current,
-            _ if here.cuts == record.cuts => Version::Old,
             _ => {
                 let before = here.clone();
-                here.cuts.join(&mut here.body, &record.cuts, &record.body);
-                if here == before { Version::MustGo } else { Version::New }
+                here.join(record);
+                match here == before {
+                    false => Version::New,
+                    // It only lacks what 0.1 does not know.
+                    true if here.gone() == record.gone() => Version::Old,
+                    true => Version::MustGo,
+                }
             }
         })
     }
