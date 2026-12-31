@@ -146,7 +146,11 @@
 /* The drawing */
 
 .branch-drawing {
-  --line-ink: color-mix(in oklab, var(--ink) 58%, var(--ground));
+  /* As strong as on the map. */
+  --line-ink: light-dark(
+    color-mix(in srgb, var(--ink) 70%, var(--ground)),
+    color-mix(in srgb, var(--ink) 78%, var(--ground))
+  );
 
   position: absolute;
   inset: 0;
@@ -155,6 +159,17 @@
   overflow: visible;
   pointer-events: none;
   fill: var(--ink);
+}
+
+.glow stop {
+  stop-color: var(--ink);
+}
+
+.glow stop:first-child {
+  stop-color: light-dark(
+    color-mix(in srgb, var(--ink) 14%, transparent),
+    color-mix(in srgb, var(--ink) 32%, transparent)
+  );
 }
 
 .twig {

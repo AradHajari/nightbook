@@ -143,7 +143,7 @@ function Card({ content, float, runs, over }: CardProps) {
   const open = (id: string) => void float.open({ page: "note", id })
   const canUndo = isSettled || (kind === "forgotten" && note.hidden)
   return (
-    <article ref={box} className="card" data-kind={kind}>
+    <article ref={box} className="card">
       <header>
         <h1>{headOf(who, together, was)}</h1>
         <button className="link" onClick={() => open(id)}>

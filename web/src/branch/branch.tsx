@@ -69,13 +69,7 @@ function Memory({ leaf, open, onPress, onAct, lines, onCut, oneByOne }: Shown & 
   const name = isStart && isOpen ? say(text!) : <span dir="auto">{title}</span>
   const hasMore = text !== null || (below !== null && !below.loud)
   return (
-    <li
-      className="memory"
-      data-id={id}
-      data-open={isOpen || undefined}
-      data-gone={leaf.gone || undefined}
-      data-whole={(isStart && isOpen) || undefined}
-    >
+    <li className="memory" data-id={id} data-open={isOpen || undefined} data-gone={leaf.gone || undefined}>
       <p className="memory-title">
         {onPress && (hasMore || oneByOne) ? (
           <button
@@ -205,9 +199,9 @@ function Drawing({
   const from = { transformOrigin: `${hub.x}px ${hub.y}px` }
   return (
     <svg className="branch-drawing" aria-hidden="true">
-      <radialGradient id={glow}>
-        <stop offset="0" stopColor="var(--ink)" stopOpacity="0.3" />
-        <stop offset="1" stopColor="var(--ink)" stopOpacity="0" />
+      <radialGradient id={glow} className="glow">
+        <stop offset="0" />
+        <stop offset="1" stopOpacity="0" />
       </radialGradient>
       <linearGradient id={`${glow}in`}>
         <stop offset="0" stopColor="var(--line-ink)" stopOpacity="0" />
