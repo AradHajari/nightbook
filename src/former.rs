@@ -4,6 +4,7 @@
 //! step, and where a system cannot do that, the memory stays where it is and is used from there.
 
 use crate::{
+    app::Settings,
     client::{Client, is_older},
     home::{DATABASE, Home, SETTINGS, is_missing, is_ours, leads_somewhere, variable},
     share::Trouble,
@@ -11,6 +12,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags};
+use serde_json::Value;
 use std::{
     fs::{self, File, TryLockError},
     io::{self, ErrorKind},
@@ -32,6 +34,10 @@ pub fn settle(home: &Path) -> Result<PathBuf> {
         (true, true) if is_same(&old, &new)? => Ok(new),
         (true, true) if !is_same(&old.join(DATABASE), &new.join(DATABASE))? => bail!(two_memories(&old, &new)),
         (true, true) if chooses_else(&old, &new)? => bail!(two_choices(&old, &new)),
+        // Somebody moved the memory by hand, and not what says which chats not to read.
+        (false, true) if !is_link(&old, &new) && holds_choices(&old)? && chooses_else(&old, &new)? => {
+            bail!(two_choices(&old, &new))
+        }
         (_, true) => Ok(new),
         (was_used, false) if was_used || !is_link(&old, &new) && holds_choices(&old)? => {
             // Windows has no such step, and the old program would hold files in the folder.
@@ -76,7 +82,7 @@ fn two_memories(old: &Path, new: &Path) -> Trouble {
     Trouble { text: format!("There are two memories: {one} and {two}."), help: Some(help.into()), needs: None }
 }
 
-/// One memory under both names, but the settings of the old folder are not those of the new one. They may say which chats
+/// One memory for both names, but the settings of the old folder are not those of the new one. They may say which chats
 /// not to read, so neither is taken in silence. An old folder without any says nothing.
 fn chooses_else(old: &Path, new: &Path) -> Result<bool> {
     let [old, new] = [old, new].map(|folder| match fs::read(folder.join(SETTINGS)) {
@@ -93,7 +99,7 @@ fn chooses_else(old: &Path, new: &Path) -> Result<bool> {
 
 fn two_choices(old: &Path, new: &Path) -> Trouble {
     let [one, two] = [old, new].map(|folder| folder.display().to_string());
-    let text = format!("{one} and {two} have the same memory, but not the same settings.");
+    let text = format!("{one} and {two} have different settings for the same memory.");
     let help = format!(
         "Copy the {SETTINGS} that is right into the other folder too, then start again. Nothing was changed, and no \
          chats were read."
@@ -163,6 +169,9 @@ fn holds_choices(folder: &Path) -> Result<bool> {
     if fs::symlink_metadata(folder.join(SETTINGS)).is_err() {
         return Ok(false);
     }
+    if fs::read(folder.join(SETTINGS)).is_ok_and(|settings| are_ours(&settings)) {
+        return Ok(true);
+    }
     // Another program may be called Nightbook too.
     for entry in fs::read_dir(folder)? {
         if !is_ours(&entry?.file_name().to_string_lossy()) {
@@ -170,6 +179,17 @@ fn holds_choices(folder: &Path) -> Result<bool> {
         }
     }
     Ok(true)
+}
+
+/// Whether settings say something that only this program knows.
+fn are_ours(settings: &[u8]) -> bool {
+    let all = |settings: serde_json::Result<Value>| settings.ok()?.as_object().cloned();
+    let (Some(these), Some(ours)) =
+        (all(serde_json::from_slice(settings)), all(serde_json::to_value(Settings::default())))
+    else {
+        return false;
+    };
+    !these.is_empty() && these.keys().all(|key| ours.contains_key(key))
 }
 
 /// A link to itself, for the moment before the two change places. A start that was killed then leaves it.
@@ -306,6 +326,15 @@ mod tests {
         assert!(error.starts_with("There are two memories: ") && error.contains("changed last on 20"), "{error}");
         fs::remove_dir_all(&old).unwrap();
         assert_eq!(settle(home.path()).unwrap(), new);
+        // Settings that were left behind count, whatever is beside them. Those of another program do not.
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("settings.json.bak"), "{}").unwrap();
+        for (settings, is_chosen) in
+            [(r#"{"theme": "dark"}"#, true), ("{}", true), (r#"{"unread": ["claude"]}"#, false)]
+        {
+            fs::write(old.join("settings.json"), settings).unwrap();
+            assert_eq!(settle(home.path()).is_ok_and(|folder| folder == new), is_chosen, "{settings}");
+        }
     }
 
     #[test]

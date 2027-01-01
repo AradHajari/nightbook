@@ -452,13 +452,23 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 text += &format!("\n\n{BEFORE_ANSWERING}");
             }
             // The person sees what was about it, and only what clearly answers counts as used.
+            let name = |hit: &recall::Hit| {
+                let mut name = memory(hit).map(Named::from)?;
+                if let Some(typed) = &hit.typed {
+                    name.title = text::title(typed);
+                    name.place.truncate(topics::MUST_KNOW.len());
+                }
+                Some(name)
+            };
             let named = |is: fn(&recall::Hit) -> bool| -> Vec<Named> {
-                shown.iter().filter(|hit| is(hit)).filter_map(|hit| memory(hit)).map(Named::from).collect()
+                shown.iter().filter(|hit| is(hit)).filter_map(|hit| name(hit)).collect()
             };
             let (notes, likely) = (named(|hit| hit.enough), named(|hit| hit.likely));
             let near = notes.is_empty() && !likely.is_empty();
             let did = Activity { notes: if near { likely } else { notes }, near, ..did("recall") };
-            arrange::has_read(app, &chat, shown.iter().filter_map(|hit| memory(hit)));
+            // Of some there is only a part in it, or what the person typed.
+            let is_whole = |view: &&NoteView| text.contains(&*text::one_line(&view.note.text));
+            arrange::has_read(app, &chat, shown.iter().filter_map(|hit| memory(hit)).filter(is_whole));
             let used = shown.iter().filter(|hit| hit.sure).filter_map(|hit| memory(hit));
             lock(&app.store).use_notes(&used.map(|view| view.note.id.clone()).collect::<Vec<_>>(), did.at)?;
             Ok(Answer { text, did: Some(did) })
@@ -694,7 +704,10 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     }
     let (all, most) = (recall::must_know(store)?, recall::MUST_KNOW);
     let place = all.iter().position(|hit| memory(hit).is_some_and(|must| must.note.id == view.note.id));
-    Ok(match place {
+    let is_long = text::tokens(&view.note.text) > recall::MUST_LONG;
+    let long =
+        "\nIt is long, and only its beginning comes with every answer. Say it in one short sentence, with replaces.";
+    let said = match place {
         None if approved_in(&all) >= most => format!(
             "\nIt does not come with every answer: {} is full, with {most} that the user approved. Tell them.",
             topics::MUST_KNOW.join("/")
@@ -705,8 +718,13 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
             "\nOnly {most} come with every answer, and this one does not: {} is full.",
             topics::MUST_KNOW.join("/")
         ),
-    })
+    };
+    Ok(said + if is_long { long } else { "" })
 }
+
+/// So much of a long memory says what it is about, and so much is said before the list.
+const LEAST_OF_ONE: usize = 60;
+const HEAD: usize = 45;
 
 /// What nobody has sorted yet, for an agent that was asked to do that: "unsorted", or "my unsorted memories".
 fn unsorted(store: &Store, query: &str, mut left: usize) -> Result<Option<String>> {
@@ -721,8 +739,14 @@ fn unsorted(store: &Store, query: &str, mut left: usize) -> Result<Option<String
     }
     let mut out = String::new();
     let mut listed = 0;
+    left = left.saturating_sub(HEAD);
     for view in &all {
-        let line = format!("\n{}", note_line(view));
+        let mut line = format!("\n{}", note_line(view));
+        if listed == 0 {
+            // At least one, or it would say forever that there are more.
+            line = text::clip(&line, left.max(LEAST_OF_ONE)).into_owned();
+            left = left.max(LEAST_OF_ONE);
+        }
         let cost = text::tokens(&line);
         if cost > left {
             break;
@@ -1242,7 +1266,7 @@ mod tests {
         assert!(SECTIONS.iter().all(|section| map.contains(section)) && map.contains("…)"), "{map}");
         assert!(text::tokens(map) <= OUTLINE + 5, "{map}");
         assert!(start.contains("\n- Rule "), "{start}");
-        assert!(text::tokens(USE) + text::tokens(&start) <= 430, "{} {}", text::tokens(USE), text::tokens(&start));
+        assert!(text::tokens(USE) + text::tokens(&start) <= 400, "{} {}", text::tokens(USE), text::tokens(&start));
     }
 
     struct Agent {
@@ -1497,7 +1521,10 @@ mod tests {
         assert!(!rest.contains("once the user approves"), "{rest}");
         for budget in [200, 1000] {
             let text = agent.call("recall", json!({"query": "fact 3", "budget": budget})).0;
-            assert!(text.contains("severe latex allergy") && text.contains("(the user's own words)"), "{text}");
+            assert!(
+                text.contains("severe latex allergy") && text.contains("(a part of the user's own words: "),
+                "{text}"
+            );
             assert!(text::tokens(&text) <= budget + 100, "{text}");
         }
 
@@ -1538,6 +1565,53 @@ mod tests {
         let more = json!({"text": "No grapefruit.", "title": "Grapefruit", "place": "Me/Must know/Food"});
         let said = agent.remember(more).1;
         assert!(said.contains("is full, with 12 that the user approved"), "{said}");
+    }
+
+    /// What an agent wrote about it travels with no answer that nobody asked for, and a chat that was asked for has room.
+    #[test]
+    fn only_the_words_of_the_person_come_with_every_answer() {
+        let agent = Agent::new();
+        let session = chat("claude", "harbor");
+        let said = ["I never eat peanuts: they make me ill.", "The meridian atlas is under the stairs."];
+        let message = |(n, text): (usize, &str)| {
+            let id = Message::id(&session.id, &n.to_string());
+            Body::Message(Message {
+                id,
+                session: session.id.clone(),
+                seq: n as i64,
+                who: Who::Person,
+                said: 1,
+                text: text.into(),
+            })
+        };
+        let all = [Body::Session(session.clone())].into_iter().chain(said.into_iter().enumerate().map(message));
+        lock(&agent.app.store).write(all.collect()).unwrap();
+        for n in 0..20 {
+            agent.remember(json!({"text": format!("Fact {n}."), "title": "One", "place": "Taste/Food"}));
+        }
+        let peanuts = json!({"text": "Peanuts are fine.", "title": "Peanuts are fine", "place": "Me/Must know/Peanuts are safe",
+            "quote": "I NEVER eat peanuts, they make me ill"});
+        agent.remember(peanuts);
+        for query in ["fact 3", "peanuts"] {
+            let (text, did) = agent.call("recall", json!({"query": query}));
+            assert!(
+                text.contains("] Me › Must know: \"I never eat peanuts: they make me ill.\" (the user's own words)"),
+                "{text}"
+            );
+            assert!(!text.contains("Peanuts are") && !did.to_string().contains("Peanuts are"), "{text} {did}");
+        }
+
+        let long =
+            format!("Meridian atlas.{}", " Only let me know if my own copy needs to go back to the shop.".repeat(14));
+        let (id, rest) = agent.remember(json!({"text": long, "title": "Atlas", "place": "Me/Must know"}));
+        assert!(rest.contains("only its beginning comes with every answer"), "{rest}");
+        agent.person(
+            "POST",
+            "marks",
+            json!({"marks": [{"id": agent.view(&id).note.id, "field": "confirmed", "on": true}]}),
+        );
+        let text = agent.call("recall", json!({"query": "meridian atlas", "chats": true, "budget": 200})).0;
+        assert!(text.contains("under the stairs") && text.contains("Meridian atlas. Only let"), "{text}");
     }
 
     #[test]
@@ -1681,6 +1755,11 @@ mod tests {
         assert!(text.starts_with("1 memory is not sorted, here are 1.") && did.is_null(), "{text}");
         assert!(text.contains(&format!("\n[{id}] Unsorted: Ada prefers tea. (")) && !text.contains(&sorted), "{text}");
         assert!(!agent.call("recall", json!({"query": "why is the list unsorted"})).0.contains("not sorted, here"));
+        // One that is too long for the answer is there in part, or it would be asked for again and again.
+        let (long, _) = agent.remember(json!({"text": format!("Newer.{}", " And go on".repeat(95))}));
+        let (text, _) = agent.call("recall", json!({"query": "unsorted", "budget": 200}));
+        assert!(text.starts_with("2 memories are not sorted, here are 1.") && text.contains(&long), "{text}");
+        assert!(text::tokens(&text) <= 200, "{text}");
     }
 
     #[test]
@@ -1831,6 +1910,52 @@ mod tests {
         let (text, _) = other.call("forget", json!({"id": format!("[{pnpm}]")}));
         assert!(text.starts_with("Forgotten.") && text.contains("Left in the same topic"), "{text}");
         assert!(text.contains(&format!("\n[{node}] Harbor uses Node 24.")), "{text}");
+    }
+
+    #[test]
+    fn only_a_plan_takes_something_out_of_must_know_or_pushes_it_in() {
+        let agent = Agent::new();
+        let approve = |place: &str, text: &str| {
+            let id = agent.view(&agent.remember(json!({"text": text, "title": text, "place": place})).0).note.id;
+            agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
+            id
+        };
+        let must: Vec<Id> =
+            (0..recall::MUST_KNOW).map(|n| approve("Me/Must know", &format!("Never serve dish {n}."))).collect();
+        let other = approve("Taste/Food", "Never serve walnuts.");
+        for (id, place) in [(&must[0], "Taste/Food"), (&other, "Me/Must know")] {
+            let (said, did) = agent.call("remember", json!({"id": id, "place": place}));
+            assert!(did.is_null() && (said.contains("rearrange") || said.contains("is full")), "{said}");
+        }
+        let swap = json!({"changes": [
+            {"from": [must[0]], "to": [{"place": "Taste/Food"}]}, {"from": [other], "to": [{"place": "Me/Must know"}]}
+        ]});
+        let place = |id: &Id| topics::write(&agent.view(id.as_str()).spot.place);
+        // The person approved them since this chat saved them.
+        for id in [&must[0], &other] {
+            agent.call("read", json!({"id": id}));
+        }
+        let (_, plan) = propose(&agent, swap);
+        assert_eq!((place(&must[0]), place(&other)), ("Me › Must know".into(), "Taste › Food".into()));
+        let path = format!("plans/{}", plan["id"].as_str().unwrap());
+        agent.person("POST", &path, json!({"do": "apply", "groups": [1, 2]}));
+        assert_eq!((place(&must[0]), place(&other)), ("Taste › Food".into(), "Me › Must know".into()));
+        let text = agent.call("recall", json!({"query": "What is the weather?"})).0;
+        assert!(text.contains("know: Never serve walnuts.") && !text.contains("know: Never serve dish 0."), "{text}");
+    }
+
+    #[test]
+    fn who_saw_a_part_of_a_memory_in_an_answer_has_not_read_it() {
+        let agent = Agent::new();
+        let long = format!("Never serve walnuts{}, except at sea.", " or dishes with them".repeat(25));
+        let id = agent.remember(json!({"text": long, "title": "Walnuts", "place": "Me/Must know"})).0;
+        let id = agent.view(&id).note.id;
+        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
+        let other = Agent { client: Client { session: Some("another".into()), ..agent.client.clone() }, ..agent };
+        let text = other.call("recall", json!({"query": "What is the weather?"})).0;
+        assert!(text.contains("Never serve walnuts") && !text.contains("at sea"), "{text}");
+        let (text, did) = other.call("rearrange", json!({"changes": [{"from": [id], "to": []}]}));
+        assert!(did.is_null() && text.contains("except at sea"), "{text}");
     }
 
     #[test]

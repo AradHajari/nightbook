@@ -18,6 +18,9 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
   const [withNotes, setWithNotes] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
+  // What was not erased is read once more, so that the second yes is to what goes now.
+  const [refused, setRefused] = useState<Toll | null>(null)
+  const isOld = toll === refused && !unknown
 
   const erase = async () => {
     setBusy(true)
@@ -28,6 +31,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
     } catch (cause) {
       setProblem(asProblem(cause))
       setBusy(false)
+      setRefused(toll)
       again()
     }
   }
@@ -88,7 +92,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
         <Loading />
       )}
       <div className="actions">
-        <button className="button danger" disabled={busy || !toll} onClick={erase}>
+        <button className="button danger" disabled={busy || !toll || isOld} onClick={erase}>
           Erase for good
         </button>
         <button className="button" onClick={onClose} data-safe>

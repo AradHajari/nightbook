@@ -39,7 +39,7 @@ const LIKELY: (f32, usize) = (-7.5, 4);
 /// So many come with every answer because nobody may miss them, see [`topics::MUST_KNOW`].
 /// Each has at most about so many tokens, besides the budget, so that none is left out.
 pub const MUST_KNOW: usize = 12;
-const MUST_LONG: usize = 60;
+pub const MUST_LONG: usize = 60;
 /// How much the first places count when two orders become one.
 const FUSED: f32 = 10.0;
 /// From this budget on, the best few come with the passage before and after them.
@@ -272,9 +272,7 @@ pub fn must_know(store: &Store) -> Result<Vec<Hit>> {
         let typed = if view.confirmed { None } else { typed_words(store, view)?.map(|(_, words)| words) };
         // Of a long one, what is around the words that the agent copied.
         let typed = typed.map(|words| {
-            let quote = view.note.quote.as_deref().unwrap_or_default();
-            let longest = || text::words(quote).max_by_key(|word| word.len()).and_then(|word| text::find(&words, word));
-            let at = text::find(&words, quote).or_else(longest).unwrap_or(0);
+            let at = view.note.quote.as_ref().and_then(|quote| text::place_of(&words, quote)).unwrap_or(0);
             excerpt(&words, &in_short(&words, at))
         });
         let is_known = out.iter().any(|hit| same(&hit.found, &found));
@@ -581,14 +579,17 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
     let is = |one: Option<&Hit>, hit: &Hit| one.is_some_and(|one| std::ptr::eq(one, hit));
     // What nobody may miss has its room right after the best. Of the chats, the best or those that were asked for have it
     // before what may not matter.
+    // If nobody may miss the best one either, it comes in any case, in short. So a chat that was asked for goes first.
+    let chat_first = answer.wants_chats && best.is_some_and(|hit| hit.must);
     ranked.sort_by_key(|(_, hit)| match &hit.found {
-        _ if is(clear, hit) || is(best, hit) => 0,
-        _ if hit.must => 1,
-        Found::Note(_) if hit.enough => 2,
-        Found::Note(_) if !hit.far => 3,
-        Found::Note(_) => 5,
-        _ if answer.wants_chats || is(chats.first(), hit) => 4,
-        _ => 6,
+        _ if chat_first && is(clear, hit) => 0,
+        _ if is(clear, hit) || is(best, hit) => 1,
+        _ if hit.must => 2,
+        Found::Note(_) if hit.enough => 3,
+        Found::Note(_) if !hit.far => 4,
+        Found::Note(_) => 6,
+        _ if answer.wants_chats || is(chats.first(), hit) => 5,
+        _ => 7,
     });
     let taken: usize = [frame, CHATS, WEAK, more, standing].map(text::tokens).iter().sum();
     let mut chosen: Vec<(&Hit, Range<usize>)> = vec![];
@@ -598,8 +599,12 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
             if chosen.iter().any(|(other, _)| std::ptr::eq(*other, hit)) {
                 continue;
             }
+            // What nobody may miss is besides the budget, as far as it is short.
+            let besides = chosen.iter().filter(|(hit, _)| hit.must);
+            let besides = besides.map(|one| text::tokens(&lay_out(std::slice::from_ref(one))).min(MUST_LONG));
+            let besides = besides.sum::<usize>() + if hit.must { MUST_LONG } else { 0 };
             chosen.push((hit, 0..0));
-            let room = budget.saturating_sub(taken + text::tokens(&lay_out(&chosen)));
+            let room = (budget + besides).saturating_sub(taken + text::tokens(&lay_out(&chosen)));
             chosen.pop();
             // What they typed is in the line already, and short.
             let fits = |range: &Range<usize>| match hit.typed {
@@ -680,12 +685,22 @@ fn lay_out(chosen: &[(&Hit, Range<usize>)]) -> String {
     for (hit, range) in chosen {
         match &hit.found {
             Found::Note(view) if let Some(typed) = &hit.typed => {
-                let place = topics::write(&view.spot.place);
-                let line = format!("\n[{}] {place}: \"{typed}\" (the user's own words)", view.note.id.short());
+                let place = topics::write(&view.spot.place[..topics::MUST_KNOW.len()]);
+                // What was left out can turn it round.
+                let is_part = typed.starts_with('…') || typed.ends_with('…');
+                let whose =
+                    if is_part { "a part of the user's own words: read it for all" } else { "the user's own words" };
+                let line = format!("\n[{}] {place}: \"{typed}\" ({whose})", view.note.id.short());
                 *(if hit.far { &mut far } else { &mut out }) += &line;
             }
-            Found::Note(view) if hit.far => far += &format!("\n{}", note_part(view, range, true)),
-            Found::Note(view) => out += &format!("\n{}", note_part(view, range, false)),
+            Found::Note(view) => {
+                let mut view = view.clone();
+                if hit.must {
+                    // It may come without being asked for, and the rest of the name can be from an agent.
+                    view.spot.place.truncate(topics::MUST_KNOW.len());
+                }
+                *(if hit.far { &mut far } else { &mut out }) += &format!("\n{}", note_part(&view, range, hit.far));
+            }
             Found::Message(m) => {
                 let head = hit.session.as_ref().map_or("Chat".into(), |view| session_line(view, m.said));
                 let order = (m.said, m.session.as_str(), m.seq, m.id.as_str());

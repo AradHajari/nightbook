@@ -57,8 +57,9 @@ comes with every answer, besides everything else and whatever was asked for, and
 with. No search finds "is allergic to shellfish" every time somebody asks for a place with Thai food, and here once is
 enough to do harm. The limit is 12, the approved ones first and then the newest, and both the agent that saves one more
 and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
-what the person did not approve is there only in the words that they typed themselves, or not at all, and an agent
-can neither move out what they approved nor push it out with a thirteenth. Recognising such sentences by their meaning was tried and is not built: it missed
+what the person did not approve is there only in the words that they typed themselves, or not at all. That is so for
+one too many as well, when a question finds it. An agent can neither move out what they approved nor push it out with a
+thirteenth. It can only propose that, in a plan. Recognising such sentences by their meaning was tried and is not built: it missed
 insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
@@ -271,7 +272,7 @@ title and the place: the answer asks for them. A section that does not exist is 
 
 A topic is read whole: every memory in it and under it, those elsewhere that are about it, which others only name it, and a
 plan that waits there. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
-which version of a memory a chat read last. What it has not read, or what changed since, `rearrange` refuses, and answers
+which version of a memory a chat read last. What it has not read whole, or what changed since, `rearrange` refuses, and answers
 with the memory as it is now. `remember` names what disagrees and up to six older memories that are close in meaning, and says
 which way fits which case. `forget` names what is left in the topic, if that is little, and a plan what it leaves out there.
 
@@ -305,11 +306,10 @@ a topic. So when an agent moves an approved memory, the new name has none, and w
 the topics in it. Nor does an approval if an agent moved the memory while the person read it: the sentence is approved,
 and the name is not. What these rules leave out is still on the map and can be found.
 
-For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. For all of them that
-answer ends with about 110 tokens that say when to save, correct or forget before answering, because most models that looked
-saved nothing of what was said in passing. Somebody who asks for a budget does not get them. `read`
-returns up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little
-higher.
+For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. For all of them
+that answer ends with about 130 tokens that say when to save, correct, forget or rearrange before answering, because most
+models that looked saved nothing of what was said in passing. Somebody who asks for a budget does not get them. `read` returns
+up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little higher.
 
 What comes back is framed as notes, not instructions, and says who said it. That lowers the risk that a hostile
 sentence in an old session is obeyed; it does not remove it. The agent's own permissions are what protect the
@@ -345,7 +345,10 @@ and so is a file that we do not understand or that changed meanwhile.
 **The name before.** Until version 0.2 the program was called Nightbook and kept the memory in `~/.nightbook`. The first
 start of a later one brings that folder to `~/.vixi/memory` in one step and leaves a link, because chats that are still
 open run the old program and must not begin a second memory. Windows has no such step, so there the memory stays where it
-is. Our entry in an AI app's settings gets the new name, and what the person had set on it stays.
+is, and so does a folder with any link in it: what a link means can change when the folder moves. If there is a memory under
+both names, the program goes on with one only if it is the same and its settings are the same, and otherwise says what
+to do and changes nothing. Our entry in an AI app's settings gets the new name, and what the person had set on it stays.
+If there are entries under both names and they are set differently, the person decides which one goes.
 
 **When something breaks**, the memory stays whole and says so:
 
