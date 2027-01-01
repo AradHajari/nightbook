@@ -50,10 +50,14 @@ same without its capitals, and is written as the oldest note in it has it. Seven
 How I work, Taste, People, Work, Projects, Devices & tools. Only the person can add one, so that agents do not scatter
 the memory over names of their own.
 
-One topic has a meaning of its own: `Me › Must know`, for what no AI may ever miss, such as an allergy. What is in it is
-part of every answer, up to eight of them, and comes first in the text that each chat begins with. No search finds "is
-allergic to shellfish" every time somebody asks for a place with Thai food, and here once is enough to do harm. A rule
-that recognises such sentences by itself was tried and is not built: it missed insulin and epilepsy.
+One topic has a meaning of its own: `Me › Must know`, for what no AI may ever miss, such as an allergy. What is in it
+comes with every answer, besides everything else and whatever was asked for, and first in the text that each chat begins
+with. No search finds "is allergic to shellfish" every time somebody asks for a place with Thai food, and here once is
+enough to do harm. The limit is 12, the approved ones first and then the newest, and both the agent that saves one more
+and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
+what the person did not approve is there only in the words that they typed themselves, or not at all, and an agent
+cannot move out what they approved. Recognising such sentences by their meaning was tried and is not built: it missed
+insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
 there are if it made a new one, and moves the note by its id if one of them fits. A note that has no place, from 0.1 or
@@ -163,16 +167,18 @@ Both searches work in the same way:
    good as the best. Then an agent gets the nearest others too, until there are 16, under "Others that may matter here".
    "Is vegetarian" does not answer "What should I cook tonight?", so a model that looks for answers scores it low, and
    without it the dinner is wrong. Only the agent can tell which ones matter. The order comes from both, the searches and
-   that model, and while there are few notes or no models yet, the newest fill up. With the bar alone, an app got 2 to 53
+   that model, and while there are few notes or no models yet, the newest fill up. What is in `Me › Must know` comes
+   besides these. With the bar alone, an app got 2 to 53
    of 100 notes that matter to an everyday request, now 77 to 97
    ([measured](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)). The person sees none of the
    others, neither on a card nor in their own search, and they do not count as used. If there is no note and no chat
    about it, the answer is "Nothing about this in the memory or in past chats".
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
-   cut. There is always room for the best one. If past chats were searched and one answers clearly, it has its room
-   before the memories that are not enough. The budget is 1,000 tokens unless the agent asks for less or more, from 200
-   to 4,000, and counts every line we add. It is 350, and 400 more for the nearest others, when nobody asked for past chats, and a note
+   cut. There is always room for the best one, and right after it for what is in `Me › Must know`, which is cut and not left out. If past
+   chats were searched, the best of them has its room before the memories that may not matter, and all that fit if the agent asked for
+   chats. The budget is 1,000 tokens unless the agent asks for less or more, from 200
+   to 4,000, and counts every line we add. It is 350, and 30 more for each of the nearest others, when nobody asked for past chats, and a note
    may say it already or nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
    words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
    higher, 1,065 at most.
@@ -246,7 +252,9 @@ a topic. So when an agent moves an approved memory, the new name has none, and w
 the topics in it. Nor does an approval if an agent moved the memory while the person read it: the sentence is approved,
 and the name is not. What these rules leave out is still on the map and can be found.
 
-For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. `read`
+For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. For all of them that
+answer ends with about 110 tokens that say when to save, correct or forget before answering, because most models that looked
+saved nothing of what was said in passing. Somebody who asks for a budget does not get them. `read`
 returns up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little
 higher.
 

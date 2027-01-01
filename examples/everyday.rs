@@ -54,7 +54,7 @@ fn main() -> anyhow::Result<()> {
                 for with in [true, false] {
                     let asked = Question { text: query.clone(), ..Question::default() };
                     let memories = recall(&store, with.then_some(&models), &asked)?;
-                    let answer = vixi_memory::recall::Answer { memories, chats: None };
+                    let answer = vixi_memory::recall::Answer { memories, ..Default::default() };
                     let (said, shown) = render(&answer, BUDGET, "");
                     let has = |id: &Id, close: bool| {
                         let is_it = |found: &Found| matches!(found, Found::Note(view) if view.note.id == *id);

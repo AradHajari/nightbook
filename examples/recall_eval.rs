@@ -127,7 +127,7 @@ fn main() -> anyhow::Result<()> {
                 [1, 5, 8].iter().zip(&mut first).for_each(|(most, count)| *count += (rank < *most) as usize);
                 reciprocal += 1.0 / (rank + 1) as f64;
             }
-            let answer = Answer { memories: vec![], chats: Some(hits.clone()) };
+            let answer = Answer { chats: Some(hits.clone()), ..Answer::default() };
             let mut read = vec![];
             for (at, budget) in BUDGETS.into_iter().enumerate() {
                 let text = render(&answer, budget, "").0;
