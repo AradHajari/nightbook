@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { api } from "../api/client"
 import type { Around } from "../api/types"
-import { MOST } from "../fan/fan-of"
+import { readAround } from "../branch/read-around"
 import type { Call } from "./call"
 
 /** So long after an answer a card asks again, and after every further one twice as long, up to the last. */
 const AGAIN = [4000, 300_000]
 
 /**
- * What a call touched, as it is now. No app tells a card about changes, so it asks: soon after the call, when a note is
+ * What a call touched, as it is now. No app tells a card about changes, so it asks: soon after the call, when a memory is
  * approved or forgotten elsewhere, and then less and less. A long chat has many cards, so only those in view ask.
  */
 export function useAround(call: Call | null, card: RefObject<HTMLElement | null>) {
   const [around, setAround] = useState<Around | null>(null)
   const [offline, setOffline] = useState(false)
   const [inView, setInView] = useState(false)
-  const near = useRef<number | null>(null)
   const asked = useRef(-Infinity)
   const pause = useRef(AGAIN[0])
   const isDone = call !== null && (call.state === "done" || call.state === "failed")
@@ -24,21 +22,13 @@ export function useAround(call: Call | null, card: RefObject<HTMLElement | null>
   const ask = async (isQuiet = false) => {
     asked.current = performance.now()
     try {
-      const around = await api.around(ids.split(","), call?.passage ?? null, near.current)
-      setAround(around)
+      setAround(await readAround(ids.split(",")))
       setOffline(false)
-      return around
     } catch {
       asked.current = -Infinity
       // Nobody asked for it, and what is shown was right a moment ago.
       if (!isQuiet) setOffline(true)
-      return null
     }
-  }
-  /** Also what a large project has more than a few of, from now on. */
-  const askAll = () => {
-    near.current = MOST
-    return ask()
   }
 
   /** Somebody looks at it now. */
@@ -77,5 +67,5 @@ export function useAround(call: Call | null, card: RefObject<HTMLElement | null>
     }
   }, [ids])
 
-  return { around, offline, inView, ask, askIfOld, askAll }
+  return { around, offline, ask, askIfOld }
 }

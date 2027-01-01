@@ -10,7 +10,7 @@
     plain            the app does not tell its colours
     width=380        a narrower chat
     ticket=empty     another made-up memory
-    calls            a conversation in which the agent used the memory five times, with a card at each
+    calls            the agent used the memory six times, with a card at each
     calls=none       the same without calls: `makeCall` in the console adds one
 -->
 <html lang="en">
@@ -101,7 +101,7 @@
       const root = document.documentElement
       const chat = document.querySelector("main")
       const canWrite = asked.has("write")
-      const READABLE = /^(state|map|notes|sessions|search|around)\b/
+      const READABLE = /^(state|map|notes|search|around)\b/
       let theme = asked.get("theme") ?? "dark"
 
       /** Every message of the windows, for the tests. */
@@ -244,32 +244,32 @@
       window.say = (kind, words) => add(kind, words)
 
       async function talk() {
-        const TIDEMARK = "github.com/maralind/tidemark"
         add("asked", "Can we make the charts work out at sea?")
         add("", "Let me see what you decided about them before.")
         await makeCall("recall", { query: "What did we decide about offline charts?" })
-        add(
-          "",
-          "Charts are drawn with WebGL, and there are two notes about how much of the coast they cover.",
-        )
+        add("", "Two memories disagree about how much of the coast they cover.")
         add("asked", "Keep the 25 kilometres. Oh, and Jonas has a new boat, the berth is 14 in Marstrand.")
         await makeCall("remember", {
           text: "Jonas keeps his boat at berth 14 in Marstrand.",
-          about: ["Jonas", "Marstrand"],
-          scope: "everywhere",
+          title: "Jonas has berth 14",
+          place: "People/Jonas",
         })
-        await makeCall("remember", {
-          text: "Chart tiles for 25 kilometres around the chosen harbour are downloaded on Wi-Fi only, because the club's members pay for their data.",
-          about: ["charts", "tiles"],
-          scope: "project",
-          project: TIDEMARK,
+        const { _meta } = await window.ask("POST", "/api/tool", {
+          name: "remember",
+          arguments: {
+            text: "Chart tiles for 25 kilometres around the chosen harbour are downloaded on Wi-Fi only, because the club's members pay for their data.",
+            title: "Chart tiles only over Wi-Fi",
+            place: "Projects/Tidemark",
+          },
         })
+        const [id] = _meta["nightbook/activity"].notes
+        await makeCall("remember", { id, place: "Projects/Tidemark/Charts" })
         add("", "Saved both.")
         add("asked", "Did we ever talk about radar? And forget the tile server, I turned it off.")
-        await makeCall("recall", { query: "Does the app show radar?" })
-        const { hits } = await window.ask("GET", "/api/search?q=map+tiles&typing=true")
+        await makeCall("recall", { query: "radar" })
+        const { hits } = await window.ask("GET", "/api/search?q=map+tiles")
         await makeCall("forget", { id: hits[0].id })
-        add("", "Nothing about radar, and the note about the tile server is forgotten.")
+        add("", "Nothing about radar, and the tile server is forgotten.")
       }
 
       if (asked.has("width")) chat.style.maxWidth = `${asked.get("width")}px`
@@ -283,7 +283,7 @@
         const query = asked.get("query")
         tell("ui/notifications/tool-input", { arguments: query ? { query } : {} })
         window.change = change
-        add("", "This is what your memory has about it. The map shows every project and note.")
+        add("", "This is what your memory has about it. The map shows all of it.")
       }
       window.ready = true
     </script>

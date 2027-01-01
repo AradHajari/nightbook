@@ -7,7 +7,7 @@ import { backFrom } from "../marks"
 export type Answer = "approved" | "forgotten" | "waits" | "failed"
 export type Answers = ReadonlyMap<string, Answer>
 
-/** What the person, or the time that ran out, said about each note of a card. */
+/** What the person, or the time that ran out, said about each memory of a card. */
 export function useAnswers() {
   const [answers, setAnswers] = useState<Answers>(new Map())
   const back = useRef(new Map<string, Mark[]>())
@@ -32,7 +32,7 @@ export function useAnswers() {
       }
     })
   }
-  /** Says whether it was approved. Another note may have come to disagree with it meanwhile, and then it was not. */
+  /** Says whether it was approved. Another one may have come to disagree with it meanwhile, and then it was not. */
   const approveItself = (id: string) =>
     next(async () => {
       try {
@@ -47,10 +47,11 @@ export function useAnswers() {
         return true
       }
     })
-  const undo = (id: string) => {
+  /** `theirs` takes back what the agent did, where the person said nothing yet. */
+  const undo = (id: string, theirs?: Mark[]) => {
     say(id, "waits")
     return next(async () => {
-      const marks = back.current.get(id)
+      const marks = back.current.get(id) ?? theirs
       // What did not work has nothing to take back.
       if (!marks) return setAnswers((old) => (old.get(id) === "failed" ? new Map(old).set(id, "waits") : old))
       try {
@@ -64,16 +65,16 @@ export function useAnswers() {
   return { answers, decide, approveItself, undo }
 }
 
-/** The stars look as the person decided, before the program says so. */
+/** Everything looks as the person decided, before the program says so. */
 export function answered(around: Around, answers: Answers): Around {
   const now = (note: Note): Note => {
     const answer = answers.get(note.id)
     if (answer === "waits") return { ...note, confirmed: false, accepted: false, hidden: false }
-    return { ...note, confirmed: note.confirmed || answer === "approved", hidden: answer === "forgotten" }
+    if (answer === "approved") return { ...note, confirmed: true, hidden: false }
+    return { ...note, hidden: note.hidden || answer === "forgotten" }
   }
   return {
     ...around,
-    notes: around.notes.map((one) => (one.newer ? one : { ...one, note: now(one.note) })),
-    near: around.near.map(now),
+    notes: around.notes.map(({ note, newer }) => ({ note: now(note), newer: newer && now(newer) })),
   }
 }

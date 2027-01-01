@@ -131,6 +131,10 @@ type Note = { …as today…, title: string; place: string[]; placed: boolean; s
 with the change. The card needs it for "from where to where", and takes no words from what an `Activity` says, because a
 card never shows text that did not come from the memory itself.
 
+`was`: the place a memory had until its last change, if that moved it, and otherwise null. It is a field of the record, written
+with the change. The card needs it for "from where to where", and takes no words from what an `Activity` says, because a
+card never shows text that did not come from the memory itself.
+
 Agents (`ui://nightbook/api/…`) may read `state`, `map`, `notes`, `search` (memories only) and `around`. Sessions are no longer among them.
 
 A memory of `GET /api/notes/{id}` still says the message it came from, but only the sentence that was quoted and its date, for "You said: …": `message: { text: string; said: number } | null`.

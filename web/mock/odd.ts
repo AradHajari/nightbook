@@ -16,11 +16,27 @@ const LONG = `The release goes like this. ${"First the changelog, then the tag, 
 const FIRST_LINE =
   "## Please run `just release` for the harbour page, and then tell me everything about what has changed in it."
 
+const PORTS =
+  "Marstrand, Smögen, Grebbestad, Fjällbacka, Käringön, Gullholmen, Lysekil, Strömstad, Öckerö, Donsö".split(
+    ", ",
+  )
+const STORIES = [
+  "showers close at ten",
+  "fuel only until four in the afternoon",
+  "moor on the east side",
+  "the bakery opens at seven",
+  "shallow behind the pier",
+  "call ahead in July",
+  "good shelter from the west",
+]
+
 /** What every real memory has sooner or later, and a tidy one never. */
 export function addOdd({ sessions, notes }: Memory, now: number) {
   const note = (text: string, days: number, more: Partial<StoredNote> = {}): StoredNote => ({
     id: idOf(`odd ${text}`),
     text,
+    title: null,
+    place: null,
     about: [],
     project: APP,
     quote: null,
@@ -56,6 +72,28 @@ export function addOdd({ sessions, notes }: Memory, now: number) {
     }
   }
 
+  const placed = (place: string, title: string, text: string, days: number, about: string[] = []) =>
+    notes.push(note(text, days, { place: place.split("/"), title, about, project: null }))
+
+  // A topic with 60 memories beside one that stands alone.
+  for (let i = 1; i <= 60; i++) {
+    const [port, story] = [PORTS[i % PORTS.length], STORIES[i % STORIES.length]]
+    placed("Projects/Harbour guide", `${port}: ${story}`, `In ${port}, ${story} (page ${i}).`, i * 3)
+  }
+  placed("Projects/One thing", "The only one here", "This topic holds one memory.", 8)
+
+  // As long as titles and names can be, sections of the person's own, and other scripts.
+  const long = "Nothing here may ever be shortened before the reader has seen"
+  placed("Projects/The very long name of a topic of forty a", long.slice(0, 60), `${long} all of it.`, 11)
+  placed("Boat club", "Meets on the first Thursday", "The boat club meets on the first Thursday.", 20)
+  placed("Boat club/Winter", "The crane comes in October", "Boats are lifted out in October.", 22, ["Boat"])
+  placed("Choir", "Rehearsals are on Wednesdays", "The choir sings on Wednesdays at seven.", 25)
+  placed("Taste/旅行", "窓側の席を選ぶ", "列車ではいつも窓側の席を選びます。", 31)
+  placed("Taste/旅行", "旅館は朝食つきで予約する", "旅館は朝食つきで予約します。", 33)
+  placed("People/العائلة", "تحب القهوة بدون سكر", "العمة سلمى تحب القهوة بدون سكر.", 35)
+  placed("People/משפחה", "יום ההולדת של דוד ב־5 במאי", "יום ההולדת של דוד הוא ב־5 במאי.", 36)
+  placed("Me/Språk", "Läser svenska och ελληνικά", "Mara reads Swedish and a little Greek.", 40)
+
   // Outside of any project.
   notes.push(
     note("Scratch files are thrown away on Fridays.", 1, { project: NO_PROJECT }),
@@ -77,8 +115,9 @@ export function addOdd({ sessions, notes }: Memory, now: number) {
     replaces: [approved.id],
   })
   const drawn = note("The compass is drawn with the needle to the north.", 90)
+  const compass = { title: "The compass", place: ["Projects", "Tidemark", "Charts"] }
   const sides = ["The compass turns with the boat.", "The compass stays, and the boat turns."].map(
-    (text, i) => note(text, 9 - i, { replaces: [drawn.id], agent: i ? "claude" : null }),
+    (text, i) => note(text, 9 - i, { ...compass, replaces: [drawn.id], agent: i ? "claude" : null }),
   )
   notes.push(first, approved, wanted, drawn, ...sides)
 

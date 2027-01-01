@@ -3,11 +3,22 @@ import { expect, type Page } from "@playwright/test"
 import { test } from "./test"
 
 type Wish = { do: string; height?: number; url?: string; show?: boolean }
-type Note = { id: string; text: string; confirmed: boolean; accepted: boolean; hidden: boolean }
+type Note = {
+  id: string
+  title: string
+  text: string
+  place: string[]
+  confirmed: boolean
+  accepted: boolean
+  hidden: boolean
+}
 
-const PROJECT = "github.com/maralind/tidemark"
+const TOPIC = ["Projects", "Tidemark"]
 const SENTENCE = "Version 4 ships before the harbour fair on 12 May."
 const LONG = "The release goes out on Tuesday mornings after the sailing club has tried it. ".repeat(12)
+
+const FIVE = ["One comes first.", "Two is next.", "Three.", LONG.slice(0, 77), "Five."]
+const NAMES = ["One comes first", "Two is next", "Three", "The release goes out on Tuesday", "Five"]
 
 const wishes = (page: Page) => page.evaluate(() => (window as unknown as { asked: Wish[] }).asked)
 const pointer = (page: Page, ...at: number[]) =>
@@ -21,10 +32,24 @@ async function call<T>(page: Page, method: string, path: string, body?: object):
 }
 
 const steps = (page: Page) => page.getByRole("group")
-const caption = (page: Page) => page.locator(".large button")
-const saved = async (page: Page, text = SENTENCE, more = {}) =>
-  (await call<{ id: string }>(page, "POST", "pretend", { text, project: PROJECT, ...more })).id
+const titles = (page: Page) => page.locator(".memory-title")
+/** The one whose sentence can be read. */
+const current = (page: Page) => page.locator(".memory[data-open] .memory-title")
+const TITLE = "Version 4 before the harbour fair"
+/** An agent saves something. Without a title of its own it is called by its first words. */
+const saved = async (page: Page, text = SENTENCE, more = {}) => {
+  const title = text === SENTENCE ? TITLE : text.split(/[ .]/).slice(0, 6).join(" ")
+  return (await call<{ id: string }>(page, "POST", "pretend", { text, title, place: TOPIC, ...more })).id
+}
+/** One that the person said yes to, so that no agent replaces it. */
+const approved = async (page: Page, text: string) => {
+  const id = await saved(page, text)
+  await call(page, "POST", "marks", { marks: [{ id, field: "confirmed", on: true }] })
+  return id
+}
 const noteOf = async (page: Page, id: string) => (await call<{ note: Note }>(page, "GET", `notes/${id}`)).note
+const notesOf = async (page: Page) => (await call<{ notes: Note[] }>(page, "GET", "map")).notes
+const opened = async (page: Page) => (await wishes(page)).find((wish) => wish.do === "open")?.url
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 420 })
@@ -37,10 +62,12 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install()
 })
 
-test("a new note is shown, waits for the pointer, and goes by itself", async ({ page }) => {
+test("a new memory is shown, waits for the pointer, and goes by itself", async ({ page }) => {
   const id = await saved(page)
-  await expect(page.getByText("Claude Code saved · tidemark")).toBeVisible()
-  await expect(page.getByRole("button", { name: SENTENCE, exact: true })).toBeVisible()
+  await expect(page.getByRole("heading")).toHaveText("Claude saved a memory")
+  await expect(page.locator(".place")).toHaveText("Projects › Tidemark")
+  await expect(titles(page)).toHaveText(TITLE)
+  await expect(page.getByText(SENTENCE)).toBeVisible()
   const { height } = (await page.locator(".float").boundingBox())!
   expect((await wishes(page)).at(-1)).toMatchObject({ do: "show", height: Math.ceil(height), dark: true })
   await pointer(page, 100, 100)
@@ -76,7 +103,7 @@ test("an undo that is faster than the program takes back all the same", async ({
   })
   await page.getByRole("button", { name: "Approve" }).click()
   await page.getByRole("button", { name: "Undo" }).click()
-  await expect(page.getByRole("status")).toHaveText("Waits for your yes")
+  await expect(page.getByRole("status")).toHaveText("Not approved yet")
   await expect.poll(async () => (await noteOf(page, id)).confirmed).toBe(true)
   await expect.poll(async () => (await noteOf(page, id)).confirmed).toBe(false)
   // And once more, now that nothing is on its way.
@@ -86,48 +113,57 @@ test("an undo that is faster than the program takes back all the same", async ({
   await expect.poll(async () => (await noteOf(page, id)).hidden).toBe(false)
 })
 
-test("nothing in the small window is cut off or lies over its edge", async ({ page }) => {
-  const old = await saved(page, "Offline charts cover the whole coast.", { confirmed: true })
-  const isInside = () =>
-    page.locator(".small").evaluate((row) => {
-      const { right } = row.getBoundingClientRect()
-      return [...row.children].every((part) => part.getBoundingClientRect().right <= right + 0.5)
-    })
-  await saved(page, "Offline charts cover 10 kilometres.", { replaces: [old] })
-  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible()
-  await page.clock.runFor(60_000)
-  await expect(page.locator(".card")).toHaveCount(0)
-  await saved(page, LONG, { replaces: [old] })
-  await expect(page.getByRole("status")).toHaveText("Disagrees with another note")
-  expect(await isInside()).toBe(true)
-  await expect(page.getByRole("button", { name: "Compare" })).toBeVisible()
-  await page.getByRole("button", { name: "Forget" }).click()
-  await saved(page, LONG)
-  await expect(page.getByRole("status")).toHaveText("Waits for your yes")
-  expect(await isInside()).toBe(true)
-  await page.route("**/api/marks", (route) => route.abort())
-  await page.getByRole("button", { name: "Approve" }).click()
-  await expect(page.getByRole("status")).toContainText("That did not work.")
-  expect(await isInside()).toBe(true)
-  await expect(page.getByRole("button", { name: "Open" })).toBeVisible()
-})
+/** Everything in the window lies in it, whatever its height is. */
+const isInside = (page: Page) =>
+  page.locator(".float").evaluate((window) => {
+    const all = window.getBoundingClientRect()
+    const parts = [...window.querySelectorAll(".card span, .card button, .card h1")]
+    return parts
+      .filter((part) => part.checkVisibility())
+      .every((part) => {
+        const { left, right, top, bottom } = part.getBoundingClientRect()
+        return left >= all.left && right <= all.right && top >= all.top && bottom <= all.bottom
+      })
+  })
 
-test("in the narrowest window everything of several notes is there", async ({ page }) => {
-  await page.setViewportSize({ width: 280, height: 460 })
-  for (const text of FIVE.slice(0, 2)) await saved(page, text)
-  await expect(steps(page)).toHaveText("1 of 2 saved")
-  const card = (await page.locator(".float").boundingBox())!
-  expect((await wishes(page)).at(-1)).toMatchObject({ do: "show", height: Math.ceil(card.height) })
-  for (const button of await page.locator(".actions button").all()) {
-    const { x, y, width, height } = (await button.boundingBox())!
-    expect(x).toBeGreaterThanOrEqual(card.x)
-    expect(x + width).toBeLessThanOrEqual(card.x + card.width)
-    expect(y + height).toBeLessThanOrEqual(card.y + card.height)
-  }
-})
+for (const width of [280, 320, 360]) {
+  test(`in a window of ${width} pixels nothing is cut off`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    const state = page.getByRole("status")
+    const isAskedFor = async () => {
+      const missing = async () =>
+        (await page.locator(".float").boundingBox())!.height - (await wishes(page)).at(-1)!.height!
+      await expect.poll(missing).toBeLessThanOrEqual(0)
+      expect(await missing()).toBeGreaterThan(-1)
+      expect(await isInside(page)).toBe(true)
+    }
+    for (const text of FIVE.slice(0, 3)) await saved(page, text)
+    await expect(steps(page)).toHaveText("1 of 3")
+    await isAskedFor()
+    await page.getByRole("button", { name: "Menu" }).click()
+    await page.getByRole("button", { name: "Dismiss" }).click()
+    await expect(page.locator(".card")).toHaveCount(1)
+
+    const old = await approved(page, "Offline charts cover the whole coast.")
+    await saved(page, LONG, { replaces: [old] })
+    await expect(state).toHaveText("Disagrees with “Offline charts cover the whole coast”Read all of it")
+    await expect(page.getByRole("button", { name: "Compare" })).toBeVisible()
+    await isAskedFor()
+    await page.getByRole("button", { name: "Forget" }).click()
+    await page.clock.runFor(60_000)
+
+    await saved(page, "a".repeat(400), { title: "b".repeat(60), place: ["Projects", "c".repeat(40)] })
+    await expect(state).toHaveText("Not approved yetRead all of it")
+    await isAskedFor()
+    await page.route("**/api/marks", (route) => route.abort())
+    await page.getByRole("button", { name: "Approve" }).click()
+    await expect(state).toContainText("That did not work.")
+    await isAskedFor()
+  })
+}
 
 test("undo brings back what an approval had hidden", async ({ page }) => {
-  const old = await saved(page, "Version 4 ships in June.", { confirmed: true })
+  const old = await saved(page, "Version 4 ships in June.")
   const id = await saved(page, SENTENCE, { replaces: [old] })
   const approve = page.getByRole("button", { name: "Approve" })
   await expect(approve).toBeVisible()
@@ -158,25 +194,23 @@ test("it approves by itself only what was seen whole", async ({ page }) => {
   await expect(page.locator(".card")).toHaveCount(0)
 
   const long = await saved(page, LONG)
-  await expect(page.getByRole("status")).toHaveText("Waits for your yes")
-  await expect(page.getByRole("button", { name: "Read the whole note" })).toBeVisible()
+  await expect(page.getByRole("status")).toHaveText("Not approved yetRead all of it")
   await page.clock.runFor(60_000)
   await expect(page.locator(".card")).toHaveCount(0)
   expect((await noteOf(page, long)).accepted).toBe(false)
 })
 
-const FIVE = ["One comes first.", "Two is next.", "Three.", LONG.slice(0, 77), "Five."]
-
-test("five saved notes have their time one after the other, and are approved by themselves", async ({
+test("five saved memories have their time one after the other, and are approved by themselves", async ({
   page,
 }) => {
   await call(page, "POST", "settings", { autoApprove: true })
   const ids: string[] = []
   for (const text of FIVE) ids.push(await saved(page, text))
-  await expect(page.getByText("Claude Code saved 5 notes · tidemark")).toBeVisible()
-  for (const [i, text] of FIVE.entries()) {
-    await expect(caption(page)).toHaveText(text)
-    await expect(steps(page)).toHaveText(`${i + 1} of 5 saved`)
+  await expect(page.getByRole("heading")).toHaveText("Claude saved 5 memories")
+  for (const [i, name] of NAMES.entries()) {
+    await expect(current(page)).toHaveText(name)
+    await expect(titles(page)).toHaveCount(3)
+    await expect(steps(page)).toHaveText(`${i + 1} of 5`)
     await page.clock.runFor(6100)
     await expect(page.getByRole("status")).toHaveText("Approved")
     expect(await noteOf(page, ids[i])).toMatchObject({ confirmed: false, accepted: true })
@@ -185,48 +219,59 @@ test("five saved notes have their time one after the other, and are approved by 
   await expect(page.locator(".card")).toHaveCount(0)
 })
 
-test("the arrows lead to all of them and to what lies around, and skip nothing", async ({ page }) => {
+test("the arrows lead to all of them and to nothing else, and stay under the pointer", async ({ page }) => {
   for (const text of FIVE) await saved(page, text)
-  await expect(steps(page)).toHaveText("1 of 5 saved")
+  await expect(steps(page)).toHaveText("1 of 5")
   const next = page.getByRole("button", { name: "Next", exact: true })
-  const place = (await next.boundingBox())!
-  const seen = new Set([await caption(page).innerText()])
-  await next.hover()
   await pointer(page, 300, 200)
-  for (let n = 2; n <= 5 + 14; n++) {
-    await next.click()
-    await expect(steps(page)).toHaveText(n <= 5 ? `${n} of 5 saved` : `${n - 5} of 14 nearby`)
-    seen.add(await caption(page).innerText())
-    // It can be pressed again and again without looking.
-    const { y, x, width } = (await next.boundingBox())!
-    expect([y, x + width]).toEqual([place.y, place.x + place.width])
+  /** From the lower edge, which stands still. */
+  const place = async () => {
+    const [arrow, window] = await Promise.all([next.boundingBox(), page.locator(".float").boundingBox()])
+    return [arrow!.x + arrow!.width, window!.y + window!.height - arrow!.y]
   }
-  expect(seen.size).toBe(19)
-  await next.click()
-  await expect(caption(page)).toHaveText(FIVE[0])
+  const first = await place()
+  for (const [i, name] of NAMES.entries()) {
+    await expect(current(page)).toHaveText(name)
+    await expect(steps(page)).toHaveText(`${i + 1} of 5`)
+    expect(await place()).toEqual(first)
+    await next.click()
+  }
+  await expect(current(page)).toHaveText(NAMES[0])
   await page.getByRole("button", { name: "Previous" }).click()
-  await expect(steps(page)).toHaveText("14 of 14 nearby")
+  await expect(steps(page)).toHaveText("5 of 5")
 
   // Left alone it goes on with those that had no time of their own yet.
   await pointer(page)
   await expect(page.locator(".float")).not.toHaveAttribute("data-over")
-  await page.clock.runFor(12_000)
-  await expect(steps(page)).toHaveText("1 of 5 saved")
+  await page.clock.runFor(7100)
+  await expect(steps(page)).toHaveText("1 of 5")
+})
+
+test("a title that is not the current one becomes it, and the current one opens the big window", async ({
+  page,
+}) => {
+  const ids: string[] = []
+  for (const text of FIVE.slice(0, 3)) ids.push(await saved(page, text))
+  await page.getByRole("button", { name: NAMES[1] }).click()
+  await expect(current(page)).toHaveText(NAMES[1])
+  expect(await opened(page)).toBeUndefined()
+  await page.getByRole("button", { name: NAMES[1] }).click()
+  await expect.poll(() => opened(page)).toContain(ids[1])
 })
 
 test("after an answer the next one comes, also under the pointer", async ({ page }) => {
   const ids: string[] = []
   for (const text of FIVE.slice(0, 3)) ids.push(await saved(page, text))
-  await expect(steps(page)).toHaveText("1 of 3 saved")
+  await expect(steps(page)).toHaveText("1 of 3")
   await pointer(page, 60, 300)
-  await page.getByRole("button", { name: "Approve", exact: true }).click()
+  await page.getByRole("button", { name: "Approve" }).click()
   await page.clock.runFor(2100)
-  await expect(caption(page)).toHaveText(FIVE[1])
+  await expect(current(page)).toHaveText(NAMES[1])
   await page.getByRole("button", { name: "Forget" }).click()
   await page.clock.runFor(2100)
-  await expect(caption(page)).toHaveText(FIVE[2])
+  await expect(current(page)).toHaveText(NAMES[2])
   await page.clock.runFor(20_000)
-  await expect(caption(page)).toHaveText(FIVE[2])
+  await expect(current(page)).toHaveText(NAMES[2])
   const [first, second, third] = await Promise.all(ids.map((id) => noteOf(page, id)))
   expect([first.confirmed, second.hidden, third.confirmed || third.hidden]).toEqual([true, true, false])
 
@@ -236,15 +281,15 @@ test("after an answer the next one comes, also under the pointer", async ({ page
   await expect.poll(async () => (await noteOf(page, ids[1])).hidden).toBe(false)
 })
 
-test("a note that comes meanwhile joins the others and moves nothing", async ({ page }) => {
+test("one that comes meanwhile joins the others and moves nothing", async ({ page }) => {
   await saved(page, FIVE[0])
-  await expect(caption(page)).toHaveText(FIVE[0])
-  await expect(steps(page)).toHaveText("14 nearby")
+  await expect(current(page)).toHaveText(NAMES[0])
+  await expect(steps(page)).toHaveCount(0)
   await saved(page, FIVE[1])
-  await expect(steps(page)).toHaveText("1 of 2 saved")
-  await expect(caption(page)).toHaveText(FIVE[0])
+  await expect(steps(page)).toHaveText("1 of 2")
+  await expect(current(page)).toHaveText(NAMES[0])
   await page.clock.runFor(7100)
-  await expect(caption(page)).toHaveText(FIVE[1])
+  await expect(current(page)).toHaveText(NAMES[1])
 })
 
 test("behind a locked screen nothing is approved", async ({ page }) => {
@@ -283,8 +328,7 @@ test("while the person types it steps aside, and its time stands still", async (
 })
 
 test("a lookup that stepped aside comes back, but not after a long time", async ({ page }) => {
-  const { notes } = await call<{ notes: Note[] }>(page, "GET", "map")
-  await call(page, "POST", "pretend", { notes: [notes[0].id], project: PROJECT })
+  await call(page, "POST", "pretend", { notes: [(await notesOf(page))[0].id] })
   const card = page.locator(".float")
   await expect(card).toHaveAttribute("data-visible")
   await aside(page, true)
@@ -296,66 +340,37 @@ test("a lookup that stepped aside comes back, but not after a long time", async 
   await expect(card).toHaveCount(0)
 })
 
-test("a lookup shows the best note, and a click opens it in the big window", async ({ page }) => {
-  const { notes } = await call<{ notes: Note[] }>(page, "GET", "map")
-  const ids = ["Tide times", "Forecasts older"].map((text) => notes.find((n) => n.text.startsWith(text))!)
-  const found = { agent: "codex", project: PROJECT, notes: ids.map(({ id }) => id) }
-  await call(page, "POST", "pretend", found)
-  await expect(page.getByText("Codex found · tidemark")).toBeVisible()
-  await expect(page.locator(".fan li")).toHaveText([/^Tide times/, /^Forecasts older/])
-  await expect(steps(page)).toHaveText("1 of 2 found")
-  await page.getByRole("button", { name: ids[0].text, exact: true }).click()
-  await expect
-    .poll(async () => (await wishes(page)).find((wish) => wish.do === "open")?.url)
-    .toContain(ids[0].id)
+test("a lookup shows what the agent used, and asks for nothing", async ({ page }) => {
+  const notes = (await notesOf(page)).filter(({ confirmed }) => confirmed)
+  const [first, second] = [notes[0], notes.find(({ place }) => place[0] !== notes[0].place[0])!]
+  await call(page, "POST", "pretend", { agent: "codex", notes: [first.id, second.id] })
+  await expect(page.getByRole("heading")).toHaveText("Codex used 2 memories")
+  await expect(titles(page)).toHaveText([first.title, second.title])
+  await expect(page.locator(".place")).toHaveText([first, second].map(({ place }) => place.join(" › ")))
+  await expect(page.getByRole("button", { name: /Approve|Forget/ })).toHaveCount(0)
+  await page.getByRole("button", { name: "Open map" }).click()
+  await expect.poll(() => opened(page)).toContain(first.id)
 })
 
-test("names below each other that begin alike show where they differ", async ({ page }) => {
-  const store = "Harbor Coffee's online store"
-  const texts = [`${store} ships free from 40 dollars.`, `${store} ships on Tuesdays and Thursdays.`]
-  for (const text of texts) await saved(page, text)
-  // The menu leaves the first one less room.
-  await expect(page.locator(".fan li")).toHaveText([/^…free from/, /^…on Tuesdays/])
-  await expect(page.locator(".fan li button").first()).toHaveAccessibleDescription(texts[0])
+test("what an agent forgot can be taken back at once", async ({ page }) => {
+  const { id, title } = (await notesOf(page)).find(({ confirmed }) => !confirmed)!
+  await call(page, "POST", "marks", { marks: [{ id, field: "hidden", on: true }] })
+  await call(page, "POST", "pretend", { tool: "forget", notes: [id] })
+  await expect(page.getByRole("heading")).toHaveText("Claude forgot a memory")
+  await expect(titles(page)).toHaveText(title)
+  await expect(page.getByRole("status")).toHaveText("Forgotten")
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(page.getByRole("status")).toHaveText("You brought it back")
+  await expect.poll(async () => (await noteOf(page, id)).hidden).toBe(false)
 })
 
-test("pointing at a star shows what it says and moves nothing, and a click opens it", async ({ page }) => {
-  await saved(page)
-  const star = page.locator(".fan li button").nth(1)
-  const { x, y } = (await star.boundingBox())!
-  const heights = async () =>
-    (await wishes(page)).flatMap((wish) => (wish.do === "show" ? [wish.height] : []))
-  const [name, height] = [await star.getAttribute("aria-description"), (await heights()).at(-1)]
-  const names = await page.locator(".fan").innerText()
-  await pointer(page, x + 40, y + 10)
-  await expect(page.locator(".large p")).toHaveText(name!)
-  expect(await page.locator(".fan").innerText()).toBe(names)
-  await expect(page.getByRole("button", { name: SENTENCE, exact: true })).toBeHidden()
-  await pointer(page)
-  await expect(page.locator(".large p")).toHaveCount(0)
-  expect(new Set(await heights())).toEqual(new Set([height]))
-  await star.click()
-  await expect
-    .poll(async () => (await wishes(page)).find((wish) => wish.do === "open")?.url)
-    .toContain("note")
-})
-
-test("the line below says what became of the note that is pointed at, and which one it is", async ({
-  page,
-}) => {
-  const { notes } = await call<{ notes: Note[] }>(page, "GET", "map")
-  const marks = notes.map(({ id }) => ({ id, field: "confirmed", on: true }))
-  await call(page, "POST", "marks", { marks })
-  await saved(page)
-  const state = page.getByRole("status")
-  await expect(state).toHaveText("Waits for your yes")
-  const { x, y } = (await page.locator(".fan li button").nth(1).boundingBox())!
-  await pointer(page, x + 40, y + 10)
-  await expect(state).toHaveText("Approved by you")
-  await expect(steps(page)).toHaveText("1 of 14 nearby")
-  await pointer(page)
-  await expect(state).toHaveText("Waits for your yes")
-  await expect(steps(page)).toHaveText("14 nearby")
+test("one that was moved is shown where it is now", async ({ page }) => {
+  const { id, title, place } = (await notesOf(page)).find(({ confirmed }) => confirmed)!
+  await call(page, "POST", "pretend", { tool: "move", notes: [id] })
+  await expect(page.getByRole("heading")).toHaveText(/^Claude (moved|changed) a memory$/)
+  await expect(titles(page)).toHaveText(title)
+  await expect(page.locator(".place").first()).toHaveText(place.join(" › "))
+  await expect(page.locator(".actions")).toHaveCount(0)
 })
 
 test("it says which program the agent runs in, and is done when that app is gone", async ({ page }) => {
@@ -369,23 +384,8 @@ test("it says which program the agent runs in, and is done when that app is gone
   expect((await noteOf(page, id)).accepted).toBe(false)
 })
 
-test("of a conversation it shows the sentence that matched, as it was said", async ({ page }) => {
-  const { sessions } = await call<{ sessions: { id: string }[] }>(page, "GET", "sessions")
-  const talk = await call<{ messages: { id: string; text: string }[] }>(
-    page,
-    "GET",
-    `sessions/${sessions[0].id}`,
-  )
-  const { id, text } = talk.messages[0]
-  const sentence = text.split("\n")[0].slice(0, 60)
-  const passage = `${id}.0.${sentence.length}`
-  await call(page, "POST", "pretend", { sessions: [sessions[0].id], passage })
-  await expect(page.getByText("Claude Code found")).toBeVisible()
-  await page.getByRole("button", { name: sentence }).click()
-  await expect.poll(async () => (await wishes(page)).find((wish) => wish.do === "open")?.url).toContain(id)
-})
-
 test("a button is lit only while the pointer is on it, also after a click", async ({ page }) => {
+  await saved(page, FIVE[0])
   await saved(page)
   const look = (name: string) =>
     page.getByRole("button", { name }).evaluate((button) => {
@@ -405,15 +405,15 @@ test("a button is lit only while the pointer is on it, also after a click", asyn
   }
 })
 
-test("a note that is too long is opened by the words that say so", async ({ page }) => {
+test("one that is too long is read in the big window", async ({ page }) => {
   const id = await saved(page, LONG)
-  await page.getByRole("button", { name: "Read the whole note" }).click()
-  await expect.poll(async () => (await wishes(page)).find((wish) => wish.do === "open")?.url).toContain(id)
+  await page.getByRole("button", { name: "Read all of it" }).click()
+  await expect.poll(() => opened(page)).toContain(id)
 })
 
 test("the way to the menu is always there, and lies over nothing", async ({ page }) => {
   await saved(page)
-  await call(page, "POST", "pretend", { text: LONG, project: PROJECT })
+  await saved(page, LONG)
   const menu = page.getByRole("button", { name: "Menu" })
   await expect(menu).toBeVisible()
   const isClear = () =>
@@ -443,12 +443,12 @@ test("the menu hides it for an hour or turns it off", async ({ page }) => {
   expect(settings.floatingAfter).toBeGreaterThan((await page.evaluate(() => Date.now())) + 59 * 60_000)
 })
 
-test("two notes of the same millisecond are both shown", async ({ page }) => {
+test("two memories of the same millisecond are both shown", async ({ page }) => {
   const at = await page.evaluate(() => Date.now())
   await saved(page, "One.", { at })
-  await expect(page.getByRole("button", { name: "One.", exact: true })).toBeVisible()
+  await expect(titles(page)).toHaveText("One")
   await saved(page, "Two.", { at })
-  await expect(steps(page)).toContainText("1 of 2")
+  await expect(steps(page)).toHaveText("1 of 2")
 })
 
 test("the menu fits on the smallest card", async ({ page }) => {
@@ -487,15 +487,16 @@ test("a drag moves the window and presses nothing", async ({ page }) => {
   expect((await noteOf(page, id)).hidden).toBe(false)
 })
 
-for (const [name, text, more] of [
-  ["a note", SENTENCE, {}],
-  ["a long note", LONG, {}],
-  ["an Arabic note", "تُحفظ أوقات المد في tidemark لمدة ست ساعات فقط.", {}],
-] as const) {
+for (const [name, text] of [
+  ["a memory", SENTENCE],
+  ["a long memory", LONG],
+  ["an Arabic memory", "تُحفظ أوقات المد في tidemark لمدة ست ساعات فقط."],
+]) {
   test(`${name} can be read by everybody, dark and light`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await call(page, "POST", "settings", { autoApprove: true })
-    await saved(page, text, more)
+    await saved(page, text)
+    await saved(page, FIVE[0])
     await expect(page.locator(".float[data-visible]")).toBeVisible()
     for (const colorScheme of ["dark", "light"] as const) {
       await page.emulateMedia({ colorScheme })
