@@ -42,6 +42,12 @@ export function fit(box: Box, free: Box, size: Size, edge: Size, most = FITTED):
   return centred({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, free, size, k)
 }
 
+/** Shows the whole map, with the same margin on all sides. */
+export function wholeOf(points: Point[], free: Box, size: Size) {
+  const edge = Math.min(64, 0.08 * Math.min(free.w, free.h))
+  return fit(boxOf(points), free, size, { w: edge, h: edge })
+}
+
 /** Puts a point of the map into the middle of `free`. */
 export const centred = ({ x, y }: Point, free: Box, size: Size, k: number): Camera => ({
   k,
