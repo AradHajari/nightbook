@@ -58,6 +58,9 @@ export function madeUpProgram(): Plugin {
   }
 }
 
+/** A day of trying things out, or all flows one after another, would fill the computer's memory. */
+const MOST_WORLDS = 40
+
 async function respond(worlds: Map<string, World>, request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url!, "http://localhost")
   const path = url.pathname.slice("/api/".length)
@@ -66,17 +69,18 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
   if (path === "session") {
     const scenario = scenarioOf(String(body.ticket))
     if (!scenario) throw new Refusal("This link was already used or is too old", "Run: nightbook open", 401)
-    const token = `${scenario}.${crypto.randomUUID()}`
-    worlds.set(token, new World(scenario))
-    return send(response, 200, { token })
+    return send(response, 200, { token: `${scenario}.${crypto.randomUUID()}` })
   }
 
   const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
-  // A window that was open before this server started goes on with a new world.
+  // A new window gets a world of its own, and so does one that was open before this server started.
   const scenario = scenarioOf(token.split(".")[0])
   if (!scenario) throw new Refusal("This window is not signed in", "Run: nightbook open", 401)
   const world = worlds.get(token) ?? new World(scenario)
+  // Those that were used last are kept.
+  worlds.delete(token)
   worlds.set(token, world)
+  if (worlds.size > MOST_WORLDS) worlds.delete(worlds.keys().next().value!)
 
   if (path === "changes") return stream(world, response)
   if (path === "search" && url.searchParams.get("typing") !== "true") await pause(450)
