@@ -160,7 +160,8 @@ sets, where Vixi Memory loses, and how everything was measured.
   [What it costs to run](docs/PAPER.md#8-what-it-costs-to-run)
 - **A damaged memory file** is repaired with `vixi-memory repair`, which saves everything that can still be read.
 - **Uninstall** with `vixi-memory uninstall`. Your memory stays in `~/.vixi/memory` until you delete that folder.
-- **Until 0.2 it was called Nightbook.** Updating moves everything over.
+- **Until 0.2 it was called Nightbook.** Updating takes everything over. On Windows such a memory stays in its folder,
+  `~/.nightbook`.
 - The whole command line: `vixi-memory --help`.
 
 ## How it works

@@ -363,7 +363,7 @@ from a computer that still has the memory helps.
 
 | Way | How |
 |---|---|
-| Git | Each file is a branch of its own, `nightbook/<vault>/<folder>/<file>`, with one commit and no history. A list costs one question, and a new note uploads only itself. An empty repository first gets a `main` with a short readme |
+| Git | Each file is a branch of its own, `nightbook/<vault>/<folder>/<file>`, with one commit and no history. A list costs one question, and a new note uploads only itself. An empty repository first gets a `main` with a short readme. On GitHub it is `vixi-memory-vault`, or `nightbook-vault` where version 0.2 made one |
 | Folder | `Vixi Memory/<vault>/…`, or `Nightbook/<vault>/…` where that is there already, written beside and renamed. No symbolic link below the chosen folder is followed |
 | S3 | `nightbook/<vault>/…`, sent with `Content-MD5`. Plain http only inside your own network |
 | Tailscale | Each computer serves its own folder on its tailnet address, port 7433: list and get, nothing else |
