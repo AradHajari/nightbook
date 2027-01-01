@@ -2,13 +2,12 @@ import { useState } from "react"
 import { changedHere } from "../api/changes"
 import { api, asProblem, type Problem } from "../api/client"
 import type { Agent } from "../api/types"
-import { useNightbook } from "../nightbook"
 import { Failed, Switch } from "../parts/parts"
-import { count, join } from "../words"
+import { join } from "../words"
 
-/** `canStop`: the conversations of an agent that is not connected can be left alone. */
+/** `canStop`: the chats of an agent that is not connected can be left alone. */
 export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?: boolean }) {
-  // One that is gone, or only on another computer, may still have conversations here.
+  // One that is gone, or only on another computer, may still have chats here.
   const isKnown = (agent: Agent) => agent.installed || agent.sessions > 0
   const here = agents.filter(isKnown).sort((a, b) => b.sessions - a.sessions)
   const missing = agents.filter((agent) => !isKnown(agent)).map((agent) => agent.name)
@@ -28,8 +27,6 @@ export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?:
 }
 
 function AgentLine({ agent, canStop }: { agent: Agent; canStop: boolean }) {
-  const { state } = useNightbook()
-  const isReading = state.value?.indexing.reading ?? false
   // The switch follows the hand at once, and the program when it has answered.
   const [wanted, setWanted] = useState<boolean | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -54,13 +51,10 @@ function AgentLine({ agent, canStop }: { agent: Agent; canStop: boolean }) {
     <li className="line">
       <span className="line-text">
         {agent.name}
-        {(agent.sessions > 0 || !(agent.note || isReading)) && (
-          <small>{count(agent.sessions, "conversation") + (isReading ? " so far" : "")}</small>
-        )}
         {agent.installed ? agent.note && <small>{agent.note}</small> : <small>Not on this computer</small>}
         {(mayStop || agent.read === false) && (
           <small>
-            {agent.read ? "New ones are read too. " : "New ones are not read. "}
+            {agent.read ? "Its chats are read. " : "Its chats are not read. "}
             <button className="link" onClick={() => change(api.readAgent(agent.id, !agent.read))}>
               {agent.read ? "Leave them out" : "Read them"}
             </button>

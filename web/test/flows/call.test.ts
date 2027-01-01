@@ -477,7 +477,7 @@ for (const theme of ["dark", "light"]) {
       }
     }
     // It takes the chat that shows through for white.
-    const ground = () => (document.documentElement.style.background = "var(--sky)")
+    const ground = () => (document.documentElement.style.background = "var(--page)")
     for (const frame of cards(page)) await frame.evaluate(ground)
     // A card is a part of the chat, and twenty of them must not be twenty pages.
     const { violations } = await new AxeBuilder({ page })

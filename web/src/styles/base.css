@@ -1,10 +1,12 @@
 :root {
   color-scheme: dark light;
 
-  --sky: light-dark(#f4f4f0, #080910);
+  --page: light-dark(#f4f4f0, #080910);
   --raised: light-dark(#fafaf7, #0d0e17);
   --text: light-dark(#171c38, #ebeaf2);
   --quiet: light-dark(#565b78, #a0a0b5);
+  /* Under buttons that lie on the map. */
+  --glass: color-mix(in srgb, var(--page) 84%, transparent);
   --line: light-dark(#171c3821, #ffffff17);
   --soft: light-dark(#171c380f, #ffffff12);
   --softer: light-dark(#171c3808, #ffffff0a);
@@ -63,7 +65,7 @@ body {
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  background: var(--sky);
+  background: var(--page);
 }
 
 h1,
@@ -212,12 +214,12 @@ kbd {
 }
 
 .button.strong {
-  color: var(--sky);
+  color: var(--page);
   background: var(--text);
 }
 
 .button.strong:hover {
-  background: color-mix(in srgb, var(--text) 86%, var(--sky));
+  background: color-mix(in srgb, var(--text) 86%, var(--page));
 }
 
 .button.danger {
@@ -277,15 +279,12 @@ kbd {
 }
 
 .link::before,
-.switch::before {
+.switch::before,
+.way button::before,
+.before summary::before {
   position: absolute;
   inset: calc((100% - var(--target)) / 2) min(-6px, (100% - var(--target)) / 2);
   content: "";
-}
-
-.shortened {
-  display: block;
-  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -360,20 +359,6 @@ kbd {
   animation: appear 0.15s 0.25s both;
 }
 
-.empty {
-  display: grid;
-  gap: 6px;
-  padding: 28px 0;
-  color: var(--quiet);
-}
-
-.empty h2 {
-  font-size: 1.3125rem;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
 .command,
 .copy {
   position: relative;
@@ -409,23 +394,6 @@ kbd {
   visibility: hidden;
 }
 
-.mark-dot {
-  fill: var(--text);
-}
-
-.mark-talk {
-  fill: none;
-  stroke: var(--quiet);
-  stroke-width: 1.3;
-  stroke-linejoin: round;
-}
-
-.mark-ring {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.4;
-}
-
 .logo {
   flex: none;
   fill: currentColor;
@@ -455,33 +423,27 @@ kbd {
   accent-color: var(--accent);
 }
 
-/* What was just done. It has a place of its own between the list and the line below it. */
+/* What was just done */
 
 .toaster {
   position: fixed;
   right: 0;
-  bottom: calc(var(--status, 0px) + 6px);
+  bottom: 18px;
   left: 0;
   z-index: 30;
   display: grid;
-  justify-items: start;
-  padding: 0 8px;
-  pointer-events: none;
-}
-
-:has([data-away]) > .toaster {
-  bottom: 24px;
   justify-items: center;
+  padding: 0 14px;
+  pointer-events: none;
 }
 
 .toast {
   display: flex;
   gap: 14px;
   align-items: center;
-  min-width: 264px;
-  max-width: 324px;
+  max-width: 420px;
   padding: 4px 4px 4px 16px;
-  color: var(--sky);
+  color: var(--page);
   pointer-events: auto;
   background: var(--text);
   border-radius: 13px;
@@ -503,19 +465,16 @@ kbd {
 }
 
 .toast .icon-button:hover {
-  background: color-mix(in srgb, var(--sky) 14%, transparent);
+  background: color-mix(in srgb, var(--page) 14%, transparent);
 }
 
 .toast :focus-visible {
-  outline-color: var(--sky);
+  outline-color: var(--page);
 }
 
 /* The window, and above it the line that says that nothing in it is new. */
 
 .window {
-  /* The height of what was just done, with room around it. */
-  --told: calc(var(--toast, 0px) + 12px);
-
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -527,12 +486,22 @@ kbd {
   min-height: 0;
 }
 
-.offline {
+.news {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  align-items: center;
+  justify-content: center;
   padding: 9px 20px;
   font-size: 0.875rem;
   text-align: center;
   text-wrap: balance;
-  background: color-mix(in srgb, var(--danger) 14%, var(--sky));
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+}
+
+.news.bad {
+  background: color-mix(in srgb, var(--danger) 14%, var(--page));
 }
 
 /* Dialogs */
@@ -574,6 +543,17 @@ kbd {
   margin-top: 8px;
 }
 
+.signs + h2 {
+  margin-top: 18px;
+}
+
+/* A finger has none. */
+@media (hover: none) {
+  .for-keys {
+    display: none !important;
+  }
+}
+
 .keys {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -608,18 +588,31 @@ kbd {
 .signs svg {
   flex: none;
   width: 24px;
-  fill: var(--text);
+  color: var(--accent);
+  fill: currentcolor;
 }
 
-.signs .open circle {
+.signs .ring,
+.signs .dashed {
   fill: none;
   stroke: currentcolor;
+  stroke-width: 1.6;
 }
 
-.signs .ring {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.4;
+.signs .dashed {
+  stroke-linecap: round;
+  stroke-dasharray: 2 4;
+}
+
+.erased-words {
+  max-height: 30dvh;
+  padding-inline-start: 14px;
+  overflow-y: auto;
+  border-inline-start: 2px solid var(--line);
+}
+
+.erased-words li + li {
+  margin-top: 8px;
 }
 
 @keyframes appear {

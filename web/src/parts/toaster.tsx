@@ -18,18 +18,12 @@ export function Toaster() {
 function ToastLine({ toast, onDone }: { toast: Toast; onDone: () => void }) {
   const line = useRef<HTMLDivElement>(null)
   const cameFrom = useRef<HTMLElement | null>(null)
-  // The list ends above it.
-  useLayoutEffect(() => {
-    const { style } = document.documentElement
-    style.setProperty("--toast", `${line.current!.offsetHeight}px`)
-    return () => void style.removeProperty("--toast")
-  }, [])
-  // When it goes with the focus, the keyboard goes on where it was before, or in the list.
+  // When it goes with the focus, the keyboard goes on where it was before, or on the map.
   useLayoutEffect(
     () => () => {
       if (!line.current?.contains(document.activeElement)) return
       const { current: before } = cameFrom
-      const place = before?.isConnected ? before : document.querySelector<HTMLElement>("#list .row-open")
+      const place = before?.isConnected ? before : document.querySelector<HTMLElement>(".map, .tree")
       place?.focus({ preventScroll: true })
     },
     [],

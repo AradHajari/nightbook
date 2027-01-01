@@ -1,89 +1,97 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { changedHere } from "../api/changes"
 import { api, asProblem, type Problem } from "../api/client"
 import type { State } from "../api/types"
 import { useHost } from "../host/use-host"
 import { useNightbook } from "../nightbook"
-import { Failed, IconButton, Loading, Progress, Switch } from "../parts/parts"
+import { Icon } from "../parts/icon"
+import { Failed, Loading, Progress, Switch } from "../parts/parts"
 import { bringIntoView } from "../parts/scroll"
 import { go, type Part } from "../route"
 import { setLook, useLook, type Look } from "../theme"
 import { count, size, within } from "../words"
 import { Agents } from "./agents"
 import { Computers } from "./computers"
+import { Page, Section } from "./page"
 import { Repair } from "./repair"
 import { Showing } from "./showing"
 
 /** `at` is the part the person came for. */
-export function Settings({ at }: { at: Part | null }) {
+export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }) {
   const { state } = useNightbook()
   const { embedded } = useHost()
-  const heading = useRef<HTMLHeadingElement>(null)
   const now = state.value
   const isThere = now !== null
   useEffect(() => {
-    const part = document.querySelector<HTMLElement>(`#${at ?? "none"} h2`)
-    if (part) bringIntoView(part)
-    ;(part ?? heading.current)?.focus({ preventScroll: true })
+    const part = at && document.querySelector<HTMLElement>(`#${at} h2`)
+    if (!part) return
+    bringIntoView(part)
+    part.focus({ preventScroll: true })
   }, [at, isThere])
   return (
-    <main className="page">
-      <div className="page-body">
-        <header className="page-top">
-          <h1 ref={heading} tabIndex={-1}>
-            Settings
-          </h1>
-          <IconButton icon="close" label="Close settings" onClick={() => go({ page: "home" })} />
-        </header>
-        {now ? (
-          <>
-            <Section title="Agents" lead="They can look things up here and save notes.">
-              <Agents agents={now.agents} canStop />
+    <Page title="Settings">
+      {now ? (
+        <>
+          <Section id="agents" title="Agents" lead="They save memories here, and look things up.">
+            <Agents agents={now.agents} canStop />
+          </Section>
+          <Section title="When an agent uses the memory">
+            <Showing settings={now.settings} />
+          </Section>
+          <Computers sharing={now.sharing} />
+          <Section id="search" title="Search">
+            <Models models={now.models} />
+          </Section>
+          {!embedded && (
+            <Section title="Look">
+              <Looks />
             </Section>
-            <Section title="When an agent uses the memory">
-              <Showing settings={now.settings} />
-            </Section>
-            <Section id="search" title="Search">
-              <Models models={now.models} />
-            </Section>
-            <Computers sharing={now.sharing} />
-            {!embedded && (
-              <Section title="Look">
-                <Looks />
-              </Section>
-            )}
-            <Section id="kept" title="Where it is kept">
-              <Repair damage={now.damage} />
-              <p className="kept">
-                <code>{now.folder}</code>
-                <small>
-                  {size(now.bytes)}, version {now.version}
-                </small>
-              </p>
-            </Section>
-          </>
-        ) : state.problem ? (
-          <Failed problem={state.problem} again={state.again} />
-        ) : (
-          <Loading />
-        )}
-      </div>
-    </main>
+          )}
+          <Section id="kept" title="What is kept">
+            <Repair damage={now.damage} />
+            <ul className="lines">
+              <Goes
+                to="forgotten"
+                title="Forgotten memories"
+                small="Bring them back, or erase them for good."
+              />
+              <Goes
+                to="chats"
+                title="Past chats"
+                small={`${count(now.counts.sessions, "chat")} read. Search, forget or erase them.`}
+              />
+            </ul>
+            <p className="kept">
+              <code>{now.folder}</code>
+              <small>
+                {size(now.bytes)}, version {now.version}
+              </small>
+            </p>
+          </Section>
+          <button className="link below" onClick={onHelp}>
+            How to read the map, and keys
+          </button>
+        </>
+      ) : state.problem ? (
+        <Failed problem={state.problem} again={state.again} />
+      ) : (
+        <Loading />
+      )}
+    </Page>
   )
 }
 
-type SectionProps = { id?: Part; title: string; lead?: string; action?: ReactNode; children: ReactNode }
-
-export function Section(props: SectionProps) {
+function Goes({ to, title, small }: { to: "forgotten" | "chats"; title: string; small: string }) {
   return (
-    <section className="section" id={props.id}>
-      <header>
-        <h2 tabIndex={props.id && -1}>{props.title}</h2>
-        {props.action}
-      </header>
-      {props.lead && <p className="quiet">{props.lead}</p>}
-      {props.children}
-    </section>
+    <li className="line opens">
+      <button className="line-open" onClick={() => go({ page: to })}>
+        <span className="line-text">
+          {title}
+          <small>{small}</small>
+        </span>
+        <Icon name="open" size={16} />
+      </button>
+    </li>
   )
 }
 
@@ -106,9 +114,7 @@ function Models({ models }: { models: State["models"] }) {
     missing: failed ? "Not there yet. Until then search finds only the words you type." : progress,
     off: "Off. Search finds only the words you type.",
     downloading: progress,
-    ready: models.waiting
-      ? `Still reading, ${count(models.waiting, "passage")} to go`
-      : "Runs on this computer",
+    ready: models.waiting ? `Still reading, ${count(models.waiting, "text")} to go` : "Runs on this computer",
   }[models.state]
   return (
     <ul className="lines">

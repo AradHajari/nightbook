@@ -241,14 +241,34 @@ plainly.
 
 ## 8. The window
 
-A list, a night-sky map, details and search, in one bundle inside the program. It opens in a browser, in T3
-Code's browser panel and in Vixi.
+One map of what is saved, and nothing else. It is in one bundle inside the program, and opens in a browser, in T3 Code's
+browser panel and in Vixi.
 
-At rest the map shows projects as large stars and notes as small bright ones, as many as have room: about 160 in all in a
-window that fills a large screen. Sessions stay
-folded in their project. Every star is something in the memory and has a name. Its size and brightness say how often
-agents found it, and how long ago: what is used shines, what is not fades, and nothing is ever deleted or ranked lower for
-that. A glow means one thing: this needs you.
+The person stands in the middle. From there grow the sections, from those the topics, and at their tips hang the
+memories, one dot each. A section has its colour everywhere: on the map, in the list, in a card.
+
+- **Everything has its name on it.** Sections always, topics as far as there is room, memories when one comes nearer. A
+  name never lies on another one, on a dot that is not its own, or over an edge: one without room stays away until the
+  pointer is on its dot. Those that matter most choose first. Only a section may cover small dots, where it has no better
+  place.
+- **An open topic stands in rows**, so that all its titles can be read, and the rest of the map steps back. Topics that
+  share memories with it hang below, on dashed lines.
+- **Places stay.** The oldest topics choose theirs first, and the rooms for memories grow in steps, so a new memory hardly
+  ever moves another. While the window is open, only the section moves that got something new. Nothing is laid out by
+  chance: the same memory makes the same map on every computer, and no place has to be kept.
+- **Size and brightness say how often a memory is used.** A ring says that nobody has said yet that it is right, and nothing
+  else asks for attention on the map.
+- **The list is the same tree in words.** On a phone it comes first, and a screen reader has all of it. The keys go through
+  both.
+- **Checking is one button.** It shows what agents saved and nobody approved one after another, and takes all of a
+  topic at once if the person wants.
+- **Words first, then meaning.** With each key the window finds the memories that have the words. Only when those are few it
+  asks the program for what is close in meaning.
+- **Past chats are in the settings**, to be searched, forgotten and erased. They are nowhere else, because nobody saved
+  them on purpose.
+
+The map draws on a canvas, and only when something changed: 1,000 memories move at 60 frames a second, and are laid out in
+about 20 milliseconds.
 
 ### The card in a chat
 

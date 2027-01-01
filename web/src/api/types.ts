@@ -296,7 +296,6 @@ export type NoteChange = { text?: string; title?: string; place?: string[]; abou
 export type Moved = { moved: number; before: { id: string; place: string[] }[] }
 /** A message that was forgotten by itself. */
 export type ForgottenMessage = { message: Message; session: Session }
-export type Conversation = { session: Session; messages: Message[]; before: boolean; after: boolean }
 /** `weak`: the matches may not answer the question. */
 export type Found = { hits: Hit[]; nothing: boolean; weak: boolean; ms: number }
 /** Some memories, as far as they are still there, and what lies around them. */

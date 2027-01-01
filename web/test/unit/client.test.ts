@@ -29,8 +29,8 @@ describe("the way in", () => {
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ ticket: "abc d" })
     expect(history.replaceState).toHaveBeenCalledWith(null, "", "/")
 
-    fetched.mockResolvedValueOnce(answer({ projects: [], notes: [] }))
-    await api.memory()
+    fetched.mockResolvedValueOnce(answer({ notes: [] }))
+    await api.map()
     expect(fetched.mock.calls[1][1]?.headers).toMatchObject({ Authorization: "Bearer secret" })
   })
 
@@ -87,7 +87,7 @@ describe("the way in", () => {
     )
     const ended: string[] = []
     const late = (name: string) => (cause: Problem) => ended.push(`${name} ${cause.late}`)
-    void api.memory().catch(late("memory"))
+    void api.map().catch(late("memory"))
     void api.mark([{ id: "a", field: "hidden", on: true }]).catch(late("work"))
     void api.shareNow().catch(late("sharing"))
     await vi.advanceTimersByTimeAsync(7900)
@@ -109,23 +109,25 @@ describe("the way in", () => {
 
 describe("requests", () => {
   test("names and ids are safe in an address", async () => {
-    fetched.mockImplementation(async () => answer({ sessions: [], more: false }))
-    await api.sessions({ project: "github.com/a/b & c", limit: 12 })
-    await api.session("a/b", { around: null, limit: 30 })
+    fetched.mockImplementation(async () => answer({ notes: [], more: false }))
+    await api.note("a/b & c")
+    await api.around(["a", "b c"])
+    await api.forgotten({ before: undefined, limit: 12 })
     expect(fetched.mock.calls.map(([address]) => address)).toEqual([
-      "/api/sessions?project=github.com%2Fa%2Fb+%26+c&limit=12",
-      "/api/sessions/a%2Fb?limit=30",
+      "/api/notes/a%2Fb%20%26%20c",
+      "/api/around?ids=a%2Cb+c",
+      "/api/notes?hidden=true&limit=12",
     ])
   })
 
-  test("only the search while typing says so", async () => {
+  test("memories are searched, and past chats only when somebody asks for them", async () => {
     fetched.mockImplementation(async () => answer({ hits: [], nothing: true, ms: 1 }))
     const { signal } = new AbortController()
-    await api.search("tide", true, signal)
-    await api.search("tide", false, signal)
+    await api.search("tide", {}, signal)
+    await api.search("tide", { chats: true, typing: true }, signal)
     expect(fetched.mock.calls.map(([address]) => address)).toEqual([
-      "/api/search?q=tide&typing=true",
       "/api/search?q=tide",
+      "/api/search?q=tide&chats=true&typing=true",
     ])
   })
 
@@ -146,7 +148,7 @@ describe("requests", () => {
 
   test("no answer at all means the program is not running", async () => {
     fetched.mockRejectedValueOnce(new TypeError("Failed to fetch"))
-    await expect(api.memory()).rejects.toMatchObject({ offline: true })
+    await expect(api.map()).rejects.toMatchObject({ offline: true })
   })
 })
 

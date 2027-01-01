@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
 import { expect } from "@playwright/test"
 import { test } from "./test"
-import { ask, details, open, search } from "./open"
+import { ask, memories, open, openTopic, panel, titled } from "./open"
 
 test("without a ticket the window says how to open it", async ({ page }) => {
   await page.goto("/")
@@ -27,11 +27,11 @@ test("a program that stops is noticed, and so is its return", async ({ page, con
   await expect(page.getByRole("heading", { name: "Nightbook is not running" })).toBeVisible()
   await page.unrouteAll()
   await page.getByRole("button", { name: "Try again" }).click()
-  await expect(page.getByText("These disagree")).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
 
+  const { id } = await titled(page, "Coffee without milk")
   await context.setOffline(true)
-  await page.getByRole("tab", { name: "Notes" }).click()
-  await page.getByRole("button", { name: /^Uses pnpm/ }).click()
+  await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
   await expect(page.getByRole("alert").first()).toContainText("Nightbook is not running.")
   await context.setOffline(false)
 })
@@ -47,25 +47,25 @@ test("while the program starts the window says that it connects, and then what t
   await expect(page.getByRole("heading", { name: "Nightbook does not answer" })).toBeVisible()
   await page.unrouteAll()
   await page.getByRole("button", { name: "Try again" }).click()
-  await expect(page.getByText("These disagree")).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
 })
 
 test("when the program stops, what was read stays, with the time it is from", async ({ page }) => {
   await open(page, "demo")
+  const { id } = await titled(page, "Coffee without milk")
   await page.route(/api\//, (route) => route.abort())
-  await page.getByRole("button", { name: /^Map tiles come from/ }).click()
-  const strip = page.locator(".offline")
+  await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
+  const strip = page.locator(".news")
   await expect(strip).toHaveText(
     /^Nightbook is not running\. You see how things were at \d\d:\d\d\. To start it again, run nightbook open$/,
   )
   // It is said once, the note that is known stays, and nothing can be pressed that would not work.
   await expect(page.getByText("Nightbook is not running")).toHaveCount(1)
-  await expect(details(page).getByRole("heading", { name: /^Map tiles come from/ })).toBeVisible()
-  await expect(details(page).locator(".actions")).toHaveJSProperty("inert", true)
+  await expect(panel(page).getByRole("heading", { name: "Coffee without milk" })).toBeVisible()
+  await expect(panel(page).locator(".actions")).toHaveJSProperty("inert", true)
   // It takes a place of its own and lies over nothing.
   const [above, inside] = [await strip.boundingBox(), await page.locator(".frame").boundingBox()]
   expect(inside!.y).toBeGreaterThanOrEqual(above!.y + above!.height)
-  await expect(page.getByRole("tab", { name: "Notes" })).toBeVisible()
   await page.unrouteAll()
   await expect(strip).toHaveCount(0, { timeout: 9000 })
 })
@@ -79,17 +79,17 @@ for (const late of ["state", "changes"]) {
       await route.continue()
     })
     await page.goto("/#ticket=demo")
-    const note = page.getByRole("button", { name: /^Map tiles come from/ })
-    await expect(note).toBeVisible()
+    await expect(page.locator(".map")).toBeVisible()
+    const { id } = await titled(page, "Coffee without milk")
     await page.route(/api\//, (route) => route.abort())
     const answered = page.waitForResponse(`**/api/${late}`)
     const again = page.waitForRequest("**/api/map")
-    await note.click()
+    await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
     await expect(page.getByRole("alert").first()).toContainText("Nightbook is not running.")
     letGo()
     await answered
     await again
-    await expect(page.locator(".offline")).toBeVisible()
+    await expect(page.locator(".news.bad")).toBeVisible()
   })
 }
 
@@ -98,9 +98,9 @@ test("a damaged file is said first, leads to what to do, and hides nothing that 
 }) => {
   await open(page, "broken")
   await expect(page.getByRole("alert")).toContainText("A part of your memory is damaged.")
-  await expect(page.getByText("These disagree")).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
   await page.getByRole("button", { name: "What to do" }).click()
-  await expect(page.getByRole("heading", { name: "Where it is kept" })).toBeFocused()
+  await expect(page.getByRole("heading", { name: "What is kept" })).toBeFocused()
   await page.getByRole("button", { name: "Repair it" }).click()
   await expect(page.locator("#kept").getByRole("status")).toBeFocused()
   await expect(page.locator("#kept").getByRole("status")).toContainText("Your memory is repaired.")
@@ -131,8 +131,10 @@ test("the window hears when the system turns from dark to light", async ({ page 
   await open(page, "demo")
   const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked)
   const before = await asked()
-  for (const name of ["Notes", "Conversations"]) await page.getByRole("tab", { name }).click()
-  await expect(page.getByRole("tab", { name: "Conversations", selected: true })).toBeVisible()
+  for (const name of ["Projects", "Taste"]) {
+    await openTopic(page, name)
+    await expect(panel(page).getByRole("heading", { name })).toBeVisible()
+  }
   expect(await asked()).toBe(before)
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme })
@@ -156,7 +158,8 @@ test("search models that are only just asked for are on their way", async ({ pag
 
 test("what needs a look is opened at its place in the settings", async ({ page }) => {
   await open(page, "trouble")
-  await page.getByRole("button", { name: "Your computers need a look" }).click()
+  await expect(page.getByText("Your computers need a look.")).toBeVisible()
+  await page.getByRole("button", { name: "Show", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Computers", exact: true })).toBeFocused()
   await expect(page.getByRole("heading", { name: "Computers", exact: true })).toBeInViewport()
 })
@@ -181,53 +184,36 @@ test("a memory that cannot be read at all says so", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
 })
 
-test("a memory with conversations and no notes opens on the conversations", async ({ page }) => {
-  await page.route("**/api/map", async (route) => {
-    const answer = await route.fetch()
-    await route.fulfill({ json: { ...(await answer.json()), notes: [] } })
-  })
-  await page.goto("/#ticket=demo")
-  await expect(page.getByRole("tab", { name: "Conversations", selected: true })).toBeVisible()
+test("an empty memory says what to do, and shows the first one as soon as it is saved", async ({ page }) => {
+  await open(page, "0", { started: true })
+  await expect(
+    page.getByRole("heading", { name: "Tell any of your agents something it should remember." }),
+  ).toBeVisible()
+  await expect(page.getByText("Remember that I like short answers.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Show as a list" })).toHaveCount(0)
+  await ask(page, "POST", "/api/pretend", { text: "Likes short answers.", place: ["How I work"] })
+  await expect(page.getByRole("combobox", { name: "Search your memories" })).toBeVisible()
+  expect(await memories(page)).toHaveLength(1)
 })
 
-test("an empty memory says how it fills up", async ({ page }) => {
-  await open(page, "empty")
-  await expect(page.getByRole("heading", { name: "No conversations yet" })).toBeVisible()
-  await page.getByRole("button", { name: "Skip setup" }).click()
-  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeVisible()
-  await page.keyboard.press("3")
-  await expect(page.getByRole("heading", { name: "No conversations yet" })).toBeVisible()
-  await page.keyboard.press("1")
-  await expect(page.getByRole("heading", { name: "Nothing waits for you" })).toBeVisible()
-
-  const first = {
-    text: "Kettles are descaled on the first of the month.",
-    project: "github.com/maralind/kettle",
-  }
-  await ask(page, "POST", "/api/notes", { ...first, about: [], agent: "claude" })
-  await page.getByRole("button", { name: first.text }).click()
-  await expect(page.getByRole("heading", { name: first.text })).toBeVisible()
+test("where no agent is connected, that comes first", async ({ page }) => {
+  await open(page, "fresh", { started: true })
+  await page.getByRole("button", { name: "Connect an agent" }).click()
+  await expect(page.getByRole("heading", { name: "Agents" })).toBeFocused()
 })
 
-for (const width of [320, 400, 768, 1024]) {
-  test(`everything fits at ${width} pixels`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await open(page, "demo")
-    const project = encodeURIComponent("github.com/maralind/tidemark")
-    for (const place of ["", `project/${project}`, "settings", "add", "recovery"]) {
-      await page.goto(`/#/${place}`)
-      const wider = await page.evaluate(() => {
-        const inside = [...document.querySelectorAll<HTMLElement>(".list, .details, .page, .stage")]
-        return inside.filter((element) => element.scrollWidth > element.clientWidth).map((e) => e.className)
-      })
-      expect(wider).toEqual([])
-    }
-    await page.goto("/#/")
-    const map = (await page.locator(".sky").boundingBox())!
-    expect(map.width).toBeGreaterThanOrEqual(width === 768 ? 700 : 320)
-    expect(map.height).toBeGreaterThan(180)
-  })
-}
+test("the first steps are two, and they do not come again", async ({ page }) => {
+  await open(page, "fresh")
+  await expect(page.getByRole("heading", { name: "Connect your agents" })).toBeVisible()
+  await page.getByRole("button", { name: "Continue" }).click()
+  await page
+    .getByRole("button", { name: /Open the map|Done|Skip|Not now/ })
+    .first()
+    .click()
+  await expect(page.locator(".map")).toBeVisible()
+  await page.reload()
+  await expect(page.locator(".map")).toBeVisible()
+})
 
 test("the build is small, asks nobody else for anything and holds nothing made up", async ({
   baseURL,
@@ -267,27 +253,6 @@ for (const [what, address, after] of [
   })
 }
 
-for (const width of [900, 400]) {
-  test(`at ${width} pixels an open note takes the place of the list, and gives it back`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await open(page, "demo")
-    const row = page.getByRole("button", { name: /^Map tiles come from/ })
-    await row.press("Enter")
-    await expect(details(page)).toBeFocused()
-    await expect(page.getByRole("button", { name: "Approve all" })).toBeHidden()
-    await page.keyboard.press("Escape")
-    await expect(row).toBeFocused()
-
-    await row.press("Enter")
-    await expect(details(page)).toBeFocused()
-    await search(page, "charts")
-    await expect(page.locator(".list mark").first()).toBeVisible()
-    await expect(details(page)).toBeHidden()
-    await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue("charts")
-    await expect(page.getByRole("textbox", { name: "Search" })).toBeFocused()
-  })
-}
-
 test("a hidden window gives its connection back when another one is used, and catches up later", async ({
   page,
   context,
@@ -320,6 +285,6 @@ test("many windows are open at once, and the next one still gets an answer", asy
     }
     const next = await context.newPage()
     await next.goto("/#ticket=demo")
-    await expect(next.getByText("These disagree")).toBeVisible()
+    await expect(next.locator(".map")).toBeVisible()
   }
 })

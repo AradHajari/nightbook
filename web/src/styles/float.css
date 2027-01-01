@@ -13,7 +13,7 @@ body {
   left: 0;
   overflow: hidden;
   container-type: inline-size;
-  background: var(--sky);
+  background: var(--page);
   border-radius: 16px;
   opacity: 0;
   transition: opacity 0.16s;
@@ -65,7 +65,7 @@ body {
 }
 
 .float .branches {
-  --ground: var(--sky);
+  --ground: var(--page);
 }
 
 /* The others are there to be seen, and the current one to be read. */
@@ -164,7 +164,7 @@ body {
   flex-direction: column;
   justify-content: center;
   padding: 40px 12px 8px;
-  background: var(--sky);
+  background: var(--page);
 }
 
 .menu button {
@@ -186,7 +186,7 @@ body {
 }
 
 .float .button.strong[data-over] {
-  background: color-mix(in srgb, var(--text) 86%, var(--sky));
+  background: color-mix(in srgb, var(--text) 86%, var(--page));
 }
 
 /* The page itself hears of the pointer only with a click, and never that it left. */

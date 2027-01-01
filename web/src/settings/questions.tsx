@@ -9,8 +9,8 @@ import { useAct } from "./use-act"
 
 /** Whether something about the other computers waits for the person. */
 export function asksSomething({ problems, former, newOwner, wordsWait, routes }: Sharing) {
-  const needsWords = problems.length > 0 || former.length > 0 || newOwner !== null || wordsWait
-  return { computers: needsWords, ways: routes.some(({ error }) => error) }
+  if (problems.length || former.length || newOwner || wordsWait) return "computers"
+  return routes.some(({ error }) => error) ? "ways" : null
 }
 
 /** What waits for the person, the most important first. */
@@ -82,8 +82,8 @@ function LeftBehind({ former }: { former: Former }) {
   const { act, problem, busy } = useAct()
   const { id, name, had, notes, sessions, erasures, files } = former
   const inside = [
-    notes && count(notes, "note"),
-    sessions && count(sessions, "conversation"),
+    notes && count(notes, "memory", "memories"),
+    sessions && count(sessions, "past chat"),
     erasures && count(erasures, "thing that it erased", "things that it erased"),
   ].filter((part) => part !== 0)
   const left = inside.length ? join(inside) : count(files, "file")

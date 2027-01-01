@@ -2,12 +2,10 @@ import { useSyncExternalStore } from "react"
 
 export type Route =
   | { page: "home" }
+  /** A memory. */
   | { page: "note"; id: string }
-  /** A project goes by its whole name. */
-  | { page: "project"; id: string }
-  /** What several notes are about, by its name. */
-  | { page: "subject"; id: string }
-  | { page: "session"; id: string; message: string | null }
+  /** A section or a topic, by its names. */
+  | { page: "topic"; place: string[] }
   /** Adding a way, or one that another computer uses, by its label. */
   | { page: "way"; known: string | null }
   /** The settings, and which part of them the person came for. */
@@ -15,9 +13,9 @@ export type Route =
   | { page: Plain }
 
 /** Pages that need nothing more than their name. */
-const PLAIN = ["add", "join", "recovery", "lost"] as const
+const PLAIN = ["chats", "forgotten", "add", "join", "recovery", "lost"] as const
 type Plain = (typeof PLAIN)[number]
-const PARTS = ["search", "computers", "ways", "kept"] as const
+const PARTS = ["agents", "search", "computers", "ways", "kept"] as const
 export type Part = (typeof PARTS)[number]
 
 /** An address that was cut short can end in half a letter. Then it leads to something that does not exist. */
@@ -30,9 +28,10 @@ function decode(part: string) {
 }
 
 export function readRoute(hash: string): Route {
-  const [page, id, message] = hash.replace(/^#\/?/, "").split("/").map(decode)
-  if ((page === "project" || page === "note" || page === "subject") && id) return { page, id }
-  if (page === "session" && id) return { page, id, message: message ?? null }
+  const [page, ...rest] = hash.replace(/^#\/?/, "").split("/").map(decode)
+  const id = rest[0]
+  if (page === "note" && id) return { page, id }
+  if (page === "topic" && id) return { page, place: rest.filter(Boolean) }
   if (page === "settings") return { page, at: PARTS.find((part) => part === id) ?? null }
   if (page === "way") return { page, known: id ?? null }
   return { page: PLAIN.find((name) => name === page) ?? "home" }
@@ -41,7 +40,7 @@ export function readRoute(hash: string): Route {
 export function writeRoute(route: Route) {
   const parts: (string | null)[] = [route.page === "home" ? "" : route.page]
   if ("id" in route) parts.push(route.id)
-  if ("message" in route) parts.push(route.message)
+  if ("place" in route) parts.push(...route.place)
   if ("known" in route) parts.push(route.known)
   if ("at" in route) parts.push(route.at)
   return `#/${parts

@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 import { SCREENS } from "./screens"
 import { test } from "./test"
-import { open, settled } from "./open"
+import { settled } from "./drawn"
+import { open } from "./open"
 
 /** What was scrolled although nobody can scroll it back. */
 const scrolled = (page: Page) =>
@@ -23,16 +24,8 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       await page.setViewportSize(size)
       await open(page, screen.ticket, screen)
       await screen.go?.(page)
-      if (await page.locator(".sky canvas").count()) await settled(page)
+      if (await page.locator(".map canvas").count()) await settled(page)
       expect(await scrolled(page)).toEqual([])
-      const top = page.locator(".top")
-      if (await top.isVisible()) {
-        const banner = await page.locator(".offline").count()
-        const { y } = (await top.boundingBox())!
-        expect(y).toBeGreaterThanOrEqual(0)
-        if (!banner) expect(y).toBe(0)
-        await expect(top).toBeInViewport({ ratio: 1 })
-      }
     })
   }
 }

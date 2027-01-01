@@ -1,23 +1,9 @@
 import { describe, expect, test } from "vitest"
-import type { Hit } from "../../src/api/types"
-import { excerpt, findNotes, findProjects, marksInNote, matchWords, wordsOf } from "../../src/search/words"
-import { note, project } from "./make"
+import { excerpt, findNotes, matchWords, wordsOf } from "../../src/search/words"
+import { note } from "./make"
 
 const matched = (text: string, query: string) =>
   matchWords(text, wordsOf(query))?.map(([from, to]) => text.slice(from, to)) ?? null
-
-const hit = (more: Partial<Hit>): Hit => ({
-  kind: "message",
-  id: "1",
-  text: "",
-  marks: [],
-  session: null,
-  note: null,
-  who: "person",
-  at: 0,
-  project: null,
-  ...more,
-})
 
 describe("search", () => {
   test("finds the beginnings of words, in any order", () => {
@@ -47,50 +33,45 @@ describe("search", () => {
     expect(matched("커피를 좋아한다", "좋아하")).toEqual(["좋아한"])
   })
 
-  test("the notes that have the whole word come first, and then the newest", () => {
-    const notes = [
-      note("part", null, { text: "Tidemark is the app", made: 3 }),
-      note("old", null, { text: "The tide turns at six", made: 1 }),
-      note("new", null, { text: "High tide at noon", made: 2 }),
-      note("hidden", null, { text: "tide", made: 4, hidden: true }),
+  test("a word in the title counts most, then one in the names around it, and a whole word more than a part", () => {
+    const some = [
+      note("said", "Me", { title: "Best at noon", text: "Swims at high tide." }),
+      note("part", "Me", { title: "Tidemark is the app" }),
+      note("place", "Projects/Tide tables", { title: "Loads them at night" }),
+      note("title", "Me", { title: "The tide turns at six" }),
+      note("not", "Me", { title: "Uses pnpm" }),
     ]
-    const found = findNotes(notes, wordsOf("tide"))
-    expect(found.map(({ note }) => note.id)).toEqual(["new", "old", "part"])
+    expect(findNotes(some, wordsOf("tide")).map(({ note }) => note.id)).toEqual([
+      "title",
+      "part",
+      "place",
+      "said",
+    ])
   })
 
-  test("finds projects by the name on the screen, not by where they are kept", () => {
-    const projects = [
-      project("github.com/mara/tidemark"),
-      project("github.com/mara/old", 1, { hidden: true }),
+  test("each word may be somewhere else: one in the title, one in the topic", () => {
+    const some = [
+      note("a", "Projects/Harbour", { title: "Colours are calm" }),
+      note("b", "Me", { title: "Calm" }),
     ]
-    const title = (name: string) => name.split("/").at(-1)!
-    expect(findProjects(projects, title, wordsOf("tide"))).toHaveLength(1)
-    expect(findProjects(projects, title, wordsOf("github"))).toHaveLength(0)
-    expect(findProjects(projects, title, wordsOf("old"))).toHaveLength(0)
-    expect(findProjects(projects, title, wordsOf(" "))).toHaveLength(0)
+    expect(findNotes(some, wordsOf("harbour calm")).map(({ note }) => note.id)).toEqual(["a"])
   })
 
-  test("knows where the words are in the whole note", () => {
-    const text = "Uses pnpm in every project, never npm"
-    const whole = note("n", null, { text })
-    const found = hit({ kind: "note", note: whole, text: `…${text.slice(10)}`, marks: [[25, 28]] })
-    expect(marksInNote(whole, found).map(([from, to]) => text.slice(from, to))).toEqual(["npm"])
-    expect(marksInNote(whole, { ...found, text: "an older text" })).toEqual([])
+  test("what is used more comes first among equals, and then what is newer", () => {
+    const some = [
+      note("old", "Me", { title: "Tea", made: 1 }),
+      note("new", "Me", { title: "Tea", made: 2 }),
+      note("strong", "Me", { title: "Tea", made: 0, strength: 0.9 }),
+    ]
+    expect(findNotes(some, ["tea"]).map(({ note }) => note.id)).toEqual(["strong", "new", "old"])
   })
 
-  test("knows it too when the note is written in Markdown, which the program leaves out", () => {
+  test("knows where the words are, also in a sentence with the signs of Markdown", () => {
     const text = "- Runs `just release` on **hotfixes**, see [the list](https://example.com)"
-    const whole = note("n", null, { text })
+    const [found] = findNotes([note("n", "Me", { title: "Hotfix rules", text })], wordsOf("hotfix"))
     const seen = "Runs just release on hotfixes, see [the list](https://example.com)"
-    const marksOf = (text: string, word: string) => {
-      const from = text.indexOf(word)
-      return marksInNote(whole, hit({ kind: "note", note: whole, text, marks: [[from, from + word.length]] }))
-    }
-    const shown = "Runs just release on hotfixes, see"
-    expect(marksOf(shown, "release").map(([from, to]) => seen.slice(from, to))).toEqual(["release"])
-    expect(marksOf(shown, "hotfixes").map(([from, to]) => seen.slice(from, to))).toEqual(["hotfixes"])
-    const [typed] = findNotes([whole], wordsOf("hotfix"))
-    expect(typed.marks.map(([from, to]) => seen.slice(from, to))).toEqual(["hotfix"])
+    expect(found.title).toEqual([[0, 6]])
+    expect(found.text.map(([from, to]) => seen.slice(from, to))).toEqual(["hotfix"])
   })
 
   test("a long text begins shortly before the words", () => {

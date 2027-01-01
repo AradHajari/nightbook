@@ -1,0 +1,37 @@
+import type { State } from "./api/types"
+import { MapView } from "./map/map-view"
+import { AT_REST } from "./map/look"
+import { faintTree } from "./map/tree"
+import { CopyButton } from "./parts/parts"
+import { go } from "./route"
+
+const EXAMPLE = "Remember that I like short answers."
+
+/** Nothing is saved yet: the person in the middle, and where things will go. */
+export function EmptyMap({ state }: { state: State | null }) {
+  const isAlone = state !== null && !state.agents.some((agent) => agent.connected)
+  return (
+    <>
+      <MapView tree={FAINT} look={AT_REST} onPick={() => {}} onLeave={() => {}} />
+      <section className="nothing" data-covers>
+        {isAlone ? (
+          <>
+            <h1>Connect an agent first</h1>
+            <p className="quiet">Your coding agents save here what they should remember about you.</p>
+            <button className="button strong" onClick={() => go({ page: "settings", at: "agents" })}>
+              Connect an agent
+            </button>
+          </>
+        ) : (
+          <>
+            <h1>Tell any of your agents something it should remember.</h1>
+            <p className="words">{EXAMPLE}</p>
+            <CopyButton text={EXAMPLE} label="Copy" />
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
+const FAINT = faintTree()
