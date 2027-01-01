@@ -367,7 +367,7 @@ test("twenty cards ask only for what is seen, and then less and less", async ({ 
     .toBe(true)
   await page.clock.runFor(400)
   // The titles are there before the answers, so these have to come in first.
-  let before = -1
+  before = -1
   await expect.poll(async () => before === (before = await reads()), { intervals: [200] }).toBe(true)
   const [read, drawn] = [await reads(), await framesDrawn(cards(page))]
   await page.clock.runFor(1500)
