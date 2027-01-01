@@ -1,4 +1,4 @@
-//! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 3.
+//! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 4.
 
 use super::Client;
 use crate::{

@@ -28,13 +28,15 @@ newer can still replace it, and it never settles a disagreement between two note
 comes back when a note in between is erased. The sentence of a note is never edited. Recall returns the newest and
 mentions the one before ("before: Uses npm"). The new one keeps the title and the place of the old one, unless it says
 others. If two computers replace the same note, or an agent disagrees with a confirmed one, both stay and are marked as
-a conflict until the person chooses. The choice hides the other side with all that led to it. Session text is never
-edited, only dated.
+a conflict until the person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
+both came from the same older one: two that were merged and come back were never one. Session text is never edited, only
+dated.
 
 **Forgetting** happens because someone asks, never because time passed.
 
-- *Forget* hides an item everywhere. It can be undone. An agent may do this. Afterwards only the person can see it, and
-  an agent that saves the same again makes a new note.
+- *Forget* hides an item everywhere, and of a note its older versions too, so that none of them comes back in its place,
+  but never one that the person approved. It can be undone. An agent may do this. Afterwards only the person can see it,
+  and an agent that saves the same again makes a new note.
 - *Erase* deletes the text and its index on each computer as soon as that computer hears of it, and from the shared
   copies. Only the person can, in the window or on the command line. The item's identity, a one-way hash, is kept so
   that no later import brings it back. The window shows which computers have not confirmed yet. The notes taken from it
@@ -65,6 +67,43 @@ counts for that too, because it can come back. If there is no room for it in the
 and what was marked. A note that was changed since stays as it is, and the person is told. A mark that somebody made
 again since stays too. Every record has a stamp, its time and its computer, and the whole stamp is the version: two
 computers can write in the same millisecond.
+
+### Several changes at once
+
+An agent changes one memory at a time at once. What belongs together it proposes as a *plan*, and nothing happens before
+the person says yes, in the window, in a card that has their rights or on the terminal. There is no timer, and no tool
+with which an agent could say yes. After 5 single changes of memories that were there before, within an hour in one chat,
+the next ones wait in a plan too, so that many small steps are no way around the person. New memories are always saved.
+
+- **A plan never changes.** The yes names the plan and its groups as they were seen. Each group has the version of every
+  memory in it: its words, its place, its marks and what it disagrees with. Before anything is written they are compared
+  in the same transaction. What was changed meanwhile, also by another computer, is not done, and the person reads it
+  again. A group is done as a whole, and all chosen groups in one step or none.
+- **One plan for the same memories.** A newer one of the same chat takes the place of the older one. One from another chat
+  is refused until the person has decided.
+- **A yes approves the sentences in the plan.** Of a memory that only moves, it approves the place and not the sentence.
+- Plans stay in the database of this computer. What a yes writes are ordinary records.
+
+**Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because every
+version would read two that replace the same one as a conflict, and one that replaces two as the end of both. Instead the
+old ones are hidden, and that mark says what took their place. Version 0.2 does not know this field, and simply shows what
+was made and not what it was made of. With the mark gone, the old ones are there as before. If one of them was corrected
+on another computer meanwhile, that correction and the merged one are a conflict. If the person takes the correction, the
+other memories that had been merged come back. If two computers rearrange the same memory at the same time, both
+results stand and nothing is lost, but only the later one is known to come from it, so that is not always shown as a
+conflict.
+
+**Checkpoints.** Before every plan, and before everything else that changes more than one memory, the map is kept: which
+memories stand, with title, place, subjects and marks, without their sentences, which never change. It is a few
+kilobytes, only on this computer, and the last 50 stay. There are two ways back:
+
+- *Undo* takes back one plan and nothing else. A group in which something was changed since stays as it is.
+- *Going back* makes the map as it was at a checkpoint. What was saved since is kept, unless the person leaves it out.
+  What the person corrected since stays corrected, with all that belongs to it. What would happen is shown before, by
+  doing it and taking it back in the same transaction. Going back keeps a checkpoint too, and writes ordinary records, so
+  the other computers follow.
+
+What is erased goes from plans and checkpoints as well, with the reason that the agent gave for the plan.
 
 **Strength** says how large and bright a note is on the map, from 0 to 1. It is computed when somebody looks:
 
@@ -99,9 +138,9 @@ across.
 |---|---|---|
 | `session` | hash of agent + the agent's own session id | project, the title its agent gave it, start |
 | `message` | hash of session + the agent's own message id, or speaker, time and text if it has none | speaker, time, text |
-| `note` | random | sentence, title, place, what else it is about, quote, the notes it replaces; from 0.1 also a project |
+| `note` | random | sentence, title, place, the last 8 names that it or its topics had before, what else it is about, quote, the notes it replaces; from 0.1 also a project |
 | `link` | note + message | nothing: the quote of this note is in that message, of that session |
-| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off. One for each note and computer says how often agents used it there, and when last. One on the hash of a name says that the person knows this name |
+| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off. `hidden` can say which notes took its place. One for each note and computer says how often agents used it there, and when last. One on the hash of a name says that the person knows this name |
 | `erased` | hash of the target's identity | nothing |
 
 Links are only ever added. Two computers can find the words of a note in two messages, and erasing either message with
@@ -199,17 +238,24 @@ question was open, nothing is erased and the person is asked again.
 | Tool | Arguments | Does |
 |---|---|---|
 | `recall` | `query`, `chats?`, `since?` | Finds memories, and what was said in past chats if none is about it |
-| `read` | `id` | Opens a memory, or the past chat around an excerpt |
+| `read` | `id` | Opens a memory, the past chat around an excerpt, a whole topic (`Projects/Harbor`), or the `map` |
 | `remember` | `text`, `title`, `place`, `about?`, `quote?`, `replaces?` | Saves a memory |
 | `remember` | `id`, `place`, `title?`, `about?` | Moves or renames one |
 | `forget` | `id` | Hides a memory, or a passage of a past chat |
+| `rearrange` | `changes?`, `topics?`, `why?` | Proposes changes that belong together: merge, split, reword, move, forget, add, and another name for a topic |
 | `show` | `query?` | Opens the map inside a host that can display MCP Apps |
 
 Every word of this list is read in every chat, so it is short. What else is understood is not in it: `project` and `budget` of
 `recall`, and `scope` of `remember`, which chats that began with 0.1 still send. Nothing fails because such a chat does not know the
 title and the place: the answer asks for them. A section that does not exist is an error that names those that do.
 
-Such a host also draws a small card where an agent called `recall`, `remember` or `forget`. The result names the memories
+A topic is read whole: every memory in it and under it, those elsewhere that are about it, which others only name it, and a
+plan that waits there. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
+which version of a memory a chat read last. What it has not read, or what changed since, `rearrange` refuses, and answers
+with the memory as it is now. `remember` names what says nearly the same, what else is near in its topic, and what
+disagrees, and does not say what to do about it.
+
+Such a host also draws a small card where an agent called `recall`, `remember`, `forget` or `rearrange`. The result names the memories
 that were saved, moved or forgotten, or that were enough for an answer, each with its id, title and place, in its `_meta`,
 which the agent does not see, so it costs no tokens. The card of an old chat can ask nobody any more, and still shows what
 was used. An erasure does not reach it, as it does not reach the answer in that chat. What the program itself keeps for

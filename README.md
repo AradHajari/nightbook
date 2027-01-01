@@ -92,10 +92,11 @@ has to be left.
 | `recall` | Finds memories. Only if none fits, or with `chats: true`, what was said in past chats |
 | `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
-| `read` | Opens one of them, with your words that it comes from |
+| `rearrange` | Proposes to merge, split, move or rename many at once. Nothing changes before you say yes, and you can go back |
+| `read` | Opens one of them, with your words that it comes from, or a whole topic |
 | `show` | Shows you the map, inside the chat in apps that can, such as T3 Code |
 
-Their descriptions and the start of each chat cost about 900 tokens together. Nothing else is added to your prompts.
+Their descriptions and the start of each chat cost about 1,100 tokens together. Nothing else is added to your prompts.
 
 ## What you see
 
