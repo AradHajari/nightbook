@@ -537,8 +537,27 @@ pub fn note_line(view: &NoteView) -> String {
     note_part(view, &(0..view.note.text.len()))
 }
 
+/// The same without its place, which stands above all of a topic.
+pub fn line_in_topic(view: &NoteView) -> String {
+    let title = title_of(view).map_or(String::new(), |title| format!("{title}: "));
+    format!("[{}] {title}{} ({})", view.note.id.short(), text::quoted(&view.note.text), facts(view))
+}
+
+/// Its title. One that is how the sentence begins says nothing.
+fn title_of(view: &NoteView) -> Option<&str> {
+    let title = view.spot.title.as_str();
+    let is_said = view.note.title.is_none() || text::plain(&view.note.text).starts_with(&text::plain(title));
+    (!is_said).then_some(title)
+}
+
 /// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`
 fn note_part(view: &NoteView, range: &Range<usize>) -> String {
+    let title = title_of(view).map_or(String::new(), |title| format!(" · {title}"));
+    let place = topics::write(&view.spot.place);
+    format!("[{}] {place}{title}: {} ({})", view.note.id.short(), excerpt(&view.note.text, range), facts(view))
+}
+
+fn facts(view: &NoteView) -> String {
     let note = &view.note;
     let said = match note.agent {
         None => "said by the user",
@@ -555,11 +574,7 @@ fn note_part(view: &NoteView, range: &Range<usize>) -> String {
     if let Some(before) = &view.before {
         facts.push(format!("before: {}", text::clip(&text::one_line(before), 20)));
     }
-    // One that is how the sentence begins says nothing.
-    let is_said = note.title.is_none() || text::plain(&note.text).starts_with(&text::plain(&view.spot.title));
-    let title = if is_said { String::new() } else { format!(" · {}", view.spot.title) };
-    let place = topics::write(&view.spot.place);
-    format!("[{}] {place}{title}: {} ({})", note.id.short(), excerpt(&note.text, range), facts.join(", "))
+    facts.join(", ")
 }
 
 fn session_line(view: &SessionView, when: i64) -> String {

@@ -218,9 +218,8 @@ impl NoteView {
 impl Store {
     // ---- making one ----
 
-    /// What this comes to, group by group. An agent names each memory as it last `read` it: one that it never read, or that
-    /// is something else by now, is an error that says how it is.
-    pub fn draft(&self, wish: &Wish, agent: &str, read: impl Fn(&NoteView) -> Result<()>) -> Result<Vec<Step>> {
+    /// What this comes to, group by group. Every error says what to correct.
+    pub fn draft(&self, wish: &Wish, agent: &str) -> Result<Vec<Step>> {
         let topics = self.topics()?;
         let mut places = vec![];
         for Renaming { from, to } in &wish.topics {
@@ -249,7 +248,6 @@ impl Store {
                 if let Some(new) = &view.replaced_by {
                     bail!("{id} was replaced since by {}. Read that one", new.short());
                 }
-                read(&view)?;
                 if !named.insert(view.note.id.clone()) {
                     bail!("{id} is in changes twice. Each memory can be in one change only");
                 }
@@ -463,7 +461,8 @@ impl Store {
             let why = why.map(|why| redact(&text::one_line(why)).into_owned()).filter(|why| !why.is_empty());
             let sql = "INSERT INTO plan(id, at, agent, chat, state, body) VALUES(?,?,?,?,'waiting',?)";
             store.db.execute(sql, params![id.as_str(), now(), agent, chat, serde_json::to_string(&(why, steps))?])?;
-            let sql = "DELETE FROM plan WHERE state<>'waiting' AND n<=(SELECT max(n) FROM plan)-?";
+            let sql = "DELETE FROM plan WHERE state<>'waiting' AND n<=(SELECT max(n) FROM plan)-?
+                       AND id NOT IN (SELECT plan FROM checkpoint WHERE plan IS NOT NULL)";
             store.db.execute(sql, [LAST])?;
             Ok((store.plan(id.as_str())?.context("The plan was not kept")?, last))
         })
@@ -556,8 +555,8 @@ impl Store {
             if plan.state != State::Waiting || plan.steps.iter().any(|step| step.group.outdated) {
                 bail!(Otherwise(Box::new(store.plan(id)?.context("The plan is gone")?)));
             }
-            store.keep("Before a rearrangement", &store.map()?)?;
             let own: HashSet<Id> = plan.steps.iter().flat_map(|step| &step.notes).map(|note| note.id.clone()).collect();
+            store.keep("Before a rearrangement", Some(&plan.id), &store.map()?)?;
             let named = plan.steps.iter().filter(|step| step.group.kind != Kind::Topic).flat_map(|step| &step.versions);
             let named: HashSet<Id> = named.map(|(id, _)| id.clone()).collect();
             let places = plan.steps.iter().filter_map(|Step { group, .. }| group.from.clone().zip(group.to.clone()));
@@ -690,21 +689,25 @@ impl Store {
                 let mut marks = vec![];
                 for (id, field, on, version) in &undo.marks {
                     if store.marked(id, *field)?.map(|stamp| stamp.word()) == *version {
-                        marks.push(Body::mark(id.clone(), *field, *on));
+                        marks.push((id.clone(), *field, *on));
                     } else {
                         is_same &= *field != Field::Hidden;
+                    }
+                    // What it was made of came back some other way.
+                    for old in store.ids("SELECT old FROM became WHERE new=?", id)? {
+                        is_same &= *field != Field::Hidden || !store.is_shown(&old)?;
                     }
                 }
                 group.outdated = !is_same || notes.is_empty() && !undo.notes.is_empty();
                 if !group.outdated {
                     let made = undo.made.iter().map(|(id, _)| Body::mark(id.clone(), Field::Hidden, true));
-                    bodies.extend(notes.into_iter().chain(marks).chain(made));
+                    bodies.extend(notes.into_iter().chain(store.marks(&marks)?).chain(made));
                 }
             }
             if plan.steps.iter().all(|step| step.group.outdated) {
                 bail!(Otherwise(Box::new(plan.into())));
             }
-            store.keep("Before an undo", &before)?;
+            store.keep("Before an undo", None, &before)?;
             store.write(bodies)?;
             plan.state = State::Undone;
             store.decide(&plan)?;
@@ -742,7 +745,12 @@ impl Store {
                 let ids = step.versions.iter().map(|(id, _)| id).chain(step.notes.iter().map(|note| &note.id));
                 let ids =
                     ids.chain(undo.notes.iter().map(|(note, _)| &note.id)).chain(undo.made.iter().map(|(id, _)| id));
-                let erased: HashSet<Id> = ids.filter_map(|id| self.is_erased(id).ok()?.then(|| id.clone())).collect();
+                let mut erased = HashSet::new();
+                for id in ids {
+                    if self.is_erased(id)? {
+                        erased.insert(id.clone());
+                    }
+                }
                 if erased.is_empty() {
                     continue;
                 }
@@ -842,6 +850,10 @@ fn through((from, to): &(Vec<String>, Vec<String>), place: &[String]) -> Vec<Str
 fn renamed((from, to): &(Vec<String>, Vec<String>)) -> Option<(&String, &String)> {
     from.last().zip(to.last()).filter(|(old, new)| old != new)
 }
+
+#[cfg(test)]
+#[path = "order_tests.rs"]
+mod together;
 
 #[cfg(test)]
 #[path = "plans_tests.rs"]

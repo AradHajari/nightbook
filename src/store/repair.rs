@@ -150,7 +150,7 @@ impl Store {
         }
         copy(old, &self.db, "used", 3);
         copy(old, &self.db, "plan", 8);
-        copy(old, &self.db, "checkpoint", 6);
+        copy(old, &self.db, "checkpoint", 7);
         self.link_quotes()?;
         Ok(saved)
     }

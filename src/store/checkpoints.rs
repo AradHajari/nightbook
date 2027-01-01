@@ -5,11 +5,13 @@ use super::{plans::Seen, *};
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS checkpoint(n INTEGER PRIMARY KEY, id TEXT UNIQUE, at INT, why TEXT, memories INT, map BLOB);
+CREATE TABLE IF NOT EXISTS checkpoint(n INTEGER PRIMARY KEY, id TEXT UNIQUE, at INT, why TEXT, plan TEXT, memories INT, map BLOB);
 ";
 
 /// So many are kept.
 const LAST: i64 = 50;
+/// So much of why a plan was made is in the name of the checkpoint before it.
+const TITLE: usize = 16;
 
 /// All notes, also those that do not stand, and the projects that are hidden.
 #[derive(Serialize, Deserialize)]
@@ -73,7 +75,7 @@ impl Store {
             if let Some(before) = before
                 && store.differ(&before)? > 1
             {
-                store.keep(why, &before)?;
+                store.keep(why, None, &before)?;
             }
             Ok(done)
         })
@@ -127,19 +129,31 @@ impl Store {
         Ok(changed + went.max(came))
     }
 
-    pub(super) fn keep(&self, why: &str, map: &Map) -> Result<Id> {
+    pub(super) fn keep(&self, why: &str, plan: Option<&Id>, map: &Map) -> Result<Id> {
         let (id, stand) = (Id::random(), map.notes.iter().filter(|note| note.stands).count() as i64);
-        let sql = "INSERT INTO checkpoint(id, at, why, memories, map) VALUES(?,?,?,?,?)";
-        self.db.prepare_cached(sql)?.execute(params![id.as_str(), now(), why, stand, packed(map)?])?;
+        let sql = "INSERT INTO checkpoint(id, at, why, plan, memories, map) VALUES(?,?,?,?,?,?)";
+        self.db.prepare_cached(sql)?.execute(params![
+            id.as_str(),
+            now(),
+            why,
+            plan.map(Id::as_str),
+            stand,
+            packed(map)?
+        ])?;
         self.db.execute("DELETE FROM checkpoint WHERE n<=(SELECT max(n) FROM checkpoint)-?", [LAST])?;
         Ok(id)
     }
 
     /// The newest first.
     pub fn checkpoints(&self) -> Result<Vec<Checkpoint>> {
-        let mut query = self.db.prepare_cached("SELECT id, at, why, memories FROM checkpoint ORDER BY n DESC")?;
+        let sql = "SELECT id, at, why, memories, (SELECT json_extract(body, '$[0]') FROM plan WHERE id=plan)
+                   FROM checkpoint ORDER BY n DESC";
+        let mut query = self.db.prepare_cached(sql)?;
         let read = |row: &Row| {
-            Ok(Checkpoint { id: read_id(row, 0)?, at: row.get(1)?, why: row.get(2)?, memories: row.get(3)? })
+            // Read from the plan, so that an erasure has only one place where it must go.
+            let plan = row.get::<_, Option<String>>(4)?.map(|why| format!("Before “{}”", text::clip(&why, TITLE)));
+            let why = plan.map_or_else(|| row.get(2), Ok)?;
+            Ok(Checkpoint { id: read_id(row, 0)?, at: row.get(1)?, why, memories: row.get(3)? })
         };
         Ok(query.query_map([], read)?.collect::<rusqlite::Result<_>>()?)
     }
@@ -167,7 +181,11 @@ impl Store {
     pub fn go_back(&mut self, id: &str, without: &[Id]) -> Result<Option<Id>> {
         let Some(then) = self.checkpoint(id)? else { return Ok(None) };
         self.whole(|store| {
-            let before = store.keep("Before going back", &store.map()?)?;
+            // What was rearranged since is taken back with this.
+            let sql = "UPDATE plan SET state='undone' WHERE state='applied' AND id IN (SELECT plan FROM checkpoint
+                       WHERE n>=(SELECT n FROM checkpoint WHERE id>=?1 AND id<?1||'~'))";
+            store.db.execute(sql, [id])?;
+            let before = store.keep("Before going back", None, &store.map()?)?;
             let way = store.return_to(&then)?;
             if let Some(id) = without.iter().find(|id| !way.since.iter().any(|seen| seen.id == **id)) {
                 bail!("{id} was not saved since then. Look at the checkpoint again");
@@ -182,7 +200,6 @@ impl Store {
             self.every_note()?.into_iter().map(|view| (view.note.id.clone(), view)).collect();
         let old: HashMap<&Id, &Kept> = then.notes.iter().map(|note| (&note.id, note)).collect();
         let stands = |id: &Id| now.get(id).is_some_and(NoteView::stands);
-        let stood = |id: &Id| old.get(id).is_some_and(|note| note.stands);
         // What the person decided since about one that stood then stays, with all it is connected to: never a half of it.
         let by_plan = self.made_by_plans()?;
         let is_decided = |view: &NoteView| {
@@ -192,13 +209,15 @@ impl Store {
                 && !by_plan.contains(&view.note.id)
         };
         let (mut stays, mut settled, mut goes) = (vec![], HashSet::new(), HashSet::new());
-        let mut lost: Vec<&Id> = then.notes.iter().map(|note| &note.id).collect();
-        lost.retain(|id| stood(id) && !stands(id) && now.contains_key(id));
-        for id in lost {
-            if settled.contains(id) {
+        // First those that stood. Of the others, only what came of them since matters.
+        let (stood, others): (Vec<_>, Vec<_>) = then.notes.iter().partition(|note| note.stands);
+        for id in stood.into_iter().chain(others).map(|note| &note.id) {
+            let is_new = |id: &Id| stands(id) && !old.contains_key(id);
+            let is_over = || Ok::<_, anyhow::Error>(old[id].stands || self.later(id)?.iter().any(is_new));
+            if settled.contains(id) || stands(id) || !now.contains_key(id) || !is_over()? {
                 continue;
             }
-            let family = self.family(id)?;
+            let family = self.family(id, then)?;
             let decided: Vec<&NoteView> =
                 family.iter().filter_map(|id| now.get(id)).filter(|view| is_decided(view)).collect();
             if decided.is_empty() {
@@ -219,10 +238,10 @@ impl Store {
             let id = &view.note.id;
             let Some(old) = old.get(id) else {
                 let into = self.ids("SELECT new FROM instead WHERE old=?", id)?;
-                if !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
-                    bodies.push(Body::mark(id.clone(), Field::Hidden, false));
-                } else if goes.contains(id) && self.is_shown(id)? {
-                    bodies.push(Body::mark(id.clone(), Field::Hidden, true));
+                if goes.contains(id) {
+                    bodies.extend(self.is_shown(id)?.then(|| Body::mark(id.clone(), Field::Hidden, true)));
+                } else if !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
+                    bodies.extend(self.marks(&[(id.clone(), Field::Hidden, false)])?);
                 }
                 continue;
             };
@@ -231,9 +250,11 @@ impl Store {
             bodies.push(Body::Note(Note { title, place, about, was, former, ..view.note.clone() }));
             if !settled.contains(id) {
                 let is_hidden = self.has_mark(id, Field::Hidden)?;
-                if old.hidden || is_hidden {
-                    let (on, into) = (old.hidden, old.into.clone());
-                    bodies.push(Body::Mark { target: id.clone(), field: Field::Hidden, on, used: None, into });
+                if old.hidden {
+                    let (target, into) = (id.clone(), old.into.clone());
+                    bodies.push(Body::Mark { target, field: Field::Hidden, on: true, used: None, into });
+                } else if is_hidden {
+                    bodies.extend(self.marks(&[(id.clone(), Field::Hidden, false)])?);
                 }
                 // Who approved it since still does.
                 if view.confirmed != old.confirmed && !(view.confirmed && view.stands() && old.stands) {
@@ -286,12 +307,16 @@ impl Store {
         Ok(line)
     }
 
-    /// All that is connected to a note by what replaced what, or was made of it.
-    fn family(&self, id: &Id) -> Result<HashSet<Id>> {
+    /// All that is connected to a note by what replaced what, or was made of it, now or then.
+    fn family(&self, id: &Id, then: &Map) -> Result<HashSet<Id>> {
         let (mut line, mut all) = (vec![id.clone()], HashSet::from([id.clone()]));
         while let Some(id) = line.pop() {
             let older = self.past(&id)?.into_keys();
-            line.extend(older.chain(self.newer(&id)?).filter(|id| all.insert(id.clone())));
+            let was_near = then.notes.iter().filter(|note| !note.into.is_empty()).flat_map(|note| {
+                let is_near = note.id == id || note.into.contains(&id);
+                note.into.iter().chain([&note.id]).filter(move |_| is_near).cloned()
+            });
+            line.extend(older.chain(self.newer(&id)?).chain(was_near).filter(|id| all.insert(id.clone())));
         }
         Ok(all)
     }

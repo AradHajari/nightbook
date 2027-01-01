@@ -59,9 +59,9 @@ fn stale() -> Error {
 pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
-    } else if error.is::<Otherwise>() {
-        409
-    } else if error.downcast_ref::<Trouble>().is_some_and(|trouble| trouble.needs == Some(Needs::Reading)) {
+    } else if error.is::<Otherwise>()
+        || error.downcast_ref::<Trouble>().is_some_and(|trouble| trouble.needs == Some(Needs::Reading))
+    {
         409
     } else if app::is_ours(error) {
         500
@@ -1178,7 +1178,7 @@ mod tests {
             json!({"changes": [{"from": [one.id], "to": []}, {"from": [two.id], "to": [{"text": "Docks at pier 2"}]}]});
         let propose = || {
             let mut store = lock(&app.store);
-            let steps = store.draft(&serde_json::from_value(wish.clone()).unwrap(), "codex", |_| Ok(())).unwrap();
+            let steps = store.draft(&serde_json::from_value(wish.clone()).unwrap(), "codex").unwrap();
             store.propose("chat", "codex", Some("It moved"), steps, false).unwrap().0.id
         };
         let (old, id) = (propose(), propose());

@@ -1391,23 +1391,16 @@ impl Store {
             }
         }
         hid.sort();
-        let mut back = vec![];
-        for id in self.freed(&wrong)? {
-            if let Some(Record { body: Body::Mark { into, .. }, .. }) =
-                self.stored(&Body::mark(id.clone(), Field::Hidden, true))?
-            {
-                bodies.push(Body::Mark { target: id.clone(), field: Field::Hidden, on: false, used: None, into });
-                back.push(id);
-            }
-        }
+        let back = self.freed(&wrong)?;
+        bodies.extend(self.marks(&back.iter().map(|id| (id.clone(), Field::Hidden, false)).collect::<Vec<_>>())?);
         // What is marked by name counts more than what follows from it.
         let hide = hid.iter().map(|id| Body::mark(id.clone(), Field::Hidden, true));
         self.write(hide.chain(bodies).chain(names).collect())?;
         Ok(Marked { hid, back })
     }
 
-    /// What to write for these marks. What has one already keeps it. A note that was merged or split, and came back when that was taken back, is merged or
-    /// split once more if what was made of it stands again with these.
+    /// What to write for these marks. What has one already keeps it. One that was merged or split and comes back still knows
+    /// what was made of it, and is merged or split once more if that stands again with these.
     pub fn marks(&self, marks: &[(Id, Field, bool)]) -> Result<Vec<Body>> {
         let stands = |id: &Id| {
             let marked = marks.iter().find(|(other, field, _)| other == id && *field == Field::Hidden);
@@ -1422,7 +1415,9 @@ impl Store {
                 {
                     Body::Mark { target: target.clone(), field: *field, on: true, used: None, into }
                 }
-                Some(old @ Body::Mark { on: true, .. }) if *on => old,
+                Some(Body::Mark { on: true, used, into, .. }) => {
+                    Body::Mark { target: target.clone(), field: *field, on: *on, used: used.filter(|_| *on), into }
+                }
                 _ => mark,
             })
         };
@@ -1466,7 +1461,9 @@ impl Store {
                 for new in self.ids("SELECT new FROM became WHERE old=?", &old)? {
                     is_over &= gone.contains(&new) || self.is_erased(&new)?;
                 }
-                out.extend(Some(old).filter(|_| is_over));
+                if is_over {
+                    out.push(old);
+                }
             }
         }
         out.sort();

@@ -3,6 +3,7 @@
 use crate::{
     float,
     home::{Home, NotWritten},
+    mcp::Chat,
     model::{Models, READER},
     reader::{Progress, Reader},
     recall::lock,
@@ -14,7 +15,7 @@ use anyhow::{Error, Result};
 use rusqlite::ErrorCode;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     io,
     sync::{
         Arc, Condvar, Mutex, PoisonError,
@@ -41,6 +42,8 @@ pub struct App {
     pub changes: broadcast::Sender<&'static str>,
     /// What agents did with the memory since this process started, the newest first.
     pub activity: Mutex<VecDeque<Activity>>,
+    /// What each chat of an agent read and changed since this process started.
+    pub chats: Mutex<HashMap<String, Chat>>,
     /// Says that there may be something for the floating window, or that the person decided about it.
     pub for_float: Notify,
     reader: Mutex<Reader>,
@@ -223,6 +226,7 @@ impl App {
             progress: Progress::default(),
             changes,
             activity: Mutex::default(),
+            chats: Mutex::default(),
             for_float: Notify::new(),
             // A test never reads the chats of the person who runs it.
             reader: Mutex::new(Reader::new(if cfg!(test) { vec![] } else { crate::sources::all() })),

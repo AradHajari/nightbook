@@ -114,7 +114,7 @@ fn address(home: &Path) -> (String, String) {
 fn an_agent_saves_finds_corrects_and_forgets() {
     let home = Home::new();
     let mut agent = Agent::start(home.path());
-    assert_eq!(agent.call("tools/list", json!({}))["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(agent.call("tools/list", json!({}))["tools"].as_array().unwrap().len(), 6);
     let nothing = "Nothing about this in the memory or in past chats.";
     assert_eq!(agent.tool("recall", json!({"query": "package manager"})), nothing);
 
