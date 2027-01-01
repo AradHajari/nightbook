@@ -1,6 +1,6 @@
 """One computer of a test over real computers and real places, with a memory of its own and made-up text.
 
-    python3 real.py <folder> start <path of nightbook> <name>     a new memory in that folder, and its process
+    python3 real.py <folder> start <path of vixi-memory> <name>     a new memory in that folder, and its process
     python3 real.py <folder> share git <address>                  the first way: git, folder, tailscale
     python3 real.py <folder> invite                               prints the code
     python3 real.py <folder> join <code> [shared folder]          the folder, if the code names one that is elsewhere here
@@ -94,7 +94,7 @@ if do == "start":
         # No window on anybody's screen, and no download.
         settings.write_text(json.dumps({"models": False, "cards": True, "floating": False, "floatingAfter": 0, "autoApprove": False, "window": {}}))
     empty = person()
-    moved = {"HOME": str(empty), "USERPROFILE": str(empty), "NIGHTBOOK_HOME": str(home)}
+    moved = {"HOME": str(empty), "USERPROFILE": str(empty), "VIXI_MEMORY_HOME": str(home)}
     own = {name: value for name, value in os.environ.items() if name in KEPT or name.startswith("LC_")} | moved
     log = open(folder / "process.txt", "ab")
     quiet = {"creationflags": 0x08000000 | 0x00000200} if os.name == "nt" else {"start_new_session": True}

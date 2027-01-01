@@ -1,6 +1,6 @@
 """What the program costs to run, from the outside: time, disk, memory and processor.
 
-    python3 cost.py <nightbook> <longmemeval_s_cleaned.json> <folder with its three model files> [messages…]
+    python3 cost.py <vixi-memory> <longmemeval_s_cleaned.json> <folder with its three model files> [messages…]
 
 Conversations of LongMemEval-S become session files of Claude Code in a home folder made for this. The program reads them as
 it would read real ones, and is asked questions of the same set. Nothing real is read. Needs macOS or Linux, and nothing
@@ -48,7 +48,7 @@ def write(home, mixed, count):
 
 class Program:
     def __init__(self, home):
-        self.folder = home / ".nightbook"
+        self.folder = home / ".vixi/memory"
         (self.folder / "process.json").unlink(missing_ok=True)
         environment = {"HOME": str(home), "PATH": os.environ["PATH"], "TMPDIR": tempfile.gettempdir()}
         self.process = subprocess.Popen([program, "daemon"], env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -101,7 +101,7 @@ def measure(count, mixed, questions):
         home = pathlib.Path(folder)
         messages, text = write(home, mixed, count)
         logs = sum(file.stat().st_size for file in home.rglob("*.jsonl"))
-        ours = home / ".nightbook"
+        ours = home / ".vixi/memory"
         (ours / "models").mkdir(parents=True)
         ours.chmod(0o700)
         for file in pathlib.Path(models).iterdir():

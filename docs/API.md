@@ -9,8 +9,9 @@ there is only `state`, `map`, `notes`, `search` and `around`, all without past c
   other request needs `Authorization: Bearer <token>`. On a 401 the window says: run `vixi-memory open`. The token is new
   each time the process starts, and so is the port: nothing else can be kept in the browser. While a window
   listens to `/api/changes`, the process stays.
-- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `vixi-memory <token> <nonce>`, in hexadecimal. With
-  it, a program that has read the token from `process.json` makes sure that it talks to Vixi Memory before it sends it.
+- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `nightbook <token> <nonce>`, in hexadecimal. That
+  word is from before 0.3, and it stays, so that an old program and a new one know each other. With it, a program that
+  has read the token from `process.json` makes sure that it talks to Vixi Memory before it sends it.
 - Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>`, or whose `Origin` is anything else, get 403.
 - Bodies are JSON. Times are milliseconds since 1970. An error is `{"error": "One plain sentence.", "help": "What to do,
   or null"}` with a status: 404 where there is no such thing, or no longer, 409 where it was changed since it was read,
