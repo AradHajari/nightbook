@@ -9,17 +9,17 @@ import { talk, VERBS, type Line } from "./talk.ts"
 const DAY = 86_400_000
 const MINUTE = 60_000
 
-export const PRO = { id: "computer-pro", name: "MacBook Pro", waits: false }
-export const AIR = { id: "computer-air", name: "MacBook Air", waits: false }
-export const MINI = { id: "computer-mini", name: "Mac mini", waits: false }
+export const PRO = { id: "computer-pro", name: "MacBook Pro", waits: false, old: false }
+export const AIR = { id: "computer-air", name: "MacBook Air", waits: false, old: false }
+export const MINI = { id: "computer-mini", name: "Mac mini", waits: false, old: false }
 /** No other computer has heard of this one. */
-export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false }
+export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false, old: false }
 
 export type StoredSession = Session & { talk: Message[] }
 export type StoredNote = Omit<
   Note,
-  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was"
-> & { title: string | null; place: string[] | null; was?: string[]; replaces: string[] }
+  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was" | "changed"
+> & { title: string | null; place: string[] | null; was?: string[]; changed?: string; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 
 export const idOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 26)

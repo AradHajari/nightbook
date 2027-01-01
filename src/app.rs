@@ -8,7 +8,7 @@ use crate::{
     recall::lock,
     record::{Id, now},
     share::{Engine, Trouble},
-    store::{Saved, Store},
+    store::{NoteView, Saved, Store},
 };
 use anyhow::{Error, Result};
 use rusqlite::ErrorCode;
@@ -112,8 +112,9 @@ pub struct Settings {
     pub window: serde_json::Map<String, serde_json::Value>,
 }
 
-/// Something an agent did with the memory: for the card in its chat, and for the floating window. It names the memories
-/// and does not repeat their words, because a chat keeps it after the person erased them here.
+/// Something an agent did with the memory: for the card in its chat, and for the floating window. The card of an old chat
+/// has nobody to ask, so it names the memories, as the answer beside it does too. What is kept here for the floating
+/// window loses them with an erasure.
 #[derive(Clone, Debug, Serialize)]
 pub struct Activity {
     pub id: Id,
@@ -121,16 +122,28 @@ pub struct Activity {
     /// `recall`, `remember`, `move` or `forget`.
     pub tool: &'static str,
     pub agent: String,
-    /// What it looked for.
-    pub query: Option<String>,
     /// What it found (the best first), saved, moved or forgot.
-    pub notes: Vec<Id>,
+    pub notes: Vec<Named>,
     /// It wanted to save what was there already.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub known: bool,
     /// The program that the agent started. The floating window stands in the app it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub process: Option<u32>,
+}
+
+/// A memory as it was called then, and where it was.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Named {
+    pub id: Id,
+    pub title: String,
+    pub place: Vec<String>,
+}
+
+impl From<&NoteView> for Named {
+    fn from(view: &NoteView) -> Named {
+        Named { id: view.note.id.clone(), title: view.spot.title.clone(), place: view.spot.place.clone() }
+    }
 }
 
 impl Activity {

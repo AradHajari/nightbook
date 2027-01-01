@@ -18,11 +18,11 @@ small search model looks for notes that say the same.) Reasoning, tool calls and
 tool output are left out. They are most of the bytes and hold few of the answers; [the paper](PAPER.md)
 measures what that costs. The agent's own log stays where it is.
 
-With automatic approval, which is off until the person turns it on, a new note is shown in a small window for some
-seconds and then *accepted* if they said nothing. Without that window nothing is accepted, so where there is none, on
-Linux, there is no automatic approval. Silence is weaker than a yes: an accepted note no longer says "unconfirmed", but
-an agent that hears something newer can still replace it, and it never settles a disagreement between two notes, also
-not one that comes later.
+With automatic approval, which is off until the person turns it on, a new note is shown in a small window for some seconds
+and then *accepted* if they said nothing. Without that window nothing is accepted, so where there is none, on Linux, there
+is no automatic approval. Silence is weaker than a yes: agents read "shown to the user" beside an accepted note, and
+"approved by the user" only beside a confirmed one. It no longer says "unconfirmed", but an agent that hears something
+newer can still replace it, and it never settles a disagreement between two notes, also not one that comes later.
 
 **When a fact changes**, the new note names the one it replaces, and all that one had replaced, so that nothing older
 comes back when a note in between is erased. The sentence of a note is never edited. Recall returns the newest and
@@ -33,7 +33,8 @@ edited, only dated.
 
 **Forgetting** happens because someone asks, never because time passed.
 
-- *Forget* hides an item everywhere. It can be undone. An agent may do this. Afterwards only the person can see it.
+- *Forget* hides an item everywhere. It can be undone. An agent may do this. Afterwards only the person can see it, and
+  an agent that saves the same again makes a new note.
 - *Erase* deletes the text and its index on each computer as soon as that computer hears of it, and from the shared
   copies. Only the person can, in the window or on the command line. The item's identity, a one-way hash, is kept so
   that no later import brings it back. The window shows which computers have not confirmed yet. The notes taken from it
@@ -53,7 +54,15 @@ from a chat that began before the update, is shown in the topic of its project, 
 sentence begins. Nothing is written down for that. Any agent can sort them when the person asks for it.
 
 A title, a place, or what else it is about can change without the sentence. Then the same record is written again with a
-later time. It also says where the note was before, for the card in the chat that moved it.
+later time. It also says where the note was before, for the card in the chat that moved it. Agents may do that with an
+approved note too, because the person asks for it in a chat ("put that under Harbor").
+
+Who renames a topic takes along everything in it, also what is hidden or was replaced, so that the old name does not
+come back with it, and the notes that are about this topic if no other has the same name.
+
+**Going back** from a new name, a move or an edit brings back what was stored, also that there was no title or place, and
+what was marked. A note that was changed since stays as it is, and the person is told. Every record has a stamp, its time
+and its computer, and the whole stamp is the version: two computers can write in the same millisecond.
 
 **Strength** says how large and bright a note is on the map, from 0 to 1. It is computed when somebody looks:
 
@@ -89,7 +98,7 @@ across.
 | `message` | hash of session + the agent's own message id, or speaker, time and text if it has none | speaker, time, text |
 | `note` | random | sentence, title, place, what else it is about, quote, the notes it replaces; from 0.1 also a project |
 | `link` | note + message | nothing: the quote of this note is in that message, of that session |
-| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off. One for each note and computer says how often agents used it there, and when last |
+| `mark` | target + field | `hidden`, `confirmed` or `accepted`, on or off. One for each note and computer says how often agents used it there, and when last. One on the hash of a name says that the person knows this name |
 | `erased` | hash of the target's identity | nothing |
 
 Links are only ever added. Two computers can find the words of a note in two messages, and erasing either message with
@@ -107,15 +116,19 @@ the original always wins over a copy.
 
 ## 3. Recall
 
-**Memories first.** A question is answered from the notes. Past chats are searched too when no note is clearly about it, or
-when the agent asks for that. The answer says which part is which, and if past chats were not searched, that they can be.
+**Memories first.** A question is answered from the notes. Past chats are searched too when no note is enough, or when the
+agent asks for that. A note is enough if the model that reads it finds it relevant. Without the models it has to answer
+clearly, because one that only shares a word with the question hid what was said in past chats
+([measured](../bench/retrieval/RESULTS.md#9-when-past-chats-are-searched-too)). The answer says which part is which, and
+if past chats were not searched, that they can be.
 
-**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question
-back. Claude Code tells the programs that it starts which session it is, Codex and OpenCode say it with each call, and
-T3 Code tells its thread, which its database translates. If a newer chat of that agent about the same project has begun
-meanwhile, the name may be an old one (Claude keeps the program when the person clears the chat), and nothing is left
-out. Then, and with every other agent, only a passage that says the question itself and is not older than six hours is
-left out. What a helper asks is its own chat, so it still finds what the person said in the one that sent it.
+**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question back.
+Codex and OpenCode say with each call which session it is. Claude Code tells it to the programs that it starts, and T3
+Code tells its thread, which its database translates. If a newer chat of that agent about the same project has begun
+meanwhile, what such a program was told may be an old one (Claude keeps the program when the person clears the chat), and
+nothing is left out. Then, and with every other agent, only a passage that says the question itself and is not older than
+six hours is left out. What a helper asks is its own chat, so it still finds what the person said in the one that sent it.
+The other way around, what an agent wrote to its helpers is left out of their chats too.
 
 **Nothing twice.** What was said in the same words in several chats, a brief for four helpers or a pasted message, is
 shown once: where the person typed it, or else the oldest.
@@ -139,8 +152,8 @@ Both searches work in the same way:
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. The budget is 1,000 tokens unless the agent asks for less or more, from
-   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats and nothing in them is clearly
-   about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
+   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
+   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
    the 376 answers of [the comparison](../bench/compare/README.md) the real number was higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
    Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts
@@ -187,22 +200,28 @@ Every word of this list is read in every chat, so it is short. What else is unde
 `recall`, and `scope` of `remember`, which chats that began with 0.1 still send. Nothing fails because such a chat does not know the
 title and the place: the answer asks for them. A section that does not exist is an error that names those that do.
 
-Such a host also draws a small card where an agent called `recall`, `remember` or `forget`. The result carries the ids
-of the memories that were touched in its `_meta`, which the agent does not see, and the card fetches the words. So it costs no
-tokens, and what the person erases disappears from old chats' cards too.
+Such a host also draws a small card where an agent called `recall`, `remember` or `forget`. The result names the memories
+that were saved, moved or forgotten, or that were enough for an answer, each with its id, title and place, in its `_meta`,
+which the agent does not see, so it costs no tokens. The card of an old chat can ask nobody any more, and still shows what
+was used. An erasure does not reach it, as it does not reach the answer in that chat. What the program itself keeps for
+the floating window goes with an erasure.
 
-Memory is pulled: nothing is added to a prompt. The one exception is the short text a server gives when an agent
-connects, at most about 400 tokens. After what the memory is for comes the outline of the map, at most 120 tokens, the
-strongest topics first, so that the agent knows what there is to ask for: `Map: Projects (Harbor, Kettle) · How I work
-(Testing) · Me`. Then come the memories that matter most here: those in the topic that is called like the folder or
-project the agent runs in, then those in *How I work* and *Me*, and what is not sorted, the strongest first.
+Memory is pulled: nothing is added to a prompt. The one exception is the short text a server gives when an agent connects,
+at most about 400 tokens. After what the memory is for comes the outline of the map, at most 120 tokens, the strongest
+topics first, so that the agent knows what there is to ask for: `Map: Projects (Harbor, Kettle) · How I work (Testing) ·
+Me`. Then come the memories that matter most here: those in the topic that is called like the folder or project the agent
+runs in, then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
+this text, it does not repeat what it found.
 
 **This text is read without anyone asking for it, so an agent must not be able to write into it.** Of a memory that the
 person confirmed it has the sentence, which no agent can change. One that was accepted is there with the whole sentence
-that the person typed, not with the agent's words, and not at all if its quote was not found. Titles are never in it,
-because an agent can change them. A topic is named only if it holds something the person confirmed or typed, and if they
-know the name: they confirmed the memory since it is there, or said the word themselves, or a project is called so. What
-these rules leave out is still on the map and can be found.
+that the person typed, not with the agent's words, and not at all if that message was not found, is hidden or turned out
+to be from a program. Titles are never in it, because an agent can change them. A topic is named only if it holds
+something the person confirmed or typed, and if they know the name: they wrote or picked it, or it was there when they
+approved a memory, or it stands in their own sentence letter for letter, or a project is called so. That is a mark on the
+name itself. So when an agent moves an approved memory, the new name has none, and who renames a section says nothing about
+the topics in it. Nor does an approval if an agent moved the memory while the person read it: the sentence is approved,
+and the name is not. What these rules leave out is still on the map and can be found.
 
 For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. `read`
 returns up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little

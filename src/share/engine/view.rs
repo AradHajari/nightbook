@@ -70,6 +70,8 @@ pub struct Computer {
     pub seen: i64,
     /// This computer took over, and that one waits for the person to agree there.
     pub waits: bool,
+    /// It has an older Nightbook than this one, by what it said last.
+    pub old: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

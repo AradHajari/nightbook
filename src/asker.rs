@@ -1,27 +1,41 @@
 //! Which chat asks. An agent has its own chat before it, so recall leaves that one out. docs/DESIGN.md, section 3.
 
-use crate::{mcp::Client, recall::Asker, record::Session, sources::t3, store::Store};
+use crate::{
+    mcp::Client,
+    recall::{Asker, lock},
+    record::Session,
+    sources::t3,
+    store::Store,
+};
 use anyhow::Result;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Mutex};
 
 /// What names a chat in the environment of an agent's programs: Claude Code its own session, T3 Code its thread.
 pub const NAMES: [(&str, &str); 2] = [("x-session", "CLAUDE_CODE_SESSION_ID"), ("x-thread", "T3CODE_THREAD_ID")];
 
-/// `meta` is what the agent says beside its call, and `databases` are those of T3 Code.
-pub fn asker(store: &Store, client: &Client, meta: &Value, databases: &[PathBuf]) -> Result<Asker> {
+/// `meta` is what the agent says beside its call, and `databases` are those of T3 Code. They can be busy, so nobody has the
+/// store meanwhile.
+pub fn asker(store: &Mutex<Store>, client: &Client, meta: &Value, databases: &[PathBuf]) -> Result<Asker> {
     let agent = client.agent.as_str();
-    // Whatever one agent starts inherits its environment, also another agent.
-    let own = match agent {
-        "claude" => client.session.clone(),
-        "codex" => meta["threadId"].as_str().map(String::from),
-        "opencode" => meta["ai.opencode/sessionID"].as_str().map(String::from),
+    let said = match agent {
+        "codex" => meta["threadId"].as_str(),
+        "opencode" => meta["ai.opencode/sessionID"].as_str(),
         _ => None,
     };
-    let in_t3 = || client.thread.as_ref().and_then(|thread| t3::session_of(databases, agent, thread));
-    let Some(native) = own.or_else(in_t3) else { return Ok(Asker::Unknown) };
+    if let Some(native) = said {
+        return Ok(Asker::Session(Session::id(agent, native)));
+    }
+    // Whatever one agent starts inherits its environment, also another agent.
+    let inherited = match (&client.session, &client.thread) {
+        (Some(native), _) if agent == "claude" => Some(native.clone()),
+        (_, Some(thread)) => t3::session_of(databases, agent, thread)?,
+        _ => None,
+    };
+    let Some(native) = inherited else { return Ok(Asker::Unknown) };
     let id = Session::id(agent, &native);
-    Ok(if store.is_going_on(&id)? { Asker::Session(id) } else { Asker::Unknown })
+    // It can still name the chat before this one.
+    Ok(if lock(store).is_going_on(&id)? { Asker::Session(id) } else { Asker::Unknown })
 }
 
 /// The two parts of a client that name its chat.
@@ -65,7 +79,7 @@ mod tests {
         let database = rusqlite::Connection::open(&t3).unwrap();
         database.execute_batch(include_str!("../tests/fixtures/t3.sql")).unwrap();
         let native = "44444444-4444-4444-8444-444444444444";
-        let store = Store::in_memory().unwrap();
+        let store = Mutex::new(Store::in_memory().unwrap());
         let ask = |agent: &str, session: Option<&str>, thread: Option<&str>, meta: Value| {
             let [session, thread] = [session, thread].map(|name| name.map(String::from));
             let client = Client { agent: agent.into(), session, thread, ..Client::default() };
@@ -82,21 +96,33 @@ mod tests {
         // Codex that Claude started in a thread of T3 is neither of them.
         assert_eq!(ask("codex", Some("one"), Some("t"), nothing()), None);
         assert_eq!(ask("claude", None, Some("no such thread"), nothing()), None);
+
+        // T3 is writing just now. That is not the same as a thread that it does not know.
+        database.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let client = Client { agent: "claude".into(), thread: Some("t".into()), ..Client::default() };
+        assert!(asker(&store, &client, &nothing(), std::slice::from_ref(&t3)).is_err());
     }
 
     /// Claude keeps the program that it started when the person clears the chat, and so the name of the old one.
     #[test]
     fn a_chat_that_was_cleared_can_be_found_again() {
-        let mut store = Store::in_memory().unwrap();
+        let store = Mutex::new(Store::in_memory().unwrap());
+        let write = |chat: Vec<Body>| lock(&store).write(chat).unwrap();
         let client = Client { agent: "claude".into(), session: Some("old".into()), ..Client::default() };
-        let asks = |store: &Store| named(asker(store, &client, &Value::Null, &[]).unwrap()).is_some();
-        store.write([chat("old", "claude", &[1, 5]), chat("beside", "claude", &[2, 4])].concat()).unwrap();
-        store.write(chat("another agent", "codex", &[7])).unwrap();
-        assert!(asks(&store));
-        store.write(chat("new", "claude", &[6])).unwrap();
-        assert!(!asks(&store));
+        let asks = || named(asker(&store, &client, &Value::Null, &[]).unwrap()).is_some();
+        write([chat("old", "claude", &[1, 5]), chat("beside", "claude", &[2, 4])].concat());
+        write(chat("another agent", "codex", &[7]));
+        assert!(asks());
+        write(chat("new", "claude", &[6]));
+        assert!(!asks());
         // It was only another window, and this one goes on.
-        store.write(chat("old", "claude", &[1, 5, 8])).unwrap();
-        assert!(asks(&store));
+        write(chat("old", "claude", &[1, 5, 8]));
+        assert!(asks());
+
+        // Codex names its chat with each call, so that is never an old one.
+        write([chat("one", "codex", &[10]), chat("two", "codex", &[20])].concat());
+        let client = Client { agent: "codex".into(), ..Client::default() };
+        let own = asker(&store, &client, &json!({"threadId": "one"}), &[]).unwrap();
+        assert_eq!(named(own), Some(Session::id("codex", "one")));
     }
 }

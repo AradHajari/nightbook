@@ -219,10 +219,13 @@ The same version of a text can have different things cut out as secrets. Then bo
 version differ in any other way, no honest computer wrote both. Then what is not the same in both is cut out, and all of
 it if they are not equally long.
 
-**Computers that still have 0.1.** It does not know the title of a note, its place and the one before, and how often it was used.
-It leaves them out of what it reads, and shares the rest again as the same version. So of two copies of one version, the
-one that has them counts, and nobody loses them through an old computer. If two copies of one version have different
-ones, no honest computer wrote both, and nobody keeps either. Four things follow:
+**Update all computers before you sort or rename anything.** Version 0.1 does not know the title of a note, its place and
+the one before, and how often it was used. It leaves them out of what it reads, and shares the rest again as the same
+version. Who heard of a note only that way has it without them, and a change made there replaces what the others had.
+Each computer shares which version it has, and `/api/state` says which ones are older.
+
+Until then, of two copies of one version the one that has them counts. If two copies of one version have different ones,
+no honest computer wrote both, and nobody keeps either. Four things follow:
 
 - 0.1 takes a kind of record that it does not know for a mistake, and tells the person. So how often a note was used
   comes as a mark on something that does not exist, which 0.1 passes over.

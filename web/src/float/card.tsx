@@ -166,11 +166,11 @@ function Card({ content, float, runs, over }: CardProps) {
             <>
               <button
                 className="button strong"
-                onClick={once(() => (disagrees ? open(id) : decide(id, "confirmed")))}
+                onClick={once(() => (disagrees ? open(id) : decide(note, "confirmed")))}
               >
                 {disagrees ? "Compare" : "Approve"}
               </button>
-              <button className="button" onClick={once(() => decide(id, "hidden"))}>
+              <button className="button" onClick={once(() => decide(note, "hidden"))}>
                 Forget
               </button>
             </>

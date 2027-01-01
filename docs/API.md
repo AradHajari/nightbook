@@ -26,6 +26,8 @@ type Note = {                                                         // one mem
   place: string[]                                                     // its section, topic and subtopic: one to three names
   placed: boolean                                                     // false: nobody put it there. It is with its project, or in "Unsorted"
   was: string[] | null                                                // where it was before its last change, if that moved it
+  changed: string                                                     // its version, only to compare: another one after
+                                                                      // every change of its title, place or about
   strength: number                                                    // 0 to 1: how much it is used, and how lately. DESIGN.md, section 1
   about: string[]                                                     // other topics that it also concerns
   project: string | null                                              // from 0.1: where it holds
@@ -39,14 +41,20 @@ type Note = {                                                         // one mem
   replaces: { id: string; text: string; made: number }[]; replacedBy: string | null
   conflictsWith: string[]
 }
+// How a memory was before a change, to be sent back as it is. `title` is empty if it had none of its own. `changed` is its
+// version after the change, and `marks` are what takes back what the change marked.
+type Before = { id: string; title: string; place: string[]; about: string[]; was: string[]; changed: string
+                marks?: [id: string, field: string, on: boolean][] }
 // Without a title from its agent, `title` is how the session begins, with `…` where it was cut.
 type Session = { id: string; agent: string; native: string; project: string; title: string; started: number;
                  last: number; messages: number; computer: string; hidden: boolean }
 type Message = { id: string; session: string; who: "person" | "agent" | "program"; said: number; text: string;
                  hidden: boolean }   // by itself, or with its session or project
-// What an agent did. It names the memories and does not repeat them: fetch them with `around`.
+// What an agent did, and with which memories: what it saved, moved or forgot, or what it found, the best first and without
+// those that may be about something else. Each is called as it was after the call, and a forgotten one as it was before.
+// Their sentences come from `around`.
 type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget"; agent: string
-                  query: string | null; notes: string[]     // what it found (the best first), saved, moved or forgot
+                  notes: { id: string; title: string; place: string[] }[]
                   known?: true                              // with "remember": it was there already
                   process?: number }                        // the agent's `nightbook mcp`, to find its app. Not in the chat's copy
 // All numbers are of what a list shows, and `last` too: nothing forgotten, no older version of a note, no session without
@@ -67,11 +75,11 @@ type Project = { id: string; name: string; sessions: number; messages: number; n
 | `GET /api/sessions?project&hidden&before&limit` | `{ sessions: Session[], more: boolean }`, in the same way |
 | `GET /api/messages?hidden=true&project&before&limit` | `{ messages: { message: Message, session: Session }[], more: boolean }`, in the same way: the messages that were forgotten by themselves. All others are read with their session. Only for the person |
 | `GET /api/sessions/{id}?around&limit` | `{ session: Session, messages: Message[], before: boolean, after: boolean }` |
-| `GET /api/notes/{id}` | `{ note: Note, newer: Note \| null, history: { note: Note, until: number }[], message: { text: string, said: number } \| null }`. `message`: the whole sentences that the person typed and that it quotes, and when. `history`: what it replaced, newest first, and until when each held: an approved note until an approved one came. An approved note that still stands is not in it but in `conflictsWith` |
+| `GET /api/notes/{id}` | `{ note: Note, newer: Note \| null, history: { note: Note, until: number }[], message: { text: string, said: number } \| null }`. `message`: the whole sentences that the person typed and that it quotes, and when. Only for the person. `history`: what it replaced, newest first, and until when each held: an approved note until an approved one came. An approved note that still stands is not in it but in `conflictsWith` |
 | `GET /api/search?q&project&typing&chats` | `{ hits: Hit[], nothing: boolean, weak: boolean, ms: number }`, memories only, or with `chats=true` passages of past chats only, for the person. `weak`: they may not answer it. With `typing=true`: what has all the words that tell something, the last one perhaps unfinished, in a few milliseconds |
 | `GET /api/around?ids&near` | `Around`, below: a small piece of the map for one call. `ids`, with commas, are of notes, whole or as agents see them. What is gone is left out. `near`: how many others at most, 12 if not given, up to 500 |
 | `GET /api/changes` | Server-sent events, read with `fetch` because `EventSource` cannot send the token: `{"what": "memory" \| "activity" \| "sharing" \| "models" \| "agents" \| "settings" \| "all"}`. Fetch again. `"all"`: this window was too slow to hear everything |
-| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first |
+| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out |
 
 ```ts
 type Hit = { kind: "note" | "message"; id: string; text: string; marks: [number, number][]   // matched parts of text
@@ -113,10 +121,11 @@ type Agent = { id: string; name: string; installed: boolean; connected: boolean;
 | Request | Does |
 |---|---|
 | `POST /api/notes` `{text, title?, place?, about?, project?, replaces?, agent?, made?}` | Saves a memory of at most 1,000 characters as the person: confirmed. `place` is a list of names. What it replaces gives it its title, place and `about`, if they are left out. With `agent`, as that agent: not confirmed, and only in a section that is there. The same note of that agent, project and `made` brought in again is not saved: the answer is the `Note` with `known: true`, or `{ id, erased: true }` if the person erased it. Answers with the `Note` |
-| `PUT /api/notes/{id}` `{text?, title?, place?, about?}` | Changes a memory as the person, who approves it with that. Another sentence makes a new memory that replaces this one, with a new `id`. An empty `title` or `place` takes it away. Answers with the `Note` |
-| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. Nothing is approved by that, but what the person had confirmed stays it under its new name. `{ moved: number, before: { id: string, place: string[] }[] }`: `before` has what was forgotten too |
-| `POST /api/places` `{notes: {id, place, title?}[], agent?}` | Puts single memories into places, all or none, such as those in `before` to undo a move. Answers the same. With `agent`, as that agent: only into a section that is there, and the person has not approved the new names |
-| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it. Answers `{ hid: string[] }`, all that was hidden that way, to undo it |
+| `PUT /api/notes/{id}` `{text?, title?, place?, about?, changed?}` | Changes a memory as the person, who approves it with that. Another sentence makes a new memory that replaces this one, with a new `id`. An empty `title` or `place` takes it away. `changed` is the version that the person read, see `POST /api/marks`. Answers with the `Note` and its `before: Before[]`, which undoes the edit |
+| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. What is about this topic names it as it is called now, unless another one has the same name. No memory is approved by that, only the new name. `{ moved: number, left: 0, before: Before[] }`: `moved` is how many the person sees in another place. `before` has all that changed, with what was forgotten or replaced |
+| `POST /api/places` `{notes: {id, place, title?, about?}[], agent?}` | Puts single memories into places, all or none. Answers the same. The same memory twice is an error. No memory is approved by that, only the names of the places. With `agent`, as that agent: no name is approved, and it goes only into a section that is there |
+| `POST /api/places` `{notes: Before[]}` | Undoes what answered with these, in one step: every memory gets back what was stored and marked. One that was changed since stays as it is, and `left` says how many did |
+| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it. Answers `{ hid: string[] }`, all that was hidden that way, to undo it |
 | `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the conversations and notes that go or are named |
 | `POST /api/erase` `{id, notes: boolean, state?}` | Erases for good, everywhere, a project with all its sessions and notes; `notes` includes the other notes taken from it. With the `state` of the question it is refused if that would be others by now |
 | `POST /api/repair` | Makes a new file from what can still be read in a damaged one, and keeps that beside it. `{ saved: { sessions, messages, notes, incomplete, withoutLogs } \| null }`: null if nothing is wrong. `incomplete`: something could not be read. `withoutLogs`: it does not come back from the agents' logs, because the list of what was erased is not whole |
@@ -132,7 +141,8 @@ type Sharing = {
   computers: { id: string; name: string; you: boolean; owner: boolean
                seen: number                                              // last heard of, once a day or more while it is on. It begins
                                                                          // when a computer is added
-               waits: boolean }[]                                        // after a takeover: until the person agrees there
+               waits: boolean                                            // after a takeover: until the person agrees there
+               old: boolean }[]                                          // it had an older version when it last shared
   routes: { id: string; kind: "git" | "tailscale" | "folder" | "s3"; label: string
             ok: number | null                                            // when all last went well there. Null: never yet
             error: { text: string; help: string | null; needs: Needs | null } | null; busy: boolean

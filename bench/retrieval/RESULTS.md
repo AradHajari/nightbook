@@ -681,3 +681,29 @@ different ones of `asked_short.jsonl` about the rules, and the 96 others in it a
   0.916 of the questions about something else then bring something back.
 - The longer message is one sentence frame for all 30 rules. Notes are searched here as messages of a store, in the lab, not in the program.
 - Note 28 was shortened: it held the path of its working folder.
+
+## 9. When past chats are searched too
+
+Asked: which memory is good enough that nobody has to look in past chats? One that is *relevant* (a score of -2, or without the models a
+fifth of the question's words), or only one that answers *clearly* (1, or two fifths)?
+
+The program itself, over 30 made-up chats in which the person says one rule each. First all 30 rules are saved, each with a title and a
+place. Then only half of them, and the questions are about the other half. Mean tokens of an answer, and how many answers have the rule:
+
+| | relevant | clearly | **built** |
+|---|---|---|---|
+| models, saved: the question, 30 | 105, 20 | 179, 20 | **105, 20** |
+| models, saved: the agents' queries, 32 | 82, 32 | 190, 32 | **82, 32** |
+| models, only said: 30 and 32 | 351, 19 and 450, 16 | 351, 19 and 457, 16 | **351, 19 and 412, 16** |
+| models, about something else, 96 | 152 | 185 | **152** |
+| words, saved: 30 and 32 | 133, 19 and 133, 16 | 373, 19 and 227, 16 | **226, 19 and 187, 16** |
+| words, only said: 30 and 32 | 388, 11 and 146, 3 | 500, 13 and 262, 7 | **438, 13 and 184, 7** |
+| words, about something else, 96 | 94 | 138 | **118** |
+
+**Built: relevant if the model read it, clearly if only the words count.** With the models, asking for more brings longer answers and
+nothing else. A relevant memory that is not the right one kept past chats away from 1 of 62 questions. Without them it was 19 of 62, and 6 more
+answers are right now. And an answer with past chats that nobody asked for has 350 tokens at most if a memory may say it already, not 1,000. No
+right answer got lost by that.
+
+The card in a chat shows the same memories. Only those that answer clearly would leave it empty for 27 of the 50 questions whose answer
+had the right memory, now for 5. The price: for the 96 about something else, 15 wrong memories are on a card, and not 2.

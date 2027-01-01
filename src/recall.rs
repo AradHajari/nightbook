@@ -85,8 +85,9 @@ pub struct Hit {
     pub best: Range<usize>,
     /// Which passage of the text that is, counted from 0.
     pub place: usize,
-    /// It is about the question.
-    pub relevant: bool,
+    /// As a memory it is enough: the model that read it finds it relevant, or it has clearly the words. Less than that is
+    /// often about something else, and would hide what was said in past chats.
+    pub enough: bool,
     /// It answers clearly.
     pub sure: bool,
 }
@@ -110,11 +111,11 @@ pub fn is_weak<'a>(hits: impl IntoIterator<Item = &'a Hit>) -> bool {
     hits.peek().is_some() && hits.all(|hit| !hit.sure)
 }
 
-/// Looks in the memories first. What was said in past chats is searched if none of them clearly is about it, or if
-/// somebody asks for it.
+/// Looks in the memories first. What was said in past chats is searched if none of them is enough, or if somebody asks for
+/// it.
 pub fn answer(store: &Mutex<Store>, models: Option<&Models>, question: &Question) -> Result<Answer> {
     let memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
-    let is_needed = question.chats || !memories.iter().any(|hit| hit.relevant);
+    let is_needed = question.chats || !memories.iter().any(|hit| hit.enough);
     let chats = is_needed.then(|| recall(store, models, &Question { chats: true, ..question.clone() })).transpose()?;
     Ok(Answer { memories, chats })
 }
@@ -173,7 +174,7 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
         }
         let place = passages.iter().rposition(|passage| passage.range.start <= best.start).unwrap_or(0);
         let sure = reaches(BY_MODEL.1, BY_WORDS.1);
-        let hit = Hit { found, session, range, around, best, place, relevant: is_relevant, sure };
+        let hit = Hit { found, session, range, around, best, place, enough: reaches(BY_MODEL.0, BY_WORDS.1), sure };
         hits.push((score.unwrap_or(0.0), is_relevant, hit));
     }
     if !question.chats {
@@ -189,6 +190,24 @@ fn is_echo(found: &Found, range: &Range<usize>, question: &str) -> bool {
     (0..ECHO).contains(&(now() - message.said))
         && (text::sentences(passage).into_iter().any(|one| text::is_same(&passage[one], question))
             || asked > 4 && text::says(passage, question))
+}
+
+/// What stands in the chat of the agent that asks, and whether the person typed it.
+fn own_words(store: &Store, asker: &Asker) -> Result<Vec<(bool, text::Said)>> {
+    let Asker::Session(id) = asker else { return Ok(vec![]) };
+    let own = store.messages(id, None, false, usize::MAX, true)?;
+    Ok(own.iter().map(|message| (message.who == Who::Person, text::Said::new(&message.text))).collect())
+}
+
+/// Whether the agent that asks has these words before it already, as its helpers and its forks have them from it. What
+/// the person typed elsewhere is no copy of what another agent sent to this one.
+fn is_copy(own: &[(bool, text::Said)], found: &Found, passage: &str) -> bool {
+    let Found::Message(message) = found else { return false };
+    let (words, quote) = (text::Said::new(passage), text::Quote::new(passage));
+    // A few words can be the same by chance.
+    let is_long = text::words(passage).count() > 4;
+    let is_from = |typed: bool| typed || message.who != Who::Person;
+    own.iter().any(|(typed, said)| is_from(*typed) && (*said == words || is_long && said.has(&quote)))
 }
 
 /// What was said in the same words several times, once: in the place of the best of them.
@@ -291,6 +310,7 @@ fn candidates(
     let mut ranked: Vec<(i64, f64)> = score.into_iter().collect();
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let weights = weigh(store, terms)?;
+    let own = if question.chats { own_words(store, &question.asker)? } else { vec![] };
     let mut out: Vec<Candidate> = vec![];
     for (item, _) in ranked {
         let Some(old) = store.item(item)? else { continue };
@@ -316,7 +336,7 @@ fn candidates(
             Found::Note(view) => view.note.made,
             Found::Session(_) => continue,
         };
-        if question.since.is_some_and(|since| when < since) {
+        if question.since.is_some_and(|since| when < since) || is_copy(&own, &found, &matched) {
             continue;
         }
         if let Some(known) = out.iter_mut().find(|known| same(&known.found, &found)) {
@@ -503,9 +523,11 @@ pub fn note_line(view: &NoteView) -> String {
 /// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`
 fn note_part(view: &NoteView, range: &Range<usize>) -> String {
     let note = &view.note;
-    let said = match (&note.agent, view.confirmed || view.accepted) {
-        (None, _) => "said by the user",
-        (_, true) => "approved by the user",
+    let said = match note.agent {
+        None => "said by the user",
+        _ if view.confirmed => "approved by the user",
+        // They saw it and did not object.
+        _ if view.accepted => "shown to the user",
         _ => "unconfirmed",
     };
     let mut facts = vec![said.to_string(), day(note.made)];
@@ -557,7 +579,7 @@ pub fn day(when: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::{Body, Note, Session, now};
+    use crate::record::{Body, Field, Note, Session, now};
     use proptest::prelude::*;
 
     fn store() -> Mutex<Store> {
@@ -718,7 +740,7 @@ mod tests {
     }
 
     #[test]
-    fn past_chats_are_searched_when_no_memory_is_about_it_or_when_asked() {
+    fn past_chats_are_searched_when_no_memory_is_enough_or_when_asked() {
         let store = sessions(&[&[(1, "topic A1"), (2, "topic A2"), (4, "topic A4")], &[(3, "topic B3")]]);
         let order = |answer: &str| {
             let words = answer.split_whitespace().filter(|word| word.len() == 2 && word.ends_with(char::is_numeric));
@@ -738,6 +760,12 @@ mod tests {
         let answer = render(&super::answer(&store, None, &question).unwrap(), BUDGET, "").0;
         assert_eq!(order(&answer), ["N5", "N0", "A1", "A2", "B3", "A4"], "{answer}");
         assert!(answer.find("N5") < answer.find(CHATS) && !answer.contains("With chats"), "{answer}");
+
+        // One that only has a word of it hides no answer.
+        let store = sessions(&[&[(1, "The quartz spindle of walnut is upstairs.")]]);
+        lock(&store).write(vec![Body::Note(note("Quartz is white.", 5))]).unwrap();
+        let answer = ask(&store, "walnut quartz spindle", None);
+        assert!(answer.contains("Quartz is white") && answer.contains("is upstairs"), "{answer}");
     }
 
     #[test]
@@ -762,6 +790,45 @@ mod tests {
         let old = sessions(&[&[(now() - 2 * ECHO, question)]]);
         let asked = Question { text: question.into(), asker: Asker::Unknown, ..Question::default() };
         assert_eq!(answer(&old, None, &asked).unwrap().chats.unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_agent_does_not_get_its_own_words_back_from_its_helpers() {
+        let words = "The charts of Orust are in the upper drawer.";
+        let brief = format!("{} {words}", "Look at the sea. ".repeat(3));
+        let store = sessions(&[&[(1, words)], &[(2, words), (3, "The charts are old.")], &[(4, &brief)]]);
+        let typed = Message { who: Who::Person, ..first_message(&store, "0") };
+        lock(&store).write(vec![Body::Message(typed)]).unwrap();
+        let ask = |chat: &str| {
+            let asker = Asker::Session(Session::id("claude", chat));
+            let question = Question { text: "charts of orust".into(), asker, chats: true, ..Question::default() };
+            let hits = recall(&store, None, &question).unwrap();
+            hits.iter().map(|hit| words_of(&hit.found).to_string()).collect::<Vec<_>>()
+        };
+        // What the helper found out is new, and so is what the other one got beside those words.
+        assert_eq!(ask("0"), [brief.as_str(), "The charts are old."]);
+        // The helper finds what the person said where it came from.
+        assert_eq!(ask("1")[0], words);
+        // A copy in a longer text is one too.
+        assert_eq!(ask("2"), [words, "The charts are old."]);
+    }
+
+    fn first_message(store: &Mutex<Store>, chat: &str) -> Message {
+        lock(store).messages(&Session::id("claude", chat), None, false, 1, true).unwrap().remove(0)
+    }
+
+    #[test]
+    fn only_what_the_person_confirmed_is_called_approved() {
+        let mut store = Store::in_memory().unwrap();
+        let one = Note { agent: Some("codex".into()), ..note("Uses pnpm.", 1) };
+        store.write(vec![Body::Note(one.clone())]).unwrap();
+        let mut said = |field: Field| {
+            store.mark(&[(one.id.clone(), field, true)]).unwrap();
+            let Some(Found::Note(view)) = store.find(one.id.as_str()).unwrap() else { panic!("A memory") };
+            note_line(&view)
+        };
+        assert!(said(Field::Accepted).contains("(shown to the user, "));
+        assert!(said(Field::Confirmed).contains("(approved by the user, "));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import type { Activity } from "../../src/api/types"
+import type { Activity, Named } from "../../src/api/types"
 import { Line } from "../../src/float/line"
 import { firstInView } from "../../src/float/steps"
 
@@ -12,15 +12,15 @@ const did = (more: Partial<Activity>): Activity => ({
   at: 0,
   tool: "recall",
   agent: "codex",
-  query: "tides",
   notes: [],
   ...more,
 })
-const saved = (note: string) => did({ tool: "remember", notes: [note] })
-const found = (...notes: string[]) => did({ notes })
+const named = (id: string): Named => ({ id, title: `Title of ${id}`, place: ["Me"] })
+const saved = (note: string) => did({ tool: "remember", notes: [named(note)] })
+const found = (...notes: string[]) => did({ notes: notes.map(named) })
 
 /** Goes on, and says which memories come now. */
-const show = () => line.next()?.activities.map(({ notes }) => notes[0]) ?? null
+const show = () => line.next()?.activities.map(({ notes }) => notes[0].id) ?? null
 
 beforeEach(() => {
   line = new Line()
@@ -56,8 +56,8 @@ describe("new memories", () => {
 })
 
 test("what was forgotten comes together too, after what was saved", () => {
-  line.add(did({ tool: "forget", notes: ["a"] }), 0)
-  line.add(did({ tool: "forget", notes: ["b"] }), 0)
+  line.add(did({ tool: "forget", notes: [named("a")] }), 0)
+  line.add(did({ tool: "forget", notes: [named("b")] }), 0)
   line.add(saved("c"), 0)
   expect(show()).toEqual(["c"])
   expect(show()).toEqual(["a", "b"])
@@ -65,7 +65,7 @@ test("what was forgotten comes together too, after what was saved", () => {
 })
 
 test("one that was moved is as small a thing as a lookup", () => {
-  const moved = (note: string) => did({ tool: "move", notes: [note] })
+  const moved = (note: string) => did({ tool: "move", notes: [named(note)] })
   expect(line.add(moved("a"), 0)).toBe("next")
   expect(line.add(moved("b"), 0)).toBe(null)
   expect(show()).toEqual(["a"])

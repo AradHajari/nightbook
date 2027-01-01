@@ -1,6 +1,10 @@
 //! Where each memory is on the map, what it is called there, and how large it is. docs/DESIGN.md, section 1.
 
-use crate::{project::NONE, record::Note, text};
+use crate::{
+    project::NONE,
+    record::{Body, Field, Id, Note},
+    text,
+};
 use anyhow::{Result, bail};
 use std::collections::HashMap;
 
@@ -13,7 +17,7 @@ const PROJECTS: &str = "Projects";
 const TITLE: usize = 60;
 const NAME: usize = 40;
 /// A section, a topic, and a topic in that.
-const DEEP: usize = 3;
+pub const DEEP: usize = 3;
 
 /// The names on the map, as they are written there. It is made from what the memories say of themselves: a topic is there
 /// as long as something is in it.
@@ -103,6 +107,13 @@ impl Topics {
         self.places.get(&folded).map_or(0, |(_, count)| *count)
     }
 
+    /// Whether nothing else on the map is called like this place.
+    pub fn is_only(&self, place: &[String]) -> bool {
+        let folded: Vec<String> = place.iter().map(|name| fold(name)).collect();
+        let is_other = |key: &Vec<String>| key.last() == folded.last() && *key != folded;
+        !self.places.iter().any(|(key, (_, count))| *count > 0 && is_other(key))
+    }
+
     /// The known sections, and those that somebody made.
     pub fn sections(&self) -> Vec<String> {
         let known = SECTIONS.map(String::from);
@@ -133,6 +144,18 @@ pub fn is_in(place: &[String], other: &[String]) -> bool {
 
 fn fold(name: &str) -> String {
     text::one_line(name).to_lowercase()
+}
+
+/// The mark target that stands for a name, wherever it is on the map. It is confirmed once the person wrote that name or
+/// approved a memory that has it. Until then an agent may have made it up.
+pub fn name_id(name: &str) -> Id {
+    Id::of(&["name", &fold(name)])
+}
+
+/// Says that the person knows these names, or does not any more.
+pub fn know<'a>(names: impl IntoIterator<Item = &'a String>, on: bool) -> Vec<Body> {
+    let mark = |name: &String| Body::Mark { target: name_id(name), field: Field::Confirmed, on, used: None };
+    names.into_iter().map(mark).collect()
 }
 
 /// A place as agents and people write it: `Projects/Harbor`, or as we show it, `Projects › Harbor`.

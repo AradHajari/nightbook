@@ -379,10 +379,11 @@ fn a_note_knows_how_often_agents_found_it() {
         marks.collect::<Vec<_>>()
     };
     assert_eq!(shared(&store), [(1, 5)]);
+    store.repack().unwrap();
+    assert_eq!(shared(&store), [(1, 5)]);
     store.db.execute("UPDATE mark SET at=at-?", [HOUR]).unwrap();
-    store.use_notes(&[Id::random()], 10).unwrap();
-    assert_eq!((shared(&store).len(), store.uses(&kept).unwrap()), (2, Some((2, 9))));
-    assert!(shared(&store).contains(&(2, 9)));
+    store.repack().unwrap();
+    assert_eq!((shared(&store), store.uses(&kept).unwrap()), (vec![(2, 9)], Some((2, 9))));
 
     // What it was used for on another computer counts too, and so does what it corrects.
     let there = Used { note: kept.id.clone(), times: 3, at: 7 }.record(&Id::random());
@@ -394,30 +395,92 @@ fn a_note_knows_how_often_agents_found_it() {
     assert_eq!(store.uses(&new).unwrap(), Some((6, 11)));
 }
 
+/// A memory from 0.1 has neither in its index or its records.
 #[test]
-fn what_the_person_approved_again_after_a_move_is_right_under_its_new_name() {
+fn an_old_memory_learns_the_topics_of_its_projects_and_tells_what_was_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("memory.db");
+    let kept = Note { project: Some("github.com/ada/harbor".into()), ..note("Deploys on Fridays.", &[]) };
+    let mut store = Store::open(&path).unwrap();
+    store.write(vec![Body::Note(kept.clone())]).unwrap();
+    store.db.execute_batch("DELETE FROM words; DELETE FROM meta WHERE key='caught up'").unwrap();
+    store.db.execute("INSERT INTO used VALUES(?,7,50)", [kept.id.as_str()]).unwrap();
+    drop(store);
+    let store = Store::open(&path).unwrap();
+    assert_eq!(found(&store, "harbor"), ["Deploys on Fridays."]);
+    assert!(found(&store, "github").is_empty());
+    let used = store.records().unwrap().into_iter().find_map(|record| match record.body {
+        Body::Mark { used, .. } => used,
+        _ => None,
+    });
+    assert_eq!((used.unwrap().times, store.uses(&kept).unwrap()), (7, Some((7, 50))));
+}
+
+#[test]
+fn what_stays_the_same_is_no_change() {
+    let mut store = Store::in_memory().unwrap();
+    let [kept, other] = [note("Uses pnpm", &[]), note("Drinks tea.", &[])];
+    store.write(vec![Body::Note(kept.clone()), Body::Note(other.clone())]).unwrap();
+    let place = Some(topics::parse("Projects/Harbor").unwrap());
+    let change = Change { title: Some("Pnpm".into()), place, about: None };
+    let first = view(&store, &kept).changed;
+    store.change(vec![(kept.id.clone(), change.clone())]).unwrap();
+    let moved = view(&store, &kept);
+    assert_eq!((moved.spot.title.as_str(), &moved.note.was), ("Pnpm", &vec!["Unsorted".to_string()]));
+    assert!(moved.changed > first);
+    // Neither is what it is called without a title.
+    let called = Change { title: Some("Drinks tea".into()), ..Change::default() };
+    store.change(vec![(kept.id.clone(), change), (other.id.clone(), called)]).unwrap();
+    assert_eq!((view(&store, &kept), view(&store, &other).note.title), (moved, None));
+}
+
+#[test]
+fn a_change_of_several_steps_is_done_as_a_whole() {
     let mut store = Store::in_memory().unwrap();
     let kept = note("Uses pnpm", &[]);
-    store.write(vec![Body::Note(kept.clone()), mark(&kept.id, Field::Confirmed, true)]).unwrap();
-    assert!(view(&store, &kept).named);
-    let to = |title: &str, place: &str| Change {
-        title: Some(title.into()),
-        place: Some(topics::parse(place).unwrap()),
-        about: None,
-    };
-    store.change(vec![(kept.id.clone(), to("Pnpm", "Projects/Harbor"))]).unwrap();
-    let moved = view(&store, &kept);
-    assert!(moved.confirmed && !moved.named);
-    assert_eq!((moved.spot.title.as_str(), moved.note.was), ("Pnpm", vec!["Unsorted".to_string()]));
-    // The same once more is no change, and neither is what it is called without a title.
-    let before = store.records().unwrap();
-    store.change(vec![(kept.id.clone(), to("Pnpm", "Projects/Harbor"))]).unwrap();
-    let other = note("Drinks tea.", &[]);
-    store.write(vec![Body::Note(other.clone())]).unwrap();
-    store.change(vec![(other.id.clone(), Change { title: Some("Drinks tea".into()), ..Change::default() })]).unwrap();
-    assert_eq!((store.records().unwrap().len(), view(&store, &other).note.title), (before.len() + 1, None));
-    store.mark(&[(kept.id.clone(), Field::Confirmed, true)]).unwrap();
-    assert!(view(&store, &kept).named);
+    store.write(vec![Body::Note(kept.clone())]).unwrap();
+    let place = topics::parse("Work/Builds").unwrap();
+    let before = (store.records().unwrap(), view(&store, &kept));
+    let failed: Result<()> = store.whole(|store| {
+        store.change(vec![(kept.id.clone(), Change { place: Some(place.clone()), ..Change::default() })])?;
+        assert_eq!(store.topics()?.count(&place), 1);
+        bail!("the next step")
+    });
+    assert!(failed.is_err() && store.topics().unwrap().count(&place) == 0);
+    assert_eq!((store.records().unwrap(), view(&store, &kept)), before);
+}
+
+#[test]
+fn what_was_forgotten_is_not_known_any_more() {
+    let mut store = Store::in_memory().unwrap();
+    let here = Note { place: topics::parse("How I work").unwrap(), ..note("Uses cargo.", &[]) };
+    let old = Note { project: Some("harbor".into()), ..note("Uses cargo.", &[]) };
+    store.write(vec![Body::Note(old.clone())]).unwrap();
+    assert!(store.same(&here).unwrap().is_some());
+    for hidden in [&old.id, &project_id("harbor")] {
+        store.write(vec![hide(hidden, true)]).unwrap();
+        assert_eq!(store.same(&here).unwrap(), None);
+        store.write(vec![hide(hidden, false)]).unwrap();
+    }
+}
+
+#[test]
+fn an_erasure_names_what_has_the_words_as_a_title_or_a_topic() {
+    let mut store = Store::in_memory().unwrap();
+    let words = || "The parrot lives in Lyon".to_string();
+    let gone =
+        Note { place: vec!["Me".into()], ..note("The parrot lives in Lyon. How I work is my own business.", &[]) };
+    let blank = |text: &str| Note { place: vec!["How I work".into()], ..note(text, &[]) };
+    let others = [
+        Note { title: Some(words()), ..blank("one") },
+        Note { about: vec![words()], ..blank("two") },
+        Note { place: vec!["Me".into(), words()], ..blank("three") },
+        Note { was: vec!["Me".into(), words()], ..blank("four") },
+    ];
+    let all = others.iter().chain([&gone, &blank("Only in the same section")]).cloned().map(Body::Note).collect();
+    store.write(all).unwrap();
+    let along = store.along(std::slice::from_ref(&gone.id)).unwrap();
+    assert_eq!(along.alike, others.iter().map(|note| note.id.clone()).collect());
 }
 
 #[test]

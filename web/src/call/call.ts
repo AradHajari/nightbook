@@ -1,8 +1,5 @@
-import type { Activity } from "../api/types"
+import type { Activity, Named } from "../api/types"
 import type { ToolCall } from "../host/host"
-
-/** A memory as the call itself names it. Calls before version 0.2.1 only have its id, and no title. */
-export type Named = { id: string; title: string; place: string[] }
 
 /** What an agent does with the memory in one call. */
 export type Call = {

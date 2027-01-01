@@ -5,6 +5,8 @@ import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
+  Before,
+  Edited,
   ForgottenMessage,
   Found,
   JoinHelp,
@@ -61,10 +63,14 @@ export const api = {
   add: (text: string, place: string[]) =>
     call<Note>("POST", "/api/notes", { text, ...(place.length && { place }) }),
   /** What the person changes they also approve. Another sentence makes another memory, which replaces this one. */
-  change: (note: string, change: NoteChange) => call<Note>("PUT", `/api/notes/${id(note)}`, change),
+  change: ({ id: note, changed }: Note, change: NoteChange) =>
+    call<Edited>("PUT", `/api/notes/${id(note)}`, { ...change, changed }),
   /** Moves or renames a topic with all in it. If there is one with that name already they become one. */
   move: (from: string[], to: string[]) => call<Moved>("POST", "/api/places", { from, to }),
-  putBack: (notes: Moved["before"]) => call<Moved>("POST", "/api/places", { notes }),
+  /** Puts a memory somewhere else, and approves nothing with that. */
+  moveNote: (note: string, place: string[]) =>
+    call<Moved>("POST", "/api/places", { notes: [{ id: note, place }] }),
+  putBack: (notes: Before) => call<Moved>("POST", "/api/places", { notes }),
 
   /** Where past chats took place, and how many. */
   chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),

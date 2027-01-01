@@ -50,7 +50,11 @@ async fn start(mut command: Command, address: &str) -> std::io::Result<(Child, C
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use crate::{app::Activity, home::Home, record::Id};
+    use crate::{
+        app::{Activity, Named},
+        home::Home,
+        record::Id,
+    };
     use std::{path::Path, sync::Arc, time::Duration};
 
     /// Stands in for the window: writes down when it starts, and stays until its input ends.
@@ -66,8 +70,7 @@ mod tests {
             at: now(),
             tool: "remember",
             agent: "codex".into(),
-            query: None,
-            notes: vec![Id::random()],
+            notes: vec![Named { id: Id::random(), title: "Uses pnpm".into(), place: vec!["Me".into()] }],
             known: false,
             process: None,
         });

@@ -35,7 +35,7 @@ export class Line {
     if (kind === "saved" || kind === "forgotten") {
       const isShown = this.current?.kind === kind
       const line = isShown ? this.current!.activities : this[kind]
-      if (line.some((one) => one.notes[0] === activity.notes[0])) return null
+      if (line.some((one) => one.notes[0].id === activity.notes[0].id)) return null
       line.push(activity)
       return isShown ? "more" : "next"
     }
@@ -69,4 +69,5 @@ export class Line {
   }
 }
 
-const resultOf = ({ tool, agent, notes }: Activity) => JSON.stringify([tool, agent, [...notes].sort()])
+const resultOf = ({ tool, agent, notes }: Activity) =>
+  JSON.stringify([tool, agent, notes.map(({ id }) => id).sort()])

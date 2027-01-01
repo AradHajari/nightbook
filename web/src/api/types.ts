@@ -14,6 +14,8 @@ export type Note = {
   placed: boolean
   /** Where it was before its last change, if that moved it. */
   was: string[] | null
+  /** Its version: another one after every change of its title, place or `about`. */
+  changed: string
   /** 0 to 1: how much it is used, and how lately. */
   strength: number
   /** Other topics that it also concerns. */
@@ -159,6 +161,8 @@ export type Computer = {
   seen: number
   /** This computer took over, and that one asks the person there whether it may. */
   waits: boolean
+  /** It had an older version when it last shared. */
+  old: boolean
 }
 
 export type SharingRoute = {
@@ -280,8 +284,11 @@ export type Toll = {
 
 export type Topic = "memory" | "activity" | "sharing" | "models" | "agents" | "settings"
 
-/** `accepted`: the person was shown a note and said nothing. */
-export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean }
+/**
+ * `accepted`: the person was shown a note and said nothing. `changed`: the version they read, so that approving it also
+ * approves the names of its place.
+ */
+export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean; changed?: string }
 
 export type NoteStory = {
   note: Note
@@ -294,8 +301,25 @@ export type NoteStory = {
 }
 /** What a person can change of a memory. */
 export type NoteChange = { text?: string; title?: string; place?: string[]; about?: string[] }
-/** How many memories moved, and where each of them was. */
-export type Moved = { moved: number; before: { id: string; place: string[] }[] }
+/** How memories were before a change. Sent back, it undoes that, but not for those that were changed since. */
+export type Before = {
+  id: string
+  title: string
+  place: string[]
+  about: string[]
+  was: string[]
+  /** Its version after the change. */
+  changed: string
+  marks?: [id: string, field: Mark["field"], on: boolean][]
+}[]
+export type Edited = Note & { before: Before }
+/** How many memories moved. */
+export type Moved = {
+  moved: number
+  /** Those that were changed since, and stay. */
+  left: number
+  before: Before
+}
 /** A message that was forgotten by itself. */
 export type ForgottenMessage = { message: Message; session: Session }
 /** `weak`: the matches may not answer the question. */
@@ -310,15 +334,16 @@ export type Around = {
   /** Whether the program takes changes from who is looking. In most chats it does not. */
   mayChange: boolean
 }
-/** What an agent did with the memory, without the words. `move`: another title, place or `about`. */
+/** A memory as it was called when an agent used it. */
+export type Named = { id: string; title: string; place: string[] }
+/** What an agent did with the memory. `move`: another title, place or `about`. */
 export type Activity = {
   id: string
   at: number
   tool: "recall" | "remember" | "move" | "forget"
   agent: string
-  query: string | null
   /** The best first. */
-  notes: string[]
+  notes: Named[]
   /** It was asked to save what was there already. */
   known?: boolean
   /** The program that the agent started, which says in which app it works. */

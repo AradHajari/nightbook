@@ -3,13 +3,14 @@
 use crate::{
     cuts::{Cuts, GONE},
     home::create_private,
+    project::NONE,
     record::{
         Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Used, Who, notes_of, now, project_id,
     },
     redact::{self, redact},
     share::{Trouble, limits},
     text,
-    topics::{self, Spot, Topics, is_in, is_same},
+    topics::{self, SECTIONS, Spot, Topics, is_in, is_same},
 };
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params, params_from_iter};
@@ -141,8 +142,8 @@ pub struct NoteView {
     pub note: Note,
     /// Its title and place as the map shows them.
     pub spot: Spot,
-    /// Whether the person said that it is right since it has them. Otherwise an agent may have written them.
-    pub named: bool,
+    /// Its version: another one after every change of its title, place or other topics.
+    pub changed: Stamp,
     /// The message its quote is in.
     pub source: Option<Id>,
     pub computer: Id,
@@ -168,6 +169,18 @@ pub struct Change {
 }
 
 impl Change {
+    /// The note as it is after this.
+    pub fn of(self, NoteView { note: old, spot, .. }: &NoteView) -> Note {
+        let mut note = old.clone();
+        // What it is called without a title of its own is no title.
+        let title = self.title.filter(|title| old.title.is_some() || *title != spot.title);
+        Change { title, ..self }.apply(&mut note);
+        if note != *old {
+            note.was = if note.place == old.place { vec![] } else { spot.place.clone() };
+        }
+        note
+    }
+
     pub fn apply(self, note: &mut Note) {
         if let Some(title) = self.title {
             note.title = Some(topics::called(&title)).filter(|title| !title.is_empty());
@@ -274,8 +287,27 @@ impl Store {
         if store.meta("rules")?.as_deref() != Some(redact::rules()) {
             store.clean_all()?;
         }
+        // A memory that is damaged still opens, so that it can be repaired.
+        if store.meta("caught up")?.is_none()
+            && let Err(error) = store.catch_up()
+        {
+            eprintln!("Catching up with this version: {error:#}");
+        }
         store.try_to_tidy();
         Ok(store)
+    }
+
+    /// Once, for a memory from before 0.2: a note is found by the name of its project too, and the others hear how often
+    /// notes were used here.
+    fn catch_up(&mut self) -> Result<()> {
+        self.whole(|store| {
+            let mut query = store.db.prepare("SELECT id FROM item WHERE note IS NOT NULL AND project IS NOT NULL")?;
+            let notes = query.query_map([], |row| read_id(row, 0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(query);
+            notes.iter().try_for_each(|note| store.refresh("id=?", note))?;
+            store.write_uses()?;
+            store.set_meta("caught up", "0.2")
+        })
     }
 
     /// This computer's id. Sharing replaces the first, random one by the one its key gives.
@@ -306,8 +338,11 @@ impl Store {
 
     // ---- writing ----
 
-    /// Does all of it or nothing, also when `change` panics.
-    fn whole<T>(&mut self, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+    /// Does all of it or nothing, also when `change` panics. In a change that is going on, it is a part of that.
+    pub fn whole<T>(&mut self, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+        if !self.db.is_autocommit() {
+            return change(self);
+        }
         self.db.execute_batch("BEGIN IMMEDIATE")?;
         let mut open = Open { store: self, is_written: false };
         let value = change(open.store)?;
@@ -369,13 +404,10 @@ impl Store {
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
             let at = match self.stored(&body)? {
-                Some(old) if old.body == body && !self.approves_more(&old)? => continue,
+                Some(old) if old.body == body => continue,
                 Some(old) => time.max(old.stamp.at.saturating_add(1)),
                 None => time,
             };
-            // What an approval was for is never later than it.
-            let confirmed = if let Body::Note(note) = &body { self.confirmed(&note.id)? } else { None };
-            let at = at.max(confirmed.map_or(0, |confirmed| confirmed.saturating_add(1)));
             if at > Stamp::LAST {
                 stuck += 1;
             } else {
@@ -383,15 +415,6 @@ impl Store {
             }
         }
         Ok((records, stuck))
-    }
-
-    /// Whether saying it once more says something new: the note got another title or place since it was approved.
-    fn approves_more(&self, mark: &Record) -> Result<bool> {
-        let Body::Mark { target, field: Field::Confirmed, on: true, .. } = &mark.body else {
-            return Ok(false);
-        };
-        let sql = "SELECT 1 FROM item WHERE id=? AND note IS NOT NULL AND at>?";
-        Ok(self.db.prepare_cached(sql)?.exists(params![target.as_str(), mark.stamp.at])?)
     }
 
     fn merge(&mut self, records: &[Record]) -> Result<Applied> {
@@ -465,7 +488,7 @@ impl Store {
     /// Overwrites what an erasure freed: in the word index, in the file and in the write-ahead log. If somebody else has
     /// the file open just now, it stays to be done.
     pub fn tidy(&self) -> Result<()> {
-        if self.meta("untidy")?.is_none() {
+        if !self.db.is_autocommit() || self.meta("untidy")?.is_none() {
             return Ok(());
         }
         self.db.execute("INSERT INTO words(words) VALUES('optimize')", [])?;
@@ -477,7 +500,7 @@ impl Store {
     }
 
     /// The change before it is already written, so a failure here is no failure of that.
-    fn try_to_tidy(&self) {
+    pub fn try_to_tidy(&self) {
         if let Err(error) = self.tidy() {
             eprintln!("Overwriting what was erased: {error:#}");
         }
@@ -761,7 +784,8 @@ impl Store {
             if self.is_hidden(&[&id, &session, project_id(&project).as_str()])? {
                 continue;
             }
-            let note = note.map(|json| serde_json::from_str::<Note>(&json)).transpose()?;
+            // Of one that is damaged, its sentence.
+            let note = note.and_then(|json| serde_json::from_str::<Note>(&json).ok());
             let words = note.map_or(String::new(), |note| in_words(&note).join(", "));
             let words = format!("{text}\n{words}");
             self.db
@@ -1042,8 +1066,14 @@ impl Store {
         Ok(self.items("id=?", id.as_str())?.pop())
     }
 
+    /// One that is damaged is passed over, so that a search still finds the others.
     pub fn item(&self, n: i64) -> Result<Option<Found>> {
-        self.found(&format!("{ITEMS} WHERE n=?"), params![n])
+        match self.found(&format!("{ITEMS} WHERE n=?"), params![n]) {
+            Err(error) if matches!(error.downcast_ref(), Some(rusqlite::Error::FromSqlConversionFailure(..))) => {
+                Ok(None)
+            }
+            found => found,
+        }
     }
 
     /// Finds a message, note or session by its id or its first characters, at least [`Id::SHORT`] of them.
@@ -1115,7 +1145,7 @@ impl Store {
         Ok(SessionView { last: session.started.max(last), session, computer: record.stamp.by, messages, hidden })
     }
 
-    fn note_view(&self, note: Note, Stamp { at, by: computer, .. }: Stamp) -> Result<NoteView> {
+    fn note_view(&self, note: Note, changed: Stamp) -> Result<NoteView> {
         let project = project_id(note.project.as_deref().unwrap_or_default());
         let hidden = self.is_hidden(&[note.id.as_str(), project.as_str()])?;
         let replaced_by = self.replaced_by(&note.id)?;
@@ -1131,19 +1161,18 @@ impl Store {
         let confirmed = self.has_mark(&note.id, Field::Confirmed)?;
         // Silence settles no disagreement, whichever came first.
         let accepted = !confirmed && conflicts_with.is_empty() && self.has_mark(&note.id, Field::Accepted)?;
-        // Of several one that is still there, and rather one of its own project.
+        // Of several one that is still there and the person's, and rather one of its own project.
         let sql = "SELECT l.source FROM link l LEFT JOIN item i ON i.id=l.source LEFT JOIN session s ON s.id=l.session
-                   WHERE l.note=? ORDER BY i.id IS NULL, coalesce(s.project<>?,0), l.source LIMIT 1";
+                   WHERE l.note=? ORDER BY i.who IS NOT 0, i.id IS NULL, coalesce(s.project<>?,0), l.source LIMIT 1";
         let mut query = self.db.prepare_cached(sql)?;
         let source = query.query_row(params![note.id.as_str(), note.project], |row| read_id(row, 0)).optional()?;
         let spot = self.topics()?.spot(&note);
-        let named = self.confirmed(&note.id)?.is_some_and(|confirmed| confirmed >= at);
         Ok(NoteView {
             note,
             spot,
-            named,
+            computer: changed.by.clone(),
+            changed,
             source,
-            computer,
             confirmed,
             accepted,
             hidden,
@@ -1151,12 +1180,6 @@ impl Store {
             conflicts_with,
             before,
         })
-    }
-
-    /// When the person last said that a note is right.
-    fn confirmed(&self, note: &Id) -> Result<Option<i64>> {
-        let sql = "SELECT max(at) FROM mark WHERE target=? AND field='confirmed' AND is_on";
-        Ok(self.db.prepare_cached(sql)?.query_row([note.as_str()], |row| row.get(0))?)
     }
 
     /// The names on the map, from the notes that stand.
@@ -1176,7 +1199,7 @@ impl Store {
                     Err(error) if error.sqlite_error_code() == Some(ErrorCode::DatabaseCorrupt) => break,
                     Err(error) => return Err(error.into()),
                 };
-                let note: Note = read_json(0, row.get_ref(0)?.as_str()?)?;
+                let Ok(note) = serde_json::from_str::<Note>(row.get_ref(0)?.as_str()?) else { continue };
                 let is_here = note.project.as_ref().is_none_or(|project| projects.contains(project));
                 if is_here && !(row.get(1)? && self.replaced_by(&note.id)?.is_some()) {
                     notes.push(note);
@@ -1228,13 +1251,22 @@ impl Store {
 
     /// Marks all of these, or none. Where the person says that a note is right, those that disagree with it are hidden, and
     /// what they had replaced, so that none of it comes back in their place. Two that are both right, says the person, go on
-    /// disagreeing. Gives the hidden ones, to undo it.
+    /// disagreeing. Gives the hidden ones, to undo it. It does not say that the person knows the names of its place.
     pub fn mark(&mut self, marks: &[(Id, Field, bool)]) -> Result<Vec<Id>> {
-        let mut right = vec![];
+        let (mut right, mut doubtful) = (vec![], vec![]);
         for (id, field, on) in marks {
-            if let (Field::Confirmed, true, Some(Found::Note(view))) = (field, on, self.find(id.as_str())?) {
-                right.push(view);
+            if let (Field::Confirmed, Some(Found::Note(view))) = (field, self.find(id.as_str())?) {
+                if *on { right.push(view) } else { doubtful.push(view) }
             }
+        }
+        // Who takes it back does not know the names of its place any more, unless another approved one has them.
+        let mut names = vec![];
+        if !doubtful.is_empty() {
+            let mut others = self.standing()?;
+            others.retain(|one| one.confirmed && !doubtful.iter().any(|other| other.note.id == one.note.id));
+            let is_elsewhere = |name: &String| others.iter().any(|one| one.spot.place.contains(name));
+            let lost = doubtful.iter().flat_map(|view| &view.spot.place).filter(|name| !is_elsewhere(name));
+            names = topics::know(lost, false);
         }
         let stays: HashSet<Id> = right.iter().flat_map(|view| view.note.line()).collect();
         let mut hid = vec![];
@@ -1248,7 +1280,7 @@ impl Store {
         }
         let hide = hid.iter().map(|id| Body::Mark { target: id.clone(), field: Field::Hidden, on: true, used: None });
         let marks = marks.iter().cloned().map(|(target, field, on)| Body::Mark { target, field, on, used: None });
-        self.write(hide.chain(marks).collect())?;
+        self.write(hide.chain(marks).chain(names).collect())?;
         Ok(hid)
     }
 
@@ -1298,9 +1330,9 @@ impl Store {
         Ok(again)
     }
 
-    /// The note that says the same already, in the same topic, also when all of that is forgotten. If one of the two is in no
-    /// topic yet, that is enough. A correction is the same only if it corrects the same note, also when it was replaced
-    /// since.
+    /// The note that says the same already, in the same topic. If one of the two is in no topic yet, that is enough. A
+    /// correction is the same only if it corrects the same note, also when it was replaced since. What the person forgot is
+    /// not known any more.
     pub fn same(&self, note: &Note) -> Result<Option<NoteView>> {
         let mut query = self.db.prepare_cached("SELECT id, text FROM item WHERE note IS NOT NULL")?;
         let mut rows = query.query([])?;
@@ -1316,7 +1348,7 @@ impl Store {
             }
             if let Some(Found::Note(view)) = self.find(&row.get::<_, String>(0)?)?
                 && is_here(&view.spot.place)
-                && !self.is_hidden(&[view.note.id.as_str()])?
+                && !view.hidden
                 && match note.replaces.first() {
                     Some(old) => view.note.replaces.first() == Some(old),
                     None => view.replaced_by.is_none(),
@@ -1496,6 +1528,18 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Every note that is here, also what was replaced or forgotten.
+    pub fn every_note(&self) -> Result<Vec<NoteView>> {
+        let mut query = self.db.prepare_cached(&format!("{ITEMS} WHERE note IS NOT NULL ORDER BY said DESC, id"))?;
+        let mut all = vec![];
+        for record in query.query_map([], read_item)? {
+            if let Record { body: Body::Note(note), stamp, .. } = record? {
+                all.push(self.note_view(note, stamp)?);
+            }
+        }
+        Ok(all)
+    }
+
     /// Every note that stands, newest first.
     pub fn standing(&self) -> Result<Vec<NoteView>> {
         Ok(self.notes(&Page { limit: usize::MAX, ..Page::default() }, false)?.0)
@@ -1506,15 +1550,8 @@ impl Store {
     pub fn change(&mut self, changes: Vec<(Id, Change)>) -> Result<()> {
         let mut bodies = vec![];
         for (id, change) in changes {
-            if let Some(Found::Note(NoteView { note: old, spot, .. })) = self.find(id.as_str())? {
-                let mut note = old.clone();
-                // What it is called without a title of its own is no title.
-                let title = change.title.filter(|title| old.title.is_some() || *title != spot.title);
-                Change { title, ..change }.apply(&mut note);
-                if note != old {
-                    note.was = if note.place == old.place { vec![] } else { spot.place };
-                    bodies.push(Body::Note(note));
-                }
+            if let Some(Found::Note(old)) = self.find(id.as_str())? {
+                bodies.extend(Some(change.of(&old)).filter(|note| *note != old.note).map(Body::Note));
             }
         }
         self.write(bodies).map(drop)
@@ -1730,16 +1767,21 @@ impl Store {
                 }
             }
         }
-        let sql = "SELECT id, text, coalesce(json_extract(note,'$.quote'),'') FROM item WHERE note IS NOT NULL";
-        let mut query = self.db.prepare_cached(sql)?;
+        let mut query = self.db.prepare_cached("SELECT id, text, note FROM item WHERE note IS NOT NULL")?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
-            let quote = redact(row.get_ref(2)?.as_str()?);
+            // Of one that is damaged, its sentence.
+            let note: Note = serde_json::from_str(row.get_ref(2)?.as_str()?).unwrap_or_default();
+            let quote = redact(note.quote.as_deref().unwrap_or_default());
             let is_quoted = || {
                 let quote = text::Quote::new(&quote);
                 said.iter().any(|said| said.has(&quote))
             };
-            if gone.is_in(row.get_ref(1)?.as_str()?) || gone.is_in(&quote) || is_quoted() {
+            // The sections are called so by themselves.
+            let names = note.title.iter().chain(&note.about).chain(&note.place).chain(&note.was);
+            let mut names = names.filter(|name| !SECTIONS.contains(&name.as_str()));
+            let is_named = names.any(|name| gone.is_in(name));
+            if gone.is_in(row.get_ref(1)?.as_str()?) || gone.is_in(&quote) || is_named || is_quoted() {
                 along.alike.insert(read_id(row, 0)?);
             }
         }
@@ -1828,6 +1870,8 @@ impl Drop for Open<'_> {
             return;
         }
         self.store.vectors = None;
+        // What was read meanwhile is not so.
+        self.store.revision += 1;
         // On some failures, such as a full disk, SQLite has already taken it back.
         if !self.store.db.is_autocommit()
             && let Err(error) = self.store.db.execute_batch("ROLLBACK")
@@ -1898,11 +1942,13 @@ const MARKS: &str = "SELECT at,by,tag,'',target,field,is_on,note,times,last FROM
 const ERASED: &str = "SELECT at,by,0,'',target FROM erased";
 
 /// What else a note is found by: its title, its topics and what it is about. Often that is not in its words. The name of
-/// a section says too little.
+/// a section says too little. One that nobody put anywhere is in the topic of its project.
 fn in_words(note: &Note) -> Vec<&str> {
-    let topics = note.place.iter().skip(1).chain(&note.about).chain(&note.title);
+    let project = note.project.as_deref().filter(|name| note.place.is_empty() && *name != NONE);
+    let project = project.and_then(|name| name.rsplit('/').next());
+    let topics = note.place.iter().skip(1).chain(&note.about).chain(&note.title).map(String::as_str);
     let mut out: Vec<&str> = vec![];
-    for name in topics.map(String::as_str).filter(|name| *name != GONE) {
+    for name in project.into_iter().chain(topics).filter(|name| *name != GONE) {
         if !out.iter().any(|other| is_same(other, name)) {
             out.push(name);
         }

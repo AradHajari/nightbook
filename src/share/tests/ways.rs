@@ -865,6 +865,26 @@ fn a_computer_that_is_on_is_heard_of_every_day() {
     }
 }
 
+/// 0.1 leaves out titles and places, so the person has to hear which computer still has it. It says nothing of a version.
+#[test]
+fn a_computer_with_an_older_version_is_known() {
+    let place = place();
+    let (a, b) = (owner(&place), machine("Bee"));
+    add(&a, &b);
+    settle(&[&a, &b]);
+    let old = |machine: &Machine| {
+        let computers = machine.engine.sharing().computers.into_iter().filter(|computer| computer.old);
+        computers.map(|computer| computer.id).collect::<Vec<_>>()
+    };
+    assert_eq!((old(&a), old(&b)), (vec![], vec![]));
+    let (folder, name) = (b.folder(&place), format!("{REPORT}.{}", new_number()));
+    let report = Report { at: now() + MINUTE, folders: vec![folder.clone()], ..Report::default() };
+    let blob = report.close(&b.vault(), &b.keys(), &name, &b.ring()[0]).unwrap();
+    plant(&place, &b.vault(), [(format!("{folder}/{name}"), blob)]);
+    a.sync();
+    assert_eq!(old(&a), [b.id()]);
+}
+
 /// Found by the window's agent: for a moment after a computer was removed, nothing seemed to be shared.
 #[test]
 fn the_window_never_hears_that_nothing_is_shared_while_something_changes() {
