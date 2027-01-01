@@ -1,4 +1,5 @@
 import type { Mark, Note } from "../api/types"
+import { needsYou } from "../needs-you"
 import { unmarked } from "../words"
 
 /** Something the person can do right here. */
@@ -24,21 +25,15 @@ export type Leaf = {
   isStart: boolean
   place: string[]
   strength: number
-  /** Nobody said yes to it. */
+  /** Nobody said yes to it, or it disagrees with another one. */
   waits: boolean
   /** Forgotten. */
   gone: boolean
   below: Below | null
 }
 
-/** Another memory of the same topic. It only shows where this is. */
-export type Neighbour = { id: string; title: string }
-
 /** A topic, and what of it was used or saved. */
-export type Branch = { place: string[]; leaves: Leaf[]; near: Neighbour[] }
-
-/** So many neighbours say where something is. More would look like a result. */
-const NEAR = 4
+export type Branch = { place: string[]; leaves: Leaf[] }
 
 const plain = (text: string) =>
   text
@@ -56,7 +51,7 @@ export function leafOf(note: Note, below: Below | null = null): Leaf {
     isStart,
     place: note.place,
     strength: note.strength,
-    waits: !(note.confirmed || note.accepted),
+    waits: needsYou(note),
     gone: note.hidden,
     below,
   }
@@ -65,16 +60,12 @@ export function leafOf(note: Note, below: Below | null = null): Leaf {
 const key = (place: string[]) => place.map((name) => name.trim().toLowerCase()).join("\n")
 
 /** One branch for each topic, that of the best memory first. */
-export function branchesOf(leaves: Leaf[], near: Note[] = []): Branch[] {
+export function branchesOf(leaves: Leaf[]): Branch[] {
   const topics = new Map<string, Branch>()
   for (const leaf of leaves) {
-    const topic = topics.get(key(leaf.place)) ?? { place: leaf.place, leaves: [], near: [] }
+    const topic = topics.get(key(leaf.place)) ?? { place: leaf.place, leaves: [] }
     topic.leaves.push(leaf)
     topics.set(key(leaf.place), topic)
-  }
-  for (const { id, title, place } of near) {
-    const topic = topics.get(key(place))
-    if (topic && topic.near.length < NEAR) topic.near.push({ id, title: unmarked(title) })
   }
   return [...topics.values()]
 }

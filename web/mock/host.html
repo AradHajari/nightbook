@@ -106,8 +106,9 @@
 
       /** Every message of the windows, for the tests. */
       window.heard = []
-      /** Whether the program behind the app sleeps. */
+      /** Whether the program behind the app sleeps, and whether the app answers nothing at all about it. */
       window.asleep = false
+      window.mute = false
 
       const { token } = await fetch("/api/session", {
         method: "POST",
@@ -174,6 +175,7 @@
             hostContext: { ...look(), ...(canWrite && { nightbook: { write: true } }) },
           }),
           "resources/read": async ({ uri }) => {
+            if (window.mute) await new Promise(() => {})
             const path = uri.replace("ui://nightbook/api/", "")
             const hidden = path.includes("hidden=true")
             if (!canWrite && (hidden || !READABLE.test(path)))
@@ -262,7 +264,7 @@
             place: "Projects/Tidemark",
           },
         })
-        const [id] = _meta["nightbook/activity"].notes
+        const [{ id }] = _meta["nightbook/activity"].notes
         await makeCall("remember", { id, place: "Projects/Tidemark/Charts" })
         add("", "Saved both.")
         add("asked", "Did we ever talk about radar? And forget the tile server, I turned it off.")

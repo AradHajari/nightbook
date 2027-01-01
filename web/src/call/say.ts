@@ -1,11 +1,11 @@
 import type { Activity, Around, Mark, Note } from "../api/types"
-import { branchesOf, leafOf, type Act, type Below, type Branch } from "../branch/branch-of"
+import { branchesOf, leafOf, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
 import { count, unmarked } from "../words"
-import type { Call } from "./call"
+import type { Call, Named } from "./call"
 
 export type Saying =
   /** Nothing of the memory to show: one line. */
-  | { is: "line"; text: string; again?: boolean }
+  | { is: "line"; text: string }
   /** It is not known yet what there is, only how much of it. */
   | { is: "wait"; head: string; leaves: number }
   | { is: "branches"; head: string; branches: Branch[]; after: string | null }
@@ -31,16 +31,29 @@ const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgo
 type Who = Did & { agent: string | null }
 
 /** "Claude used 2 memories". Only one that was somewhere else before was moved. */
-export const headOf = ({ tool, agent, known }: Who, n: number, was: string[] | null = null) =>
+export const headOf = ({ tool, agent, known }: Who, n: number, isMoved = false) =>
   known
     ? `${agentName(agent)} already knew this`
-    : `${agentName(agent)} ${was ? "moved" : DID[tool]} ${some(n)}`
+    : `${agentName(agent)} ${isMoved ? "moved" : DID[tool]} ${some(n)}`
 
-const line = (text: string, again?: boolean): Saying => ({ is: "line", text, again })
+const line = (text: string): Saying => ({ is: "line", text })
 
-/** One call in plain words, as things are now. */
+/**
+ * One call in plain words. The call names its memories itself, so they are there at once and stay, whatever becomes of the
+ * chat. `around` adds how they are now. `offline`: nothing can be asked now, and so nothing can be changed here.
+ */
 export function say(call: Call, around: Around | null, offline = false, undos: Undos = new Map()): Saying {
-  const { tool, state, ids } = call
+  const saying = sayCall(call, around, offline, undos)
+  if (!offline || saying.is !== "branches") return saying
+  const still = ({ below, ...leaf }: Leaf): Leaf => ({ ...leaf, below: below && { ...below, acts: [] } })
+  return {
+    ...saying,
+    branches: saying.branches.map(({ place, leaves }) => ({ place, leaves: leaves.map(still) })),
+  }
+}
+
+function sayCall(call: Call, around: Around | null, offline: boolean, undos: Undos): Saying {
+  const { tool, state, notes, asks } = call
   if (state === "running") return sayRunning(call)
   if (tool === "forget") return sayForgotten(call, around, offline, undos)
   if (state === "stopped")
@@ -48,26 +61,33 @@ export function say(call: Call, around: Around | null, offline = false, undos: U
   if (state === "failed")
     return tool === "recall" ? line("The memory could not be searched.") : sayAsked(call, FAILED)
   if (call.chats) return line(`${agentName(call.agent)} looked in past chats.`)
-  if (!ids.length) return line(`${agentName(call.agent)} looked in the memory. Nothing saved about this yet.`)
-  const was = tool === "move" && around?.notes[0] ? around.notes[0].note.was : null
-  const head = headOf(call, ids.length, was)
-  if (offline) return line(`${head}. Nightbook does not answer.`, true)
-  if (!around) return { is: "wait", head, leaves: ids.length }
+  if (!notes.length)
+    return line(`${agentName(call.agent)} looked in the memory. Nothing saved about this yet.`)
 
-  const there = around.notes.filter(
+  const there = around?.notes.filter(
     ({ note, newer }) => !(newer ?? note).hidden || undos.has((newer ?? note).id),
   )
-  if (!there.length) {
-    const all = call.known ? ". It was" : ids.length === 1 ? " that was" : " that were"
+  // It stays moved, also when somebody has changed its words since.
+  const isMoved = tool === "move" && ((asks.place.length > 0 && !asks.title) || Boolean(there?.[0]?.note.was))
+  const head = headOf(call, notes.length, isMoved)
+  const now = there && leavesOf(there, around!, call, undos)
+  const leaves = notes.flatMap((named): Leaf[] => {
+    const at = there?.findIndex(({ note }) => note.id.startsWith(named.id)) ?? -1
+    if (at >= 0) return [now![at]]
+    if (!named.title) return []
+    if (around) return [leafOfNamed(named, { text: "Forgotten since" }, true)]
+    return [leafOfNamed(tool === "remember" && !call.known ? { ...named, text: asks.text } : named)]
+  })
+  if (!leaves.length) {
+    if (!around) return offline ? line(`${head}.`) : { is: "wait", head, leaves: notes.length }
+    const all = call.known ? ". It was" : notes.length === 1 ? " that was" : " that were"
     return line(`${head}${all} forgotten since.`)
   }
-  const gone = ids.length - there.length
-  const leaves = leavesOf(there, around, call, undos)
+  const gone = around ? notes.length - leaves.length : 0
   return {
     is: "branches",
     head,
-    // Beside a sentence there is room to show what else the topic has.
-    branches: branchesOf(leaves, leaves.length === 1 ? around.near : []),
+    branches: branchesOf(leaves),
     after: gone > 0 ? `${gone === 1 ? "One more was" : `${gone} more were`} forgotten since.` : null,
   }
 }
@@ -115,8 +135,15 @@ const NOTHING: Note = {
   conflictsWith: [],
 }
 
+/** As the call names it, when nothing more is known. */
+const leafOfNamed = (
+  { id, title, place, text }: Named & { text?: string },
+  below: Below | null = null,
+  hidden = false,
+) => leafOf({ ...NOTHING, id, title, text: text || title, place, confirmed: true, hidden }, below)
+
 function sayForgotten(
-  { agent, state, ids, chats }: Call,
+  { agent, state, notes: [named], chats }: Call,
   around: Around | null,
   offline: boolean,
   undos: Undos,
@@ -124,26 +151,24 @@ function sayForgotten(
   const who = agentName(agent)
   if (state === "stopped") return line("Nothing was forgotten.")
   if (chats) return line(`${who} forgot something from a past chat.`)
-  const nothing =
-    state === "failed"
-      ? line("Nothing was forgotten.")
-      : line(`${who} forgot a memory. You can bring it back in Nightbook.`)
-  if (!ids.length || offline) return nothing
-  if (!around) return { is: "wait", head: `${who} forgot a memory`, leaves: 1 }
-  const note = around.notes[0]?.note
-  if (!note) return nothing
-  const below = (): Below => {
-    if (state === "failed")
-      return { text: note.confirmed ? "You approved it, so only you can forget it" : "It is still there" }
-    if (!note.hidden) return { text: "You brought it back" }
-    return hidden(note, around.mayChange, undos)
+  const isFailed = state === "failed"
+  const head = `${who} ${isFailed ? "could not forget" : "forgot"} a memory`
+  const show = (leaf: Leaf): Saying => ({ is: "branches", head, branches: branchesOf([leaf]), after: null })
+  const note = around?.notes[0]?.note
+  if (note) {
+    if (isFailed)
+      return show(
+        leafOf(note, {
+          text: note.confirmed ? "You approved it, so only you can forget it" : "It is still there",
+        }),
+      )
+    return show(
+      leafOf(note, note.hidden ? hidden(note, around!.mayChange, undos) : { text: "You brought it back" }),
+    )
   }
-  return {
-    is: "branches",
-    head: state === "failed" ? `${who} could not forget a memory` : `${who} forgot a memory`,
-    branches: branchesOf([leafOf(note, below())], around.near),
-    after: null,
-  }
+  if (named?.title) return show(leafOfNamed(named, isFailed ? null : { text: "Forgotten" }, !isFailed))
+  if (named && !around && !offline) return { is: "wait", head, leaves: 1 }
+  return line(isFailed ? "Nothing was forgotten." : `${head}. You can bring it back in Nightbook.`)
 }
 
 const mark = (id: string, field: Mark["field"], on: boolean): Mark[] => [{ id, field, on }]

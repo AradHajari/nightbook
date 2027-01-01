@@ -34,7 +34,7 @@ const one = (more: Partial<Note> = {}) => note("n1", HERE, more)
 /** What the card says, a line for each thing, with what can be pressed in brackets. */
 function said(call: ToolCall, things: Around | null = null, offline = false, undos: Undos = new Map()) {
   const saying = say(readCall(call)!, things, offline, undos)
-  if (saying.is === "line") return [saying.text + (saying.again ? " [Try again]" : "")]
+  if (saying.is === "line") return [saying.text]
   if (saying.is === "wait") return [saying.head, `… ${saying.leaves}`]
   const branches = saying.branches.flatMap(({ place, leaves }) => [
     place.join(" › "),
@@ -117,18 +117,8 @@ describe("a search", () => {
     expect(said(call, things)).toEqual(expected)
   })
 
-  test("gets no answer from the program", () => {
-    const expected = ["Claude used 2 memories. Nightbook does not answer. [Try again]"]
-    expect(said(told(asked, found), null, true)).toEqual(expected)
-  })
-
-  test("has neighbours only beside a single memory", () => {
-    const near = [note("n8", HERE)]
-    const shown = (notes: Note[]) => {
-      const saying = say(readCall(told(asked, only))!, around(notes, { near }))
-      return saying.is === "branches" && saying.branches[0].near.length
-    }
-    expect([shown([one()]), shown([one(), note("n2", HERE)])]).toEqual([1, 0])
+  test("gets no answer, and has only the ids of an older version", () => {
+    expect(said(told(asked, found), null, true)).toEqual(["Claude used 2 memories."])
   })
 })
 
@@ -138,6 +128,66 @@ test("a search of version 0.1 that found only past chats says no more than that"
   const words =
     "From the user's memory: notes, then excerpts from past chats.\n\n3 March\n[bbbb2222] user: Two"
   expect(said(told({ query: "x" }, text(words)))).toEqual(["An agent looked in past chats."])
+})
+
+describe("a call that names its memories", () => {
+  const names = [
+    { id: "n1", title: "Offline charts", place: ["Projects", "Harbour"] },
+    { id: "n2", title: "Berth 14", place: ["People", "Jonas"] },
+  ]
+  const shown = [
+    "Claude used 2 memories",
+    "Projects › Harbour",
+    "Offline charts",
+    "People › Jonas",
+    "Berth 14",
+  ]
+  const found = told({ query: "x" }, done({ notes: names }))
+
+  test("shows them at once, and for ever when nobody answers", () => {
+    expect(said(found)).toEqual(shown)
+    expect(said(found, null, true)).toEqual(shown)
+  })
+
+  test("only adds what is newer", () => {
+    const now = around([one({ title: "Charts at sea", confirmed: false })])
+    expect(said(found, now)).toEqual([
+      "Claude used 2 memories",
+      "Projects › Harbour",
+      "Charts at sea | Not approved yet",
+      "People › Jonas",
+      "Berth 14 | Forgotten since",
+    ])
+  })
+
+  test("has no buttons any more when nobody answers", () => {
+    const saved = told({ text: "x" }, done({ tool: "remember", notes: names.slice(0, 1) }))
+    const now = around([one({ confirmed: false })], { mayChange: true })
+    expect(said(saved, now).at(-1)).toContain("[Approve]")
+    expect(said(saved, now, true).at(-1)).toBe("Title of n1 | Not approved yet")
+  })
+
+  test("keeps the sentence that the agent saved", () => {
+    const saved = told({ text: "Jonas has berth 14." }, done({ tool: "remember", notes: names.slice(1) }))
+    const saying = say(readCall(saved)!, null, true)
+    expect(saying.is === "branches" && saying.branches[0].leaves[0].text).toBe("Jonas has berth 14.")
+  })
+
+  test("says what was forgotten and what was moved", () => {
+    const call = (tool: string, asked: object) =>
+      told({ id: "n1", ...asked }, done({ tool, notes: names.slice(0, 1) }))
+    const forgot = ["Claude forgot a memory", "Projects › Harbour", "Offline charts | Forgotten"]
+    expect(said(call("forget", {}))).toEqual(forgot)
+    expect(said(call("forget", {}), around([]))).toEqual(forgot)
+    expect(said(call("forget", {}), null, true)).toEqual(forgot)
+    expect(said(call("move", { place: HERE }), null, true)[0]).toBe("Claude moved a memory")
+    expect(said(call("move", { title: "Other" }), null, true)[0]).toBe("Claude changed a memory")
+  })
+
+  test("is read as far as it makes sense", () => {
+    const odd = told({ query: "x" }, done({ notes: [{ id: "n1", title: 7, place: "Me" }, { id: "n2" }] }))
+    expect(said(odd, null, true)).toEqual(["Claude used 2 memories."])
+  })
 })
 
 describe("a saved memory", () => {
@@ -208,8 +258,8 @@ describe("a moved memory", () => {
     expect(said(told({ id: "n1", place: HERE }))).toEqual(["Changing a memory", "… 1"])
   })
 
-  test("was only changed when it is where it was", () => {
-    expect(said(moved, around([one()]))[0]).toBe("Claude changed a memory")
+  test("stays so when it was changed again", () => {
+    expect(said(moved, around([one()]))[0]).toBe("Claude moved a memory")
   })
 })
 
@@ -261,22 +311,29 @@ describe("an app that leaves out what the program adds", () => {
   test("still has the ids in the text", () => {
     const found =
       "[aaaa1111] Projects › Harbour · One: One [not2this].\n[bbbb2222] Me · Two: Two\n\nFrom past chats\n[cccc3333] user: Three"
-    expect(read({ query: "x" }, found).ids).toEqual(["aaaa1111", "bbbb2222"])
+    expect(read({ query: "x" }, found).notes.map(({ id }) => id)).toEqual(["aaaa1111", "bbbb2222"])
     const saved = "Saved as [cccc3333] in People › Jonas.\nSimilar memories:\n[dddd4444] Three"
-    expect(read({ text: "x" }, saved)).toMatchObject({ tool: "remember", ids: ["cccc3333"], known: false })
+    expect(read({ text: "x" }, saved)).toMatchObject({
+      tool: "remember",
+      notes: [{ id: "cccc3333" }],
+      known: false,
+    })
     const known = "Already known: [eeee5555] in Me"
-    expect(read({ text: "x" }, known)).toMatchObject({ ids: ["eeee5555"], known: true })
+    expect(read({ text: "x" }, known)).toMatchObject({ notes: [{ id: "eeee5555" }], known: true })
     expect(read({ id: "x", place: "Me" }, "Moved: [ffff6666] in Me.")).toMatchObject({
       tool: "move",
-      ids: ["ffff6666"],
+      notes: [{ id: "ffff6666" }],
     })
-    expect(read({ text: "x" }, "Not saved as [ffff6666].", true)).toMatchObject({ state: "failed", ids: [] })
+    expect(read({ text: "x" }, "Not saved as [ffff6666].", true)).toMatchObject({
+      state: "failed",
+      notes: [],
+    })
   })
 
   test("reads the memories of version 0.1 and not its past chats", () => {
     const old =
       "From the user's memory: notes, then excerpts from past chats.\n\nNotes\n[aaaa1111] One.\n\n3 March\n[bbbb2222] user: Two"
-    expect(read({ query: "x" }, old)).toMatchObject({ ids: ["aaaa1111"], chats: false })
+    expect(read({ query: "x" }, old)).toMatchObject({ notes: [{ id: "aaaa1111" }], chats: false })
   })
 
   test("nothing is shown before it says what the call is", () => {

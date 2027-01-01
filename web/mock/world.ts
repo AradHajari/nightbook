@@ -531,10 +531,15 @@ export class World {
       query: null,
       notes: [],
     }
+    // The card of this call shows these for ever.
+    const named = (id: string) => {
+      const { title, place } = this.findNote(id)
+      return { id, title, place }
+    }
     const answer = (text: string) => ({
       content: [{ type: "text", text }],
       isError: false,
-      _meta: { "nightbook/activity": did },
+      _meta: { "nightbook/activity": { ...did, notes: did.notes.map(named) } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
     if (name === "recall") {

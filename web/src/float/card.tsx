@@ -145,13 +145,13 @@ function Card({ content, float, runs, over }: CardProps) {
   return (
     <article ref={box} className="card">
       <header>
-        <h1>{headOf(who, together, was)}</h1>
+        <h1>{headOf(who, together, was !== null)}</h1>
         <button className="link" onClick={() => open(id)}>
           Open map
         </button>
       </header>
       <Branches
-        of={branchesOf(leaves, order.length === 1 ? around.near : [])}
+        of={branchesOf(leaves)}
         open={new Set([id])}
         onPress={(one) => (one === id ? open(id) : show(one))}
         lines={LINES}

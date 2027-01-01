@@ -39,20 +39,24 @@ export function CallCard({ told, onOpen }: Props) {
   const isNew = useRef(false)
   isNew.current ||= told.live || (call?.at ?? 0) > Date.now() - JUST_NOW
 
-  // Between the words an agent is saving and the memory that came of them nothing blinks.
+  // Between the words an agent is saving and the first answer about them nothing blinks.
   const last = useRef<Saying | null>(null)
   const now = call && say(call, around, offline, undos)
-  if (now && !(now.is === "wait" && last.current?.is === "branches")) last.current = now
+  const isComing = call?.state === "done" && !around && !offline
+  if (now && !(isComing && last.current?.is === "branches")) last.current = now
   const saying = last.current
-
-  useLayoutEffect(() => {
-    const grown = new ResizeObserver(() => beSoHigh(Math.ceil(body.current!.getBoundingClientRect().height)))
-    grown.observe(body.current!)
-    return () => grown.disconnect()
-  }, [])
 
   const all = saying?.is === "branches" ? saying.branches.flatMap(({ leaves }) => leaves) : []
   const isOne = all.length === 1
+  useLayoutEffect(() => {
+    // The room for a sentence is held until it is known.
+    const least = isComing && isOne ? CARD_HEIGHT : 0
+    const tell = () => beSoHigh(Math.max(least, Math.ceil(body.current!.getBoundingClientRect().height)))
+    const grown = new ResizeObserver(tell)
+    grown.observe(body.current!)
+    return () => grown.disconnect()
+  }, [isComing, isOne])
+
   const hidden = isWhole || all.length <= FEW + 1 ? 0 : all.length - FEW
   const toggle = (id: string) =>
     setOpened((was) => (was.includes(id) ? was.filter((one) => one !== id) : [...was, id]))
@@ -65,16 +69,7 @@ export function CallCard({ told, onOpen }: Props) {
   return (
     <article className="call" ref={card} data-is={saying?.is} onPointerEnter={askIfOld} onFocus={askIfOld}>
       <div className="call-body" ref={body}>
-        {saying?.is === "line" && (
-          <p className="call-line">
-            {saying.text}{" "}
-            {saying.again && (
-              <button className="link" onClick={() => void ask()}>
-                Try again
-              </button>
-            )}
-          </p>
-        )}
+        {saying?.is === "line" && <p className="call-line">{saying.text}</p>}
         {(saying === null || saying.is === "wait") && (
           <Bones head={saying?.head} leaves={saying?.leaves ?? 1} />
         )}
@@ -82,7 +77,7 @@ export function CallCard({ told, onOpen }: Props) {
           <>
             <header>
               <h2>{saying.head}</h2>
-              {canGrow && (
+              {canGrow && !offline && (
                 <button className="link" onClick={() => void openMap()}>
                   Open map
                 </button>

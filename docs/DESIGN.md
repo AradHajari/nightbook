@@ -341,14 +341,15 @@ about 20 milliseconds.
 
 Where an agent used the memory, the chat shows a small piece of the map: the topic, and at the tips of its branch the
 memories that were found, saved, moved or forgotten. Nothing else is on it: not what was asked, not what was said in past
-chats, and no words the agent sent, except while they are being saved.
+chats, and no words the agent sent, except those that it saves.
 
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.
 - **It says how things are now** and not how they were: approved, changed or forgotten since, or at odds with another.
-- Beside a single memory up to four others of its topic hang on the branch, dim and without their names. They show where
-  this is, and never look like a result.
-- Nothing found is one line without a frame. Until the program has answered, bones as high as the memories hold their room.
+- **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also in an old chat
+  where nobody answers any more. Then only the buttons are missing. One that was forgotten since is struck through.
+- Nothing found is one line without a frame. Calls from before version 0.2.1 only have ids. For those, bones hold the room until
+  the program has answered.
 
 ### The floating window
 

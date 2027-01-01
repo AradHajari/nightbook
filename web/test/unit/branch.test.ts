@@ -39,12 +39,6 @@ describe("the branches of some memories", () => {
       ["Jonas", "b"],
     ])
   })
-
-  test("have up to four neighbours of the same topic", () => {
-    const near = ["b", "c", "d", "e", "f"].map((id) => note(id, "Projects/Harbour"))
-    const [{ near: shown }] = branchesOf(leaves(["a", "Projects/Harbour"]), [note("x", "Projects"), ...near])
-    expect(shown.map(({ id }) => id)).toEqual(["b", "c", "d", "e"])
-  })
 })
 
 describe("a memory at the tip", () => {
@@ -67,5 +61,7 @@ describe("a memory at the tip", () => {
   test("waits until somebody or the time said yes", () => {
     const waits = (more: object) => leafOf(note("a", "Me", { confirmed: false, ...more })).waits
     expect([waits({}), waits({ accepted: true }), waits({ confirmed: true })]).toEqual([true, false, false])
+    // Of two that disagree none is settled.
+    expect(waits({ confirmed: true, conflictsWith: ["b"] })).toBe(true)
   })
 })
