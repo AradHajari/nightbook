@@ -53,6 +53,11 @@ const did = (tool: string, notes: string[], more: Asked = {}) => ({
 const card = (page: Page, n = 0) => page.frameLocator("iframe").nth(n).locator(".call")
 const head = (page: Page, n = 0) => card(page, n).getByRole("heading")
 const titles = (page: Page, n = 0) => card(page, n).locator(".memory-title")
+/** Nothing fades in any more, and the card is as high as it will be. */
+const arrived = async (page: Page) => {
+  await expect(titles(page).first()).toBeVisible()
+  await expect.poll(() => card(page).evaluate(() => document.getAnimations().length)).toBe(0)
+}
 const height = (page: Page, n = 0) =>
   page
     .locator("iframe")
@@ -122,7 +127,7 @@ test("a title opens its sentence, and the map opens there", async ({ page }) => 
   await openCalls(page)
   await call(page, "recall", CHARTS)
   const [first, second] = [FOUND[0], FOUND[2]].map((name) => card(page).getByRole("button", { name }))
-  await expect(first).toBeVisible()
+  await arrived(page)
   const before = await height(page)
   await first.click()
   await expect(first).toHaveAttribute("aria-expanded", "true")
@@ -160,10 +165,8 @@ test("of many the first six are shown, and the others with one click", async ({ 
 test("everything in a card is reached with the keyboard", async ({ page }) => {
   await openCalls(page)
   await call(page, "recall", CHARTS)
-  await expect(titles(page)).toHaveCount(FOUND.length)
-  const map = card(page).getByRole("button", { name: "Open map" })
-  await map.focus()
-  await expect.poll(() => map.evaluate(() => document.getAnimations().length)).toBe(0)
+  await arrived(page)
+  await card(page).getByRole("button", { name: "Open map" }).focus()
   for (const name of FOUND) {
     await page.keyboard.press("Tab")
     await expect(card(page).getByRole("button", { name })).toBeFocused()
