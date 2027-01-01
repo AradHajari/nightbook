@@ -8,8 +8,8 @@ use crate::{
     login::{self, AtLogin},
     mcp,
     recall::lock,
-    share::Trouble,
-    store::{Saved, Store},
+    share::{Needs, Trouble},
+    store::{Saved, Store, plans::Otherwise},
 };
 use anyhow::{Context, Result};
 use axum::{
@@ -420,7 +420,11 @@ async fn window(State(server): Shared, request: Request) -> Response {
         Ok(Err((status, error))) => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             let Trouble { text, help, needs } = Trouble::of(&error);
-            (status, axum::Json(json!({"error": text, "help": help, "needs": needs}))).into_response()
+            let mut answer = json!({"error": text, "help": help, "needs": needs});
+            if let Some(Otherwise(plan)) = error.downcast_ref() {
+                (answer["needs"], answer["plan"]) = (json!(Needs::Reading), json!(plan));
+            }
+            (status, axum::Json(answer)).into_response()
         }
         Err(answer) => answer,
     }

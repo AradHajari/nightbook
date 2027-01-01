@@ -28,7 +28,7 @@ fn note(text: &str) -> Note {
 }
 
 fn hide(note: &Note, on: bool) -> Body {
-    Body::Mark { target: note.id.clone(), field: Field::Hidden, on, used: None }
+    Body::mark(note.id.clone(), Field::Hidden, on)
 }
 
 fn is_hidden(store: &Store, note: &Note) -> bool {

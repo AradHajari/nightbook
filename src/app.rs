@@ -8,7 +8,7 @@ use crate::{
     recall::lock,
     record::{Id, now},
     share::{Engine, Trouble},
-    store::{NoteView, Saved, Store},
+    store::{NoteView, Saved, Store, plans::Plan},
 };
 use anyhow::{Error, Result};
 use rusqlite::ErrorCode;
@@ -119,7 +119,7 @@ pub struct Settings {
 pub struct Activity {
     pub id: Id,
     pub at: i64,
-    /// `recall`, `remember`, `move` or `forget`.
+    /// `recall`, `remember`, `move`, `forget` or `rearrange`.
     pub tool: &'static str,
     pub agent: String,
     /// What it found (the best first), saved, moved or forgot.
@@ -127,6 +127,9 @@ pub struct Activity {
     /// It wanted to save what was there already.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub known: bool,
+    /// What now waits for the person, also when one single change too many became a plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
     /// The program that the agent started. The floating window stands in the app it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub process: Option<u32>,
@@ -149,7 +152,7 @@ impl From<&NoteView> for Named {
 impl Activity {
     /// Whether the floating window has something to say about it.
     pub fn is_worth_showing(&self) -> bool {
-        self.tool != "forget" && !self.notes.is_empty()
+        self.plan.is_some() || self.tool != "forget" && !self.notes.is_empty()
     }
 }
 

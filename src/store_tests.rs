@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    api,
     cuts::GONE,
     record::{Added, LINE},
 };
@@ -15,7 +16,7 @@ fn message(session: &Session, seq: i64, who: Who, text: &str) -> Message {
     Message { id, session: session.id.clone(), seq, who, said: seq, text: text.into() }
 }
 
-fn note(text: &str, replaces: &[&Note]) -> Note {
+pub fn note(text: &str, replaces: &[&Note]) -> Note {
     let replaces = replaces.iter().flat_map(|note| note.line()).collect();
     Note { id: Id::random(), text: text.into(), replaces, made: now(), ..Note::default() }
 }
@@ -34,8 +35,14 @@ fn found(store: &Store, question: &str) -> Vec<String> {
     texts.collect()
 }
 
-fn mark(target: &Id, field: Field, on: bool) -> Body {
-    Body::Mark { target: target.clone(), field, on, used: None }
+pub fn mark(target: &Id, field: Field, on: bool) -> Body {
+    Body::mark(target.clone(), field, on)
+}
+
+fn in_order<const N: usize>(notes: [&Note; N]) -> Vec<Id> {
+    let mut ids = notes.map(|note| note.id.clone()).to_vec();
+    ids.sort();
+    ids
 }
 
 fn hide(target: &Id, on: bool) -> Body {
@@ -150,8 +157,8 @@ fn a_choice_ends_a_disagreement_with_all_that_led_to_it() {
     let pnpm10 = note("Uses pnpm 10", &[&pnpm]);
     let all = [&npm, &yarn, &pnpm, &pnpm10];
     store.write(all.into_iter().cloned().map(Body::Note).collect()).unwrap();
-    let hid = store.mark(&[(yarn.id.clone(), Field::Confirmed, true)]).unwrap();
-    assert_eq!(hid, [pnpm10.id.clone(), pnpm.id.clone()]);
+    let hid = store.mark(&[(yarn.id.clone(), Field::Confirmed, true)]).unwrap().hid;
+    assert_eq!(hid, in_order([&pnpm10, &pnpm]));
     let chosen = view(&store, &yarn);
     assert!(chosen.confirmed && chosen.conflicts_with.is_empty());
     assert_eq!(current(&store), std::slice::from_ref(&yarn.id));
@@ -170,7 +177,7 @@ fn many_marks_are_one_step_and_two_that_are_both_right_go_on_disagreeing() {
     let tea = note("Drinks tea", &[]);
     store.write([&npm, &yarn, &pnpm, &bun, &tea].into_iter().cloned().map(Body::Note).collect()).unwrap();
     let right = |note: &Note| (note.id.clone(), Field::Confirmed, true);
-    let hid = store.mark(&[right(&tea), right(&yarn), right(&pnpm)]).unwrap();
+    let hid = store.mark(&[right(&tea), right(&yarn), right(&pnpm)]).unwrap().hid;
     assert_eq!(hid, std::slice::from_ref(&bun.id));
     assert!([&tea, &yarn, &pnpm].iter().all(|note| view(&store, note).confirmed));
     assert_eq!(view(&store, &yarn).conflicts_with, std::slice::from_ref(&pnpm.id));
@@ -215,7 +222,7 @@ fn the_first_of_many_corrections_never_comes_back() {
 }
 
 /// The notes that are true now.
-fn current(store: &Store) -> Vec<Id> {
+pub fn current(store: &Store) -> Vec<Id> {
     let (notes, _) = store.notes(&Page { limit: usize::MAX, ..Page::default() }, false).unwrap();
     let mut ids: Vec<Id> = notes.into_iter().map(|view| view.note.id).collect();
     ids.sort();
@@ -442,7 +449,7 @@ fn what_stays_the_same_is_no_change() {
     let [kept, other] = [note("Uses pnpm", &[]), note("Drinks tea.", &[])];
     store.write(vec![Body::Note(kept.clone()), Body::Note(other.clone())]).unwrap();
     let place = Some(topics::parse("Projects/Harbor").unwrap());
-    let change = Change { title: Some("Pnpm".into()), place, about: None };
+    let change = Change { title: Some("Pnpm".into()), place, ..Change::default() };
     let first = view(&store, &kept).changed;
     store.change(vec![(kept.id.clone(), change.clone())]).unwrap();
     let moved = view(&store, &kept);
@@ -607,11 +614,11 @@ fn an_answer_is_read_with_its_question_and_again_when_that_goes() {
     }
 }
 
-fn erase(target: &Id) -> Body {
+pub fn erase(target: &Id) -> Body {
     Body::Erased { target: target.clone() }
 }
 
-fn view(store: &Store, note: &Note) -> NoteView {
+pub fn view(store: &Store, note: &Note) -> NoteView {
     let Some(Found::Note(view)) = store.find(note.id.as_str()).unwrap() else { panic!("{} is gone", note.text) };
     view
 }
@@ -1061,12 +1068,12 @@ fn any_record() -> impl Strategy<Value = Record> {
                 replaces: vec![id("n", (a + 1 + c) % 3)],
                 ..Note::default()
             }),
-            3 => Body::Mark {
-                target: id(["s", "m", "n"][a as usize], b),
-                field: [Field::Hidden, Field::Confirmed, Field::Accepted][(at as usize + c as usize) % 3],
-                on: (at + (by + c) as i64) % 2 == 0,
-                used: None,
-            },
+            3 => {
+                let field = [Field::Hidden, Field::Confirmed, Field::Accepted][(at as usize + c as usize) % 3];
+                let on = (at + (by + c) as i64) % 2 == 0;
+                let into = if field == Field::Hidden && d > 0 { vec![id("n", (b + 1) % 3)] } else { vec![] };
+                Body::Mark { target: id(["s", "m", "n"][a as usize], b), field, on, used: None, into }
+            }
             4 => {
                 let mut used = Used { note: id("n", a), times: at + d, at }.record(&id("by", by));
                 if d == 0 {
@@ -1078,7 +1085,8 @@ fn any_record() -> impl Strategy<Value = Record> {
             6 => Body::Erased { target: id(["s", "m", "n"][a as usize], b) },
             _ => Body::Erased { target: notes_of(&id(["s", "m", "m"][a as usize], b)) },
         };
-        Record::new(Stamp { at, by: id("by", by), tag: c as u32 }, body)
+        // Twice, because what was merged into something erased comes back one moment later.
+        Record::new(Stamp { at: at * 2, by: id("by", by), tag: c as u32 }, body)
     })
 }
 
@@ -1384,7 +1392,7 @@ proptest! {
         // Choosing any of them settles it, and can be undone.
         let chosen = store.find(now[pick.index(now.len())].as_str()).unwrap();
         let Some(Found::Note(chosen)) = chosen else { panic!() };
-        let hid = store.mark(&[(chosen.note.id.clone(), Field::Confirmed, true)]).unwrap();
+        let hid = store.mark(&[(chosen.note.id.clone(), Field::Confirmed, true)]).unwrap().hid;
         let Some(Found::Note(after)) = store.find(chosen.note.id.as_str()).unwrap() else { panic!() };
         prop_assert!(after.confirmed && !after.hidden && after.replaced_by.is_none());
         prop_assert!(after.conflicts_with.is_empty(), "{:?}", after);
@@ -1398,5 +1406,184 @@ proptest! {
             store.write(vec![erase(&old.id)]).unwrap();
             prop_assert_eq!(now, current(&store));
         }
+    }
+}
+
+/// What the person approved in the place of others.
+fn merge(store: &mut Store, olds: &[&Note], news: &[&Note]) {
+    let ids = |notes: &[&Note]| notes.iter().map(|note| note.id.clone()).collect::<Vec<_>>();
+    let mut bodies = store.give_way(&ids(olds), &ids(news)).unwrap();
+    for new in news {
+        bodies.extend([Body::Note((*new).clone()), mark(&new.id, Field::Confirmed, true)]);
+    }
+    store.write(bodies).unwrap();
+}
+
+pub fn conflicts(store: &Store, note: &Note) -> Vec<Id> {
+    view(store, note).conflicts_with
+}
+
+pub fn standing<N: std::borrow::Borrow<Note>>(store: &Store, notes: impl IntoIterator<Item = N>) {
+    let texts = |ids: Vec<Id>| -> std::collections::BTreeSet<String> {
+        ids.iter().map(|id| format!("{:?}", store.find(id.as_str()).unwrap().map(|found| words(&found)))).collect()
+    };
+    let wanted = notes.into_iter().map(|note| note.borrow().id.clone()).collect();
+    assert_eq!(texts(current(store)), texts(wanted));
+}
+
+fn words(found: &Found) -> String {
+    crate::recall::words_of(found).to_string()
+}
+
+/// Two approved facts, one of them corrected before, and what the person made of them.
+fn merged() -> (Store, [Note; 4]) {
+    let mut store = Store::in_memory().unwrap();
+    let npm = note("Uses npm", &[]);
+    let (pnpm, node) = (note("Uses pnpm", &[&npm]), note("Uses Node 24", &[]));
+    let both = note("Uses pnpm with Node 24", &[]);
+    let all = [&npm, &pnpm, &node];
+    let approved = all.map(|note| mark(&note.id, Field::Confirmed, true));
+    store.write(all.into_iter().cloned().map(Body::Note).chain(approved).collect()).unwrap();
+    merge(&mut store, &[&pnpm, &node], &[&both]);
+    (store, [npm, pnpm, node, both])
+}
+
+#[test]
+fn what_was_merged_leads_to_what_was_made_of_it() {
+    let (store, [npm, pnpm, node, both]) = merged();
+    standing(&store, [&both]);
+    assert!(conflicts(&store, &both).is_empty());
+    for old in [&npm, &pnpm, &node] {
+        let view = view(&store, old);
+        assert_eq!((view.hidden, view.replaced_by.as_ref()), (false, Some(&both.id)));
+    }
+    assert!(store.notes(&Page { limit: 9, ..Page::default() }, true).unwrap().0.is_empty());
+    assert!(!found(&store, "npm").is_empty());
+}
+
+#[test]
+fn a_merge_that_is_undone_leaves_no_disagreement() {
+    let (mut store, [npm, pnpm, node, both]) = merged();
+    let back = [&npm, &pnpm, &node].map(|note| hide(&note.id, false));
+    store.write(back.into_iter().chain([hide(&both.id, true)]).collect()).unwrap();
+    standing(&store, [&pnpm, &node]);
+    assert!(conflicts(&store, &pnpm).is_empty() && conflicts(&store, &node).is_empty());
+    assert_eq!(view(&store, &npm).replaced_by, Some(pnpm.id));
+}
+
+#[test]
+fn a_correction_from_elsewhere_disagrees_with_a_merge_and_takes_nothing_else_along() {
+    let (mut store, [_, pnpm, node, both]) = merged();
+    let bun = note("Uses bun", &[&pnpm]);
+    store.write(vec![Body::Note(bun.clone())]).unwrap();
+    standing(&store, [&bun, &both]);
+    assert_eq!(conflicts(&store, &both), std::slice::from_ref(&bun.id));
+    let chosen = (bun.id.clone(), Field::Confirmed, true);
+    let Marked { hid, back } = store.mark(std::slice::from_ref(&chosen)).unwrap();
+    standing(&store, [&bun, &node]);
+    assert!(conflicts(&store, &bun).is_empty());
+    // As the window takes it back.
+    let undo = hid.into_iter().map(|id| (id, Field::Hidden, false));
+    let undo = undo.chain(back.into_iter().map(|id| (id, Field::Hidden, true)));
+    store.mark(&undo.chain([(bun.id.clone(), Field::Confirmed, false)]).collect::<Vec<_>>()).unwrap();
+    standing(&store, [&bun, &both]);
+    assert_eq!(view(&store, &node).replaced_by, Some(both.id.clone()));
+    // The other choice.
+    store.mark(&[(both.id.clone(), Field::Confirmed, true)]).unwrap();
+    standing(&store, [&both]);
+}
+
+#[test]
+fn the_parts_of_a_split_agree_and_forgetting_one_brings_nothing_back() {
+    let mut store = Store::in_memory().unwrap();
+    let old = note("Uses npm and Node 20", &[]);
+    let all = note("Uses pnpm and Node 24", &[&old]);
+    let parts = [note("Uses pnpm", &[]), note("Uses Node 24", &[])];
+    store.write([&old, &all].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+    merge(&mut store, &[&all], &[&parts[0], &parts[1]]);
+    standing(&store, [&parts[0], &parts[1]]);
+    assert!(parts.iter().all(|part| conflicts(&store, part).is_empty()));
+    let bun = note("Uses bun", &[&parts[0]]);
+    store.write(vec![Body::Note(bun.clone()), mark(&bun.id, Field::Confirmed, true)]).unwrap();
+    assert!(conflicts(&store, &bun).is_empty() && conflicts(&store, &parts[1]).is_empty());
+    // Both parts of a part are as much in the place of the first one.
+    let halves = [note("Uses bun for scripts", &[]), note("Uses bun for packages", &[])];
+    merge(&mut store, &[&bun], &[&halves[0], &halves[1]]);
+    assert!([&halves[0], &halves[1], &parts[1]].iter().all(|part| conflicts(&store, part).is_empty()));
+    // Who did not hear of it corrected the first one.
+    for late in [note("Uses yarn and Node 24", &[&all]), note("Uses yarn", &[&old])] {
+        store.write(vec![Body::Note(late.clone())]).unwrap();
+        assert_eq!(conflicts(&store, &late).len(), 3);
+        store.write(vec![erase(&late.id)]).unwrap();
+    }
+    for part in [&halves[0], &halves[1], &parts[1]] {
+        store.mark(&[(part.id.clone(), Field::Hidden, true)]).unwrap();
+    }
+    standing(&store, [] as [&Note; 0]);
+}
+
+#[test]
+fn what_was_merged_comes_back_when_the_result_is_erased_but_not_when_it_was_forgotten() {
+    let (mut store, [_, pnpm, node, both]) = merged();
+    let gone = HashSet::from([both.id.clone()]);
+    assert_eq!(store.count_again(&gone).unwrap(), HashSet::from([pnpm.id.clone(), node.id.clone()]));
+    store.write(vec![erase(&both.id)]).unwrap();
+    standing(&store, [&pnpm, &node]);
+
+    let (mut store, [_, _, _, both]) = merged();
+    store.mark(&[(both.id.clone(), Field::Hidden, true)]).unwrap();
+    standing(&store, [] as [&Note; 0]);
+    assert!(store.count_again(&HashSet::from([both.id.clone()])).unwrap().is_empty());
+    api::erase_all(&mut store, both.id.as_str(), false).unwrap();
+    standing(&store, [] as [&Note; 0]);
+}
+
+#[test]
+fn erasing_a_message_takes_along_what_was_made_of_its_notes() {
+    for is_known_before in [true, false] {
+        let mut store = Store::in_memory().unwrap();
+        let s = session("a", "app");
+        let typed = message(&s, 1, Who::Person, "I moved to Halifax last week");
+        let moved = Note { quote: Some("I moved to Halifax".into()), ..note("Lives in Halifax", &[]) };
+        let tea = note("Drinks tea", &[]);
+        let both = note("Lives in Halifax and drinks tea", &[]);
+        let log = [Body::Session(s), Body::Message(typed.clone())];
+        store.write([&moved, &tea].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+        if is_known_before {
+            store.write(log.to_vec()).unwrap();
+            store.link_quotes().unwrap();
+        }
+        merge(&mut store, &[&moved, &tea], &[&both]);
+        store.write(log.to_vec()).unwrap();
+        store.link_quotes().unwrap();
+        assert!(store.along(std::slice::from_ref(&typed.id)).unwrap().taken.contains(&both.id));
+        // Also for a computer that does not know what was merged.
+        assert_eq!(store.links_of(&both.id).unwrap().len(), 1);
+        api::erase_all(&mut store, typed.id.as_str(), true).unwrap();
+        standing(&store, [&tea]);
+    }
+}
+
+#[test]
+fn who_forgets_a_correction_forgets_what_it_corrected_but_never_what_was_approved() {
+    let mut store = Store::in_memory().unwrap();
+    let (npm, tea) = (note("Uses npm", &[]), note("Drinks tea", &[]));
+    let (pnpm, mate) = (note("Uses pnpm", &[&npm]), note("Drinks mate", &[&tea]));
+    store.write([&npm, &pnpm, &tea, &mate].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+    store.write(vec![mark(&tea.id, Field::Confirmed, true)]).unwrap();
+    let Marked { hid, .. } = store.mark(&[&pnpm, &mate].map(|note| (note.id.clone(), Field::Hidden, true))).unwrap();
+    assert_eq!(hid, std::slice::from_ref(&npm.id));
+    standing(&store, [&tea]);
+}
+
+#[test]
+fn a_note_is_found_by_what_it_was_called_before() {
+    let mut store = Store::in_memory().unwrap();
+    let boat = Note { title: Some("The dinghy".into()), ..note("Has a red hull", &[]) };
+    store.write(vec![Body::Note(boat.clone())]).unwrap();
+    let change = Change { title: Some("The tender".into()), former: vec!["Harbor".into()], ..Change::default() };
+    store.change(vec![(boat.id.clone(), change)]).unwrap();
+    for name in ["tender", "dinghy", "harbor"] {
+        assert_eq!(found(&store, name).len(), 1, "{name}");
     }
 }

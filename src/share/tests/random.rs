@@ -546,7 +546,7 @@ impl World {
             }
             Act::Mark(who, what, field, on) => {
                 let target = self.any(what)?;
-                self.machines[who].write(Body::Mark { target, field, on, used: None });
+                self.machines[who].write(Body::mark(target, field, on));
             }
             Act::Link(who, what, source) => {
                 let (Some(note), Some(source)) = (self.note(what), self.any(source)) else { return None };
