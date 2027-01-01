@@ -443,6 +443,7 @@ export class World {
         title: note.title ?? short(unmarked(note.text), TITLE - 1),
         place: note.place ?? guessed(note.project),
         placed: note.place !== null,
+        was: note.was ?? null,
         strength: strengthOf(note),
         // One that was approved and still stands is no past.
         replaces: note.replaces.flatMap((id) => {
@@ -553,7 +554,9 @@ export class World {
     const place = asks.place ? this.settled(String(asks.place).split("/")) : undefined
     if (name === "remember" && asks.id) {
       const note = this.stored(String(asks.id))
+      const was = place && this.findNote(note.id).place
       Object.assign(note, {
+        was,
         title: asks.title ?? note.title,
         place: place ?? note.place,
         about: asks.about ?? note.about,

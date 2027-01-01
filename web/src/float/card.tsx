@@ -9,7 +9,7 @@ import {
 } from "react"
 import { Branches } from "../branch/branch"
 import { branchesOf, type Below, type Leaf } from "../branch/branch-of"
-import { headOf, leavesOf, wasOf } from "../call/say"
+import { headOf, leavesOf } from "../call/say"
 import { inkOf } from "../map/colours"
 import { Icon } from "../parts/icon"
 import { useCountdown } from "../parts/use-countdown"
@@ -139,7 +139,7 @@ function Card({ content, float, runs, over }: CardProps) {
     })
   const who = did.get(id)!
   const together = order.filter((one) => headOf(did.get(one)!, 1) === headOf(who, 1)).length
-  const was = kind === "moved" ? wasOf(note) : null
+  const was = kind === "moved" ? note.was : null
   const open = (id: string) => void float.open({ page: "note", id })
   const canUndo = isSettled || (kind === "forgotten" && note.hidden)
   return (

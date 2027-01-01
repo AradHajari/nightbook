@@ -10,6 +10,7 @@ export function note(id: string, place = "Unsorted", more: Partial<Note> = {}): 
     text: `The sentence of ${id}`,
     place: place.split("/"),
     placed: place !== "Unsorted",
+    was: null,
     strength: 0.5,
     about: [],
     project: null,

@@ -18,8 +18,8 @@ export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false }
 export type StoredSession = Session & { talk: Message[] }
 export type StoredNote = Omit<
   Note,
-  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength"
-> & { title: string | null; place: string[] | null; replaces: string[] }
+  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was"
+> & { title: string | null; place: string[] | null; was?: string[]; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 
 export const idOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 26)

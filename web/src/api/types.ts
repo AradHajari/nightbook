@@ -12,6 +12,8 @@ export type Note = {
   place: string[]
   /** Somebody said where it belongs. Else the program guessed. */
   placed: boolean
+  /** Where it was before its last change, if that moved it. */
+  was: string[] | null
   /** 0 to 1: how much it is used, and how lately. */
   strength: number
   /** Other topics that it also concerns. */

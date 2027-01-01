@@ -40,7 +40,7 @@ function look({ context, call }: Host): Surroundings {
     card,
     canChange: context.nightbook?.write === true,
     canGrow: card && availableDisplayModes.includes("fullscreen"),
-    query: words(call.arguments?.query),
+    query: "call" in document.documentElement.dataset ? null : words(call.arguments?.query),
     call,
   }
 }

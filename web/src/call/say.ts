@@ -49,7 +49,7 @@ export function say(call: Call, around: Around | null, offline = false, undos: U
     return tool === "recall" ? line("The memory could not be searched.") : sayAsked(call, FAILED)
   if (call.chats) return line(`${agentName(call.agent)} looked in past chats.`)
   if (!ids.length) return line(`${agentName(call.agent)} looked in the memory. Nothing saved about this yet.`)
-  const was = tool === "move" && around?.notes[0] ? wasOf(around.notes[0].note) : null
+  const was = tool === "move" && around?.notes[0] ? around.notes[0].note.was : null
   const head = headOf(call, ids.length, was)
   if (offline) return line(`${head}. Nightbook does not answer.`, true)
   if (!around) return { is: "wait", head, leaves: ids.length }
@@ -97,6 +97,7 @@ const NOTHING: Note = {
   text: "",
   place: [],
   placed: true,
+  was: null,
   strength: 0,
   about: [],
   project: null,
@@ -152,8 +153,6 @@ const hidden = ({ id }: Note, mayChange: boolean, undos: Undos): Below => ({
   acts: mayChange ? [undos.get(id) ?? { label: "Undo", marks: mark(id, "hidden", false) }] : [],
 })
 
-export const wasOf = ({ was }: Note & { was?: string[] | null }) => was ?? null
-
 /** Each memory with what there is to know about it. */
 export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos: Undos = new Map()) {
   const titles = new Map(
@@ -189,7 +188,7 @@ function belowOf(note: Note, { tool, known, rival, isNewer, mayChange, undos }: 
   if (note.hidden) return hidden(note, mayChange, undos)
   if (rival !== null) return { text: `Disagrees with ${rival ? `“${rival}”` : "another memory"}`, loud: true }
   if (isNewer) return { text: "Changed since then", acts }
-  const was = tool === "move" ? wasOf(note) : null
+  const was = tool === "move" ? note.was : null
   if (was) return { text: "Moved from", place: was }
   if (!confirmed && !accepted) {
     if (!mayChange) return { text: WAITS }
