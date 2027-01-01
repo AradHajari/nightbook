@@ -77,6 +77,8 @@ test("nothing moves away from under the hand while there is something to choose 
   await openMemory(page, "Uses pnpm in every project")
   await panel(page).getByRole("button", { name: "Edit" }).click()
   const cancel = panel(page).getByRole("button", { name: "Cancel" })
+  // The panel comes in from the side.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
   const before = await cancel.boundingBox()
   for (const name of ["Place", "Also about"]) {
     await panel(page).getByRole("combobox", { name }).click()

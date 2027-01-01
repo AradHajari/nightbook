@@ -151,6 +151,8 @@ pub enum Needs {
     Words,
     /// A yes to going on without what cannot be read.
     Anyway,
+    /// To read the memory again, because it was changed since.
+    Reading,
 }
 
 impl Trouble {

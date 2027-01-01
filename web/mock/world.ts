@@ -821,7 +821,12 @@ export class World {
   private change(id: string, { text, title, place, about, changed }: Body): Edited {
     const note = this.stored(id)
     if (changed !== undefined && (changed !== (note.changed ?? "0") || this.findNote(id).replacedBy))
-      throw new Refusal("This memory was changed since you read it, so nothing was saved", null, 409)
+      throw new Refusal(
+        "This memory was changed since you read it, so nothing was saved",
+        null,
+        409,
+        "reading",
+      )
     const next = {
       // Without one it is called by its sentence again.
       title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
