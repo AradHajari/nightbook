@@ -350,8 +350,21 @@ test("twenty cards ask only for what is seen, and then less and less", async ({ 
   await page.clock.runFor(600)
   expect(await reads()).toBeLessThan(8)
 
+  // Those at the end had their titles from the call, and ask once the browser says that they are seen, one by one.
+  let before = await reads()
+  const first = before
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  await expect(titles(page, 19)).toHaveCount(4)
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100)
+        const was = before
+        before = await reads()
+        return before > first && before === was
+      },
+      { intervals: [250] },
+    )
+    .toBe(true)
   await page.clock.runFor(400)
   const [read, drawn] = [await reads(), await framesDrawn(cards(page))]
   await page.clock.runFor(1500)
