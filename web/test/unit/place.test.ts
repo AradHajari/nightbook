@@ -14,9 +14,10 @@ const ids = (text: string, here = ["Projects", "Shop"], room = 3, topic: Topic |
   placesFor(text, tree, { here, room, topic }).map(({ text, isNew }) => (isNew ? `new: ${text}` : text))
 
 describe("where something can go", () => {
-  test("a place is read with any sign between the names, and never deeper than three", () => {
+  test("a place is read with either sign between the names, and never deeper than three", () => {
     expect(readPlace("Projects / Harbour")).toEqual(["Projects", "Harbour"])
-    expect(readPlace("Projects › Harbour > Tides/Deep")).toEqual(["Projects", "Harbour", "Tides"])
+    expect(readPlace("Projects › Harbour / Tides/Deep")).toEqual(["Projects", "Harbour", "Tides"])
+    expect(readPlace("Projects › Wind > 10")).toEqual(["Projects", "Wind > 10"])
     expect(readPlace(" / ")).toEqual([])
   })
 

@@ -13,7 +13,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 
 const namesIn = (text: string) =>
   text
-    .split(/[/›>]/)
+    .split(/[/›]/)
     .map((name) => name.trim().slice(0, LONGEST_NAME))
     .filter(Boolean)
 

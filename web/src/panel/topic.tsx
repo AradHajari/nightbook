@@ -72,7 +72,7 @@ function Rename({ topic, onDone }: { topic: Topic; onDone: () => void }) {
   const isSame = topicId(place) === topic.id
   const twin = !isSame && topic.up!.topics.find((one) => one.id === topicId(place))
   // A slash is what stands between two names.
-  const mayNot = !next || /[/›>]/.test(next)
+  const mayNot = !next || /[/›]/.test(next)
   const save = async () => {
     if (mayNot || isSaving) return
     if (next === topic.name) return onDone()
