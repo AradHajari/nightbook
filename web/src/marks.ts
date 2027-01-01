@@ -15,6 +15,12 @@ export function withMarks(notes: Note[], marks: Mark[]): Note[] {
     })
 }
 
+/** The memories of these marks as they were before, those too that had gone. */
+export function asBefore(notes: Note[], before: Note[], marks: Mark[]): Note[] {
+  const ids = new Set(marks.map(({ id }) => id))
+  return [...notes.filter(({ id }) => !ids.has(id)), ...before.filter(({ id }) => ids.has(id))]
+}
+
 /** What takes marks back, and brings back what the program forgot with them. */
 export function backFrom(marks: Mark[], hid: string[]): Mark[] {
   const back = marks.map((mark): Mark => ({ ...mark, on: !mark.on }))

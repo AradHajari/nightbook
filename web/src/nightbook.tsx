@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react"
-import { changed, holdChanges } from "./api/changes"
+import { changed, changedHere, holdChanges } from "./api/changes"
 import { api, asProblem } from "./api/client"
 import type { Before, Edited, Mark, Note, NoteChange, State } from "./api/types"
 import { useLive } from "./api/use-live"
 import { useHost } from "./host/use-host"
 import { takeKept } from "./kept"
 import { topicId, treeOf } from "./map/tree"
-import { backFrom, withMarks } from "./marks"
+import { asBefore, backFrom, withMarks } from "./marks"
 import { count, wayOf } from "./words"
 
 export type Toast = {
@@ -30,6 +30,8 @@ function useEverything(isOffline: boolean) {
   })
   const notes = useLive<Note[]>("map", ["memory"], async () => (await api.map()).notes)
   const tree = useMemo(() => notes.value && treeOf(notes.value), [notes.value])
+  const shown = useRef<Note[]>([])
+  shown.current = notes.value ?? []
   const [toast, setToast] = useState<Toast | null>(null)
   const key = useRef(0)
   const last = useRef<Promise<unknown>>(Promise.resolve())
@@ -60,25 +62,31 @@ function useEverything(isOffline: boolean) {
       })
       last.current = asked.catch(() => {})
       const answer = await asked
-      changed("memory")
+      changedHere("memory")
       return answer
     }
 
-    /** Shows at once what is wanted, before the program has done it. */
+    /** Shows at once what is wanted, before the program has done it. Answers whether it did. */
     const mark = async (marks: Mark[], said: string | null, back = marks, undone?: () => void) => {
+      const before = shown.current
       show(marks)
       try {
         const { hid = [] } = (await inTurn(() => api.mark(marks))) ?? {}
         show(hid.map((id) => ({ id, field: "hidden", on: true })))
-        const undo = () => {
+        const undo = async () => {
           setToast(null)
-          void mark(backFrom(back, hid), null)
+          const marks = backFrom(back, hid)
+          const isBack = await mark(marks, null)
+          if (!isBack) return
+          change((old) => asBefore(old, before, marks))
           undone?.()
         }
-        if (said) tell(said, undo)
+        if (said) tell(said, () => void undo())
+        return true
       } catch (cause) {
         show(backFrom(back, []))
         fail(cause)
+        return false
       }
     }
 

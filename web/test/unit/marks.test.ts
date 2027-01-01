@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { backFrom, withMarks } from "../../src/marks"
+import { asBefore, backFrom, withMarks } from "../../src/marks"
 import { note } from "./make"
 
 const notes = [
@@ -20,6 +20,12 @@ describe("what the person does shows at once", () => {
     const after = withMarks(notes, [{ id: "near", field: "confirmed", on: true }])
     expect(after[0]).toMatchObject({ id: "near", confirmed: true })
   })
+})
+
+test("what was forgotten is there again as it was, and the others as they are", () => {
+  const marks = backFrom([{ id: "near", field: "hidden", on: true }], ["far"])
+  const other = { ...notes[2], title: "Another title" }
+  expect(asBefore([other], notes, marks)).toEqual([other, notes[0], notes[1]])
 })
 
 test("a choice between two memories is taken back as a whole", () => {
