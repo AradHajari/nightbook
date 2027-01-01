@@ -109,6 +109,7 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       size: sizeOf(name),
       must: node.kind === "topic" && node.depth === 1,
       clear: node.kind === "leaf" && !lit && scene.tree.leaves.length > FEW,
+      found: lit !== null,
     }
     if (row) Object.assign(wish, { side: row.side > 0 ? "right" : "left", gap: ROW_GAP * scene.grown })
     else if (rows && node === open) wish.side = "below"
@@ -127,10 +128,16 @@ function piecesOf({ rows, aimed: { k }, size, spots }: Scene, on: (at: Point) =>
     if (!up || wanted < 0.25 || (node.kind === "leaf" && k < 0.5)) continue
     const [from, at] = [on(up.to), on(to)]
     const r = node.kind === "leaf" ? 0 : node.depth === 1 ? 3 : 1
+    const of = node.kind === "leaf" ? up.id : undefined
     const steps = Math.ceil(hypot(at.x - from.x, at.y - from.y) / PIECE)
-    for (let i = 1; i < steps; i++) {
-      const [x, y] = [from.x + ((at.x - from.x) * i) / steps, from.y + ((at.y - from.y) * i) / steps]
-      if (x > 0 && y > 0 && x < size.w && y < size.h) pieces.push({ id, x, y, r })
+    const after = (i: number): Point => ({
+      x: from.x + ((at.x - from.x) * i) / steps,
+      y: from.y + ((at.y - from.y) * i) / steps,
+    })
+    for (let i = 0; i < steps; i++) {
+      const { x, y } = after(i)
+      if (x > -PIECE && y > -PIECE && x < size.w + PIECE && y < size.h + PIECE)
+        pieces.push({ id, of, r, from: { x, y }, to: after(i + 1) })
     }
   }
   return pieces

@@ -331,11 +331,13 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
 
 - **No branch crosses another one.** Each section has a sector of the circle around the person, and each topic one of its
   own inside that, as wide as what is in it needs. All branches are straight, and none leaves its sector or runs through
-  another dot. Each section is always on the same side: Projects at the right, How I work at the left.
+  another dot. Each section is always on the same side: Projects at the right, How I work at the left. Of all ways to
+  spread out the topics of a section, one is taken where they are near and each has room for its name.
 - **From afar only sections and topics have names**, as far as there is room. The memories are dots, and get their names
   when one comes nearer, points, searches or opens. A map with few memories always has them all. A name never lies on
-  another one, on a dot that is not its own, or over an edge: one without room stays away until the pointer is on its dot.
-  Those that matter most choose first. Only a section may cover small dots, where it has no better place.
+  another one, on a dot or a branch that is not its own, or over an edge: one without room stays away until the pointer
+  is on its dot. Those that matter most choose first. Only a section may cover small dots or a branch, where it has no
+  better place.
 - **What is open stands in rows**, a section with its topics as well as a topic with its memories, so that all names can
   be read, and the rest of the map steps back. Topics that share memories with it hang below, on dashed lines. What does
   not fit says how many more are below.

@@ -6,6 +6,7 @@ import {
   glide,
   onScreen,
   panned,
+  wholeOf,
   zoomed,
   type Box,
   type Camera,
@@ -322,13 +323,9 @@ export class MemoryMap {
     this.showChosen()
   }
 
-  private edge(): Size {
-    return { w: min(76, this.free.w * 0.07), h: min(34, this.free.h * 0.06) }
-  }
-
   private whole() {
     const points = this.spots.length > 1 ? [...this.home.values()] : [{ x: 0, y: 0 }]
-    return fit(boxOf(points), this.free, this.size, this.edge())
+    return wholeOf(points, this.free, this.size)
   }
 
   /** A map that grew a little and is still seen as a whole does not move. */
