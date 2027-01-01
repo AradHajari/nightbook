@@ -1,9 +1,9 @@
 # Design
 
 Vixi Memory is an open-source memory, shared across a person's AI providers and devices: one map of what their AI knows
-about them. This file says what it does, how, and why. The code follows it; a change to one changes the other in the same
-commit. An *agent* is the AI in an app that is connected, such as Claude Code, Codex or Gemini CLI. The devices are
-computers with macOS, Linux or Windows.
+about them. This file says what it does, how, and why. The code follows it; a change to one changes the other in the
+same commit. An *agent* is the AI in an app that is connected, such as Claude Code, Codex or Gemini CLI, also when T3
+Code runs them. The devices are computers with macOS, Linux or Windows.
 
 ## 1. What is remembered
 

@@ -1,4 +1,4 @@
-// The real window of Nightbook, as a part of the stage. The film gives it the time and what the program answers, which
+// The real window of Vixi Memory, as a part of the stage. The film gives it the time and what the program answers, which
 // is what the real program answered when the film was played.
 
 import { isStill, run, settle } from "./clock"

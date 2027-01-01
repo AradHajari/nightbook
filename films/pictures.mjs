@@ -13,7 +13,7 @@ const { chromium } = createRequire(join(web, "package.json"))("@playwright/test"
 const QUESTION = "Release Tidemark"
 const port = process.env.PORT ?? "4207"
 const address = `http://127.0.0.1:${port}`
-const env = { ...process.env, PORT: port, NIGHTBOOK_CLOCK: "2026-06-17T15:00" }
+const env = { ...process.env, PORT: port, VIXI_MEMORY_CLOCK: "2026-06-17T15:00" }
 const demo = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--strictPort"],

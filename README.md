@@ -6,8 +6,9 @@ it too, also on your other computer.
 > You tell Claude: *I'm vegetarian. Remember that.*<br>
 > You ask Codex, on another computer: *What should I cook tonight?*
 
-It works with **Claude Code, Claude's desktop app, Codex, Gemini CLI, Cursor** and [others](#quick-start), on **macOS, Windows
-and Linux**. Free, and without an account.
+It works with **Claude Code, Claude's desktop app, Codex, Gemini CLI, Cursor, T3 Code** and [others](#quick-start), on **macOS,
+Windows and Linux**. In T3 Code, the AI apps that it runs share the memory, and the map shows right in the chat. Free, and without
+an account.
 
 ![One map: you in the middle, sections, topics, and a memory at each tip](docs/pictures/map.png)
 
@@ -62,7 +63,8 @@ To see that it works, tell one app "I'm vegetarian. Remember that.", and ask ano
 | Any other app that can start an MCP server | `vixi-memory mcp` | – |
 
 An app you connect can search the whole memory, and its past chats are read. For one that you do not connect, the setup asks. Your
-AI can also install it for you: the same line, and then `vixi-memory setup --yes`, which connects every app it finds.
+AI can also install it for you: the same line, and then `vixi-memory setup --yes`, which connects every app it finds. Antigravity
+inside T3 Code needs an entry of its own, in T3 Code under **Settings → Tools**.
 
 The first minutes, search works by words only, until two small models (325 MB) are downloaded and your past chats are read. Then it
 also understands meaning.

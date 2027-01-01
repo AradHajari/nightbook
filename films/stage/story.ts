@@ -1,5 +1,6 @@
 // The one film: a memory is saved, found, changed and approved, and then the whole map, on two computers. Each step
-// begins when everything of the one before has been read, and the map reacts at the moment when the agent acts.
+// begins when everything of the one before has been read, and the map reacts at the moment when the agent acts. At the
+// end the film goes back to where it began, with the name beside the map.
 
 import type { Note, NoteStory, State } from "../../web/src/api/types"
 import { Computer, FULL, type View } from "./computer"
@@ -21,14 +22,14 @@ export type Log = {
 }
 
 const CAPTIONS = {
-  tell: "Tell Claude Code something once",
-  ask: "Codex knows it too, in a new chat",
+  tell: "Tell Claude something once",
+  ask: "Codex, from another provider, knows it too",
   change: "The fact changes, and so does the memory",
   decide: "A hollow dot waits for your yes",
-  whole: "Everything is on one map",
-  second: "A second computer gets the same map",
+  whole: "One map of what your AI knows about you",
+  second: "Your other device has it too",
 }
-const TITLE = ["Nightbook", "One memory for all\nyour coding agents"]
+const TITLE = ["Vixi Memory", "Open-source memory,\nshared across your AI\nproviders and devices"]
 
 const SHOP = "/projects/fernleaf shop"
 const TO_SHOP = "#/topic/Projects/Fernleaf%20shop"
@@ -67,12 +68,12 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   title.insertAdjacentHTML("afterbegin", LOGO)
   stage.append(element("div", "shade"))
   const captions = new Captions(stage)
-  const brand = stage.appendChild(element("div", "brand", "Nightbook"))
+  const brand = stage.appendChild(element("div", "brand", TITLE[0]))
   brand.insertAdjacentHTML("afterbegin", LOGO)
 
   const [told, asked, changed] = log.sessions
-  const claude = new Terminal(stage, "Claude Code", "Opus 5.6")
-  const codex = new Terminal(stage, "Codex", "GPT-6.3, new chat")
+  const claude = new Terminal(stage, "Claude Code", "Anthropic, Opus 5.6")
+  const codex = new Terminal(stage, "Codex", "OpenAI, GPT-6.3, new chat")
   const shell = new Terminal(stage, log.second.state.computer.name, "", "$")
   shell.root.classList.add("wide")
   const above = paintOn(stage, WIDTH, HEIGHT)
@@ -223,7 +224,8 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   shell.move(0, 0, 300)
   shell.move(t + 400, 0, 0, 1800)
   const join = log.second.terminal.find(({ kind }) => kind === "typed")!
-  const entered = shell.type(join.text, Math.max(t + 2500, learned - 2400), 0.8)
+  // The film was played when the program had its former name. The command is the same.
+  const entered = shell.type(join.text.replaceAll("nightbook", "vixi-memory"), Math.max(t + 2500, learned - 2400), 0.8)
   const done = log.second.terminal
     .at(-1)!
     .text.split("\n")
@@ -237,8 +239,16 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   })
   air.slowly(shares + TRAVEL, OPEN + 40, 1900)
   shell.say(done, shares + TRAVEL)
-  const length = shares + TRAVEL + 1900 + reading(done) + 700
-  for (const on of [pro, air]) shines.push({ from: shares + TRAVEL + 2400, until: length + HEIGHT, on })
+  const ends = shares + TRAVEL + 1900 + reading(done) + 700
+  for (const on of [pro, air]) shines.push({ from: shares + TRAVEL + 2400, until: ends, on })
+  moments.push(ends - 300)
+
+  // The name again, beside the same map, which has one more memory than at the beginning
+  captions.leave(ends)
+  shell.move(ends, 0, 300, 1400)
+  air.look(ends, { ...views.first, x: WIDTH + 60 }, 1800)
+  pro.look(ends, FULL, 2200)
+  const length = ends + 2200 + reading(...TITLE) + 600
   moments.push(length - 300)
 
   await pro.open(log.at, log.before)
@@ -258,9 +268,9 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
 
   const draw = () => {
     for (const one of [pro, air, captions, claude, codex, shell, pointer]) one.draw(time)
-    const gone = during(time, leaves, 1500)
+    const gone = during(time, leaves, 1500) - during(time, ends + 500, 1700)
     title.style.transform = `translateX(${-gone * 900}px)`
-    brand.style.transform = `translateY(${(during(time, leaves, 1200) - 1) * 160}px)`
+    brand.style.transform = `translateY(${(during(time, leaves, 1200) - during(time, ends, 1200) - 1) * 160}px)`
     above.clearRect(0, 0, WIDTH, HEIGHT)
     const drawn: unknown[] = []
     for (const { at, from, to } of lights) {
@@ -298,6 +308,6 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
     return last
   }
   await seek(0)
-  const all = captions.all.map(({ text, from }, i) => ({ text, from, until: begins[i + 1] ?? length }))
+  const all = captions.all.map(({ text, from }, i) => ({ text, from, until: begins[i + 1] ?? ends }))
   return { length, poster: moments[3], captions: all, moments, seek }
 }

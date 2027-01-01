@@ -14,9 +14,9 @@ import {
   closeWorld,
   codex,
   makeWorld,
-  nightbook,
   onlyMara,
   program,
+  vixi,
   welcome,
   worldEnv,
 } from "./world.mjs"
@@ -28,11 +28,11 @@ const TELL = "Free shipping starts at 50 euros. Remember that."
 const ASK = "From what amount is shipping free?"
 const CHANGE = "We raised it to 80 euros. Remember that."
 
-/** Its name, and no network or account of the person, which Nightbook would find. */
+/** Its name, and no network or account of the person, which Vixi Memory would find. */
 function call(world, computer) {
   addTool(world, "scutil", `echo "${computer}"`)
   for (const tool of ["tailscale", "gh"]) addTool(world, tool, "exit 1")
-  addTool(world, "nightbook", `exec "${program}" "$@"`)
+  addTool(world, "vixi-memory", `exec "${program}" "$@"`)
 }
 
 const notesOf = async (world) => (await ask(world, "/api/map")).notes
@@ -40,7 +40,7 @@ const notesOf = async (world) => (await ask(world, "/api/map")).notes
 /** What the window asks for, without where this was played. */
 async function stateOf(world) {
   const state = await ask(world, "/api/state")
-  return { ...state, folder: "~/.nightbook", sharing: { ...state.sharing, routes: [] } }
+  return { ...state, folder: "~/.vixi/memory", sharing: { ...state.sharing, routes: [] } }
 }
 
 async function until(what, isThere, time = 600_000) {
@@ -62,14 +62,14 @@ async function pair(first, second) {
   const said = until("the numbers", compare).then(() => ask(first, "/api/sharing/answer", { same: true }))
   const question = "show the same numbers? [y/N] "
   const terminal = join(import.meta.dirname, "terminal.py")
-  const run = promisify(execFile)("python3", [terminal, "100", `nightbook join ${code}`, question, "y"], {
+  const run = promisify(execFile)("python3", [terminal, "100", `vixi-memory join ${code}`, question, "y"], {
     env: worldEnv(second),
     cwd: second.home,
   })
   await said
   const { stdout } = await run
   // The code is worth nothing any more, and too long to be read.
-  return JSON.parse(stdout.replaceAll(code, `${code.slice(0, 24)}…`))
+  return JSON.parse(stdout.replaceAll(code, `${code.slice(0, 26)}…`))
 }
 
 const first = makeWorld("first")
@@ -78,7 +78,7 @@ call(first, "MacBook Pro")
 call(second, "MacBook Air")
 try {
   for (const file of ["CLAUDE.md", "AGENTS.md"]) writeFileSync(join(first.work, file), BRIEF)
-  nightbook(first, "status")
+  vixi(first, "status")
   await ask(first, "/api/settings", { floating: false, window: { started: true } })
   await fill(first)
   await ask(first, "/api/models", { on: true })
@@ -111,7 +111,7 @@ try {
   await keepMap()
   const state = await stateOf(first)
 
-  nightbook(second, "status")
+  vixi(second, "status")
   await ask(second, "/api/settings", { floating: false, window: { started: true } })
   const terminal = await pair(first, second)
   await until(

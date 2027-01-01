@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { ALL } from "../web/mock/notes.ts"
-import { ask, closeWorld, nightbook } from "./world.mjs"
+import { ask, closeWorld, vixi } from "./world.mjs"
 
 const DAY = 86_400_000
 /** The topic of the film. Few memories are in it, so that all of them say what they are called, and it has no topics. */
@@ -53,10 +53,10 @@ import json, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
 db.executemany("INSERT INTO used VALUES(?,?,?)", json.load(sys.stdin))
 db.commit()`
-  const { status, stderr } = spawnSync("python3", ["-c", script, join(world.nightbook, "memory.db")], {
+  const { status, stderr } = spawnSync("python3", ["-c", script, join(world.memory, "memory.db")], {
     input: JSON.stringify(uses),
     encoding: "utf8",
   })
   if (status) throw new Error(stderr)
-  nightbook(world, "status")
+  vixi(world, "status")
 }
