@@ -13,7 +13,17 @@ const group = (n: number, kind: Group["kind"], more: Partial<Group> = {}): Group
   ...{ n, kind, before: [], after: [], with: [], outdated: false },
   ...more,
 })
-const NONE = { before: 0, after: 0, merged: 0, reworded: 0, moved: 0, split: 0, forgotten: 0, added: 0 }
+const NONE = {
+  before: 0,
+  after: 0,
+  merged: 0,
+  reworded: 0,
+  moved: 0,
+  renamed: 0,
+  split: 0,
+  forgotten: 0,
+  added: 0,
+}
 
 /** Harbour is called Port from now on. Two memories of it become one, and one goes to Charts. */
 const notes = [
@@ -64,6 +74,8 @@ describe("what a plan does, in words", () => {
   test("do not count what the person leaves out", () => {
     expect(countsWith(groups, groups)).toEqual(counts)
     expect(countsWith(groups, [move])).toEqual({ ...NONE, before: 1, after: 1, moved: 1 })
+    const named = group(3, "move", { before: [seen("f", "Taste")], after: [seen("g", "Taste")] })
+    expect(countsWith([named], [named])).toEqual({ ...NONE, before: 1, after: 1, renamed: 1 })
     // Both are still in the topic that gets its other name.
     expect(countsWith(groups, [rename, move])).toEqual({ ...NONE, before: 5, after: 5, moved: 5 })
   })

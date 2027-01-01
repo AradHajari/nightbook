@@ -285,12 +285,16 @@ function countsOf(groups: Group[]): Plan["counts"] {
   const before = ({ before, count = 0 }: Group) => before.length + count
   const after = ({ after, count = 0 }: Group) => after.length + count
   const all = groups.map(({ kind }) => kind)
+  const places = groups
+    .filter(({ kind }) => kind === "move")
+    .map(({ before: [old], after: [next] }) => topicId(old.place) === topicId(next.place))
   return {
     before: sum(all, before),
     after: sum(all, after),
     merged: sum(["merge"], before),
     reworded: sum(["reword"], before),
-    moved: sum(["move", "topic"], before),
+    moved: sum(["topic"], before) + places.filter((isSame) => !isSame).length,
+    renamed: places.filter((isSame) => isSame).length,
     split: sum(["split"], before),
     forgotten: sum(["forget"], before),
     added: sum(["add"], after),

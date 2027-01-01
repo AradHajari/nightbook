@@ -5,9 +5,10 @@ import { kindInk } from "../map/colours"
 import { topicId } from "../map/tree"
 import { Icon } from "../parts/icon"
 import { count, isOwnTitle, unmarked } from "../words"
+import { isMoved, lookOf } from "./plan"
 import { differing, type Piece } from "./words"
 
-const NAMES: Record<Group["kind"], string> = {
+export const NAMES: Record<Group["kind"], string> = {
   topic: "Rename",
   merge: "Merge",
   reword: "Reword",
@@ -16,12 +17,6 @@ const NAMES: Record<Group["kind"], string> = {
   forget: "Let go",
   add: "New",
 }
-
-const isMoved = ({ before: [old], after: [next] }: Group) => topicId(old.place) !== topicId(next.place)
-
-/** The word for what it does. One that only has another name does not move. */
-export const wordFor = (group: Group) =>
-  NAMES[group.kind === "move" && !isMoved(group) ? "topic" : group.kind]
 
 type LineProps = {
   /** What a press on its dot on the map leads to. */
@@ -212,8 +207,8 @@ type MovesProps = {
 export function Moves({ groups, isBack, isOn = () => true, controlOf, onNear }: MovesProps) {
   const [isOpen, setOpen] = useState(false)
   const aboutOf = (group: Group) => {
-    const name = isBack ? (isMoved(group) ? "Moves back" : "Renamed back") : wordFor(group)
-    return { kind: "move", name } as const
+    const name = isMoved(group) ? "Moves back" : "Renamed back"
+    return { kind: lookOf(group), name: isBack ? name : undefined }
   }
   if (groups.length <= FEW)
     return groups.map((group) => (

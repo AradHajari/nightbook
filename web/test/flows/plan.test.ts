@@ -165,6 +165,7 @@ test("what only gets another name does not go anywhere", async ({ page }) => {
   await rearrange(page, { changes })
   await openPlan(page)
   await expect(page.locator(".change-top strong")).toHaveText("Rename")
+  await expect(sum(page)).toHaveText("3 memories renamed")
   await expect(page.locator(".fold")).toHaveText("3 memories with another name")
   await page.locator(".fold").click()
   await expect(page.locator(".inner").first()).toContainText("Vegetarian, always")

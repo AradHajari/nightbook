@@ -9,10 +9,16 @@ const DID = [
   ["merge", "merged", "merged"],
   ["reword", "reworded", "reworded"],
   ["move", "moved", "moved"],
+  ["topic", "renamed", "renamed"],
   ["split", "split", "split"],
   ["forget", "forgotten", "go"],
   ["add", "added", "new"],
 ] as const
+
+export const isMoved = ({ before: [old], after: [next] }: Group) => topicId(old.place) !== topicId(next.place)
+
+/** As what it is shown. A memory that only has another name does not move. */
+export const lookOf = (group: Group) => (group.kind === "move" && !isMoved(group) ? "topic" : group.kind)
 
 /** What a plan does, in a few words: "12 memories become 7", and then only what is not zero, such as "3 merged". */
 export function sumOf(counts: Plan["counts"]): { kind: Group["kind"] | null; text: string }[] {
@@ -48,16 +54,19 @@ export const nameOf = ({ before, after, to = [] }: Group) =>
 
 /** The counts of a plan with only these groups. */
 export function countsWith(groups: Group[], chosen: Group[]): Plan["counts"] {
-  const counts = { before: 0, after: 0, merged: 0, reworded: 0, moved: 0, split: 0, forgotten: 0, added: 0 }
+  const counts = {
+    ...{ before: 0, after: 0, merged: 0, reworded: 0, moved: 0 },
+    ...{ renamed: 0, split: 0, forgotten: 0, added: 0 },
+  }
   const count = (kind: Group["kind"], before: number, after: number) => {
     counts.before += before
     counts.after += after
     const [, name] = DID.find(([one]) => one === kind)!
     counts[name] += kind === "add" ? after : before
   }
-  for (const { kind, before, after, count: along } of chosen)
-    if (kind === "topic") count("move", along!, along!)
-    else count(kind, before.length, after.length)
+  for (const group of chosen)
+    if (group.kind === "topic") count("move", group.count!, group.count!)
+    else count(lookOf(group), group.before.length, group.after.length)
   // What is left out still goes along with its topic.
   for (const { before } of groups.filter((one) => !chosen.includes(one)))
     for (const { place } of before)
@@ -243,7 +252,7 @@ function groundOf(before: Note[], groups: Group[]) {
 /** What these groups touch, on both maps. */
 export function marksOf(groups: Group[]): [Changes, Changes] {
   const marks = (idsOf: (group: Group) => string[]): Changes =>
-    new Map(groups.flatMap((group) => idsOf(group).map((id) => [id, group.kind] as const)))
+    new Map(groups.flatMap((group) => idsOf(group).map((id) => [id, lookOf(group)] as const)))
   const idsBefore = (one: Group) => [
     ...one.before.map(({ id }) => id),
     ...(one.from ? [topicId(one.from)] : []),

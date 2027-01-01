@@ -380,6 +380,7 @@ export type Plan = {
     merged: number
     reworded: number
     moved: number
+    renamed: number
     split: number
     forgotten: number
     added: number

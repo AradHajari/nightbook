@@ -5,8 +5,8 @@ import { kindInk } from "../map/colours"
 import { topicId } from "../map/tree"
 import { Icon } from "../parts/icon"
 import { unmarked } from "../words"
-import { Said, wordFor } from "./change"
-import { inOrder } from "./plan"
+import { NAMES, Said } from "./change"
+import { inOrder, lookOf } from "./plan"
 import { differing } from "./words"
 
 /** So many changes say what a plan is about. */
@@ -25,8 +25,8 @@ export function Short({ of }: { of: Plan }) {
     <>
       <ul className="shorts">
         {shown.map((group) => (
-          <li key={group.n} style={{ "--kind": kindInk(group.kind) } as CSSProperties}>
-            <strong>{wordFor(group)}</strong>
+          <li key={group.n} style={{ "--kind": kindInk(lookOf(group)) } as CSSProperties}>
+            <strong>{NAMES[lookOf(group)]}</strong>
             <span dir="auto">
               <Change {...group} />
             </span>
