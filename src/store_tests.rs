@@ -1085,8 +1085,9 @@ fn any_record() -> impl Strategy<Value = Record> {
             6 => Body::Erased { target: id(["s", "m", "n"][a as usize], b) },
             _ => Body::Erased { target: notes_of(&id(["s", "m", "m"][a as usize], b)) },
         };
-        // Twice, because what was merged into something erased comes back one moment later.
-        Record::new(Stamp { at: at * 2, by: id("by", by), tag: c as u32 }, body)
+        // Two tags of the same moment are never neighbours, because what was merged into something erased comes back with the
+        // next one.
+        Record::new(Stamp { at, by: id("by", by), tag: c as u32 * 2 }, body)
     })
 }
 

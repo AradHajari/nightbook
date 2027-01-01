@@ -585,10 +585,10 @@ impl Store {
             && !into.is_empty()
             && self.are_erased(into)?
         {
-            // Nothing is left that says what it said. Every computer writes the same, so it does not matter when it hears
-            // of the erasure.
+            // Nothing is left that says what it said. Every computer writes the same, and nothing fits between the two, so it
+            // does not matter when it hears of the erasure.
             *on = false;
-            new.stamp.at += 1;
+            new.stamp.tag = new.stamp.tag.saturating_add(1);
         }
         match &old {
             Some(old) if old.stamp > new.stamp => return Ok(()),
