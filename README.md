@@ -13,8 +13,9 @@ is deleted for that. Press a topic to read what is in it, and edit, move or forg
   look through old chats.
 - **You decide what is true.** What an agent saved has a hollow dot until you say yes, and an agent cannot hide or replace
   what you approved.
-- **Few tokens.** A question that a memory answers takes about 70 tokens and a quarter of a second. Each chat begins with the
-  outline of your map and the memories that matter most there, in at most 400 tokens.
+- **Few tokens.** An answer from your memories takes about 300 tokens and a third of a second (the median of 18 questions to
+  a real map of 139 memories). Each chat begins with the outline of your map and the memories that matter most there, in at
+  most 400 tokens.
 - **Old chats are the second choice.** If nothing is saved about a question, the agent can still find what was said in your
   past sessions, word for word. You do not see those, except in the settings, where you can erase them.
 - **Private.** One program, no account, no server, no API key. Your computers share the map end-to-end encrypted, over a private
@@ -94,7 +95,7 @@ has to be left.
 | `read` | Opens one of them, with your words that it comes from |
 | `show` | Shows you the map, inside the chat in apps that can, such as T3 Code |
 
-Their descriptions and the start of each chat cost about 800 tokens together. Nothing else is added to your prompts.
+Their descriptions and the start of each chat cost about 900 tokens together. Nothing else is added to your prompts.
 
 ## What you see
 
