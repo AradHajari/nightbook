@@ -134,12 +134,30 @@
   display: none;
 }
 
-/* What a person says to an agent */
+/* What a person can say to an agent, to copy */
 .words {
-  padding: 10px 16px;
+  min-height: max(2.5rem, var(--target));
+  padding: 8px 14px 8px 16px;
   font-weight: 520;
+  line-height: 1.35;
+  text-align: start;
   background: var(--soft);
   border-radius: 12px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--button);
+  }
+
+  .copy-ask {
+    flex-direction: row-reverse;
+    gap: 12px;
+
+    .icon {
+      flex: none;
+      color: var(--quiet);
+    }
+  }
 }
 
 @media (max-width: 519px) {

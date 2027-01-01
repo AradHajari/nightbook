@@ -146,8 +146,12 @@ body {
   z-index: 3;
   top: 6px;
   right: 6px;
-  opacity: 0.7;
+  opacity: 0.85;
   transition: opacity 0.15s;
+
+  .icon {
+    stroke-width: 2.2;
+  }
 }
 
 .float[data-over] .more,

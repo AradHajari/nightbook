@@ -58,7 +58,7 @@ which order, `use-float.ts` when, and `native.ts` is all it can ask of its windo
 | `src/nightbook.tsx`           | What the program knows, and what a person can do with it                                  |
 | `src/map/`                    | The map, from the tree to the picture; see below                                          |
 | `src/list/`                   | The same tree in lines                                                                    |
-| `src/panel/`                  | What is open beside the map: a memory, a topic, or something on its way to another place  |
+| `src/panel/`                  | What is open beside the map: a memory, a topic, a new memory, or one that is being moved  |
 | `src/search/`                 | Finding memories by their words here, and by their meaning in the program                 |
 | `src/settings/`, `src/start/` | Agents, computers, past chats and forgotten memories, and the first run                   |
 | `src/api/`                    | The only place that calls the program. `transport.ts` is what the two ways have in common |
@@ -69,10 +69,10 @@ which order, `use-float.ts` when, and `native.ts` is all it can ask of its windo
 
 ### The map
 
-Each step can be read and tested by itself: `tree.ts` makes the tree of the memories, `layout.ts` gives everything its
-place, and `rows.ts` those of an open topic. `map.ts` has the camera, what moves and what a person does. For each picture
-`names.ts` says what is called what and who chooses first, `labels.ts` finds room for the names, and `draw.ts` draws. What
-lies over the map is measured on the page: `data-covers` makes the map step aside, and names stay clear of `data-over`
-too.
+Each step can be read and tested by itself: `tree.ts` makes the tree of the memories, `layout.ts` gives each section its
+sector and everything its place, and `rows.ts` the places in an open section or topic. `map.ts` has the camera, what
+moves and what a person does. For each picture `names.ts` says what is called what and who chooses first, `labels.ts`
+finds room for the names, and `draw.ts` draws. What lies over the map is measured on the page: `data-covers` makes the
+map step aside, and names stay clear of `data-over` too.
 
 A picture is drawn only when something changed.

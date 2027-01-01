@@ -215,6 +215,11 @@ function copyWhenAsked(text: string) {
   return isCopied
 }
 
+/** What a person can say to an agent. Pressed it is copied. */
+export const Words = ({ children }: { children: string }) => (
+  <CopyButton className="words" text={children} label={children} />
+)
+
 type CopyProps = { text: string; label: string; className?: string }
 
 export function CopyButton({ text, label, className = "button" }: CopyProps) {

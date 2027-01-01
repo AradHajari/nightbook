@@ -97,7 +97,8 @@ function Folders({ projects, act }: { projects: Project[]; act: Do }) {
         {inOrder.slice(0, shown).map((one) => (
           <Line key={one.id} text={title(one.name)} small={`${holds(one)}, last ${day(one.last)}`}>
             <button className="button small" onClick={() => act.forget(one.id)}>
-              Forget all of it
+              Forget {one.sessions === 1 ? "this chat" : "these chats"}
+              {one.notes > 0 && ` and ${count(one.notes, "memory", "memories")}`}
             </button>
             <button
               className="button small"

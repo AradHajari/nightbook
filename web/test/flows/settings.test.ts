@@ -73,6 +73,21 @@ test("all of a folder is erased, and before that it is said how much that is", a
   expect(await memories(page)).toHaveLength(before - notes)
 })
 
+test("the button that forgets a folder says what goes with it, and all of it comes back", async ({
+  page,
+}) => {
+  await open(page, "demo")
+  const before = await memories(page)
+  await chats(page)
+  const line = page.getByRole("listitem").filter({ hasText: /^tidemark\d/ })
+  await line.getByRole("button").first().click()
+  await line.getByRole("button", { name: "Forget these chats and 14 memories" }).click()
+  await expect(line).toHaveCount(0)
+  expect(await memories(page)).toHaveLength(before.length - 14)
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect.poll(async () => (await memories(page)).length).toBe(before.length)
+})
+
 test("what changed while the person read what goes is shown before anything is erased", async ({ page }) => {
   await open(page, "demo")
   const { hits } = await ask(page, "GET", "/api/search?q=offline&chats=true")
@@ -110,8 +125,10 @@ test("a reload shows the chosen colours from the first picture on", async ({ pag
 test("the keys are explained, and go back to where one was", async ({ page }) => {
   await open(page, "demo")
   await openMemory(page, "Coffee without milk")
-  await page.keyboard.press("?")
   const help = page.getByRole("dialog", { name: "How to read the map" })
+  await page.getByRole("button", { name: "How to read the map" }).click()
+  await help.getByRole("button", { name: "Close" }).click()
+  await page.keyboard.press("?")
   await expect(help).toContainText("With the keyboard")
   await page.keyboard.press("f")
   await page.keyboard.press("Escape")
