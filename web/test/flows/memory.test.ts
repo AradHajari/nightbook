@@ -530,8 +530,9 @@ test("a topic is moved on the map, but never into itself", async ({ page }) => {
   await expect(page.getByRole("option")).toHaveCount(0)
   await panel(page).getByRole("combobox").fill("")
   // It cannot go into what is dark on the map.
-  const dark = (await page.evaluate(() => window.picture.texts)).filter(({ alpha }) => alpha < 0.6)
-  expect(dark.map(({ text }) => text)).toEqual(expect.arrayContaining(["Projects", "Unsorted", "Charts"]))
+  const dark = () =>
+    page.evaluate(() => window.picture.texts.filter(({ alpha }) => alpha < 0.6).map(({ text }) => text))
+  await expect.poll(dark).toEqual(expect.arrayContaining(["Projects", "Unsorted", "Charts"]))
   await pressOn(page, "Work")
   await expect(panel(page).locator(".way")).toHaveText("Work")
   await expect(panel(page).getByRole("heading", { name: "Kettle" })).toBeVisible()
