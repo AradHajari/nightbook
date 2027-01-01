@@ -354,6 +354,20 @@ describe("an app that leaves out what the program adds", () => {
       tool: "move",
       notes: [{ id: "ffff6666" }],
     })
+    expect(read({ id: "x", text: "y", place: "Me" }, saved)).toMatchObject({
+      tool: "remember",
+      notes: [{ id: "cccc3333" }],
+    })
+    // The others that these name are not what was forgotten or changed.
+    const left = "\n[dddd4444] Three"
+    expect(read({ id: "x" }, `Forgotten. Left in the same topic:${left}`)).toMatchObject({
+      tool: "forget",
+      notes: [{ id: "x" }],
+    })
+    expect(read({ from: ["x"], to: [] }, `Plan [pppp7777] waits.${left}`)).toMatchObject({
+      tool: "rearrange",
+      notes: [],
+    })
     expect(read({ text: "x" }, "Not saved as [ffff6666].", true)).toMatchObject({
       state: "failed",
       notes: [],

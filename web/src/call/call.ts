@@ -35,7 +35,9 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
     Did | undefined
   const text = result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
   const given = (name: string) => (typeof asked?.[name] === "string" ? (asked[name] as string).trim() : "")
-  const tool = did?.tool ?? toolOf(asked)
+  const wanted = toolOf(asked)
+  // With an id and another sentence, a memory was corrected and not moved.
+  const tool = did?.tool ?? (wanted === "move" && text.startsWith("Saved as ") ? "remember" : wanted)
   if (!tool) return null
   const answer = did ? namesIn(did) : result?.isError ? { notes: [], chats: false } : read(tool, text)
   const asks = given("id")
@@ -65,7 +67,7 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
 function toolOf(asked: ToolCall["arguments"]): Activity["tool"] | null {
   if (!asked) return null
   if ("query" in asked) return "recall"
-  if ("topics" in asked || "changes" in asked) return "rearrange"
+  if (["topics", "changes", "from", "to"].some((name) => name in asked)) return "rearrange"
   if ("text" in asked && !("id" in asked)) return "remember"
   if (!("id" in asked)) return null
   return ["text", "title", "place", "about"].some((name) => name in asked) ? "move" : "forget"
@@ -90,6 +92,8 @@ const OTHERS = /^(No memory is directly about this|Others that may matter here|F
 const OLD_NOTES = /^Notes\n(.*?)(\n\n|$(?![^]))/ms
 
 function read(tool: Activity["tool"], text: string) {
+  // These name only what stays.
+  if (tool === "forget" || tool === "rearrange") return { notes: [], chats: false }
   if (tool !== "recall") return { notes: idsIn(text).slice(0, 1).map(only), chats: false }
   const isOld = OLD.test(text)
   const ids = idsIn(isOld ? (OLD_NOTES.exec(text)?.[1] ?? "") : text.slice(0, OTHERS.exec(text)?.index))
