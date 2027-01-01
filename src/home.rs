@@ -13,7 +13,7 @@ use std::{
 use tempfile::NamedTempFile;
 
 /// What this program puts in its folder. The database is there from the first start on.
-const DATABASE: &str = "memory.db";
+pub const DATABASE: &str = "memory.db";
 /// How the name of a file that is still being written begins. One stays behind if the program is killed then. Version
 /// 0.2 had the other one.
 const UNFINISHED: [&str; 2] = [".vixi-memory-", ".nightbook-"];
@@ -27,7 +27,7 @@ impl Home {
     pub fn open() -> Result<Home> {
         match chosen() {
             Some(folder) => Home::at(folder),
-            None => Home::at(user_home()?.join(".vixi/memory")),
+            None => Home::at(crate::former::settle(&user_home()?)?),
         }
     }
 
@@ -110,6 +110,14 @@ pub fn is_unfinished(name: &str) -> bool {
     UNFINISHED.iter().any(|start| name.starts_with(start))
 }
 
+/// This program, as the AI apps and the login should start it. A chat or settings from before 0.3 may have started it by
+/// the link that carries its former name.
+pub fn program() -> std::io::Result<PathBuf> {
+    let program = std::env::current_exe()?;
+    let named = program.with_file_name(format!("vixi-memory{}", std::env::consts::EXE_SUFFIX));
+    Ok(if named.exists() { named } else { program })
+}
+
 /// What the person set in the environment, such as `VIXI_MEMORY_HOME` for `HOME`. The name from before 0.3 counts too:
 /// scripts use it to stay away from the person's own memory.
 pub fn setting(name: &str) -> Option<OsString> {
@@ -146,12 +154,28 @@ pub fn agent_folder(agent: &str) -> PathBuf {
         "codex" => moved("CODEX_HOME", ".codex"),
         "gemini" => moved("GEMINI_CLI_HOME", "").join(".gemini"),
         "antigravity" => moved("GEMINI_HOME", ".gemini"),
+        "claude-desktop" => claude_desktop(),
         "pi" => moved("PI_CODING_AGENT_DIR", ".pi/agent"),
         "opencode" => {
             variable("OPENCODE_CONFIG_DIR").unwrap_or_else(|| moved("XDG_CONFIG_HOME", ".config").join("opencode"))
         }
         other => user_folder(&format!(".{other}")),
     }
+}
+
+/// As on https://modelcontextprotocol.io/docs/develop/connect-local-servers, and for the package from Microsoft's store the
+/// folder that Windows gives it in place of the usual one.
+fn claude_desktop() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        return user_folder("Library/Application Support/Claude");
+    }
+    if !cfg!(windows) {
+        return variable("XDG_CONFIG_HOME").unwrap_or_else(|| user_folder(".config")).join("Claude");
+    }
+    let local = variable("LOCALAPPDATA").unwrap_or_else(|| user_folder(r"AppData\Local"));
+    let packaged = local.join(r"Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude");
+    let usual = || variable("APPDATA").unwrap_or_else(|| user_folder(r"AppData\Roaming")).join("Claude");
+    if packaged.exists() { packaged } else { usual() }
 }
 
 /// Makes a folder that only the person can open. Files in it are private with it.

@@ -207,7 +207,7 @@ pub fn handle(
                 app.change_settings(|settings| settings.read(agent.id, read))?;
                 app.look_now();
             } else {
-                let program = std::env::current_exe()?;
+                let program = crate::home::program()?;
                 agent.connect(yes_or_no(body, "connected")?.then_some(program.as_path()))?;
             }
             app.tell("agents");

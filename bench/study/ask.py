@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent
-STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/nightbook-study"))
+STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/vixi-memory-study"))
 OPUS, SONNET, GPT, GEMINI = "claude-opus-5-6", "claude-sonnet-5-6", "gpt-6.2-sol", "gemini-helium-high"
 OFF = ("apps plugins remote_plugin multi_agent image_generation browser_use browser_use_external browser_use_full_cdp_access computer_use hooks "
        "in_app_browser in_app_chat in_app_local_automation goals tool_suggest view_image workspace_dependencies mentions_v2 "

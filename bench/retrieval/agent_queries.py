@@ -1,5 +1,5 @@
 """What do agents send to `recall` when a person asks them something? Asks an agent program each question once, with a
-stand-in for `nightbook mcp` that shows the real tools, writes the query down and finds nothing. The program is stopped
+stand-in for `vixi-memory mcp` that shows the real tools, writes the query down and finds nothing. The program is stopped
 at its first query. Nothing of the person's own setup is loaded: no other servers, no instructions, no sessions kept.
 usage: agent_queries.py WHO WORDING AT_ONCE QUESTIONS.jsonl OUT.jsonl [LOGIN]   (questions with set, n, question; goes on where it stopped)
 WHO      claude-opus-5-6, gpt-6.3-astra (Codex) or grok-4.7 (Cursor)
@@ -21,7 +21,7 @@ def serve(tools, out):
     for call in map(json.loads, sys.stdin):
         if "id" not in call: continue
         method, params, result = call["method"], call.get("params") or {}, {}
-        if method == "initialize": result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}}, "serverInfo": {"name": "nightbook", "version": "0.1.0"}, "instructions": tools["instructions"]}
+        if method == "initialize": result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}}, "serverInfo": {"name": "vixi-memory", "version": "0.1.0"}, "instructions": tools["instructions"]}
         if method == "tools/list": result = {"tools": tools["tools"]}
         if method == "tools/call":
             with open(out, "a") as f: f.write(json.dumps({"tool": params["name"], **(params.get("arguments") or {})}, ensure_ascii=False) + "\n")
@@ -37,11 +37,11 @@ def command(question, folder):
     """Starts in an empty folder of its own; what the program asks is written to log.jsonl there."""
     server = {"command": sys.executable, "args": [os.path.abspath(__file__), "serve", work + "/tools.json", folder + "/log.jsonl"]}
     if who.startswith("claude"):
-        return ["claude", "-p", "--model", who, "--max-turns", "1", "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": {"nightbook": server}}), "--tools", "", "--allowedTools", "mcp__nightbook__recall",
+        return ["claude", "-p", "--model", who, "--max-turns", "1", "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": {"vixi-memory": server}}), "--tools", "", "--allowedTools", "mcp__vixi-memory__recall",
                 "--no-session-persistence", "--setting-sources", "", "--disable-slash-commands", "--output-format", "json", "--", question], ENV | {"DISABLE_NON_ESSENTIAL_MODEL_CALLS": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     if who.startswith("gpt"):
         off = [x for f in ("shell_tool", "apps", "multi_agent", "plugins", "image_generation") for x in ("--disable", f)]
-        ours = [x for k, v in {**server, "default_tools_approval_mode": "approve"}.items() for x in ("-c", f"mcp_servers.nightbook.{k}={json.dumps(v)}")]
+        ours = [x for k, v in {**server, "default_tools_approval_mode": "approve"}.items() for x in ("-c", f"mcp_servers.vixi-memory.{k}={json.dumps(v)}")]
         return ["codex", "exec", "--ephemeral", "--ignore-rules", "--skip-git-repo-check", "-s", "read-only", "-m", who, "--effort", "low", *off, "--web-search", "disabled", *ours, "--json", question], ENV | {"CODEX_HOME": login}
     return ["cursor-agent", "-p", "--model", who + "-low", "--trust", "--mode", "ask", "--output-format", "stream-json", question], CURSOR
 
@@ -51,12 +51,12 @@ def folders():
         w = f"{work}/{k}"; os.makedirs(w + "/.cursor"); free.put(w)
         if not who.startswith("grok"): continue
         # Cursor takes its servers from the folder, and adds the person's own, which are switched off here.
-        json.dump({"mcpServers": {"nightbook": {"command": sys.executable, "args": [os.path.abspath(__file__), "serve", work + "/tools.json", w + "/log.jsonl"]}}}, open(w + "/.cursor/mcp.json", "w"))
+        json.dump({"mcpServers": {"vixi-memory": {"command": sys.executable, "args": [os.path.abspath(__file__), "serve", work + "/tools.json", w + "/log.jsonl"]}}}, open(w + "/.cursor/mcp.json", "w"))
         mcp = lambda *a: subprocess.run(["cursor-agent", "mcp", *a], cwd=w, env=CURSOR, stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
         known = lambda: dict(l.split(": ", 1) for l in mcp("list").splitlines() if ": " in l)
-        for other in known().keys() - {"nightbook"}: mcp("disable", other)
-        mcp("enable", "nightbook"); servers = known()
-        assert servers.pop("nightbook") == "ready" and set(servers.values()) <= {"disabled"}, servers
+        for other in known().keys() - {"vixi-memory"}: mcp("disable", other)
+        mcp("enable", "vixi-memory"); servers = known()
+        assert servers.pop("vixi-memory") == "ready" and set(servers.values()) <= {"disabled"}, servers
 
 def one(row):
     w = free.get(); log = w + "/log.jsonl"; open(log, "w").close(); start = time.time(); cmd, env = command(row["question"], w)

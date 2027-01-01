@@ -13,7 +13,8 @@ use vixi_memory::{
     app::Settings,
     browser,
     client::Client,
-    home::Home,
+    former,
+    home::{self, Home},
     share::Trouble,
     store::Saved,
     text::one_line,
@@ -242,9 +243,21 @@ fn run(command: Command) -> Result<()> {
             }
             stop(&client)?;
             vixi_memory::login::set(false)?;
+            let program = vixi_memory::home::program()?;
+            // What an update from version 0.2 left for chats that were open.
+            if home::chosen().is_none() {
+                former::forget(&home::user_home()?)?;
+            }
+            let link = program.with_file_name("nightbook");
+            if std::fs::read_link(&link).is_ok_and(|to| to.file_name() == program.file_name()) {
+                std::fs::remove_file(link)?;
+            }
             println!("Your memory is still in {}. Delete that folder to erase it.", home.folder().display());
             let more = if cfg!(windows) { ", with four .dll files beside it" } else { "" };
-            println!("The program is {}{more}. Delete it too if you want.", std::env::current_exe()?.display());
+            println!("The program is {}{more}. Delete it too if you want.", program.display());
+            if let Some(folder) = former::program_folder() {
+                println!("It is also in {} under its former name. Delete that folder too.", folder.display());
+            }
             Ok(())
         }
         Command::Stop => stop(&client),
@@ -398,7 +411,7 @@ fn read_agent(client: &Client, home: &Home, agent: &Agent, read: bool) -> Result
 }
 
 fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
-    let program = std::env::current_exe()?;
+    let program = vixi_memory::home::program()?;
     let can_ask = !yes && std::io::stdin().is_terminal();
     let agents: Vec<_> = AGENTS.iter().filter(|agent| agent.is_installed()).collect();
     if agents.is_empty() {
