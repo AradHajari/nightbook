@@ -56,10 +56,30 @@ type Message = { id: string; session: string; who: "person" | "agent" | "program
 // What an agent did, and with which memories: what it saved, moved or forgot, or what it found, the best first and without
 // those that may be about something else. Each is called as it was after the call, and a forgotten one as it was before.
 // Their sentences come from `around`.
-type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget"; agent: string
+type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget" | "rearrange"; agent: string
                   notes: { id: string; title: string; place: string[] }[]
                   known?: true                              // with "remember": it was there already
+                  plan?: Plan                               // what waits for the person now. With another tool than
+                                                            // "rearrange": one single change too many became a part of it
                   process?: number }                        // the agent's `nightbook mcp`, to find its app. Not in the chat's copy
+// Changes that an agent proposed together. Nothing of it is done before the person says yes, and a plan never changes: a
+// newer one of the same chat takes its place, and is its `next`. `outdated`: nothing in it can be done any more.
+type Plan = { id: string; agent: string; at: number; why: string | null
+              state: "waiting" | "applied" | "refused" | "withdrawn" | "outdated" | "undone"; next: string | null
+              counts: { before: number; after: number        // "12 memories become 7"
+                        merged: number; reworded: number; moved: number; split: number; forgotten: number   // of those before
+                        added: number }                                                                    // of those after
+              groups: Group[] }                              // once it is applied, only those that were chosen
+type Group = { n: number                                     // its name in the plan. It stays, also if others are left out
+               kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
+               before: Seen[]; after: { title: string; place: string[]; text: string; about: string[] }[]
+               from?: string[]; to?: string[]; count?: number   // only of a topic, which has no `before` and `after`: how many
+                                                             // memories move with it that are in no other group
+               with: number[]                                // the groups that this one needs. A topic needs none
+               outdated: boolean }                           // something in it changed since, so it cannot be done. Once it is
+                                                             // "undone": that stayed, because it was changed since
+type Seen = { id: string; title: string; place: string[]; text: string; state: "approved" | "shown" | "waiting"
+              about: string[] }
 // All numbers are of what a list shows, and `last` too: nothing forgotten, no older version of a note, no session without
 // words. Of a hidden project they are what comes back with it: nothing that was forgotten by itself. A hidden project of
 // which nothing is left is hidden no more. "no project" is the name of all chats outside of a project.
@@ -82,7 +102,11 @@ type Project = { id: string; name: string; sessions: number; messages: number; n
 | `GET /api/search?q&project&typing&chats` | `{ hits: Hit[], nothing: boolean, weak: boolean, ms: number }`, memories only, or with `chats=true` passages of past chats only, for the person. `weak`: they may not answer it. With `typing=true`: what has all the words that tell something, the last one perhaps unfinished, in a few milliseconds |
 | `GET /api/around?ids&near` | `Around`, below: a small piece of the map for one call. `ids`, with commas, are of notes, whole or as agents see them. What is gone is left out. `near`: how many others at most, 12 if not given, up to 500 |
 | `GET /api/changes` | Server-sent events, read with `fetch` because `EventSource` cannot send the token: `{"what": "memory" \| "activity" \| "sharing" \| "models" \| "agents" \| "settings" \| "all"}`. Fetch again. `"all"`: this window was too slow to hear everything |
-| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out |
+| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out. A `plan` is as it is now |
+| `GET /api/plans` | `{ plans: Plan[] }`: those that wait, and then the last 50. Only for the person |
+| `GET /api/plans/{id}` | `Plan & { mayChange: boolean }`: `false` for an agent, and so in most chats |
+| `GET /api/checkpoints` | `{ checkpoints: { id, at, why, memories: number }[] }`, newest first, the last 50: the map as it was before every rearrangement and every other change of several memories on this computer. `memories`: how many there were. Only for the person |
+| `GET /api/checkpoints/{id}` | What going back would do: `{ back: Seen[], change: { now: Seen, then: Seen }[], goes: Seen[], since: Seen[], stays: Seen[] }`. `back` stands again, `goes` does not any more, `change` gets its title, place or `about` back. `since` was saved after that and stays, unless it is named in `without`. `stays`: the person corrected it since, so neither its older version nor what belongs to that comes back |
 
 ```ts
 type Hit = { kind: "note" | "message"; id: string; text: string; marks: [number, number][]   // matched parts of text
@@ -100,7 +124,8 @@ type State = {
   revision: number                                                        // another one after every change of the memory
   counts: { projects: number; sessions: number; messages: number        // what can be found, and so nothing forgotten
             notes: number; memories: number                               // the same: what the map shows
-            unsorted: number; review: number }                            // of them: in no topic yet, and waiting for a yes
+            unsorted: number; review: number                              // of them: in no topic yet, and waiting for a yes
+            plans: number }                                               // plans that wait for a yes
   forgotten: { notes: boolean; sessions: boolean; messages: boolean }     // whether any were, by themselves or with their
                                                                           // project, and can come back
   indexing: { reading: boolean; done: number; total: number }           // sessions of the agents' logs. A database counts as one until it is read
@@ -128,7 +153,10 @@ type Agent = { id: string; name: string; installed: boolean; connected: boolean;
 | `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. What is about this topic names it as it is called now, unless another one has the same name, also one that only holds what was forgotten or replaced. No memory is approved by that, only the new name. `{ moved: number, left: 0, before: Before[] }`: `moved` is how many the person sees in another place. `before` has all that changed, with what was forgotten or replaced. Of that, what would get too deep stays where it was |
 | `POST /api/places` `{notes: {id, place, title?, about?}[], agent?, unplaced?}` | Puts single memories into places, all or none. Answers the same. The same memory twice is an error. No memory is approved by that, only the names of the places. With `agent`, as that agent: no name is approved, and it goes only into a section that is there. With `unplaced: true`, those that somebody has put in a place by now stay there, and `left` says how many |
 | `POST /api/places` `{notes: Before[]}` | Undoes what answered with these, in one step: every memory gets back what was stored and marked. One that was changed since stays as it is, and `left` says how many did |
-| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it. Answers `{ hid: string[], changed: {id, field, on}[] }`, to undo it: all that was hidden that way, and which of these marks were not so before |
+| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it; what had been merged into one of those comes back, unless the confirmed one corrects it. Hiding one also hides its older versions, so that none comes back in its place. Answers `{ hid: string[], changed: {id, field, on}[] }`, to undo it: all that was hidden that way, and which marks were not so before |
+| `POST /api/plans/{id}` `{do: "apply", groups: number[]}` | Does these groups in one step, or none, and saves a checkpoint before. Who says yes approves every new sentence in them, and of what only moved the place and its name. A group without one that it needs is an error. If a chosen group is outdated by now, or the plan is decided or withdrawn, nothing is done and the status is 409: the error has the `plan` as it is now. Answers with the `Plan` as `GET` does, with the groups that were done and the counts of those |
+| `POST /api/plans/{id}` `{do: "refuse"}` or `{do: "undo"}` | Undo takes back what the plan did and nothing else, if it was applied. A group in which something was changed since stays as a whole, and is `outdated` in the answer; of a topic, only the memories that were changed stay. If nothing can be taken back, 409 as above |
+| `POST /api/checkpoints/{id}` `{without?: string[]}` | Goes back, and hides of what was saved since those in `without`. `{ checkpoint: string }`: the map as it was until now, to undo it in the same way |
 | `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the conversations and notes that go or are named, each note in the version that was read |
 | `POST /api/erase` `{id, notes: boolean, state?}` | Erases for good, everywhere, a project with all its sessions and notes; `notes` includes the other notes taken from it. With the `state` of the question it is refused if that would be others by now, or if one of these notes was changed |
 | `POST /api/repair` | Makes a new file from what can still be read in a damaged one, and keeps that beside it. `{ saved: { sessions, messages, notes, incomplete, withoutLogs } \| null }`: null if nothing is wrong. `incomplete`: something could not be read. `withoutLogs`: it does not come back from the agents' logs, because the list of what was erased is not whole |

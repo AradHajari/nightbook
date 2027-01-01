@@ -350,6 +350,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
         agent: client.agent.clone(),
         notes: vec![],
         known: false,
+        plan: None,
         process: None,
     };
     match call["name"].as_str().unwrap_or_default() {
@@ -401,6 +402,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 about: arguments["about"]
                     .as_array()
                     .map(|about| about.iter().filter_map(Value::as_str).map(String::from).collect()),
+                ..Change::default()
             };
             if let Some(id) = text("id") {
                 let (text, view) = rename(app, id, text("text"), change)?;
@@ -451,7 +453,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 Some(Found::Message(message)) => message.id,
                 _ => bail!("There is nothing with the id {id}"),
             };
-            store.write(vec![Body::Mark { target, field: Field::Hidden, on: true, used: None }])?;
+            store.mark(&[(target, Field::Hidden, true)])?;
             drop(store);
             app.changed();
             let text = "Forgotten. The user can bring it back in Vixi Memory.".into();
@@ -734,7 +736,7 @@ fn read(store: &Store, id: &str) -> Result<String> {
             if let Some(quote) = &view.note.quote {
                 add("\nFrom: \"", &text::one_line(quote), "\"", READ / 3);
             }
-            for old in view.note.replaces.iter().take(5) {
+            for old in store.came_from(&view.note)?.iter().take(5) {
                 if let Some(Found::Note(old)) = store.find(old.as_str())?
                     && !old.hidden
                 {
@@ -795,7 +797,7 @@ mod tests {
     const DAY: i64 = 24 * 60 * 60 * 1000;
 
     fn mark(note: &Note, field: Field) -> Body {
-        Body::Mark { target: note.id.clone(), field, on: true, used: None }
+        Body::mark(note.id.clone(), field, true)
     }
 
     fn start(store: &Store, folder: &str) -> String {

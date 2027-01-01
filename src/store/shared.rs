@@ -38,7 +38,7 @@ pub(super) const OUTDATED: &str = "UPDATE file SET goes=1 WHERE NOT goes AND n I
     HAVING count(*)*2>(SELECT count(*) FROM held AS whole WHERE whole.file=held.file))";
 
 /// What [`Added`](crate::record::Added) has. After a change, the files of others are read once more.
-const READS: &str = "title place used";
+const READS: &str = "title place used into former";
 
 /// How each table is read, and the key of its records.
 type Read = fn(&Row) -> rusqlite::Result<Record>;
@@ -82,7 +82,7 @@ impl Store {
                 let sql = "DELETE FROM known; DELETE FROM file; DELETE FROM held; DELETE FROM loose;";
                 store.db.execute_batch(sql)?;
                 for (sql, key, ..) in TABLES {
-                    let (_, table) = sql.split_once(" FROM ").unwrap_or_default();
+                    let (_, table) = sql.rsplit_once(" FROM ").unwrap_or_default();
                     store.db.execute(&format!("INSERT OR IGNORE INTO loose SELECT {key}, 0 FROM {table}"), [])?;
                 }
             }
@@ -146,8 +146,8 @@ impl Store {
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Those are read again, and those that were too large are written: perhaps this version can. After 0.1, everything
-    /// from others is read again, because it says nothing of the fields that it leaves out.
+    /// Those are read again, and those that were too large are written: perhaps this version can. After an older
+    /// version, everything from others is read again, because it says nothing of the fields that it leaves out.
     pub fn try_again(&mut self) -> Result<()> {
         self.whole(|store| {
             if store.meta("reads")?.as_deref() != Some(READS) {
@@ -258,7 +258,7 @@ impl Store {
                 here.join(record);
                 match here == before {
                     false => Version::New,
-                    // It only lacks what 0.1 does not know.
+                    // It only lacks what an older version does not know.
                     true if here.gone() == record.gone() => Version::Old,
                     true => Version::MustGo,
                 }

@@ -147,7 +147,7 @@ pub fn name_id(name: &str) -> Id {
 
 /// Says that the person knows these names, or does not any more.
 pub fn know<'a>(names: impl IntoIterator<Item = &'a String>, on: bool) -> Vec<Body> {
-    let mark = |name: &String| Body::Mark { target: name_id(name), field: Field::Confirmed, on, used: None };
+    let mark = |name: &String| Body::mark(name_id(name), Field::Confirmed, on);
     names.into_iter().map(mark).collect()
 }
 
