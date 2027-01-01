@@ -47,7 +47,7 @@ const STAYS = 0.7
 /** For each piece of a branch that goes through the name, the wide ones more. */
 const LINE = 0.35
 /** For each dot under the name: one that grows from the topic itself, and any other. */
-const OWN = 1.4
+const OWN = 3
 const FOREIGN = 60
 /** One piece is so long. */
 export const PIECE = 14

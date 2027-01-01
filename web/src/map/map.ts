@@ -14,13 +14,13 @@ import {
 import { drawMap, fadeNames } from "./draw"
 import { inkFor, sectionInk, type Ink, type Rgb, type Theme } from "./ink"
 import type { Placed } from "./labels"
-import { HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
+import { EVEN, HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
 import { AT_REST, type Look } from "./look"
 import { nameAll, nameOf, placeHint } from "./names"
 import { sizeOf } from "./paint"
 import { next, pick, REACH, type Way } from "./picking"
 import { hasRows, placeRows, rowsOf, type Rows } from "./rows"
-import { isThere, newSpot, radiusOf, towards, type Scene, type Spot } from "./scene"
+import { isThere, newSpot, radiusOf, type Scene, type Spot } from "./scene"
 import { brightness, linkedTo } from "./seen"
 import { forgetWidths } from "./text"
 import { isIn, type Node, type Topic, type Tree } from "./tree"
@@ -41,6 +41,9 @@ const FADE = 80
 /** The pointer has to rest for so long before the others fade for a topic. */
 const REST = 130
 const LINKED = 4
+/** The memories get their names when somebody comes nearer: so much, and so much nearer than the whole map. */
+const NEAR = 1.4
+const NEARER = 1.3
 /** Rows come nearer to each other rather than not all being there, but no more than so. */
 const TIGHT = 0.86
 /** And no larger than so where there is a lot of room. */
@@ -51,7 +54,7 @@ const AWAY = 0.7
 
 export class MemoryMap {
   private tree: Tree | null = null
-  private layout: Layout = { places: new Map(), widths: new Map() }
+  private layout: Layout = { places: new Map(), sectors: new Map(), scale: 1, count: 0 }
   private spots: Spot[] = []
   private byId = new Map<string, Spot>()
   private look: Look = AT_REST
@@ -74,6 +77,8 @@ export class MemoryMap {
   private opened = 1
   /** How much larger rows are than they have to be, in a large window. */
   private grown = 1
+
+  private named = NEAR
 
   private rows: Rows | null = null
   private linked: { topic: Topic; shared: number }[] = []
@@ -125,7 +130,7 @@ export class MemoryMap {
   /** Three maps: for a phone, for a window that is as high as wide, and for a wide one. */
   private get wide() {
     const { w, h } = this.size
-    return w < h * 0.65 ? HIGH : w < h * 1.1 ? 1 : WIDE
+    return w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE
   }
 
   /** The part of the map that nothing covers, and all that lies over it. */
@@ -211,6 +216,7 @@ export class MemoryMap {
     const { tree, open, free } = this
     if (!tree || !this.size.w) return
     if (!this.home.size) this.layout = layoutOf(tree, this.wide)
+    this.named = max(NEAR, this.whole().k * NEARER)
     this.linked = open ? linkedTo(open, tree.links).slice(0, LINKED) : []
     this.rows = null
     this.grown = 1
@@ -473,12 +479,12 @@ export class MemoryMap {
 
   /** The map as it is now, for the names and the drawing. */
   private get scene(): Scene {
-    const { spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed } = this
+    const { spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed, named } = this
     const { pointed, isByKeys, isStill } = this
     const rests = pointed !== null && performance.now() - this.pointedAt >= REST
     return {
       tree: this.tree!,
-      ...{ spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed },
+      ...{ spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed, named },
       ...{ pointed, rests, isByKeys, isStill },
     }
   }
@@ -549,7 +555,6 @@ export class MemoryMap {
       spot.x = x
       spot.y = y
       spot.r = radiusOf(spot.node, camera.k)
-      if (spot.up) spot.ahead = towards(spot.up, spot)
     }
   }
 }

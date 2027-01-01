@@ -1,67 +1,11 @@
 import type { Box } from "./camera"
+import type { Curve } from "./curves"
 import { css, mix, type Ink, type Rgb } from "./ink"
 import type { Side } from "./labels"
 import type { Point } from "./layout"
 import { widthOf } from "./text"
 
 const { PI, hypot } = Math
-
-/** A branch from one dot to the next: where it begins and ends, and the two points that bend it. */
-type Curve = [Point, Point, Point, Point]
-
-const between = (a: Point, b: Point, part: number): Point => ({
-  x: a.x + (b.x - a.x) * part,
-  y: a.y + (b.y - a.y) * part,
-})
-
-/**
- * `ahead` is the way in which the branch before went on, and this one leaves in nearly the same. In rows (`tidy`) it
- * leaves to the side, and arrives level with the name.
- */
-export function curveOf(from: Point, to: Point, ahead: Point, tidy: number): Curve {
-  const far = hypot(to.x - from.x, to.y - from.y)
-  const free: Curve = [
-    from,
-    { x: from.x + ahead.x * far * 0.3, y: from.y + ahead.y * far * 0.3 },
-    between(from, to, 0.62),
-    to,
-  ]
-  if (!tidy) return free
-  const side = to.x - from.x
-  const level: Curve = [from, { x: from.x + side * 0.42, y: from.y }, { x: to.x - side * 0.5, y: to.y }, to]
-  return tidy === 1 ? level : [from, between(free[1], level[1], tidy), between(free[2], level[2], tidy), to]
-}
-
-/** To one that lies below, from under the name. */
-export function hanging({ x, y }: Point, to: Point & { r: number }, under: number): Curve {
-  const [top, end] = [y + under, to.y - to.r - 3]
-  const high = end - top
-  return [
-    { x, y: top },
-    { x, y: top + high * 0.7 },
-    { x: to.x, y: end - high * 0.75 },
-    { x: to.x, y: end },
-  ]
-}
-
-/** Through the open, in a wide bow. */
-export function swung(from: Point, to: Point): Curve {
-  const [dx, dy] = [to.x - from.x, to.y - from.y]
-  const by = (part: number): Point => ({
-    x: from.x + dx * part - dy * 0.1,
-    y: from.y + dy * part + dx * 0.1,
-  })
-  return [from, by(0.3), by(0.7), to]
-}
-
-export function pointOn([from, a, b, to]: Curve, part: number): Point {
-  const rest = 1 - part
-  const [w0, w1, w2, w3] = [rest ** 3, 3 * rest * rest * part, 3 * rest * part * part, part ** 3]
-  return {
-    x: from.x * w0 + a.x * w1 + b.x * w2 + to.x * w3,
-    y: from.y * w0 + a.y * w1 + b.y * w2 + to.y * w3,
-  }
-}
 
 export function thin(paint: Path2D, [from, a, b, to]: Curve) {
   paint.moveTo(from.x, from.y)

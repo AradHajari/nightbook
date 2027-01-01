@@ -1,16 +1,17 @@
 // What the names and the drawing have to know about the map as it is now.
 
 import type { Box, Camera, Size } from "./camera"
+import { curveOf } from "./curves"
 import type { Ink, Rgb } from "./ink"
 import type { Placed } from "./labels"
 import type { Point } from "./layout"
 import type { Look } from "./look"
-import { curveOf, type Name } from "./paint"
+import type { Name } from "./paint"
 import type { Target } from "./picking"
 import { isFolded, type Rows } from "./rows"
 import type { Node, Topic, Tree } from "./tree"
 
-const { max, min, sqrt, hypot } = Math
+const { max, min, sqrt } = Math
 
 /** One thing on the map, and where it is on its way. */
 export type Spot = Target & {
@@ -27,8 +28,6 @@ export type Spot = Target & {
   tidyTo: number
   seen: number
   wanted: number
-  /** Which way its branch goes. */
-  ahead: Point
   /** What it is called, how large that is now, and how well it is to be seen. */
   said: { name: Name; placed: Placed; size: number; seen: number } | null
 }
@@ -51,6 +50,8 @@ export type Scene = {
   camera: Camera
   /** The camera as it is, or as it will be in a moment. */
   aimed: Camera
+  /** From so near on the memories say what they are called, if there is room. */
+  named: number
   pointed: Spot | null
   /** Whether the pointer stayed there. */
   rests: boolean
@@ -68,7 +69,6 @@ export const newSpot = (node: Node, up: Spot | null, colour: Rgb, at: Point, kno
   tidyTo: 0,
   seen: 0,
   wanted: 1,
-  ahead: { x: 0, y: 0 },
   said: null,
   ...known,
   id: node.id,
@@ -94,20 +94,5 @@ export function radiusOf(node: Node, k: number) {
   return max(2.2, min(22, 4 + 1.1 * many) * k ** 0.6)
 }
 
-export function towards(from: Point, to: Point): Point {
-  const [x, y] = [to.x - from.x, to.y - from.y]
-  const far = hypot(x, y) || 1
-  return { x: x / far, y: y / far }
-}
-
-/** How a branch leaves: as the one before went on, but not with a loop where it has to go back. */
-export function turned(ahead: Point, own: Point): Point {
-  const back = 0.9 - (ahead.x * own.x + ahead.y * own.y)
-  return towards({ x: 0, y: 0 }, { x: ahead.x + own.x * back, y: ahead.y + own.y * back })
-}
-
 /** The branch to it from the topic that it grows from. */
-export function branchTo(spot: Spot) {
-  const up = spot.up!
-  return curveOf(up, spot, up.up ? turned(up.ahead, spot.ahead) : spot.ahead, spot.tidy)
-}
+export const branchTo = (spot: Spot) => curveOf(spot.up!, spot, spot.tidy)

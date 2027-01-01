@@ -1,10 +1,11 @@
 // One picture of the map: links, branches, light, dots and names, from the back to the front.
 
 import { needsYou } from "../needs-you"
+import { curveOf, hanging, swung } from "./curves"
 import { css, mix, type Rgb } from "./ink"
 import { boxAt, touch, type Placed } from "./labels"
 import { nameOf } from "./names"
-import { curveOf, disc, glowOf, hanging, swung, tapered, thin, writeName } from "./paint"
+import { disc, glowOf, tapered, thin, writeName } from "./paint"
 import { branchTo, isThere, type Scene, type Spot, wordOf } from "./scene"
 import { linkedTo, linkedToLeaf } from "./seen"
 import { TITLE } from "./text"
@@ -122,7 +123,7 @@ function drawLinks(paint: Paint, scene: Scene) {
   for (const { from, to, shared } of linesOf(scene)) {
     const path = new Path2D()
     if (!rows || from.node !== open) thin(path, swung(from, to))
-    else if (!rows.isBoth) thin(path, curveOf(from, to, from.ahead, 1))
+    else if (!rows.isBoth) thin(path, curveOf(from, to, 1))
     else thin(path, hanging(from, to, (from.said?.name.lines.length ?? 1) * 22 + from.r + 6))
     paint.lineWidth = min(4, 1 + 0.5 * sqrt(shared))
     paint.globalAlpha = 0.85 * min(from.seen, to.seen)
