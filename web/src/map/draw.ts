@@ -11,7 +11,7 @@ import { linkedTo, linkedToLeaf, pairOf } from "./seen"
 import { TITLE } from "./text"
 import { isIn, type Topic } from "./tree"
 
-const { max, min, sqrt, abs } = Math
+const { max, min, sqrt, abs, round } = Math
 
 type Paint = CanvasRenderingContext2D
 
@@ -63,7 +63,7 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
       continue
     }
     const isOn = isOnWay(spot, scene)
-    const seen = Math.round(min(spot.seen, up.seen) * 14) / 14
+    const seen = round(min(spot.seen, up.seen) * 14) / 14
     const width = isOn ? 1.8 : max(0.6, min(1.25, 1.1 * wide))
     const colour = mix(ink.ground, spot.colour, isOn ? 0.95 : ink.branch * 0.72)
     const key = `${css(colour)} ${seen} ${width}`
@@ -207,7 +207,9 @@ function drawNames(paint: Paint, scene: Scene, inView: Spot[], hint: Placed | nu
   const { ink, pointed, look } = scene
   for (const spot of inView) {
     if (!spot.said?.seen) continue
-    const { name, placed, size, seen } = spot.said
+    const { name, placed, seen } = spot.said
+    // While it grows in steps that nobody sees, because each new size of a letter takes time to draw.
+    const size = round(spot.said.size * 4) / 4
     const box = boxAt(placed.side, spot, placed.box, placed.gap)
     const isMeant = spot === pointed || spot.id === look.best
     const colour = isMeant ? mix(name.colour, ink.text, 0.5) : name.colour
