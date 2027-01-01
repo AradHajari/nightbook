@@ -40,6 +40,7 @@ fn program(home: &Path) -> Command {
     // An empty user home, so that no real agent's sessions or settings are touched.
     command.env("VIXI_MEMORY_HOME", home).env("HOME", home).env("USERPROFILE", home).current_dir(home);
     command.env("APPDATA", home).env("LOCALAPPDATA", home).env("VIXI_MEMORY_NO_BROWSER", "1");
+    command.env("VIXI_MEMORY_APPS", home);
     for variable in [
         "CLAUDE_CONFIG_DIR",
         "CODEX_HOME",
@@ -1690,10 +1691,11 @@ fn setup_says_what_it_did_when_nobody_can_answer() {
         assert!(run.status.success(), "{run:?}");
         String::from_utf8(run.stdout).unwrap()
     };
-    assert!(
-        setup(&[])
-            .contains("None of the AI apps that Vixi Memory knows is here: Claude Code, Claude desktop app, Codex,")
-    );
+    assert!(setup(&[]).contains(
+        "Vixi Memory found none of the AI apps it works with on this computer: Claude Code, Claude Desktop, \
+             Codex (also in the ChatGPT desktop app), Antigravity, Pi, OpenCode, Gemini CLI, Cursor, and T3 Code through \
+             the apps it runs."
+    ));
     std::fs::create_dir(home.path().join(".codex")).unwrap();
     assert_eq!(setup(&[]), "Codex is not connected. To connect every AI app: vixi-memory setup --yes\n");
     assert_eq!(setup(&["--yes"]), "Connected Codex. Restart it to use the memory.\n");
@@ -1738,56 +1740,188 @@ fn setup_renames_what_is_connected_and_changes_nothing_else() {
     }
     let run = |words: &[&str]| self::program(home.path()).args(words).stdin(Stdio::null()).output().unwrap();
     // Nobody has to agree again, and the second time there is nothing to do.
-    for _ in 0..2 {
+    for renamed in ["Nightbook is now Vixi Memory. Restart these apps: Claude Code, Codex.\n", ""] {
         let said = String::from_utf8(run(&["setup"]).stdout).unwrap();
-        assert_eq!(said, "Claude Code is connected.\nCodex is connected, but switched off in its own settings.\n");
+        let connected = "Claude Code is connected.\nCodex is connected, but switched off in its own settings.\n";
+        assert_eq!(said, format!("{connected}{renamed}"));
         for (name, _, new) in &files {
             assert_eq!(&std::fs::read_to_string(home.path().join(name)).unwrap(), new, "{name}");
         }
     }
 }
 
-/// Whoever does not want an agent connected may not want its conversations here either, and none is read before that.
+/// Claude Code has our entry in one file and what it may do in another. With two names, a "no" would hold for nothing.
+#[cfg(unix)]
+#[test]
+fn what_claude_code_may_do_goes_with_its_entry_or_not_at_all() {
+    use std::os::unix::fs::PermissionsExt;
+    let (home, person) = (Home::new(), tempfile::tempdir().unwrap());
+    let (entry, folder) = (person.path().join(".claude.json"), person.path().join(".claude"));
+    let rules = folder.join("settings.json");
+    let [old, no] = [
+        r#"{"mcpServers":{"nightbook":{"command":"/old/nightbook","args":["mcp"]}}}"#,
+        r#"{"permissions":{"allow":["Bash(nightbook status)"],"deny":["mcp__nightbook__forget"]}}"#,
+    ];
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(&entry, old).unwrap();
+    std::fs::write(&rules, no).unwrap();
+    let setup = || {
+        let run = program(home.path()).arg("setup").env("HOME", person.path()).stdin(Stdio::null()).output().unwrap();
+        String::from_utf8(run.stdout).unwrap()
+    };
+    // The file itself may not be changed, or its folder takes no new one.
+    for (path, rights) in [(entry.as_path(), 0o444), (person.path(), 0o555)] {
+        let before = path.metadata().unwrap().permissions();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(rights)).unwrap();
+        let said = setup();
+        std::fs::set_permissions(path, before).unwrap();
+        assert!(said.contains("Claude Code was not connected.") && !said.contains("Restart these"), "{said}");
+        assert_eq!([&entry, &rules].map(|path| std::fs::read_to_string(path).unwrap()), [old, no]);
+    }
+    assert!(setup().contains("Restart these apps: Claude Code."));
+    assert!(std::fs::read_to_string(&entry).unwrap().contains(r#"{"vixi-memory":{"#));
+    assert_eq!(std::fs::read_to_string(&rules).unwrap(), no.replace("mcp__nightbook", "mcp__vixi-memory"));
+}
+
+#[cfg(unix)]
+#[test]
+fn uninstall_goes_on_after_one_app_and_takes_only_what_is_ours() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let home = Home::new();
+    drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
+    let bin = home.path().join("bin");
+    let (ours, other) = (bin.join("vixi-memory"), home.path().join("other/vixi-memory"));
+    for folder in [".claude", ".codex", "bin", "other"] {
+        std::fs::create_dir(home.path().join(folder)).unwrap();
+    }
+    std::fs::copy(env!("CARGO_BIN_EXE_vixi-memory"), &ours).unwrap();
+    std::fs::write(&other, "another program").unwrap();
+    symlink(&other, bin.join("nightbook")).unwrap();
+    let claude = home.path().join(".claude.json");
+    std::fs::write(&claude, r#"{"mcpServers":{"vixi-memory":{"command":"vixi-memory","args":["mcp"]}}}"#).unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o444)).unwrap();
+    let codex = home.path().join(".codex/config.toml");
+    let entry = "[mcp_servers]\nnightbook = { command = \"nightbook\", args = [\"mcp\"], enabled = false }\n";
+    std::fs::write(&codex, entry).unwrap();
+
+    let uninstall = || {
+        let mut command = Command::new(&ours);
+        program(home.path()).get_envs().for_each(|(name, value)| match value {
+            Some(value) => drop(command.env(name, value)),
+            None => drop(command.env_remove(name)),
+        });
+        command.arg("uninstall").output().unwrap()
+    };
+    let run = uninstall();
+    let [said, error] = [&run.stdout, &run.stderr].map(|text| String::from_utf8_lossy(text).into_owned());
+    assert!(!run.status.success() && error.contains("Claude Code still starts Vixi Memory. "), "{error}");
+    assert!(said.contains("Removed from Codex.") && said.contains("Your memory is still in "), "{said}");
+    assert_eq!(std::fs::read_to_string(&codex).unwrap(), "[mcp_servers]\n");
+    assert_eq!(std::fs::read_link(bin.join("nightbook")).unwrap(), other);
+
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::fs::remove_file(bin.join("nightbook")).unwrap();
+    symlink("vixi-memory", bin.join("nightbook")).unwrap();
+    assert!(uninstall().status.success());
+    assert!(!bin.join("nightbook").is_symlink() && ours.exists());
+}
+
+/// It reads the settings of Codex, and somebody may have it alone, and not have started it yet.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_desktop_app_of_chatgpt_counts_as_codex() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Home::new();
+    drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
+    let about = home.path().join("ChatGPT.app/Contents/Info.plist");
+    std::fs::create_dir_all(about.parent().unwrap()).unwrap();
+    let setup = |id: &str| {
+        std::fs::write(&about, format!("<key>CFBundleIdentifier</key><string>{id}</string>")).unwrap();
+        let run = program(home.path()).args(["setup", "--yes"]).stdin(Stdio::null()).output().unwrap();
+        String::from_utf8(run.stdout).unwrap()
+    };
+    assert!(setup("com.openai.chat").contains("found none"), "the older one has no such settings");
+    assert_eq!(setup("com.openai.codex"), "Connected Codex. Restart it to use the memory.\n");
+    let settings = home.path().join(".codex/config.toml");
+    assert!(std::fs::read_to_string(&settings).unwrap().starts_with("[mcp_servers.vixi-memory]\n"));
+    assert_eq!(settings.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+}
+
+/// What `setup` says in a terminal to somebody who types these answers, before it gives the address of the window.
+#[cfg(unix)]
+fn setup_in_a_terminal(home: &Path, answers: &str) -> String {
+    use std::{io::Read, os::fd::FromRawFd, ptr::null_mut};
+    let (mut ours, mut theirs) = (0, 0);
+    assert_eq!(unsafe { libc::openpty(&mut ours, &mut theirs, null_mut(), null_mut(), null_mut()) }, 0);
+    let (mut ours, theirs) = unsafe { (std::fs::File::from_raw_fd(ours), std::fs::File::from_raw_fd(theirs)) };
+    let mut setup = program(home)
+        .arg("setup")
+        .stdin(theirs.try_clone().unwrap())
+        .stdout(theirs.try_clone().unwrap())
+        .stderr(theirs)
+        .spawn()
+        .unwrap();
+    ours.write_all(answers.as_bytes()).unwrap();
+    let mut said = vec![];
+    // The end of a terminal whose program is gone is an error on Linux.
+    while !String::from_utf8_lossy(&said).contains("http://") {
+        let mut part = [0; 1024];
+        match ours.read(&mut part) {
+            Ok(count) if count > 0 => said.extend(&part[..count]),
+            _ => break,
+        }
+    }
+    let said = String::from_utf8_lossy(&said).into_owned();
+    assert!(setup.wait().unwrap().success(), "{said}");
+    said
+}
+
+/// Whoever does not want an agent connected may not want its chats here either, and none is read before that.
 #[cfg(unix)]
 #[test]
 fn setup_asks_before_it_reads_anything() {
-    use std::{io::Read, os::fd::FromRawFd, ptr::null_mut};
     let home = Home::new();
     // The memory is here already, or its folder would have to be empty.
     drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
     talk(home.path(), "/work/app", "one", &["Paint the barn."]);
     std::fs::write(home.path().join(".claude.json"), "{}").unwrap();
     for (answers, sessions) in [("n\nn\n", 0), ("n\ny\n", 1)] {
-        let (mut ours, mut theirs) = (0, 0);
-        assert_eq!(unsafe { libc::openpty(&mut ours, &mut theirs, null_mut(), null_mut(), null_mut()) }, 0);
-        let (mut ours, theirs) = unsafe { (std::fs::File::from_raw_fd(ours), std::fs::File::from_raw_fd(theirs)) };
-        let mut setup = program(home.path())
-            .arg("setup")
-            .stdin(theirs.try_clone().unwrap())
-            .stdout(theirs.try_clone().unwrap())
-            .stderr(theirs)
-            .spawn()
-            .unwrap();
-        ours.write_all(answers.as_bytes()).unwrap();
-        let mut said = vec![];
-        // The end of a terminal whose program is gone is an error on Linux.
-        while !String::from_utf8_lossy(&said).contains("http://") {
-            let mut part = [0; 1024];
-            match ours.read(&mut part) {
-                Ok(count) if count > 0 => said.extend(&part[..count]),
-                _ => break,
-            }
-        }
-        assert!(setup.wait().unwrap().success());
-        let said = String::from_utf8_lossy(&said);
-        assert!(said.contains("Its past conversations are read into it and stay here."), "{said}");
-        assert!(said.contains("Read the past conversations of Claude Code all the same? [y/N]"), "{said}");
+        let said = setup_in_a_terminal(home.path(), answers);
+        assert!(said.contains("Its past chats are read into it and stay here."), "{said}");
+        assert!(said.contains("Read the past chats of Claude Code all the same? [y/N]"), "{said}");
         // Where nothing was connected there is nothing to show.
         assert!(!said.contains("small window"), "{said}");
         wait_for(home.path(), "state", |state| state["indexing"]["reading"] == false);
         let claude = wait_for(home.path(), "state", |state| state["agents"][0]["sessions"] == json!(sessions));
         assert_eq!(claude["agents"][0]["read"], json!(sessions == 1));
     }
+}
+
+/// It says only what is true of an app, and asks about the small window once.
+#[cfg(unix)]
+#[test]
+fn setup_asks_nothing_twice() {
+    let home = Home::new();
+    // The memory is here already, or its folder would have to be empty.
+    drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
+    std::fs::create_dir(home.path().join(".cursor")).unwrap();
+    let said = setup_in_a_terminal(home.path(), "y\nn\n");
+    let question = "Connect Cursor? It can use the memory. Its own chats are not read. [Y/n]";
+    assert!(said.contains(question) && !said.contains("are read into it"), "{said}");
+    assert_eq!(said.contains("small window"), cfg!(target_os = "macos"), "{said}");
+
+    std::fs::create_dir(home.path().join(".codex")).unwrap();
+    let said = setup_in_a_terminal(home.path(), "y\n");
+    assert!(said.contains("Cursor is connected.") && said.contains("Connected Codex."), "{said}");
+    assert!(!said.contains("small window"), "{said}");
+
+    let status = program(home.path()).arg("status").output().unwrap();
+    let status = String::from_utf8(status.stdout).unwrap();
+    assert!(
+        status.contains("\nCodex: connected, 0 chats read. Also in the ChatGPT desktop app.\n")
+            && status.contains("\nCursor: connected. It can use the memory. Its own chats are not read.\n"),
+        "{status}"
+    );
 }
 
 /// A command that asks questions, as a person sees it.

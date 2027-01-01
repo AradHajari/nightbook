@@ -40,7 +40,10 @@ pub fn share(client: &Client, way: Way) -> Result<()> {
         return Ok(());
     }
     let pairing = client.ask("POST", "/api/sharing/invite", None)?;
-    println!("\nOn the other computer, run:\n\n  vixi-memory join {}\n", text(&pairing["code"]));
+    println!(
+        "\nOn the other computer, with Vixi Memory 0.3 or newer, run:\n\n  vixi-memory join {}\n",
+        text(&pairing["code"])
+    );
     pair(client)?;
     if client.ask("GET", "/api/sharing", None)?["sharing"]["recoverySaved"] == true {
         return Ok(());
@@ -94,7 +97,8 @@ pub fn recover(client: &Client, way: Way) -> Result<()> {
     let answer = client.ask("POST", "/api/sharing/recover", Some(&body))?;
     let found = answer["found"].as_array().map(Vec::as_slice).unwrap_or_default();
     for (n, one) in found.iter().enumerate() {
-        println!("  {}. {} conversations and {} notes", n + 1, one["sessions"], one["notes"]);
+        let of = |name: &str| one[name].as_i64().unwrap_or_default();
+        println!("  {}. {} and {}", n + 1, crate::count(of("sessions"), "past chat"), crate::memories(of("notes")));
         one["missing"].as_array().into_iter().flatten().for_each(|missing| println!("     {}", text(missing)));
     }
     let one = if let [one] = found { one } else { number(found)? };

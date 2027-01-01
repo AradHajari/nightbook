@@ -1,6 +1,6 @@
 mod share_command;
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use clap::{Parser, Subcommand};
 use serde_json::{Map, Value, json};
 use std::{
@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 use vixi_memory::{
-    agents::{AGENTS, Agent},
+    agents::{self, AGENTS, Agent},
     app::Settings,
     browser,
     client::Client,
@@ -134,15 +134,17 @@ fn run(command: Command) -> Result<()> {
         Command::Setup { yes } => setup(&client, &home, yes),
         Command::Open { print } => open(&client, print),
         Command::Recall { question } => {
-            let answer = client.ask("GET", &format!("/api/search?q={}", encode(&question.join(" "))), None)?;
-            let hits = answer["hits"].as_array().cloned().unwrap_or_default();
-            if hits.is_empty() {
+            let path = format!("/api/search?near=true&q={}", encode(&question.join(" ")));
+            let answer = client.ask("GET", &path, None)?;
+            let [hits, near] = ["hits", "near"].map(|name| answer[name].as_array().cloned().unwrap_or_default());
+            if hits.is_empty() && near.is_empty() {
                 println!("Nothing about this in the memory.");
             } else if answer["weak"] == true {
                 println!("Weak matches: they may not answer this.\n");
             }
-            for hit in hits {
-                let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+            let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+            let named = |note: &Value| format!("{} · {}", place_of(note).join(" › "), text(&note["title"]));
+            for hit in &hits {
                 let day = vixi_memory::recall::day(hit["at"].as_i64().unwrap_or_default());
                 let note = &hit["note"];
                 let mut facts = vec![day, note["agent"].as_str().unwrap_or("you").to_string()];
@@ -152,8 +154,16 @@ fn run(command: Command) -> Result<()> {
                 if note["conflictsWith"].as_array().is_some_and(|others| !others.is_empty()) {
                     facts.push("another memory says something else".into());
                 }
-                let named = format!("{} · {}", place_of(note).join(" › "), text(&note["title"]));
-                println!("{} {named}\n{}\n({})\n", short(&hit["id"]), text(&hit["text"]), facts.join(", "));
+                println!("{} {}\n{}\n({})\n", short(&hit["id"]), named(note), text(&hit["text"]), facts.join(", "));
+            }
+            if !near.is_empty() {
+                if hits.is_empty() {
+                    println!("No memory is directly about this.\n");
+                }
+                println!("Others that your AI apps get too:");
+            }
+            for hit in near {
+                println!("{} {}: {}", short(&hit["id"]), named(&hit["note"]), one_line(&text(&hit["text"])));
             }
             Ok(())
         }
@@ -208,14 +218,14 @@ fn run(command: Command) -> Result<()> {
                 println!();
             }
             if !again.is_empty() {
-                println!("These older notes count again:");
+                println!("These older memories count again:");
                 again.iter().for_each(|note| println!("- {note}"));
                 println!();
             }
             let also = match notes.len() {
                 0 => "",
-                1 => ", with the note that came from it",
-                _ => ", with the notes that came from it",
+                1 => ", with the memory that came from it",
+                _ => ", with the memories that came from it",
             };
             if !agree(&format!("This cannot be undone. Erase it{also}?"), false)? {
                 bail!("Nothing was erased.");
@@ -229,9 +239,12 @@ fn run(command: Command) -> Result<()> {
         Command::Recover { way } => share_command::recover(&client, way),
         Command::Status => status(&client),
         Command::Uninstall => {
+            let mut left = vec![];
             for agent in AGENTS.iter().filter(|agent| agent.is_connected()) {
-                agent.connect(None)?;
-                println!("Removed from {}.", agent.name);
+                match agent.connect(None) {
+                    Ok(()) => println!("Removed from {}.", agent.name),
+                    Err(error) => left.push(format!("{} still starts Vixi Memory. {error:#}", agent.name)),
+                }
             }
             stop(&client)?;
             vixi_memory::login::set(false)?;
@@ -241,7 +254,8 @@ fn run(command: Command) -> Result<()> {
                 former::forget(&home::user_home()?)?;
             }
             let link = program.with_file_name("nightbook");
-            if std::fs::read_link(&link).is_ok_and(|to| to.file_name() == program.file_name()) {
+            if link.is_symlink() && link.canonicalize().is_ok_and(|to| program.canonicalize().is_ok_and(|it| it == to))
+            {
                 std::fs::remove_file(link)?;
             }
             println!("Your memory is still in {}. Delete that folder to erase it.", home.folder().display());
@@ -250,6 +264,7 @@ fn run(command: Command) -> Result<()> {
             if let Some(folder) = former::program_folder() {
                 println!("It is also in {} under its former name. Delete that folder too.", folder.display());
             }
+            ensure!(left.is_empty(), "\n{}\nTake it out of these settings yourself.", left.join("\n"));
             Ok(())
         }
         Command::Stop => stop(&client),
@@ -391,7 +406,7 @@ fn import(client: &Client, file: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Whether the conversations of an agent are read. Without the process this goes into its settings, so that it does not
+/// Whether the chats of an agent are read. Without the process this goes into its settings, so that it does not
 /// begin with what it should leave alone.
 fn read_agent(client: &Client, home: &Home, agent: &Agent, read: bool) -> Result<()> {
     if client.running().is_some() {
@@ -407,21 +422,20 @@ fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
     let can_ask = !yes && std::io::stdin().is_terminal();
     let agents: Vec<_> = AGENTS.iter().filter(|agent| agent.is_installed()).collect();
     if agents.is_empty() {
-        let names: Vec<_> = AGENTS.iter().map(|agent| agent.name).collect();
-        println!("None of the AI apps that Vixi Memory knows is here: {}.", names.join(", "));
+        println!("Vixi Memory found none of the AI apps it works with on this computer: {}.", agents::known());
         println!("Run this again when you have one: vixi-memory setup");
     }
-    if can_ask && agents.iter().any(|agent| !agent.is_connected()) {
-        println!(
-            "An AI app that you connect can use the memory. Its past conversations are read into it and stay here."
-        );
+    if can_ask && agents.iter().any(|agent| !agent.is_connected() && agent.is_readable()) {
+        println!("An AI app that you connect can use the memory. Its past chats are read into it and stay here.");
     }
-    let mut is_new = false;
+    let (is_update, mut is_new) = (agents.iter().any(|agent| agent.is_connected()), false);
+    let mut renamed = vec![];
     for agent in agents {
-        let is_connected = agent.is_connected();
+        let (is_connected, had_former_name) = (agent.is_connected(), agent.has_former_name());
+        let note = agent.note.map(|note| format!(" {note}")).unwrap_or_default();
         if !is_connected && !yes && !can_ask {
             println!("{} is not connected. To connect every AI app: vixi-memory setup --yes", agent.name);
-        } else if is_connected || yes || agree(&format!("Connect {}?", agent.name), true)? {
+        } else if is_connected || yes || agree(&format!("Connect {}?{note}", agent.name), true)? {
             // An agent that is connected may still start this program from the place it was in before. And one agent's
             // broken settings must not keep the others from working.
             match agent.connect(Some(&program)) {
@@ -436,16 +450,26 @@ fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
                 Err(error) => println!("{} was not connected. {error:#}", agent.name),
             }
         } else if agent.is_readable() {
-            let read = agree(&format!("Read the past conversations of {} all the same?", agent.name), false)?;
+            let read = agree(&format!("Read the past chats of {} all the same?", agent.name), false)?;
             read_agent(client, home, agent, read)?;
+        }
+        if had_former_name && !agent.has_former_name() {
+            renamed.push(agent.name);
+        }
+    }
+    if !renamed.is_empty() {
+        println!("Nightbook is now Vixi Memory. Restart these apps: {}.", renamed.join(", "));
+        if home::chosen().is_none() && former::is_moved(&home::user_home()?) {
+            println!("Your memory is now in ~/.vixi/memory.");
         }
     }
     let is_terminal = std::io::stdout().is_terminal();
     let state = client.ask("GET", "/api/state", None)?;
-    // After an update there is nothing new to decide, and the settings have this too.
+    // Who updates has decided it already, and the settings have this too.
     if can_ask
         && is_terminal
         && is_new
+        && !is_update
         && state["settings"]["floating"] == false
         && agree("Show what your AI remembers in a small window for a few seconds?", false)?
     {
@@ -486,13 +510,22 @@ fn status(client: &Client) -> Result<()> {
             _ => "not connected: vixi-memory setup",
         };
         let name = agent["name"].as_str().unwrap_or_default();
-        let read = count(agent["sessions"].as_i64().unwrap_or_default(), "chat");
-        println!("{name}: {connected}, {read} read{}", if agent["read"] == false { ", new ones are not" } else { "" });
+        let chats = count(agent["sessions"].as_i64().unwrap_or_default(), "chat");
+        let read = match agent["read"].as_bool() {
+            Some(true) => format!(", {chats} read"),
+            Some(false) => format!(", {chats} read, new ones are not"),
+            None => String::new(),
+        };
+        // One that is switched off has that as its note.
+        let note = agent["note"].as_str().filter(|_| agent["off"] == false);
+        println!("{name}: {connected}{read}{}", note.map(|note| format!(". {note}")).unwrap_or_default());
     }
     let models = &state["models"];
     match models["state"].as_str().unwrap_or_default() {
         "ready" if models["waiting"] == 0 => println!("Search understands meaning."),
-        "ready" => println!("Search is learning {} more passages.", models["waiting"]),
+        "ready" => {
+            println!("Search is learning {}.", count(models["waiting"].as_i64().unwrap_or_default(), "more passage"))
+        }
         "downloading" => println!(
             "Downloading the search models: {} of {} MB.",
             megabytes(&models["done"]),

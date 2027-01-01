@@ -58,11 +58,13 @@
 
         $first = Get-Command vixi-memory -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         $path = [Environment]::GetEnvironmentVariable('Path', 'User')
-        if (($path -split ';') -notcontains $folder) {
+        $isNewPath = ($path -split ';') -notcontains $folder
+        if ($isNewPath) {
             [Environment]::SetEnvironmentVariable('Path', "$($path -replace ';+$');$folder".TrimStart(';'), 'User')
             $env:Path += ";$folder"
         }
         Write-Host "Installed $(& $program --version) in $folder."
+        if ($isNewPath) { Write-Host 'To type "vixi-memory" in a terminal that is already open, open it again first.' }
         if ($first -and $first.Source -ne $program) {
             Write-Host "Another program called vixi-memory comes first in your PATH: $($first.Source)"
             Write-Host "Remove it, or put $folder before its folder. Until then, type $program instead."

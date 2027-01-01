@@ -52,12 +52,16 @@ impl Node {
         if let Kind::Object(members) = &self.kind { members } else { &[] }
     }
 
-    /// Every string in a list, and every name in an object, each with what that list or object is called.
-    pub fn named(&self) -> Vec<(&str, Range<usize>)> {
+    /// What the members of an object are called, and where those names are.
+    pub fn names(&self) -> impl Iterator<Item = (&str, Range<usize>)> {
+        self.members().iter().map(|member| (member.key.as_str(), member.name.clone()))
+    }
+
+    /// Every value in it that has a name, with that name.
+    pub fn named(&self) -> Vec<(&str, &Node)> {
         let mut found = vec![];
         for Member { key, value, .. } in self.members() {
-            found.extend(value.elements().iter().map(|element| (key.as_str(), element.span.clone())));
-            found.extend(value.members().iter().map(|member| (key.as_str(), member.name.clone())));
+            found.push((key.as_str(), value));
             found.extend(value.named());
         }
         found.extend(self.elements().iter().flat_map(Node::named));
