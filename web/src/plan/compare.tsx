@@ -40,7 +40,7 @@ export function Compare({ title, names, sides, groups, near, lead, foot, onClose
   useFocusStays(page)
   useKeys(true, ({ key, isCommand }) => {
     if (key === "Escape") onClose()
-    else return !isCommand && pressButton(".compare", key)
+    else return (!isCommand || key === "z") && pressButton(".compare", key)
     return true
   })
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])

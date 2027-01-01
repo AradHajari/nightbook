@@ -508,3 +508,56 @@ for (const [name, text] of [
     }
   })
 }
+
+const rearrange = (page: Page, size = "some") =>
+  call(page, "POST", "tool", { name: "rearrange", arguments: { size } })
+const plans = async (page: Page) =>
+  (await call<{ plans: { id: string; state: string }[] }>(page, "GET", "plans")).plans
+
+test("a plan is shown, and is never approved here", async ({ page }) => {
+  await rearrange(page)
+  await expect(page.getByRole("heading").first()).toHaveText("Claude has a plan")
+  await expect(page.locator(".plan-card")).toContainText("Tidemark is now called Seamark")
+  await expect(page.locator(".plan-card")).toContainText("23 memories become 20")
+  await expect(page.locator(".time")).toHaveCount(0)
+  await expect(page.locator(".actions button")).toHaveText(["Review", "Later"])
+  const { height } = (await page.locator(".float").boundingBox())!
+  expect((await wishes(page)).at(-1)).toMatchObject({ do: "show", height: Math.ceil(height) })
+  // It waits for the pointer, and then makes room. The plan is still there.
+  await pointer(page, 100, 380)
+  await page.clock.runFor(60_000)
+  await expect(page.locator(".plan-card")).toBeVisible()
+  await pointer(page)
+  await page.clock.runFor(21_000)
+  await expect(page.locator(".card")).toHaveCount(0)
+  expect((await plans(page))[0].state).toBe("waiting")
+})
+
+test("review opens the plan in the big window", async ({ page }) => {
+  await rearrange(page)
+  await page.getByRole("button", { name: "Review" }).click()
+  const [{ id }] = await plans(page)
+  await expect.poll(() => opened(page)).toContain(`/plan/${id}`)
+})
+
+test("a plan that is decided in the chat goes away here", async ({ page }) => {
+  await rearrange(page)
+  await expect(page.locator(".plan-card")).toBeVisible()
+  const [{ id }] = await plans(page)
+  await call(page, "POST", `plans/${id}`, { do: "refuse" })
+  await page.clock.runFor(3000)
+  await expect(page.locator(".card")).toHaveCount(0)
+})
+
+test("a plan waits behind a new memory that waits for an answer", async ({ page }) => {
+  await saved(page)
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible()
+  await rearrange(page, "one")
+  await page.clock.runFor(1500)
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible()
+  await page.getByRole("button", { name: "Approve" }).click()
+  await page.clock.runFor(8000)
+  await expect(page.locator(".plan-card")).toContainText("The wind is in knots from now on")
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations).toEqual([])
+})

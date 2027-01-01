@@ -125,6 +125,8 @@
 
 /* Many stand below each other, so they are quiet. */
 .change .switch {
+  /* Over what is faded below it. */
+  z-index: 1;
   width: 36px;
   height: 22px;
   background: light-dark(#b9bbc6, #3b3c4a);
@@ -177,7 +179,7 @@
 .memory-seen {
   overflow-wrap: anywhere;
 
-  h3 {
+  h2 {
     font-size: 0.9375rem;
     font-weight: 600;
     line-height: 1.35;
@@ -198,7 +200,7 @@
   }
 }
 
-[data-kind="forget"] h3 {
+[data-kind="forget"] h2 {
   text-decoration: line-through;
 }
 
@@ -272,10 +274,6 @@
   justify-content: space-between;
   padding: 9px 0;
 
-  &[data-off] .change-body {
-    opacity: 0.45;
-  }
-
   .switch {
     flex: none;
   }
@@ -286,8 +284,11 @@
   font-size: 0.875rem;
 }
 
-.change[data-off] > .change-body {
-  opacity: 0.45;
+/* What is left out can still be read. */
+[data-off] > .change-body,
+.change[data-off] > .change-top > strong {
+  color: var(--quiet);
+  filter: grayscale(1);
 }
 
 @media (max-width: 899px) {

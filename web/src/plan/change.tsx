@@ -87,14 +87,14 @@ export function Memory({ of, pieces, isOld, isCut, place }: MemoryProps) {
   const isMarked = said.some(([, isOther]) => isOther)
   return (
     <div className="memory-seen">
-      <h3 dir="auto">
+      <h2 dir="auto">
         {unmarked(of.title)}
         {of.state === "approved" && (
           <span className="approved" title="You approved this" role="img" aria-label="approved">
             <Icon name="check" size={14} />
           </span>
         )}
-      </h3>
+      </h2>
       {(isMarked || !isOwnTitle(of)) && (
         <p dir="auto" data-cut={isCut || undefined}>
           <Said pieces={said} isOld={isOld} />

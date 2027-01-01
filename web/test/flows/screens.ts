@@ -113,6 +113,38 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("tree")).toBeVisible()
     },
   },
+  "a plan": { ticket: "plan", go: openPlan },
+  "a plan, as it is": {
+    ticket: "plan",
+    go: async (page) => {
+      await openPlan(page)
+      await page.getByRole("radio", { name: /Before/ }).check({ force: true })
+      await page.getByRole("button", { name: /^4 memories to/ }).click()
+      await page.getByRole("switch", { name: "Wind in knots" }).click()
+    },
+  },
+  "a plan for one memory": { ticket: "small-plan", go: openPlan },
+  "a large plan": { ticket: "large-plan", go: openPlan },
+  "a plan that is done": {
+    ticket: "plan",
+    go: async (page) => {
+      await openPlan(page)
+      await page.keyboard.press("y")
+      await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+    },
+  },
+  "a plan that is outdated": {
+    ticket: "small-plan",
+    go: async (page) => {
+      const { id } = await titled(page, "Wind in metres per second")
+      await openPlan(page)
+      await ask(page, "POST", "/api/marks", { marks: [{ id, field: "hidden", on: true }] })
+      await page.reload()
+      await expect(page.locator(".became")).toContainText("cannot be done any more")
+    },
+  },
+  checkpoints: { ticket: "demo", go: async (page) => void (await page.goto("/#/checkpoints")) },
+  "a checkpoint": { ticket: "demo", go: openCheckpoint },
   "past chats": {
     ticket: "demo",
     go: async (page) => {
@@ -274,6 +306,17 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("alert")).toBeVisible()
     },
   },
+}
+
+export async function openPlan(page: Page) {
+  await page.getByRole("button", { name: "1 plan" }).click()
+  await expect(page.locator(".change").first()).toBeVisible()
+}
+
+export async function openCheckpoint(page: Page) {
+  await page.goto("/#/checkpoints")
+  await page.getByRole("button", { name: /Watch app goes into Tidemark/ }).click()
+  await expect(page.locator(".change").first()).toBeVisible()
 }
 
 async function giveWords(page: Page) {

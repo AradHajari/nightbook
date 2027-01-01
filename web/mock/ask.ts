@@ -26,7 +26,7 @@ export function askedOf(live: Note[], kind: "one" | "some" | "many"): Asked {
         if (i % 4 === 0)
           return {
             from: [id],
-            to: [{ text: `${text} ${"This holds on every computer. ".repeat(i % 3)}`.trim(), title }],
+            to: [{ text: `${text} ${"This holds on every computer. ".repeat((i % 3) * 5)}`.trim(), title }],
           }
         if (i % 9 === 0) return { from: [id], to: [] }
         return { from: [id], to: [{ place: [place[0], "Rules"].join("/") }] }

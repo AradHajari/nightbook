@@ -1,7 +1,6 @@
 import type { Group, Note, Plan, Seen } from "../api/types"
 import type { Look } from "../map/look"
 import { topicId, treeOf, type Ground, type Tree } from "../map/tree"
-import { count } from "../words"
 
 export type Changes = NonNullable<Look["changes"]>
 
@@ -23,15 +22,17 @@ export function sumOf(counts: Plan["counts"]): { kind: Group["kind"] | null; tex
     return n ? [{ kind, n, said: n === 1 && name === "forgotten" ? "goes" : said }] : []
   })
   if (!did.length) return [{ kind: null, text: "Only names change" }]
-  const text = (n: number, noun: string, said: string) => `${n.toLocaleString("en")}${noun} ${said}`
-  const all = did.map(({ kind, n, said }) => ({ kind, text: text(n, "", said) }))
-  if (before !== after)
-    return [
-      { kind: null, text: `${count(before, "memory", "memories")} become ${after.toLocaleString("en")}` },
-      ...all,
-    ]
+  const all = did.map(({ kind, n, said }) => ({ kind, text: `${n.toLocaleString("en")} ${said}` }))
+  const memories = (n: number) => (n === 1 ? "memory" : "memories")
+  if (before !== after && before && after) {
+    const become = before === 1 ? "becomes" : "become"
+    const text = `${before.toLocaleString("en")} ${memories(before)} ${become} ${after.toLocaleString("en")}`
+    return [{ kind: null, text }, ...all]
+  }
+  // The same number, or none of them, says nothing. So the first part says what it is about.
   const [{ kind, n, said }] = did
-  return [{ kind, text: text(n, n === 1 ? " memory" : " memories", said) }, ...all.slice(1)]
+  const words = kind === "add" ? [said, memories(n)] : [memories(n), said]
+  return [{ kind, text: [n.toLocaleString("en"), ...words].join(" ") }, ...all.slice(1)]
 }
 
 /** What it is about: in the words of the agent, if it gave any. */

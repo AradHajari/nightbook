@@ -26,6 +26,35 @@ beforeEach(() => {
   line = new Line()
 })
 
+describe("a plan", () => {
+  const plan = () => did({ tool: "rearrange" })
+
+  test("is shown by itself, and comes only once", () => {
+    const one = plan()
+    expect(line.add(one, 0)).toBe("next")
+    expect(line.next()).toEqual({ kind: "plan", activities: [one] })
+    expect(line.next()).toBe(null)
+  })
+
+  test("waits for what the person answers, and nothing takes it away", () => {
+    line.add(saved("a"), 0)
+    line.next()
+    expect(line.add(plan(), 0)).toBe(null)
+    expect(line.add(plan(), 0)).toBe(null)
+    expect(line.next()?.kind).toBe("plan")
+    expect(line.add(saved("b"), 0)).toBe(null)
+    expect(line.add(found("c"), 0)).toBe(null)
+    expect(show()).toEqual(["b"])
+    expect(line.next()?.kind).toBe("plan")
+  })
+
+  test("is more than a lookup", () => {
+    line.add(found("a"), 0)
+    line.next()
+    expect(line.add(plan(), 0)).toBe("next")
+  })
+})
+
 describe("new memories", () => {
   test("that come together are shown together, and one that comes later joins them", () => {
     expect(line.add(saved("a"), 0)).toBe("next")

@@ -17,6 +17,7 @@
 }
 
 .place {
+  display: block;
   font: 500 0.8125rem/1.125rem var(--body);
   color: var(--ink);
 }

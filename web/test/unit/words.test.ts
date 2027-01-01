@@ -96,6 +96,9 @@ test("an address leads back to the same place", () => {
     { page: "topic", place: ["Devices & tools", "Mac mini / 2", "日記"] },
     { page: "way", known: null },
     { page: "chats" },
+    { page: "plan", id: "p1" },
+    { page: "checkpoints" },
+    { page: "checkpoint", id: "c1" },
   ]
   for (const route of routes) expect(readRoute(writeRoute(route))).toEqual(route)
   expect(readRoute("#/nowhere/1")).toEqual({ page: "home" })
