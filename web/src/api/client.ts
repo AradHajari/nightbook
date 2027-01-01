@@ -5,7 +5,9 @@ import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
+  AskedPlan,
   Before,
+  Checkpoint,
   Edited,
   ForgottenMessage,
   Found,
@@ -18,6 +20,7 @@ import type {
   NoteChange,
   NoteStory,
   Pairing,
+  Plan,
   Project,
   Session,
   Saved,
@@ -26,6 +29,7 @@ import type {
   State,
   Toll,
   Way,
+  WayBack,
 } from "./types"
 
 export { asProblem, Problem } from "./problem"
@@ -72,6 +76,29 @@ export const api = {
   moveNote: (note: string, place: string[]) =>
     call<Moved>("POST", "/api/places", { notes: [{ id: note, place }] }),
   putBack: (notes: Before) => call<Moved>("POST", "/api/places", { notes }),
+
+  /** Those that wait first, and then the last ones. */
+  plans: () => call<{ plans: Plan[] }>("GET", "/api/plans"),
+  plan: async (plan: string): Promise<AskedPlan> => {
+    const { groups, ...asked } = await call<AskedPlan>("GET", `/api/plans/${id(plan)}`)
+    // Nothing is left of what was erased since.
+    return { ...asked, groups: groups.filter(({ before, after, to }) => before.length || after.length || to) }
+  },
+  /** The plan with this id, or the one that took its place. */
+  latestPlan: async (id: string): Promise<AskedPlan> => {
+    const plan = await api.plan(id)
+    return plan.state === "withdrawn" && plan.next ? api.latestPlan(plan.next) : plan
+  },
+  /** Does these groups of it, and no others. */
+  applyPlan: (plan: string, groups: number[]) =>
+    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "apply", groups }),
+  endPlan: (plan: string, how: "refuse" | "undo") =>
+    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: how }),
+  checkpoints: () => call<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints"),
+  checkpoint: (checkpoint: string) => call<WayBack>("GET", `/api/checkpoints/${id(checkpoint)}`),
+  /** Of what was saved since, `without` is forgotten. Answers with the checkpoint that undoes it. */
+  goBackTo: (checkpoint: string, without: string[]) =>
+    call<{ checkpoint: string }>("POST", `/api/checkpoints/${id(checkpoint)}`, { without }),
 
   /** Where past chats took place, and how many. */
   chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),

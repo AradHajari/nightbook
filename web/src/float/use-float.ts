@@ -36,7 +36,7 @@ export function useFloat() {
   }
 
   const put = (content: Content) => {
-    known.current = new Set(content.order)
+    known.current = new Set(content.kind === "plan" ? [] : content.order)
     setShown(content)
   }
   /** The same turn again, with what has come to it. */

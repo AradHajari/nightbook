@@ -112,6 +112,15 @@ describe("names", () => {
     expect(isOn(90, 105, 105, 90)).toBe(false)
   })
 
+  test("on a map of changes never lie on a dot, not even on one of their own topic", () => {
+    const a = dot("a", 500, 300)
+    const own = range(70).map((i) =>
+      dot(`${i}`, 300 + (i % 10) * 40, 240 + Math.floor(i / 10) * 20, { of: "a" }),
+    )
+    expect(place([wish(a)], { dots: own }).size).toBe(1)
+    expect(place([wish(a, { alone: true })], { dots: own }).size).toBe(0)
+  })
+
   test("that of a section is always there, over the smallest harm", () => {
     const crowd = range(400).map((i) => dot(`${i}`, 400 + (i % 20) * 10, 200 + Math.floor(i / 20) * 10))
     const a = dot("a", 500, 300, { r: 12 })

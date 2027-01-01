@@ -14,6 +14,7 @@ import type {
   KnownWay,
   Lost,
   Note,
+  Plan,
   Offer,
   Pairing,
   Project,
@@ -48,6 +49,8 @@ import {
   type StoredSession,
 } from "./memory.ts"
 import { alike } from "./alike.ts"
+import { askedOf } from "./ask.ts"
+import { Plans, type Asked } from "./plans.ts"
 import { fewWays, manyTroubles, restored, STOPPED, twoMemories } from "./apart.ts"
 import { addOdd, THINKPAD } from "./odd.ts"
 
@@ -78,6 +81,9 @@ export type Scenario =
   | "restored"
   | "restored-member"
   | "troubles"
+  | "plan"
+  | "small-plan"
+  | "large-plan"
 
 const DAMAGE = {
   text: "The file with your memory is damaged.",
@@ -130,6 +136,7 @@ export class World {
   private isBroken: boolean
   readonly computer: typeof PRO
   private memory: Memory
+  private plans: Plans
   private listeners = new Set<(topic: Topic) => void>()
   private revision = 1
   private seen: number
@@ -160,10 +167,23 @@ export class World {
           : memoryOf(number)
     if (scenario === "brought") this.memory.notes.forEach(bringIn)
     if (scenario === "odd") addOdd(this.memory, now())
+    const world = this
+    this.plans = new Plans({
+      live: () => this.live(),
+      get stored() {
+        return world.memory.notes
+      },
+      set stored(notes) {
+        world.memory.notes = notes
+      },
+    })
     const connected = !["fresh", "new", "empty", "alone"].includes(scenario)
     this.seen = scenario === "fresh" ? 0 : this.memory.sessions.length
     this.agents = makeAgents(connected, scenario === "empty")
     if (scenario === "alone") for (const agent of this.agents) agent.installed = false
+    if (["demo", "plan", "small-plan", "large-plan"].includes(scenario)) this.plans.addOld()
+    const asks = { plan: "some", "small-plan": "one", "large-plan": "many" } as const
+    if (scenario in asks) this.plans.make(askedOf(this.live(), asks[scenario as keyof typeof asks]))
     this.models = {
       state: "ready",
       done: MODEL_BYTES,
@@ -242,7 +262,8 @@ export class World {
     if (parts[0] === "sharing") return this.share(method, parts.slice(1), query, body)
     if (at === "GET state") return this.state()
     // What agents may read is said in docs/API.md, and past chats are not in it.
-    const isForAll = ["state", "map", "notes", "search", "around"].includes(parts[0])
+    const isForAll =
+      ["state", "map", "notes", "search", "around"].includes(parts[0]) || (parts[0] === "plans" && parts[1])
     if (method === "GET" && query.get("viewer") === "agent" && !isForAll)
       throw new Refusal(`There is nothing at ${path}`, null, 404)
     if (at === "GET map") return { notes: this.live() }
@@ -252,6 +273,18 @@ export class World {
     if (at === "GET messages") return this.messagePage(query)
     if (at === "GET search") return this.search(query)
     if (at === "GET around") return this.around(query)
+    if (at === "GET plans" && parts[1])
+      return { ...this.plan(parts[1]), mayChange: query.get("viewer") !== "agent" }
+    if (at === "GET plans") return { plans: this.plans.list() }
+    if (at === "POST plans") return this.changePlan(parts[1], body)
+    if (at === "GET checkpoints")
+      return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
+    if (at === "POST checkpoints") {
+      this.wayBack(parts[1])
+      const checkpoint = this.plans.goBack(parts[1], (body.without ?? []) as string[])
+      this.tell("memory")
+      return { checkpoint }
+    }
     if (at === "POST tool") return this.tool(String(body.name), body.arguments as Body)
     if (at === "POST settings") return this.changeSettings(body)
     if (at === "POST notes") return this.save(body)
@@ -302,6 +335,7 @@ export class World {
         memories: notes.length,
         unsorted: notes.filter(({ place }) => place[0] === UNSORTED).length,
         review: notes.filter(needsYou).length,
+        plans: this.plans.waiting,
       },
       revision: this.revision,
       forgotten: this.forgotten(),
@@ -537,6 +571,44 @@ export class World {
     return this.sessions.flatMap((session) => session.talk)
   }
 
+  // Plans
+
+  private plan(id: string) {
+    const plan = this.plans.one(id)
+    if (!plan) throw new Refusal("This plan no longer exists", null, 404)
+    return plan
+  }
+
+  private changePlan(id: string, { do: what, groups }: Body) {
+    const plan = this.plan(id)
+    const chosen = groups as number[]
+    for (const one of plan.groups)
+      for (const n of one.with)
+        if (what === "apply" && chosen.includes(one.n) && !chosen.includes(n))
+          throw new Refusal(`Group ${one.n} needs group ${n}. Choose both, or neither`)
+    const isRight =
+      what === "apply"
+        ? this.plans.apply(id, chosen)
+        : plan.state === (what === "refuse" ? "waiting" : "applied")
+    if (!isRight)
+      throw new Refusal(
+        "Something in it changed since you read it, so nothing was done",
+        null,
+        409,
+        "reading",
+      )
+    if (what === "refuse") this.plans.refuse(id)
+    if (what === "undo") this.plans.undo(id)
+    this.tell("memory", "activity")
+    return { ...this.plan(id), mayChange: true }
+  }
+
+  private wayBack(id: string) {
+    const way = this.plans.wayBack(id)
+    if (!way) throw new Refusal(`There is no checkpoint ${id} any more`, null, 404)
+    return way
+  }
+
   /** What the program answers an agent, with what it adds for the card. */
   private tool(name: string, asks: Body) {
     const did: Activity = {
@@ -552,6 +624,23 @@ export class World {
       _meta: { "vixi-memory/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
+    const wait = (plan: Plan) => {
+      did.plan = plan
+      this.activity.unshift(did)
+      this.tell("memory", "activity")
+      return answer("It waits for the user's yes. Nothing changed yet.")
+    }
+    if (name === "rearrange") {
+      // Mara's own plan is asked for by its size.
+      const { size, ...given } = asks as { size?: "one" | "some" | "many" } & Asked
+      return wait(this.plans.make(size ? askedOf(this.live(), size) : given))
+    }
+    // One change too many of a chat is not done at once either.
+    if (asks.waits) {
+      const { id, text, title, place } = asks as Record<string, string | undefined>
+      did.tool = name === "forget" ? "forget" : "move"
+      return wait(this.plans.add({ from: [id!], to: name === "forget" ? [] : [{ text, title, place }] }))
+    }
     if (name === "recall") {
       const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
       const best = hits.filter((hit) => hit.marks.length > 1).slice(0, 4)
@@ -941,7 +1030,8 @@ export class World {
     const changed = marks
       .filter((one) => isSo(one) !== one.on)
       .map(({ id, field, on }) => ({ id, field, on }))
-    const hid = this.forgetRivals(right)
+    const going = marks.filter((one) => one.field === "hidden" && one.on && isNote(one)).map(({ id }) => id)
+    const hid = this.forgetRivals(right, going)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
     return { hid, changed }
@@ -958,12 +1048,13 @@ export class World {
     if (other) other.hidden = on
   }
 
-  /** Which of the notes that disagree are right was said. The others go, and what they had replaced. */
-  private forgetRivals(right: string[]) {
+  /** Which of the notes that disagree are right was said. The others go, and with each that goes what it had replaced. */
+  private forgetRivals(right: string[], going: string[]) {
     const line = (id: string) => [id, ...this.memory.notes.find((note) => note.id === id)!.replaces]
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
-    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id) && !this.stored(id).hidden))
+    const all = [...rivals.flatMap(line), ...going.flatMap((id) => line(id).slice(1))]
+    const losing = new Set(all.filter((id) => !stays.has(id) && !this.stored(id).hidden))
     for (const id of losing) this.markOne(id, "hidden", true)
     return [...losing]
   }

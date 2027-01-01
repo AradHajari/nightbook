@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { changed } from "../api/changes"
 import { api, asProblem } from "../api/client"
 import { Branches } from "../branch/branch"
 import type { Act, Branch } from "../branch/branch-of"
+import { readAround } from "../branch/read-around"
 import type { ToolCall } from "../host/host"
-import { beSoHigh, useHost } from "../host/use-host"
+import { useHost } from "../host/use-host"
 import { backFrom } from "../marks"
 import type { Route } from "../route"
-import { readCall } from "./call"
+import type { Call } from "./call"
 import { say, type Saying } from "./say"
-import { useAround } from "./use-around"
+import { CardFrame } from "./frame"
+import { useFresh } from "./use-fresh"
 
 /** Until something is known a card is as high as one with one memory. */
 export const CARD_HEIGHT = 142
@@ -20,17 +22,18 @@ const FEW = 6
 
 type Props = {
   told: ToolCall
+  call: Call | null
   /** Shows more in the same chat, and says whether that was possible. */
   onOpen: (route: Route) => Promise<boolean>
 }
 
 /** What one call of an agent did with the memory: the memories themselves, where they are on the map. */
-export function CallCard({ told, onOpen }: Props) {
+export function CallCard({ told, call, onOpen }: Props) {
   const { canGrow } = useHost()
   const card = useRef<HTMLElement>(null)
-  const body = useRef<HTMLDivElement>(null)
-  const call = useMemo(() => readCall(told), [told])
-  const { around, offline, ask, askIfOld } = useAround(call, card)
+  const isDone = call?.state === "done" || call?.state === "failed"
+  const ids = isDone ? call.notes.map(({ id }) => id) : []
+  const { fresh: around, offline, ask, askIfOld } = useFresh(ids.join(), card, () => readAround(ids))
   const { undos, problem, complain, act } = useActs(ask)
   const [opened, setOpened] = useState<readonly string[]>([])
   const [isWhole, setWhole] = useState(false)
@@ -48,15 +51,6 @@ export function CallCard({ told, onOpen }: Props) {
 
   const all = saying?.is === "branches" ? saying.branches.flatMap(({ leaves }) => leaves) : []
   const isOne = all.length === 1
-  useLayoutEffect(() => {
-    // The room for a sentence is held until it is known.
-    const least = isComing && isOne ? CARD_HEIGHT : 0
-    const tell = () => beSoHigh(Math.max(least, Math.ceil(body.current!.getBoundingClientRect().height)))
-    const grown = new ResizeObserver(tell)
-    grown.observe(body.current!)
-    return () => grown.disconnect()
-  }, [isComing, isOne])
-
   const hidden = isWhole || all.length <= FEW + 1 ? 0 : all.length - FEW
   const toggle = (id: string) =>
     setOpened((was) => (was.includes(id) ? was.filter((one) => one !== id) : [...was, id]))
@@ -67,46 +61,45 @@ export function CallCard({ told, onOpen }: Props) {
       complain("Run vixi-memory open to see it.")
   }
   return (
-    <article className="call" ref={card} data-is={saying?.is} onPointerEnter={askIfOld} onFocus={askIfOld}>
-      <div className="call-body" ref={body}>
-        {saying?.is === "line" && <p className="call-line">{saying.text}</p>}
-        {(saying === null || saying.is === "wait") && (
-          <Bones head={saying?.head} leaves={saying?.leaves ?? 1} />
-        )}
-        {saying?.is === "branches" && (
-          <>
-            <header>
-              <h2>{saying.head}</h2>
-              {canGrow && !offline && (
-                <button className="link" onClick={() => void openMap()}>
-                  Open map
-                </button>
-              )}
-            </header>
-            <Branches
-              of={
-                hidden
-                  ? firstOf(
-                      saying.branches,
-                      all.slice(0, FEW).map(({ id }) => id),
-                    )
-                  : saying.branches
-              }
-              open={new Set(isOne ? [all[0].id] : opened)}
-              onPress={isOne ? undefined : toggle}
-              onAct={(id, what) => void act(id, what)}
-              arrives={isNew.current}
-            />
-            {hidden > 0 && (
-              <button className="link call-more" onClick={() => setWhole(true)}>
-                {hidden} more
+    // The room for a sentence is held until it is known.
+    <CardFrame card={card} is={saying?.is} least={isComing && isOne ? CARD_HEIGHT : 0} onLook={askIfOld}>
+      {saying?.is === "line" && <p className="call-line">{saying.text}</p>}
+      {(saying === null || saying.is === "wait") && (
+        <Bones head={saying?.head} leaves={saying?.leaves ?? 1} />
+      )}
+      {saying?.is === "branches" && (
+        <>
+          <header>
+            <h2>{saying.head}</h2>
+            {canGrow && !offline && (
+              <button className="link" onClick={() => void openMap()}>
+                Open map
               </button>
             )}
-            {(problem ?? saying.after) && <p className="call-after">{problem ?? saying.after}</p>}
-          </>
-        )}
-      </div>
-    </article>
+          </header>
+          <Branches
+            of={
+              hidden
+                ? firstOf(
+                    saying.branches,
+                    all.slice(0, FEW).map(({ id }) => id),
+                  )
+                : saying.branches
+            }
+            open={new Set(isOne ? [all[0].id] : opened)}
+            onPress={isOne ? undefined : toggle}
+            onAct={(id, what) => void act(id, what)}
+            arrives={isNew.current}
+          />
+          {hidden > 0 && (
+            <button className="link call-more" onClick={() => setWhole(true)}>
+              {hidden} more
+            </button>
+          )}
+          {(problem ?? saying.after) && <p className="call-after">{problem ?? saying.after}</p>}
+        </>
+      )}
+    </CardFrame>
   )
 }
 

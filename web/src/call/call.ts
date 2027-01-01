@@ -1,4 +1,4 @@
-import type { Activity, Named } from "../api/types"
+import type { Activity, Named, Plan } from "../api/types"
 import type { ToolCall } from "../host/host"
 
 /** What an agent does with the memory in one call. */
@@ -16,6 +16,8 @@ export type Call = {
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
   chats: boolean
+  /** What the agent wants to change, and what waits for the person. */
+  plan: Plan | null
   /** When it was done, if the program said so. */
   at: number | null
 }
@@ -53,6 +55,7 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
       did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
     near: did?.near ?? false,
     at: did?.at ?? null,
+    plan: did?.plan ?? null,
     ...answer,
     // An answer that names nothing is still about the one that was asked for.
     ...(tool === "forget" && asks && !answer.chats && !answer.notes.length && { notes: [only(asks)] }),
@@ -62,6 +65,7 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
 function toolOf(asked: ToolCall["arguments"]): Activity["tool"] | null {
   if (!asked) return null
   if ("query" in asked) return "recall"
+  if ("topics" in asked || "changes" in asked) return "rearrange"
   if ("text" in asked && !("id" in asked)) return "remember"
   if (!("id" in asked)) return null
   return ["text", "title", "place", "about"].some((name) => name in asked) ? "move" : "forget"

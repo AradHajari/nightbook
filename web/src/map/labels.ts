@@ -18,6 +18,8 @@ export type Wish = {
   must?: boolean
   /** How much is lost without it, where not all have room. */
   worth?: number
+  /** There is no dot under it, not even one of its own. */
+  alone?: boolean
   /** It is only seen where no branch goes through it. */
   clear?: boolean
   /** Somebody searched for it, and the branches that it crosses are faded. */
@@ -203,7 +205,7 @@ function choicesIn({ size, dots, branches, covered }: Around, last: (id: string)
   }
   const isInside = (box: Box) =>
     box.x >= EDGE && box.y >= EDGE && box.x + box.w <= size.w - EDGE && box.y + box.h <= size.h - EDGE
-  return ({ dot, size: own, must, clear, found, side: only, gap = GAP }: Wish): Choice[] => {
+  return ({ dot, size: own, must, alone, clear, found, side: only, gap = GAP }: Wish): Choice[] => {
     const before = last(dot.id)
     const choices: Choice[] = []
     for (const side of only ? [only] : clear ? BESIDE : SIDES) {
@@ -213,7 +215,7 @@ function choicesIn({ size, dots, branches, covered }: Around, last: (id: string)
       const isBad = grid.some(box, (other) => {
         if (other.id === dot.id || !isUnder(other, box)) return false
         cost += other.of === dot.id ? OWN : FOREIGN
-        return other.of !== dot.id && !must
+        return alone || (other.of !== dot.id && !must)
       })
       if (isBad) continue
       const isCrossed =

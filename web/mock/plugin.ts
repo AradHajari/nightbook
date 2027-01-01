@@ -22,6 +22,9 @@ const SCENARIOS: Scenario[] = [
   "restored",
   "restored-member",
   "troubles",
+  "plan",
+  "small-plan",
+  "large-plan",
 ]
 
 const scenarioOf = (name: string) =>

@@ -561,3 +561,125 @@ for (const theme of ["dark", "light"]) {
     }
   })
 }
+
+const PLAN = { size: "some" }
+const act = (page: Page, name: string, n = 0) => card(page, n).getByRole("button", { name, exact: true })
+
+test("a plan is small, and is done with one yes", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await expect(head(page).first()).toHaveText("Claude has a plan")
+  await expect(card(page)).toContainText("Tidemark is now called Seamark")
+  await expect(card(page)).toContainText("23 memories become 20")
+  await expect(card(page).locator(".shorts li")).toHaveCount(3)
+  await expect(card(page)).toContainText("and 7 more")
+  await expect.poll(() => height(page)).toBeLessThan(265)
+  await act(page, "Yes, do it").click()
+  await expect(card(page)).toContainText("Done. 23 memories become 20.")
+  await expect(act(page, "Undo")).toBeFocused()
+  expect((await titled(page, "Wind in knots")).place).toEqual(["Projects", "Seamark"])
+  await expect.poll(() => height(page)).toBeLessThan(160)
+  await act(page, "Undo").click()
+  await expect(card(page)).toContainText("Undone. Everything is as it was before.")
+  expect((await titled(page, "Wind in metres per second")).place).toEqual(["Projects", "Tidemark"])
+})
+
+test("without the rights of the person a plan can only be looked at", async ({ page }) => {
+  await openCalls(page)
+  await call(page, "rearrange", PLAN)
+  await expect(act(page, "Review")).toBeVisible()
+  await expect(act(page, "Yes, do it")).toHaveCount(0)
+  await act(page, "Review").click()
+  const window = page.frameLocator("iframe")
+  await expect(window.locator(".compare h1")).toHaveText("Tidemark is now called Seamark")
+  await expect(window.locator(".compare-foot")).toContainText("To change this, run vixi-memory open")
+  await expect(window.getByRole("switch")).toHaveCount(0)
+  await window.locator(".compare").getByRole("button", { name: "Close", exact: true }).click()
+  await expect(act(page, "Review")).toBeVisible()
+})
+
+test("a small chat says where the person can say yes", async ({ page }) => {
+  await openCalls(page, "small")
+  await call(page, "rearrange", PLAN)
+  await expect(card(page)).toContainText("To say yes, run vixi-memory open")
+  await expect(card(page).getByRole("button")).toHaveCount(0)
+})
+
+test("later makes a plan small, and it can be shown again", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await act(page, "Later").click()
+  await expect(card(page)).toContainText("It waits in Vixi Memory.")
+  await expect.poll(() => height(page)).toBeLessThan(90)
+  await expect(act(page, "Show")).toBeFocused()
+  await act(page, "Show").click()
+  await expect(act(page, "Yes, do it")).toBeVisible()
+  expect((await ask(page, "GET", "/api/plans")).plans[0].state).toBe("waiting")
+})
+
+test("a yes on an old card of a plan that was taken back does nothing", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await expect(act(page, "Yes, do it")).toBeVisible()
+  await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: { size: "one" } })
+  await act(page, "Yes, do it").click()
+  await expect(card(page)).toContainText("A newer plan took its place.")
+  expect((await titled(page, "Wind in metres per second")).place).toEqual(["Projects", "Tidemark"])
+  await act(page, "Show the newer plan").click()
+  await expect(page.frameLocator("iframe").locator(".compare h1")).toHaveText(
+    "The wind is in knots from now on",
+  )
+})
+
+test("a card says what became of its plan somewhere else", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await expect(act(page, "Yes, do it")).toBeVisible()
+  const [{ id }] = (await ask(page, "GET", "/api/plans")).plans
+  await ask(page, "POST", `/api/plans/${id}`, { do: "refuse" })
+  await expect(card(page)).toContainText("You refused this. Nothing was changed.", { timeout: 10_000 })
+  await expect(act(page, "Yes, do it")).toHaveCount(0)
+})
+
+test("in an old chat where nobody answers a plan can still be read", async ({ page }) => {
+  await openCalls(page, "write")
+  await page.evaluate(() => (window.mute = true))
+  await call(page, "rearrange", PLAN, { old: true })
+  await expect(card(page)).toContainText("23 memories become 20")
+  await page.waitForTimeout(3500)
+  await expect(card(page).getByRole("button")).toHaveCount(0)
+})
+
+test("one change too many is a plan too", async ({ page }) => {
+  await openCalls(page, "write")
+  const { id } = await titled(page, "Uses pnpm in every project")
+  await call(page, "forget", { id, waits: true })
+  await expect(head(page).first()).toHaveText("Claude has a plan")
+  await expect(card(page)).toContainText("1 memory goes")
+  await expect(act(page, "Yes, do it")).toBeVisible()
+})
+
+test("a plan that does not come to be is one line", async ({ page }) => {
+  await openCalls(page)
+  const asks = { topics: [{ from: "Projects/Tidemark", to: "Projects/Seamark" }] }
+  await call(page, "rearrange", asks, { result: null })
+  await expect(card(page)).toHaveText("Making a plan for the memory")
+  const text = (words: string, isError: boolean) => ({ content: [{ type: "text", text: words }], isError })
+  await call(page, "rearrange", asks, { result: text("There is no topic Projects/Tidemark.", true) })
+  await expect(card(page, 1)).toHaveText("There is no plan. Nothing was changed.")
+  // An app can leave out what the program adds for the card.
+  await call(page, "rearrange", asks, { result: text("The user decides.", false) })
+  await expect(card(page, 2)).toHaveText("An AI app has a plan for the memory. It waits in Vixi Memory.")
+})
+
+test("axe finds nothing in a plan", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", { size: "many" })
+  await expect(act(page, "Yes, do it", 1)).toBeVisible()
+  const { violations } = await new AxeBuilder({ page })
+    .include("iframe")
+    .disableRules(["region", "landmark-one-main", "page-has-heading-one"])
+    .analyze()
+  expect(violations).toEqual([])
+})

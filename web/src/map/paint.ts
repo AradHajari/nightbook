@@ -92,6 +92,8 @@ export type Name = {
   line: number
   colour: Rgb
   fromRight: boolean
+  /** It goes. */
+  isStruck: boolean
 }
 
 export const fontOf = ({ weight, size, family }: Name) => `${weight} ${size}px ${family}`
@@ -117,7 +119,7 @@ export function writeName(
   alpha: number,
   ink: Ink,
 ) {
-  const { lines, count, line, colour, fromRight } = name
+  const { lines, count, line, colour, fromRight, isStruck } = name
   const isLeft = side === "left" || side === "sw" || side === "nw"
   const isMiddle = side === "below" || side === "above" || side === "low" || side === "high"
   const isOne = lines.length === 1
@@ -143,6 +145,11 @@ export function writeName(
     paint.font = font
     const back = isLast && after ? (align === "right" ? after : align === "center" ? after / 2 : 0) : 0
     write(text, x - back, y, align, css(colour))
+    if (isStruck) {
+      const wide = widthOf(text, font)
+      const from = align === "left" ? x : align === "center" ? x - wide / 2 : x - wide
+      paint.fillRect(from, y, wide, 1.25)
+    }
     if (!isLast || !after) return
     const width = widthOf(text, font)
     const end = align === "left" ? x + width : align === "center" ? x - back + width / 2 : x - after

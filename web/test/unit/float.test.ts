@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import type { Activity, Named } from "../../src/api/types"
+import type { Activity, Named, Plan } from "../../src/api/types"
 import { Line } from "../../src/float/line"
 import { firstInView } from "../../src/float/steps"
 
@@ -24,6 +24,56 @@ const show = () => line.next()?.activities.map(({ notes }) => notes[0].id) ?? nu
 
 beforeEach(() => {
   line = new Line()
+})
+
+describe("a plan", () => {
+  const changes = (many: number, more: Partial<Activity> = {}) =>
+    did({
+      ...{ tool: "move", notes: [named("a")] },
+      ...{ plan: { groups: Array(many).fill({}) } as unknown as Plan, ...more },
+    })
+  const plan = () => changes(3, { tool: "rearrange", notes: [] })
+
+  test("is shown by itself, and comes only once", () => {
+    const one = plan()
+    expect(line.add(one, 0)).toBe("next")
+    expect(line.next()).toEqual({ kind: "plan", activities: [one] })
+    expect(line.next()).toBe(null)
+  })
+
+  test("waits for what the person answers, and nothing takes it away", () => {
+    line.add(saved("a"), 0)
+    line.next()
+    expect(line.add(plan(), 0)).toBe(null)
+    expect(line.add(plan(), 0)).toBe(null)
+    expect(line.next()?.kind).toBe("plan")
+    expect(line.add(saved("b"), 0)).toBe(null)
+    expect(line.add(found("c"), 0)).toBe(null)
+    expect(show()).toEqual(["b"])
+    expect(line.next()?.kind).toBe("plan")
+  })
+
+  test("that single changes became comes with the first of them, and not with each", () => {
+    expect(line.add(changes(1), 0)).toBe("next")
+    expect(line.next()?.kind).toBe("plan")
+    expect(line.add(changes(2), 0)).toBe(null)
+    expect(line.next()).toBe(null)
+  })
+
+  test("comes after the memory that was saved with it", () => {
+    line.add(changes(1, { tool: "remember" }), 0)
+    expect(line.next()?.kind).toBe("saved")
+    expect(line.next()?.kind).toBe("plan")
+    line.add(changes(2, { tool: "remember", notes: [named("b")] }), 0)
+    expect(line.next()?.kind).toBe("saved")
+    expect(line.next()).toBe(null)
+  })
+
+  test("is more than a lookup", () => {
+    line.add(found("a"), 0)
+    line.next()
+    expect(line.add(plan(), 0)).toBe("next")
+  })
 })
 
 describe("new memories", () => {
