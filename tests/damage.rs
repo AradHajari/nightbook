@@ -425,6 +425,7 @@ fn a_damaged_page_takes_only_what_was_on_it() {
         assert!(Store::rescue(&path).unwrap().is_none(), "page {page} is still damaged");
     }
     lost.sort();
-    // Most pages hold a few messages. All of a table hangs on its first page, and all marks here are on one.
-    assert!(lost[lost.len() - 3] <= 12, "{lost:?}");
+    // Most pages hold a few messages. All of them hang on the first page of their table, and on the two that say which
+    // tables there are.
+    assert!(lost[lost.len() - 4] <= 12, "{lost:?}");
 }

@@ -87,7 +87,7 @@ impl Store {
             saved.incomplete = old.execute_batch("SELECT 1 FROM uses LIMIT 0").is_ok();
             let _ = old.execute_batch("CREATE TEMP TABLE uses(target PRIMARY KEY, note, times, last)");
         }
-        if old.query_row("SELECT max(new), sum(n) FROM became", [], |_| Ok(())).is_err() {
+        if old.query_row("SELECT max(new) FROM became NOT INDEXED", [], |_| Ok(())).is_err() {
             // Nor had 0.3 this one.
             saved.incomplete |= old.execute_batch("SELECT 1 FROM became LIMIT 0").is_ok();
             let _ = old.execute_batch("CREATE TEMP TABLE became(old, n, new)");
