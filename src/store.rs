@@ -1307,7 +1307,8 @@ impl Store {
         let mut hid = vec![];
         for rival in right.iter().flat_map(|view| &view.conflicts_with) {
             let Some(Found::Note(rival)) = self.find(rival.as_str())? else { continue };
-            for id in rival.note.line() {
+            // All that it names, which is one more than its line has room for.
+            for id in std::iter::once(rival.note.id).chain(rival.note.replaces) {
                 if !stays.contains(&id) && !hid.contains(&id) && self.is_shown(&id)? {
                     hid.push(id);
                 }
