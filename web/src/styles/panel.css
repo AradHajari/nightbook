@@ -310,10 +310,6 @@ button.chip:hover {
   color: var(--danger);
 }
 
-.choice-box {
-  position: relative;
-}
-
 .choice > label {
   margin-bottom: 5px;
 }
@@ -354,13 +350,10 @@ button.chip:hover {
 
 /* Over the field and over what is there, so that no button moves away from under the hand. */
 .choice-list {
-  position: absolute;
+  /* Where there is room for it. The panel would cut it off. */
+  position: fixed;
   z-index: 1;
-  right: 0;
-  bottom: calc(100% + 4px);
-  left: 0;
   display: grid;
-  max-height: 180px;
   padding: 4px;
   overflow: hidden auto;
   overscroll-behavior: contain;

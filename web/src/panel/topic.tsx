@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { asProblem, type Problem } from "../api/client"
 import { useHost } from "../host/use-host"
-import { UNSORTED } from "../map/colours"
+import { SECTIONS, UNSORTED } from "../map/colours"
 import { topicId, type Topic } from "../map/tree"
 import { useNightbook } from "../nightbook"
 import { MemoryButtons } from "../parts/memory-buttons"
@@ -23,6 +23,8 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
   const { canChange } = useHost()
   const [isNaming, setNaming] = useState(false)
   const isUnsorted = topic.id === topicId([UNSORTED])
+  // All agents know these seven by their names.
+  const isKnown = SECTIONS.some((name) => topic.id === topicId([name]))
   const inner = topic.topics.length
   if (isNaming) return <Rename topic={topic} onDone={() => setNaming(false)} />
   return (
@@ -43,9 +45,11 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
             <button className="button" onClick={onWrite}>
               Add
             </button>
-            <button className="button" data-key="e" onClick={() => setNaming(true)}>
-              Rename
-            </button>
+            {!isKnown && (
+              <button className="button" data-key="e" onClick={() => setNaming(true)}>
+                Rename
+              </button>
+            )}
             {topic.depth > 1 && (
               <button className="button" data-key="m" onClick={onMove}>
                 Move

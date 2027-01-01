@@ -11,13 +11,14 @@ export type Option = { id: string; text: string; place: string[]; isNew: boolean
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** What somebody wrote, as names: "Projects / Harbor" and "Projects › Harbor" are the same. */
-export const readPlace = (text: string) =>
+const namesIn = (text: string) =>
   text
     .split(/[/›>]/)
     .map((name) => name.trim().slice(0, LONGEST_NAME))
     .filter(Boolean)
-    .slice(0, DEEPEST)
+
+/** What somebody wrote, as names: "Projects / Harbor" and "Projects › Harbor" are the same. */
+export const readPlace = (text: string) => namesIn(text).slice(0, DEEPEST)
 
 /** The same names as they are written already. */
 export function asWritten(place: string[], tree: Tree): string[] {
@@ -45,9 +46,9 @@ export function mayGoTo(place: string[], { here, room, topic }: Going) {
 
 /** Where something can go, for what was written so far. */
 export function placesFor(text: string, tree: Tree, going: Going): Option[] {
-  const { here } = going
+  const { here, topic } = going
   const words = wordsOf(text)
-  const typed = readPlace(text)
+  const typed = namesIn(text)
   const known = new Map(tree.topics.filter(({ depth }) => depth).map((topic) => [topic.id, topic.place]))
   for (const name of SECTIONS) if (!known.has(topicId([name]))) known.set(topicId([name]), [name])
   const there = [...known]
@@ -58,6 +59,8 @@ export function placesFor(text: string, tree: Tree, going: Going): Option[] {
   const own = ({ place }: Option) => Number(words.length > 0 && !matchWords(place.at(-1)!, words))
   const found = there.sort((a, b) => own(a) - own(b)).slice(0, MOST)
   if (!typed.length || known.has(topicId(typed))) return found
+  // Who writes the name of the topic itself does not want another one around it.
+  if (topic && same(topic.name, typed.at(-1)!)) return found
   const add = (place: string[]) => {
     const id = topicId(place)
     if (!mayGoTo(place, going) || known.has(id) || found.some((one) => one.id === id)) return

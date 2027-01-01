@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { reveal } from "./scroll"
 
 type Props<T> = {
@@ -20,7 +20,28 @@ type Props<T> = {
 /** Nothing is chosen before somebody writes or uses the arrow keys, so that Enter never takes what was not meant. */
 const NONE = -1
 
-/** A field to write in, with what is there to choose from: over the field, where it moves nothing, or below it. */
+const AIR = 4
+const HIGHEST = 180
+
+/**
+ * Puts the list below its field, over everything else there, so that nothing moves. It opens upward where there is more
+ * room, but never over the top line of the panel.
+ */
+function putBy(list: HTMLElement) {
+  const field = list.previousElementSibling!.getBoundingClientRect()
+  const top = list.closest(".panel")?.querySelector(".panel-top")?.getBoundingClientRect().bottom ?? 0
+  const [above, below] = [field.top - top - 2 * AIR, innerHeight - field.bottom - 2 * AIR]
+  const isUp = below < Math.min(HIGHEST, list.scrollHeight) && above > below
+  Object.assign(list.style, {
+    left: `${field.left}px`,
+    width: `${field.width}px`,
+    top: isUp ? "auto" : `${field.bottom + AIR}px`,
+    bottom: isUp ? `${innerHeight - field.top + AIR}px` : "auto",
+    maxHeight: `${Math.min(HIGHEST, isUp ? above : below)}px`,
+  })
+}
+
+/** A field to write in, with what is there to choose from. */
 export function Choice<T extends { id: string }>(props: Props<T>) {
   const { options, onPick, onType } = props
   const [isOpen, setOpen] = useState(false)
@@ -29,6 +50,17 @@ export function Choice<T extends { id: string }>(props: Props<T>) {
   const id = useId()
   const isShown = (isOpen || props.stays === true) && options.length > 0
   const now = Math.min(at, options.length - 1)
+  useLayoutEffect(() => {
+    if (!isShown || props.stays) return
+    const put = () => putBy(list.current!)
+    put()
+    addEventListener("resize", put)
+    document.addEventListener("scroll", put, true)
+    return () => {
+      removeEventListener("resize", put)
+      document.removeEventListener("scroll", put, true)
+    }
+  }, [isShown, options.length, props.stays])
 
   const take = (option: T) => {
     setOpen(false)

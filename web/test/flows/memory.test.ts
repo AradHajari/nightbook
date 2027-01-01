@@ -82,10 +82,38 @@ test("nothing moves away from under the hand while there is something to choose 
     await panel(page).getByRole("combobox", { name }).click()
     await expect(panel(page).getByRole("listbox", { name })).toBeVisible()
     expect(await cancel.boundingBox()).toEqual(before)
+    await page.keyboard.press("Escape")
+    await expect(panel(page).getByRole("listbox", { name })).toBeHidden()
   }
   await cancel.click()
   await expect(panel(page).getByRole("button", { name: "Edit" })).toBeVisible()
 })
+
+for (const [width, height, side] of [
+  [1100, 700, "below"],
+  [390, 640, "above"],
+] as const) {
+  test(`at ${width} by ${height} the places open ${side} the field, and all of them can be reached`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await open(page, "demo")
+    await page.getByRole("button", { name: "Write a memory" }).click()
+    const place = panel(page).getByRole("combobox", { name: "Place" })
+    await place.click()
+    const list = panel(page).getByRole("listbox", { name: "Place" })
+    await expect(list).toBeVisible()
+    const [field, box, top] = await Promise.all(
+      [place, list, panel(page).locator(".panel-top")].map(async (one) => (await one.boundingBox())!),
+    )
+    if (side === "below") expect(box.y).toBeGreaterThan(field.y + field.height)
+    else expect(box.y + box.height).toBeLessThan(field.y)
+    expect(box.y).toBeGreaterThan(top.y + top.height)
+    expect(box.y + box.height).toBeLessThan(height)
+    await list.getByRole("option").last().click()
+    await expect(place).not.toHaveValue("")
+  })
+}
 
 test("without a title it is called by its sentence again", async ({ page }) => {
   await open(page, "demo")
@@ -336,6 +364,33 @@ test("an answer that is taken back is asked again, also the last one", async ({ 
   await expect(panel(page)).toContainText("5 of 5")
 })
 
+test("neither of two is taken back at once, and both are asked again", async ({ page }) => {
+  await open(page, "demo")
+  await page.getByRole("button", { name: /to check$/ }).click()
+  const heading = panel(page).getByRole("heading").first()
+  for (let i = 0; i < 5 && (await heading.textContent()) !== "Which one is right?"; i++)
+    await panel(page).getByRole("button", { name: "Later" }).click()
+  const said = (await panel(page).locator(".nth").textContent())!
+  /** All that the panel says on the way back. */
+  await page.evaluate(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    new MutationObserver(() => seen.push(document.querySelector(".panel")?.textContent ?? "")).observe(
+      document.querySelector(".frame")!,
+      { subtree: true, childList: true, characterData: true },
+    )
+  })
+  await panel(page).getByRole("button", { name: "Neither" }).click()
+  await undo(page)
+  await expect(heading).toHaveText("Which one is right?")
+  await expect(panel(page).locator(".nth")).toHaveText(said)
+  await page.waitForTimeout(1500)
+  await expect(heading).toHaveText("Which one is right?")
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.join())).not.toMatch(
+    /You forgot this|not there any more/,
+  )
+})
+
 test("all of a topic are right with one press, in one request, and that is taken back", async ({ page }) => {
   await open(page, "brought", { started: true })
   const before = await waiting(page)
@@ -396,6 +451,13 @@ test("a topic gets another name, with all that is in it", async ({ page }) => {
     .toEqual([])
 })
 
+test("a section that every agent knows keeps its name", async ({ page }) => {
+  await open(page, "demo")
+  await openTopic(page, "Projects")
+  await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
+  await expect(panel(page).getByRole("button", { name: "Rename" })).toHaveCount(0)
+})
+
 test("two topics become one, and are two again", async ({ page }) => {
   await open(page, "demo")
   const before = await memories(page)
@@ -416,7 +478,7 @@ test("a topic is moved on the map, but never into itself", async ({ page }) => {
   await openTopic(page, "Projects", "Kettle")
   await panel(page).getByRole("button", { name: "Move" }).click()
   await page.keyboard.type("Kettle")
-  await expect(page.getByRole("option")).toHaveText([/^KettleNew/])
+  await expect(page.getByRole("option")).toHaveCount(0)
   await panel(page).getByRole("combobox").fill("")
   // It cannot go into what is dark on the map.
   const dark = (await page.evaluate(() => window.picture.texts)).filter(({ alpha }) => alpha < 0.6)
