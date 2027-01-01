@@ -5,7 +5,7 @@ import { mix, type Rgb } from "./ink"
 import { PIECE, placeNames, type Piece, type Placed, type Wish } from "./labels"
 import type { Point } from "./layout"
 import { fontOf, sizeOf, type Name } from "./paint"
-import { hasRows } from "./rows"
+import { OWN_NAME } from "./rows"
 import { isThere, radiusOf, wordOf, type Scene, type Spot } from "./scene"
 import { BODY, linesOf, readsFromRight, TITLE } from "./text"
 import { isIn, type Node } from "./tree"
@@ -25,9 +25,8 @@ const half = (n: number) => round(n * 2) / 2
 /** How large a name is written. Those of sections and topics grow a little as one comes nearer. */
 function sizeFor(node: Node, { open, grown, aimed: { k } }: Scene) {
   if (node === open) return half(17 * grown)
-  const inRows =
-    open !== null && hasRows(open) && (isIn(node, open) || (node.kind === "topic" && isIn(open, node)))
-  if (inRows) return half(14 * grown)
+  const inRows = open !== null && (isIn(node, open) || (node.kind === "topic" && isIn(open, node)))
+  if (open) return half((inRows ? 14 : 13) * grown)
   if (node.kind === "leaf") return 13
   if (node.depth === 1) return half(min(20, max(14.5, 12.5 + 7 * sqrt(k))))
   return half(min(14.5, max(12, 10.5 + 3 * sqrt(k))))
@@ -60,7 +59,7 @@ export function nameOf(scene: Scene, node: Node, room?: number): Name {
     colour: colourFor(node, byId.get(node.id)!.colour, scene),
     fromRight: readsFromRight(text),
   }
-  const most = room ?? LINES[isSection ? "section" : node.kind]
+  const most = room ?? (node === open ? OWN_NAME : LINES[isSection ? "section" : node.kind])
   if (most !== Infinity) name.lines = linesOf(text, fontOf(name), most)
   return name
 }

@@ -1,12 +1,12 @@
 // One picture of the map: links, branches, light, dots and names, from the back to the front.
 
 import { needsYou } from "../needs-you"
-import { curveOf, hanging, swung } from "./curves"
+import { curveOf, hanging, straight, swung } from "./curves"
 import { css, mix, type Rgb } from "./ink"
 import { boxAt, touch, type Placed } from "./labels"
 import { nameOf } from "./names"
-import { disc, glowOf, tapered, thin, writeName } from "./paint"
-import { branchTo, isThere, type Scene, type Spot, wordOf } from "./scene"
+import { disc, glowOf, hooked, stemmed, tapered, thin, writeName } from "./paint"
+import { isThere, type Scene, type Spot, wordOf } from "./scene"
 import { linkedTo, linkedToLeaf } from "./seen"
 import { TITLE } from "./text"
 import { isIn, type Topic } from "./tree"
@@ -68,7 +68,10 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
     const key = `${css(colour)} ${seen} ${width}`
     let batch = alike.get(key)
     if (!batch) alike.set(key, (batch = { path: new Path2D(), colour, seen, width }))
-    thin(batch.path, branchTo(spot))
+    const stem = scene.stem * scene.camera.k
+    if (scene.rows?.isLong && spot.tidy && spot.y > up.y) hooked(batch.path, up, spot, stem)
+    else if (spot.tidy) stemmed(batch.path, up, curveOf(up, spot, stem, spot.tidy))
+    else thin(batch.path, straight(up, spot))
   }
   paint.lineCap = "round"
   for (const { path, colour, seen, width } of alike.values()) {
@@ -82,7 +85,7 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
     const { depth, count } = spot.node as Topic
     const first = (depth === 1 ? min(7, 2.2 + 0.36 * sqrt(count)) : min(4.5, 1.3 + 0.3 * sqrt(count))) * wide
     const path = new Path2D()
-    tapered(path, branchTo(spot), max(0.6, first), max(0.35, first / 3))
+    tapered(path, straight(spot.up!, spot), max(0.6, first), max(0.35, first / 3))
     paint.globalAlpha = min(spot.seen, spot.up!.seen)
     paint.fillStyle = css(mix(ink.ground, spot.colour, isOnWay(spot, scene) ? 0.95 : ink.branch))
     paint.fill(path)
@@ -123,8 +126,8 @@ function drawLinks(paint: Paint, scene: Scene) {
   for (const { from, to, shared } of linesOf(scene)) {
     const path = new Path2D()
     if (!rows || from.node !== open) thin(path, swung(from, to))
-    else if (!rows.isBoth) thin(path, curveOf(from, to, 1))
-    else thin(path, hanging(from, to, (from.said?.name.lines.length ?? 1) * 22 + from.r + 6))
+    else if (!rows.isBoth) stemmed(path, from, curveOf(from, to, scene.stem * scene.camera.k))
+    else thin(path, hanging(from, to, from.r + (from.said ? from.said.placed.box.h + 9 : 3)))
     paint.lineWidth = min(4, 1 + 0.5 * sqrt(shared))
     paint.globalAlpha = 0.85 * min(from.seen, to.seen)
     paint.strokeStyle = css(mix(ink.ground, to.colour, 0.8))

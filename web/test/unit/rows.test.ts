@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { hasRows, isFolded, placeRows, rowsOf } from "../../src/map/rows"
+import { isFolded, placeRows, rowsOf } from "../../src/map/rows"
 import { topicId, treeOf, type Node, type Topic } from "../../src/map/tree"
 import { note, range } from "./make"
 
@@ -70,8 +70,15 @@ describe("an open topic", () => {
     expect(places.get("jonas")).toEqual({ x: 0, y: 0 })
   })
 
-  test("a section with nothing but topics keeps its branches", () => {
-    expect(hasRows(topic("Projects"))).toBe(false)
-    expect(hasRows(harbour)).toBe(true)
+  test("a section opens the same way, with its topics in rows", () => {
+    const { rows, above } = rowsOf(topic("Projects"), [], free, measure())
+    expect([...rows.keys()]).toEqual(["/projects/harbour"])
+    expect([...above.keys()]).toEqual(["/"])
+  })
+
+  test("its branches bend beside its own name, and not under it", () => {
+    const { rows, stem } = rowsOf(harbour, [], free, measure())
+    expect(stem).toBeGreaterThan(50)
+    for (const { x } of rows.values()) expect(Math.abs(x)).toBeGreaterThan(stem)
   })
 })

@@ -10,16 +10,24 @@ const between = (a: Point, b: Point, part: number): Point => ({
   y: a.y + (b.y - a.y) * part,
 })
 
+/** On the map every branch is straight, so that no two of them can cross. */
+export const straight = (from: Point, to: Point): Curve => [
+  from,
+  between(from, to, 0.3),
+  between(from, to, 0.62),
+  to,
+]
+
 /**
- * On the map it is straight, so that no two of them can cross. In rows (`tidy`) it leaves to the side, and arrives level
- * with the name.
+ * In rows it leaves to the side, is level as far as the `stem`, and arrives level with the name. `tidy`: how much of the
+ * way from the map it is there.
  */
-export function curveOf(from: Point, to: Point, tidy: number): Curve {
-  const free: Curve = [from, between(from, to, 0.3), between(from, to, 0.62), to]
-  if (!tidy) return free
+export function curveOf(hub: Point, to: Point, stem: number, tidy = 1): Curve {
+  const from = { x: hub.x + Math.sign(to.x - hub.x) * stem * tidy, y: hub.y }
+  const free = straight(from, to)
   const side = to.x - from.x
-  const level: Curve = [from, { x: from.x + side * 0.42, y: from.y }, { x: to.x - side * 0.5, y: to.y }, to]
-  return tidy === 1 ? level : [from, between(free[1], level[1], tidy), between(free[2], level[2], tidy), to]
+  const level: Curve = [from, { x: from.x + side * 0.5, y: from.y }, { x: to.x - side * 0.5, y: to.y }, to]
+  return [from, between(free[1], level[1], tidy), between(free[2], level[2], tidy), to]
 }
 
 /** To one that lies below, from under the name. */

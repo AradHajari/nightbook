@@ -12,6 +12,26 @@ export function thin(paint: Path2D, [from, a, b, to]: Curve) {
   paint.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y)
 }
 
+/** From the dot to where its curve begins, and along that. */
+export function stemmed(paint: Path2D, hub: Point, curve: Curve) {
+  paint.moveTo(hub.x, hub.y)
+  paint.lineTo(curve[0].x, curve[0].y)
+  thin(paint, curve)
+}
+
+/** To one of many rows below each other: all of them share the way down. */
+export function hooked(paint: Path2D, hub: Point, to: Point, stem: number) {
+  const side = Math.sign(to.x - hub.x)
+  const x = hub.x + side * stem
+  const r = Math.min(stem, Math.abs(to.x - x), (to.y - hub.y) / 2, 14)
+  paint.moveTo(hub.x, hub.y)
+  paint.lineTo(x - side * r, hub.y)
+  paint.quadraticCurveTo(x, hub.y, x, hub.y + r)
+  paint.lineTo(x, to.y - r)
+  paint.quadraticCurveTo(x, to.y, x + side * r, to.y)
+  paint.lineTo(to.x, to.y)
+}
+
 const sideways = (from: Point, to: Point): Point => {
   const [x, y] = [to.x - from.x, to.y - from.y]
   const far = hypot(x, y) || 1

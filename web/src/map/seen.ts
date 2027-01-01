@@ -29,8 +29,8 @@ export const linkedToLeaf = (leaf: Leaf, topics: Topic[]) =>
 type Around = {
   /** What the pointer rests on. */
   pointed: Node | null
-  /** The topics below an open one that stands in rows. Nothing else is to be seen then. */
-  below: ReadonlySet<Topic> | null
+  /** The topics below an open one. Nothing else is to be seen beside it. */
+  below: ReadonlySet<Topic>
 }
 
 /** How bright everything is, 0 to 1. */
@@ -47,7 +47,7 @@ export function brightness(tree: Tree, { open, chosen, lit, moving }: Look, { po
     return (node: Node) => {
       if (isIn(node, topic)) return chosen && node.kind === "leaf" && node.id !== chosen ? BESIDE : 1
       if (isIn(topic, node as Topic)) return 1
-      return below ? (below.has(node as Topic) ? 0.9 : 0) : FAINT
+      return below.has(node as Topic) ? 0.9 : 0
     }
   }
   if (pointed?.kind === "topic" && pointed !== tree.root) {

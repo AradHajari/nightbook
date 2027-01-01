@@ -1,7 +1,6 @@
 // What the names and the drawing have to know about the map as it is now.
 
 import type { Box, Camera, Size } from "./camera"
-import { curveOf } from "./curves"
 import type { Ink, Rgb } from "./ink"
 import type { Placed } from "./labels"
 import type { Point } from "./layout"
@@ -37,11 +36,13 @@ export type Scene = {
   spots: Spot[]
   byId: Map<string, Spot>
   look: Look
-  /** The topic that is open, and how its memories stand if they are in rows. */
+  /** The topic that is open, and the rows that what is in it stands in. */
   open: Topic | null
   rows: Rows | null
   /** How much larger everything in the rows is. */
   grown: number
+  /** How far the branches to the rows are level. It is still known while they close. */
+  stem: number
   linked: { topic: Topic; shared: number }[]
   ink: Ink
   size: Size
@@ -93,6 +94,3 @@ export function radiusOf(node: Node, k: number) {
   if (node.depth === 1) return max(4.5, min(40, 7.5 + 1.15 * many) * k ** 0.6)
   return max(2.2, min(22, 4 + 1.1 * many) * k ** 0.6)
 }
-
-/** The branch to it from the topic that it grows from. */
-export const branchTo = (spot: Spot) => curveOf(spot.up!, spot, spot.tidy)
