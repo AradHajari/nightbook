@@ -179,7 +179,7 @@ async fn serve(home: Home) -> Result<()> {
         move || share_forever(&app)
     });
     if float::EXISTS {
-        let program = std::env::current_exe()?;
+        let program = crate::home::program()?;
         let server = server.clone();
         tokio::spawn(async move {
             let command = || {

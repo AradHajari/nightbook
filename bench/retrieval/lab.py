@@ -1,7 +1,7 @@
 """Shared pieces of the retrieval lab: loading, passages, BM25, dense, fusion, scoring."""
 import json, os, re, hashlib, time, collections, functools, unicodedata
 import numpy as np, bm25s, Stemmer
-H=os.path.join(os.path.expanduser(os.environ.get("NIGHTBOOK_LAB","~/nightbook-lab")),""); L=H+"lab/" # data/ is read, lab/ is written
+H=os.path.join(os.path.expanduser(os.environ.get("VIXI_MEMORY_LAB","~/vixi-memory-lab")),""); L=H+"lab/" # data/ is read, lab/ is written
 QF={"funes-memory":"funes-memory/questions","sharegpt-en":"sharegpt/questions-en","sharegpt-zh":"sharegpt/questions-zh","swe-chat-zh":"swe-chat/questions-zh","swe-chat-pt":"swe-chat/questions-pt","thomasmustier":"thomasmustier-pi-sessions/questions"}
 CJK="぀-ヿ㐀-䶿一-鿿豈-﫿"; TOK=re.compile(f"[{CJK}]+|[^\\W_{CJK}]+"); RUN=re.compile(f"[{CJK}]+")
 PORTER=Stemmer.Stemmer("porter")

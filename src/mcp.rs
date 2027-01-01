@@ -186,17 +186,19 @@ const CARD_URI: &str = "ui://vixi-memory/card";
 /// What the window in a chat reads: itself, and the parts of the local API that only read. These are resources and not
 /// tools, so they cost the agent nothing and nothing can be changed through them.
 fn resource(app: &App, uri: &str) -> Result<Value> {
-    if [WINDOW_URI, CARD_URI].contains(&uri) {
+    // Chats from before version 0.3 go on asking for what was called so then.
+    let now = uri.replacen("ui://nightbook/", "ui://vixi-memory/", 1);
+    if [WINDOW_URI, CARD_URI].contains(&&*now) {
         let page = WINDOW.get_file("embedded.html").and_then(|file| file.contents_utf8());
         let page = page.context("This program was built without its window")?;
         // Known from the first moment, so that a card never begins as a whole window.
-        let page = if uri == CARD_URI { page.replacen("<html", "<html data-call", 1) } else { page.into() };
+        let page = if now == CARD_URI { page.replacen("<html", "<html data-call", 1) } else { page.into() };
         // No `csp`: the page asks nobody but the app that shows it.
         let look = json!({"ui": {"prefersBorder": false, "permissions": {"clipboardWrite": {}}}});
         return Ok(json!({"uri": uri, "mimeType": "text/html;profile=mcp-app", "text": page, "_meta": look}));
     }
     // A chat of Claude reads nothing but `ui://`. The other spelling is what pages of older versions ask for.
-    let asked = ["ui://vixi-memory/api/", "nightbook://api/"].iter().find_map(|start| uri.strip_prefix(start));
+    let asked = ["ui://vixi-memory/api/", "nightbook://api/"].iter().find_map(|start| now.strip_prefix(start));
     let address: Uri = format!("/{}", asked.context("There is nothing there")?).parse()?;
     let path = address.path().trim_start_matches('/');
     let Query(query) = Query::<HashMap<String, String>>::try_from_uri(&address)?;
@@ -375,8 +377,8 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let chats = arguments["chats"] == true;
             let question = Question { text: query.into(), project, since, chats, ..Question::default() };
             let answer = answer(&app.store, app.models(), &question, asker)?;
-            // Claude shows the text we send when it connects. Others may not, so their first answer carries it.
-            let first = client.first && !client.agent.contains("claude");
+            // Claude Code shows the text we send when it connects. Others may not, so their first answer carries it.
+            let first = client.first && client.agent != "claude";
             let most = if first { OPENING.min(budget / 3) } else { 0 };
             let known: Vec<Id> = answer.memories.iter().filter_map(memory).map(|view| view.note.id.clone()).collect();
             let opening = if first { begin(app, client, most, &known) } else { String::new() };

@@ -10,8 +10,8 @@ from pathlib import Path
 import logs
 
 HERE = Path(__file__).parent
-STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/nightbook-study"))
-LAB = Path(os.environ.get("NIGHTBOOK_LAB", Path.home() / "dev/nightbook-lab"))
+STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/vixi-memory-study"))
+LAB = Path(os.environ.get("VIXI_MEMORY_LAB", Path.home() / "dev/vixi-memory-lab"))
 RAW, SEED = STUDY / "data/raw", 20261227
 SESSIONS, MESSAGES, NEWEST, PROJECTS = 5, 200, 60, 60
 # Names of places people start agents in, which say nothing about a project.

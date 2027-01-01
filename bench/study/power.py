@@ -11,7 +11,7 @@ import collections, json, os, re, sqlite3, sys
 from pathlib import Path
 import numpy as np
 
-LAB = Path(os.environ.get("NIGHTBOOK_LAB", Path.home() / "dev/nightbook-lab"))
+LAB = Path(os.environ.get("VIXI_MEMORY_LAB", Path.home() / "dev/vixi-memory-lab"))
 RUNS = Path(__file__).parent / "runs"
 SETS = {"funes-memory": "funes-memory/questions", "swe-chat-zh": "swe-chat/questions-zh",
         "swe-chat-pt": "swe-chat/questions-pt", "thomasmustier": "thomasmustier-pi-sessions/questions"}

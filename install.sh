@@ -3,8 +3,8 @@
 # curl -fsSL https://raw.githubusercontent.com/AradHajari/vixi-memory/main/install.sh | sh
 set -eu
 
-releases=${VIXI_MEMORY_RELEASES:-https://github.com/AradHajari/vixi-memory/releases/latest/download}
-folder=${VIXI_MEMORY_FOLDER:-$HOME/.local/bin}
+releases=${VIXI_MEMORY_RELEASES:-${NIGHTBOOK_RELEASES:-https://github.com/AradHajari/vixi-memory/releases/latest/download}}
+folder=${VIXI_MEMORY_FOLDER:-${NIGHTBOOK_FOLDER:-$HOME/.local/bin}}
 mkdir -p "$folder"
 folder=$(cd "$folder" && pwd)
 
@@ -36,15 +36,27 @@ if ! ./vixi-memory --version >/dev/null; then
   echo "Vixi Memory does not run here. On Linux it needs glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40, or newer." >&2
   exit 1
 fi
-# Agents may be running the old one, so the new one takes its place in one step, from the same disk.
+# AI apps may be running the old one, so the new one takes its place in one step, from the same disk.
 mv vixi-memory "$new"
 mv -f "$new" "$folder/vixi-memory"
+# Until version 0.2 it was called nightbook. Chats that are open, and settings that still say so, go on with this one.
+case "$("$folder/nightbook" --version 2>/dev/null)" in
+  "nightbook "* | "vixi-memory "*)
+    ln -s vixi-memory "$new"
+    mv -f "$new" "$folder/nightbook"
+    ;;
+esac
 case "$folder" in "$HOME"/*) shown="~${folder#"$HOME"}" ;; *) shown=$folder ;; esac
 echo "Installed $("$folder/vixi-memory" --version) in $shown."
 case ":$PATH:" in
   *":$folder:"*) ;;
   *) echo "To type \"vixi-memory\" in a terminal, add $folder to your PATH." ;;
 esac
+first=$(command -v vixi-memory || true)
+if [ -n "$first" ] && [ ! "$first" -ef "$folder/vixi-memory" ]; then
+  echo "Another program called vixi-memory comes first in your PATH: $first"
+  echo "Remove it, or put $folder before its folder. Until then, type $shown/vixi-memory instead."
+fi
 
 # The questions need a terminal, and standard input is this script.
 if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then "$folder/vixi-memory" setup </dev/tty; else echo "Next: $shown/vixi-memory setup (with --yes it connects every AI app it finds, without asking)"; fi
