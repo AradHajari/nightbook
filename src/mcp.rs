@@ -139,8 +139,10 @@ pub fn too_long(id: Value) -> Value {
 /// With `cards`, an app that can show windows in a chat puts a small one at each call that used the memory.
 pub fn tools(cards: bool) -> Value {
     let place = format!(
-        "\"Section/Topic\" or \"Section/Topic/Subtopic\": a topic that exists if one fits. Sections: {}.",
-        SECTIONS.join(", ")
+        "\"Section/Topic\" or \"Section/Topic/Subtopic\": a topic that exists if one fits. Sections: {}. \
+         {} is for what no AI may ever miss, such as an allergy.",
+        SECTIONS.join(", "),
+        topics::MUST_KNOW.join("/")
     );
     let mut tools = json!([
         {
@@ -265,10 +267,11 @@ fn opening(store: &Store, client: &Client, most: usize, known: &[Id]) -> Result<
     let is_here = |name: &String| {
         here.is_some_and(|here| is_same(here, name)) || folder.as_ref().is_some_and(|folder| is_same(folder, name))
     };
-    // Its own topic first, then what holds everywhere.
+    // What nobody may miss, then its own topic, then what holds everywhere.
     let group = |view: &NoteView| match view.spot.place.as_slice() {
-        [_, topic, ..] if is_here(topic) => Some(0),
-        [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 1),
+        place if topics::is_must_know(place) => Some(0),
+        [_, topic, ..] if is_here(topic) => Some(1),
+        [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 2),
         [] => None,
     };
     let new = all.iter().filter(|(_, view, _)| !known.contains(&view.note.id));
@@ -311,7 +314,7 @@ fn outline(store: &Store, all: &[(f64, NoteView, Option<String>)], topics: &Topi
         let (sum, inside) = found.entry(section).or_default();
         *sum += large;
         if let Some(topic) = rest.first()
-            && is_known(topic)?
+            && (topics::is_must_know(&view.spot.place) || is_known(topic)?)
         {
             *inside.entry(topic).or_default() += large;
         }
@@ -1106,6 +1109,15 @@ mod tests {
             let expected = [places[4], places[2], places[1]].map(|place| format!("- Says something of {place}."));
             assert_eq!(lines, expected);
         }
+        // What nobody may miss comes before all that.
+        let must = saved("Is allergic to penicillin.", "me/must know/Health");
+        store.write(vec![Body::Note(must.clone())]).unwrap();
+        assert!(!start(&store, "/home/ada/harbor").contains("penicillin"), "an agent may have made it up");
+        store.write(vec![mark(&must, Field::Confirmed)]).unwrap();
+        let start = start(&store, "/home/ada/harbor");
+        let lines: Vec<_> = start.lines().filter(|line| line.starts_with("- ")).collect();
+        assert_eq!((lines[0], lines.len()), ("- Is allergic to penicillin.", 4), "{start}");
+        assert!(start.contains("Me (must know)"), "{start}");
     }
 
     #[test]

@@ -1,0 +1,11 @@
+{
+ "tool": "vixi-memory-4000",
+ "version": "0.1.0",
+ "set": "funes-memory",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 121.8, "ms_p95": 143.6, "started_mb": 30, "answering_mb": 974, "idle_mb": 974, "load_before": 3.1, "load_after": 3.3, "cpu_percent_of_mac": 8.1},
+  {"ms_median": 122.7, "ms_p95": 143.3, "started_mb": 30, "answering_mb": 976, "idle_mb": 974, "load_before": 3.3, "load_after": 3.1, "cpu_percent_of_mac": 16.6},
+  {"ms_median": 122.2, "ms_p95": 146.2, "started_mb": 31, "answering_mb": 970, "idle_mb": 965, "load_before": 2.9, "load_after": 2.9, "cpu_percent_of_mac": 9.5}
+ ]
+}

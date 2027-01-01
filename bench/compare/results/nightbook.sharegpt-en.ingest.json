@@ -1,9 +1,0 @@
-{
- "tool": "nightbook",
- "version": "0.1.0",
- "set": "sharegpt-en",
- "given": {"sessions": 2000, "lines": 6738},
- "said": "2000 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 2000 sessions read Search understands meaning. Not shared with other computers: nightbook share",
- "seconds": 32.8,
- "disk_mb": 377.9
-}

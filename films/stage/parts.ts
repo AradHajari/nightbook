@@ -13,14 +13,15 @@ export function element(kind: string, name = "", text = "") {
   return made
 }
 
-export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16.2V8M7 6.8l10 10.4M19 15.8V7.5"/>
-<circle cx="5" cy="5" r="2.4"/><circle cx="5" cy="19" r="1.7"/><circle cx="19" cy="19" r="2.4"/><circle cx="19" cy="5" r="1.5"/></svg>`
+export const LOGO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 7.3l4.5 9.2M17.9 7l-4.6 9.4"/>
+<circle cx="5" cy="5" r="2.4"/><circle cx="12" cy="19" r="2.4"/><circle cx="19" cy="5" r="1.7"/></svg>`
 const POINTER = `<svg viewBox="0 0 24 24"><path d="M5 2.5v17l4.3-4 2.7 6 2.9-1.3-2.7-5.9h6z"/></svg>`
 
 /** One line over the picture. The next one pushes the last one up. */
 export class Captions {
   readonly all: { text: string; from: number; line: HTMLElement }[] = []
   private root = element("div", "captions")
+  private end = Infinity
 
   constructor(stage: HTMLElement) {
     stage.append(this.root)
@@ -34,8 +35,13 @@ export class Captions {
     return from + PUSH + reading(text)
   }
 
+  /** The last one goes up, and none comes after it. */
+  leave(at: number) {
+    this.end = at
+  }
+
   draw(now: number) {
-    const gone = this.all.reduce((sum, { from }) => sum + during(now, from, PUSH), 0)
+    const gone = [...this.all.map(({ from }) => from), this.end].reduce((sum, at) => sum + during(now, at, PUSH), 0)
     this.all.forEach(({ line }, i) => (line.style.transform = `translateY(${(i + 1 - gone) * 100}%)`))
   }
 }
@@ -88,7 +94,7 @@ export class Terminal {
     return until
   }
 
-  /** The agent uses Nightbook. */
+  /** The agent uses Vixi Memory. */
   call(tool: string, from: number) {
     const root = this.line("call", from)
     root.innerHTML = LOGO

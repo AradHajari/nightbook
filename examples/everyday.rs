@@ -1,4 +1,4 @@
-//! Which memories an app gets for everyday requests that do not name them: `cargo run --release --example everyday -- MODELS`.
+//! Which memories an app gets for everyday requests that do not name them: `cargo run --release --example everyday -- MODELS [a|b]`.
 //!
 //! Two made-up people, and what they ask for: "What should I cook tonight?" matters to somebody who is vegetarian. MODELS
 //! is a folder with the search models. The table is in bench/retrieval/RESULTS.md, section 10.
@@ -15,7 +15,8 @@ use vixi_memory::{
 fn main() -> anyhow::Result<()> {
     let models = Models::new(std::env::args().nth(1).expect("a folder with the models").into());
     let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
-    for set in ["a", "b"] {
+    let only = std::env::args().nth(2);
+    for set in ["a", "b"].into_iter().filter(|set| only.as_ref().is_none_or(|only| only == set)) {
         let all: Value =
             serde_json::from_str(&fs::read_to_string(format!("bench/retrieval/results/everyday_{set}.json"))?)?;
         let note = |(key, one): (&String, &Value)| Note {

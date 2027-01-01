@@ -1,0 +1,9 @@
+{
+ "tool": "vixi-memory",
+ "version": "0.1.0",
+ "set": "swe-chat-pt",
+ "given": {"sessions": 153, "lines": 39494},
+ "said": "153 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 153 sessions read Search understands meaning. Not shared with other computers: nightbook share",
+ "seconds": 26.6,
+ "disk_mb": 374.9
+}
