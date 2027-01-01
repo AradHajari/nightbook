@@ -279,8 +279,12 @@ fn place_of(note: &Value) -> Vec<&str> {
 
 /// One memory with its place and title, as the background process takes it.
 fn sorted(id: &str, place: &str, title: Option<&str>) -> Result<Value> {
-    let place = topics::parse(place)?;
-    Ok(json!({"id": id, "place": place, "title": title.filter(|title| !title.is_empty())}))
+    let names = topics::parse(place)?;
+    // A line that broke off must not take a memory out of its place.
+    if names.is_empty() && !topics::is_same(place, topics::UNSORTED) {
+        bail!("It has no place. Write {} if it belongs nowhere", topics::UNSORTED);
+    }
+    Ok(json!({"id": id, "place": names, "title": title.filter(|title| !title.is_empty())}))
 }
 
 /// Puts memories where they belong. A list can come from an agent, so this approves nothing.

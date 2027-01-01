@@ -262,7 +262,7 @@
             place: "Projects/Tidemark",
           },
         })
-        const [id] = _meta["nightbook/activity"].notes
+        const [{ id }] = _meta["nightbook/activity"].notes
         await makeCall("remember", { id, place: "Projects/Tidemark/Charts" })
         add("", "Saved both.")
         add("asked", "Did we ever talk about radar? And forget the tile server, I turned it off.")

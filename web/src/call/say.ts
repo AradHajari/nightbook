@@ -98,6 +98,7 @@ const NOTHING: Note = {
   place: [],
   placed: true,
   was: null,
+  changed: 0,
   strength: 0,
   about: [],
   project: null,

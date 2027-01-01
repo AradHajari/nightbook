@@ -5,7 +5,7 @@ import type { Mark, Moved, Note, NoteChange, State } from "./api/types"
 import { useLive } from "./api/use-live"
 import { useHost } from "./host/use-host"
 import { takeKept } from "./kept"
-import { treeOf } from "./map/tree"
+import { topicId, treeOf } from "./map/tree"
 import { backFrom, withMarks } from "./marks"
 import { count, wayOf } from "./words"
 
@@ -83,11 +83,12 @@ function useEverything(isOffline: boolean) {
 
     const putBack = (before: Moved["before"]) => async () => {
       setToast(null)
-      const places = new Map(before.map(({ id, place }) => [id, place]))
-      change((old) =>
-        old.map((note) => (places.has(note.id) ? { ...note, place: places.get(note.id)! } : note)),
-      )
-      await inTurn(() => api.putBack(before)).catch(fail)
+      try {
+        const { left } = await inTurn(() => api.putBack(before))
+        if (left) tell(`${memories(left)} changed since then, and stayed`)
+      } catch (cause) {
+        fail(cause)
+      }
     }
 
     return {
@@ -136,10 +137,10 @@ function useEverything(isOffline: boolean) {
       /** Gives a topic with all in it another name or place. */
       async move(from: string[], to: string[], said: string) {
         const { moved, before } = await inTurn(() => api.move(from, to))
-        const ids = new Set(before.map(({ id }) => id))
+        const isIn = ({ place }: Note) => `${topicId(place)}/`.startsWith(`${topicId(from)}/`)
         change((old) =>
           old.map((note) =>
-            ids.has(note.id) ? { ...note, place: [...to, ...note.place.slice(from.length)] } : note,
+            isIn(note) ? { ...note, place: [...to, ...note.place.slice(from.length)] } : note,
           ),
         )
         tell(`${said}, with ${memories(moved)}`, putBack(before))
@@ -148,8 +149,8 @@ function useEverything(isOffline: boolean) {
       async moveNote(note: Note, place: string[]) {
         change((old) => old.map((one) => (one.id === note.id ? { ...one, place, placed: true } : one)))
         try {
-          await inTurn(() => api.change(note.id, { place }))
-          tell(`Moved to ${wayOf(place)}`, putBack([{ id: note.id, place: note.place }]))
+          const { id, changed } = await inTurn(() => api.change(note.id, { place }))
+          tell(`Moved to ${wayOf(place)}`, putBack([{ id, place: note.placed ? note.place : [], changed }]))
         } catch (cause) {
           fail(cause)
         }

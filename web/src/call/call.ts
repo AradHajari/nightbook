@@ -1,4 +1,4 @@
-import type { Activity } from "../api/types"
+import type { Activity, Named } from "../api/types"
 import type { ToolCall } from "../host/host"
 
 /** What an agent does with the memory in one call. */
@@ -18,8 +18,8 @@ export type Call = {
   at: number | null
 }
 
-/** Version 0.1 named the conversations too. */
-type Did = Activity & { sessions?: string[] }
+/** Before version 0.2 there were only ids, and those of the conversations too. */
+type Did = Omit<Activity, "notes"> & { notes: (string | Named)[]; sessions?: string[] }
 
 /**
  * Reads a call as an app shows it. An app that leaves out what the program adds for this card still has the text. No
@@ -59,7 +59,10 @@ function toolOf(asked: ToolCall["arguments"]): Activity["tool"] | null {
   return ["text", "title", "place", "about"].some((name) => name in asked) ? "move" : "forget"
 }
 
-const idsOf = ({ notes, sessions = [] }: Did) => ({ ids: notes, chats: !notes.length && sessions.length > 0 })
+const idsOf = ({ notes, sessions = [] }: Did) => ({
+  ids: notes.map((note) => (typeof note === "string" ? note : note.id)),
+  chats: !notes.length && sessions.length > 0,
+})
 
 const OLD = /^From the user's memory: notes, then excerpts/
 const CHATS = /^From past chats/m

@@ -157,7 +157,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         serde_json::from_str::<Value>(shown["contents"][0]["text"].as_str().unwrap()).unwrap()
     };
     let mut places = [0, 1].map(|n| {
-        let one = piece(&mut agent, did["notes"][n].as_str().unwrap());
+        let one = piece(&mut agent, did["notes"][n]["id"].as_str().unwrap());
         assert_eq!((one["notes"].as_array().unwrap().len(), one["near"].as_array().unwrap().len()), (1, 0), "{one}");
         one["notes"][0]["note"]["place"].to_string()
     });
@@ -297,7 +297,7 @@ fn a_card_shows_a_memory_among_the_strongest_of_its_topic() {
     // What was used is the largest.
     let ask_for_mast = json!({"name": "recall", "arguments": {"query": "is the mast nine metres"}});
     let did = agent.call("tools/call", ask_for_mast)["_meta"]["nightbook/activity"].clone();
-    assert!(did["notes"][0].as_str().unwrap().starts_with(&mast), "{did}");
+    assert!(did["notes"][0]["id"].as_str().unwrap().starts_with(&mast), "{did}");
     let around = read(&mut agent, &format!("around?ids={sails}"));
     assert_eq!(titles(&around), ["Reads the weather at six", "The mast is nine metres"], "Its own topic goes first");
     let map = read(&mut agent, "map");
@@ -428,6 +428,9 @@ fn a_list_of_memories_is_sorted_in_one_go() {
         (format!("{tea} | Taste/Drinks\n\n{tabs} | a/b/c/d"), "Line 3 "),
         (format!("{tea} | Taste/Drinks\nnothing1 | Me"), "nothing1"),
         (format!("{tea} | Taste/Drinks\n{tabs} | Habits"), "no section Habits"),
+        (format!("{tea} | Taste/Drinks\n{tabs}"), "Write Unsorted"),
+        (format!("{tea} | Taste/Drinks\n{tabs} | | Tabs"), "Line 2 "),
+        (format!("{tea} | Taste/Drinks | Tea\n{tea} | Me"), "twice"),
     ] {
         let (is_done, said) = give(&wrong);
         assert!(!is_done && said.contains(why), "{said}");
@@ -1480,7 +1483,7 @@ fn a_correction_that_is_sent_again_is_no_second_note() {
     let ours = notes.as_array().unwrap().iter().filter(|note| note["project"].is_null() && note["agent"].is_string());
     assert_eq!(ours.map(|note| note["text"].as_str().unwrap()).collect::<Vec<_>>(), ["Installs packages with yarn."]);
 
-    // Also with a secret in it, which is not kept, and while its project is forgotten.
+    // Also with a secret in it, which is not kept. Once its project is forgotten, nothing says that it was there.
     let folder = home.path().join("harbor");
     std::fs::create_dir_all(folder.join(".git")).unwrap();
     let mut agent = Agent::start_in(home.path(), &folder);
@@ -1497,7 +1500,7 @@ fn a_correction_that_is_sent_again_is_no_second_note() {
     let forget = json!({"marks": [{"id": app["id"], "field": "hidden", "on": true}]});
     ask(home.path(), "POST", "marks", &forget.to_string());
     let again = save();
-    assert!(again.starts_with(&known), "{again}");
+    assert!(again.starts_with("Saved as [") && !again.contains("Connects"), "{again}");
 }
 
 /// The answer to an agent never says what was forgotten, also not when it saves an old note again.
@@ -1508,7 +1511,8 @@ fn a_note_that_is_sent_again_does_not_bring_up_what_was_forgotten() {
     std::fs::create_dir(folder.path().join(".git")).unwrap();
     let mut agent = Agent::start_in(home.path(), folder.path());
     let mut save = |text: &str, old: Option<&str>| {
-        let note = json!({"text": text, "about": [], "scope": "project", "replaces": old});
+        let note =
+            json!({"text": text, "title": old.is_none().then_some("Spring"), "scope": "project", "replaces": old});
         let answer = agent.tool("remember", note);
         let id = answer.split(['[', ']']).nth(1).unwrap().to_string();
         (answer, id)
@@ -1520,7 +1524,8 @@ fn a_note_that_is_sent_again_does_not_bring_up_what_was_forgotten() {
     let forget = json!({"marks": [{"id": map["projects"][0]["id"], "field": "hidden", "on": true}]});
     ask(home.path(), "POST", "marks", &forget.to_string());
     let (answer, id) = save("The launch is in June.", Some(&may));
-    assert!(answer.starts_with("Already known: ") && id == june && !answer.contains("Ottawa"), "{answer}");
+    assert!(answer.starts_with("Saved as [") && id != june, "{answer}");
+    assert!(["Ottawa", "May", "Spring"].iter().all(|word| !answer.contains(word)), "{answer}");
 }
 
 /// Said in two projects, saved, approved, corrected, brought in again, erased, and still gone after a restart.

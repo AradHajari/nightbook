@@ -28,7 +28,7 @@ type Entry = Around["notes"][0]
 export async function read({ kind, activities }: Turn, known: Set<string>): Promise<Content | null> {
   const [{ settings }, around] = await Promise.all([
     api.state(),
-    readAround(activities.flatMap(({ notes }) => notes)),
+    readAround(activities.flatMap(({ notes }) => notes.map(({ id }) => id))),
   ])
   const isLeft = ({ note, newer }: Entry) => {
     if (known.has(note.id)) return true
@@ -42,7 +42,7 @@ export async function read({ kind, activities }: Turn, known: Set<string>): Prom
   const did = new Map(
     notes.map(({ note, newer }) => [
       (newer ?? note).id,
-      activities.find(({ notes }) => notes.some((id) => note.id.startsWith(id)))!,
+      activities.find(({ notes }) => notes.some(({ id }) => id === note.id))!,
     ]),
   )
   const order = branchesOf(notes.map(({ note, newer }) => leafOf(newer ?? note))).flatMap(({ leaves }) =>

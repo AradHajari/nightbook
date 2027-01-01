@@ -31,7 +31,12 @@ async function openCalls(page: Page, asked = "") {
   await page.waitForFunction(() => window.ready)
 }
 
-const call = (page: Page, name: string, asks: Asked, given: Given = {}): Promise<{ notes: string[] }> =>
+const call = (
+  page: Page,
+  name: string,
+  asks: Asked,
+  given: Given = {},
+): Promise<{ notes: { id: string }[] }> =>
   page.evaluate(([name, asks, given]) => window.makeCall(name, asks, given), [name, asks, given] as const)
 const ask = (page: Page, method: string, path: string, body?: Asked) =>
   page.evaluate(([method, path, body]) => window.ask(method, path, body), [method, path, body] as const)
@@ -210,7 +215,7 @@ test("an old card says how things are now", async ({ page }) => {
       "remember",
       { text, title: text.slice(4, -1), place: "Projects/Tidemark" },
       { old: true },
-    ).then(({ notes }) => notes[0])
+    ).then(({ notes }) => notes[0].id)
   const confirmed = await save("The harbour master answers on channel 12.")
   const replaced = await save("The harbour master answers on channel 9.")
   const erased = await save("The door code of the club house is 4711.")
@@ -271,7 +276,7 @@ test("what the memory had already, and what was changed in it", async ({ page })
   await expect(head(page)).toHaveText("Claude saved a memory")
   await call(page, "remember", BOAT)
   await expect(head(page, 1)).toHaveText("Claude already knew this")
-  await call(page, "remember", { id: notes[0], place: "Projects/Tidemark" })
+  await call(page, "remember", { id: notes[0].id, place: "Projects/Tidemark" })
   await expect(head(page, 2)).toHaveText(/^Claude (moved|changed) a memory$/)
   await expect(card(page, 2).locator(".place").first()).toHaveText("Projects › Tidemark")
 })
@@ -357,7 +362,7 @@ test("where the program takes changes from who is looking, a memory is settled i
   await expect(below()).toHaveText("ForgottenUndo")
   await expect(titles(page)).toHaveText(BOAT.title)
   expect(await height(page)).toBe(before)
-  await call(page, "forget", { id: notes[0] })
+  await call(page, "forget", { id: notes[0].id })
   await expect(below(1)).toHaveText("ForgottenUndo")
   await button("Undo", 1).click()
   await expect(below(1)).toHaveText("You brought it back")

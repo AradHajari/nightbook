@@ -24,6 +24,7 @@ import type {
   Topic,
   Mark,
   Moved,
+  Named,
   NoteStory,
 } from "../src/api/types.ts"
 import type { Needs } from "../src/api/problem.ts"
@@ -123,7 +124,7 @@ const NO_PAIRING: Pairing = {
 export class World {
   readonly scenario: Scenario
   private isBroken: boolean
-  readonly computer: { id: string; name: string; waits: boolean }
+  readonly computer: typeof PRO
   private memory: Memory
   private listeners = new Set<(topic: Topic) => void>()
   private revision = 1
@@ -136,6 +137,8 @@ export class World {
   private agreed = false
   private activity: Activity[] = []
   private words = WORDS
+  /** Counts the changes of memories. */
+  private version = 0
 
   constructor(scenario: Scenario) {
     this.scenario = scenario
@@ -444,6 +447,7 @@ export class World {
         place: note.place ?? guessed(note.project),
         placed: note.place !== null,
         was: note.was ?? null,
+        changed: note.changed ?? 0,
         strength: strengthOf(note),
         // One that was approved and still stands is no past.
         replaces: note.replaces.flatMap((id) => {
@@ -462,6 +466,11 @@ export class World {
     const note = this.notes().find((one) => one.id === id)
     if (!note) throw new Refusal("This memory no longer exists", null, 404)
     return note
+  }
+
+  private named(id: string): Named {
+    const { title, place } = this.findNote(id)
+    return { id, title, place }
   }
 
   private noteStory(id: string, query: Query): NoteStory {
@@ -528,7 +537,6 @@ export class World {
       at: now(),
       tool: name as Activity["tool"],
       agent: "claude",
-      query: null,
       notes: [],
     }
     const answer = (text: string) => ({
@@ -538,12 +546,12 @@ export class World {
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
     if (name === "recall") {
-      did.query = String(asks.query)
-      const { hits } = this.search({ get: (key) => (key === "q" ? did.query : null) })
+      const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
       const best = hits.filter((hit) => hit.marks.length > 1).slice(0, 4)
-      did.notes = best.map(({ id }) => id)
+      did.notes = best.map(({ id }) => this.named(id))
       for (const note of this.memory.notes) {
-        if (did.notes.includes(note.id)) note.used = { times: (note.used?.times ?? 0) + 1, at: did.at }
+        if (best.some(({ id }) => id === note.id))
+          note.used = { times: (note.used?.times ?? 0) + 1, at: did.at }
       }
       const lines = best.map(({ note }) => {
         const { id, place, title, text } = note!
@@ -560,9 +568,10 @@ export class World {
         title: asks.title ?? note.title,
         place: place ?? note.place,
         about: asks.about ?? note.about,
+        changed: ++this.version,
       })
       did.tool = "move"
-      did.notes = [note.id]
+      did.notes = [this.named(note.id)]
       this.tell("memory")
       return answer(`Moved: ${said(this.findNote(note.id))}.`)
     }
@@ -570,11 +579,11 @@ export class World {
       const known = this.live().find(({ text }) => text === asks.text)
       if (known) {
         did.known = true
-        did.notes = [known.id]
+        did.notes = [this.named(known.id)]
         return answer(`Already known: ${said(known)}`)
       }
       const saved = this.save({ ...asks, place, project: null, agent: "claude" })
-      did.notes = [saved.id]
+      did.notes = [this.named(saved.id)]
       return answer(`Saved as ${said(saved)}.`)
     }
     const id = String(asks.id)
@@ -584,7 +593,7 @@ export class World {
         "The user approved this memory, so only they can forget it. Tell them that it is in Nightbook"
       return { content: [{ type: "text", text }], isError: true }
     }
-    did.notes = [id]
+    did.notes = [this.named(id)]
     this.mark([{ id, field: "hidden", on: true }])
     return answer("Forgotten. The user can bring it back in Nightbook.")
   }
@@ -720,7 +729,7 @@ export class World {
   }
 
   /** Only for tests: an agent did this. With `text` it saves a note first. */
-  private pretend({ text, title = null, place = null, replaces = [], ...did }: Body) {
+  private pretend({ text, title = null, place = null, replaces = [], notes = [], ...did }: Body) {
     const id = randomBytes(13).toString("hex")
     if (text) {
       const quoted = {
@@ -747,8 +756,7 @@ export class World {
     }
     this.activity.unshift({
       agent: "claude",
-      query: null,
-      notes: text ? [id] : [],
+      notes: (text ? [id] : (notes as string[])).map((one) => this.named(one)),
       tool: text ? "remember" : "recall",
       at: now(),
       ...did,
@@ -806,7 +814,7 @@ export class World {
     if (text !== undefined && String(text).trim() !== note.text) {
       return this.save({ ...next, text, project: note.project, replaces: id })
     }
-    Object.assign(note, next)
+    Object.assign(note, next, { changed: ++this.version })
     this.mark([{ id, field: "confirmed", on: true }])
     return this.findNote(id)
   }
@@ -829,24 +837,39 @@ export class World {
     return settled
   }
 
-  /** A topic goes somewhere else with all in it, or each of these goes back to where it was. */
+  /** A topic goes somewhere else with all in it, or each of these is again as it was. */
   private movePlaces({ from, to, notes }: Body): Moved {
-    const goes = new Map<string, string[]>()
-    if (notes) for (const one of notes as Moved["before"]) goes.set(one.id, one.place)
-    else {
+    const goes = new Map<string, Partial<StoredNote>>()
+    const back = (notes ?? []) as Moved["before"]
+    for (const { id, changed, title, place, about } of back) {
+      const note = this.memory.notes.find((one) => one.id === id)
+      if (!note || (note.changed ?? 0) !== changed) continue
+      goes.set(id, {
+        title: title === undefined ? note.title : title || null,
+        place: place.length ? place : null,
+        about: about ?? note.about,
+      })
+    }
+    const left = back.length - goes.size
+    if (!notes) {
       const old = (from as string[]).map((name) => name.toLowerCase())
       const next = this.settled(to as string[])
       for (const { id, place } of this.notes()) {
         if (!old.every((name, i) => place[i]?.toLowerCase() === name)) continue
         const names = [...next, ...place.slice(old.length)]
         if (names.length > 3) throw new Refusal("A place has at most three names", "Choose one further up.")
-        goes.set(id, names)
+        goes.set(id, { place: names })
       }
     }
-    const before = this.live().flatMap(({ id, place }) => (goes.has(id) ? { id, place } : []))
-    for (const [id, place] of goes) this.stored(id).place = place
+    const before = [...goes].map(([id, next]) => {
+      const note = this.stored(id)
+      const { title, place, about } = note
+      const changed = ++this.version
+      Object.assign(note, next, { changed })
+      return { id, title: title ?? "", place: place ?? [], about, changed }
+    })
     this.tell("memory")
-    return { moved: before.length, before }
+    return { moved: this.live().filter(({ id }) => goes.has(id)).length, left, before }
   }
 
   /** All of them or none. */
@@ -1040,11 +1063,11 @@ export class World {
         problems: [text],
       })
     }
-    const { id, name } = this.sharing.newOwner?.known ? MINI : STRANGER
+    const next = this.sharing.newOwner?.known ? MINI : STRANGER
     const others = this.sharing.computers
-      .filter((one) => one.id !== id)
+      .filter((one) => one.id !== next.id)
       .map((one) => ({ ...one, owner: false }))
-    const owner = { id, name, waits: false, you: false, owner: true, seen: now() }
+    const owner = { ...next, you: false, owner: true, seen: now() }
     return this.changeSharing({ newOwner: null, computers: [...others, owner] })
   }
 
