@@ -10,7 +10,7 @@ from report import HERE, SETS, load, values  # noqa: E402
 
 BUDGETS = [500, 1000, 2000, 4000]
 # One colour for each tool; a second way to ask the same tool is dashed.
-LINES = [("nightbook", "Vixi Memory", "#257de0", "-"), ("nightbook-4000", "Vixi Memory, asked for 4,000", "#257de0", "--"),
+LINES = [("vixi-memory", "Vixi Memory", "#257de0", "-"), ("vixi-memory-4000", "Vixi Memory, asked for 4,000", "#257de0", "--"),
          ("funes", "Funes", "#f47230", "-"), ("funes-text", "Funes, text only", "#f47230", "--"),
          ("mempalace", "MemPalace", "#00b894", "-"),
          ("agentmemory", "agentmemory", "#f2a600", "-"), ("agentmemory-smart", "agentmemory, smart", "#f2a600", "--"),
@@ -72,7 +72,7 @@ def draw(name):
         side.set_visible(False)
     plot.tick_params(length=0, colors=QUIET, labelsize=10)
     plot.set_xlabel("Tokens of the answer that are read, cut at whole hits", color=QUIET, fontsize=10)
-    used = len(values("nightbook", name, "found"))
+    used = len(values("vixi-memory", name, "found"))
     figure.text(0.06, 0.955, f"Evidence found for the same tokens: {name}", fontsize=14, color=INK, weight="bold")
     figure.text(0.06, 0.915, f"Share of {used} questions. One call to each tool's search. Labels: share at 4,000 tokens.",
                 fontsize=10, color=QUIET)

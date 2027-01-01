@@ -1,0 +1,9 @@
+{
+ "tool": "vixi-memory-before",
+ "version": "before 0.1.0",
+ "set": "sharegpt-en",
+ "given": {"sessions": 2000, "lines": 6738},
+ "said": "2000 sessions in 1 projects, 0 notes. Claude Code: not connected: nightbook setup, 2000 sessions read Search understands meaning.",
+ "seconds": 1103.5,
+ "disk_mb": 453.4
+}

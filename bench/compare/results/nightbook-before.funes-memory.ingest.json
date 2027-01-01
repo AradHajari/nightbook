@@ -1,9 +1,0 @@
-{
- "tool": "nightbook-before",
- "version": "before 0.1.0",
- "set": "funes-memory",
- "given": {"sessions": 139, "lines": 39210},
- "said": "139 sessions in 1 projects, 0 notes. Claude Code: not connected: nightbook setup, 139 sessions read Search understands meaning.",
- "seconds": 818.0,
- "disk_mb": 449.4
-}
