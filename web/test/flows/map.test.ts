@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { empty, find, names, pressOn, settled } from "./drawn"
-import { ask, memories, open, openMemory, openTopic, panel, search, titled } from "./open"
+import { ask, memories, open, openMemory, openTopic, panel, search } from "./open"
 import { test } from "./test"
 
 const SECTIONS = ["Me", "How I work", "Taste", "People", "Work", "Projects", "Devices & tools"]
@@ -213,23 +213,23 @@ test("a new memory comes to its place, and nothing else moves", async ({ page })
 
 test("a memory that is replaced by a newer one changes its words, and no row moves", async ({ page }) => {
   await open(page, "demo")
-  const old = await titled(page, "Coffee without milk")
-  await openTopic(page, "Taste", "Cooking")
+  const old = (await memories(page)).find((note) => !note.confirmed && !note.conflictsWith.length)!
+  await openTopic(page, ...old.place)
   const before = await names(page)
   await page.evaluate(() => {
     const { fillText } = CanvasRenderingContext2D.prototype
     const seen = Object.assign(window, { least: 1 })
     CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
-      if (text === "Coffee with oat milk") seen.least = Math.min(seen.least, this.globalAlpha)
+      if (text === "Something newer") seen.least = Math.min(seen.least, this.globalAlpha)
       fillText.call(this, text, ...at)
     }
   })
-  const words = { text: "Coffee with oat milk.", title: "Coffee with oat milk" }
+  const words = { text: "Something newer.", title: "Something newer" }
   await ask(page, "POST", "/api/pretend", { ...words, place: old.place, replaces: [old.id] })
-  await expect.poll(() => said(page)).toContain("Coffee with oat milk")
-  const isSame = ({ text }: { text: string }) => text.startsWith("Coffee with")
+  await expect.poll(() => said(page)).toContain("Something newer")
+  const isSame = ({ text }: { text: string }) => text === old.title || text === "Something newer"
   const places = (all: typeof before) =>
-    all.map((one) => `${isSame(one) ? "Coffee" : one.text} ${Math.round(one.y)}`).sort()
+    all.map((one) => `${isSame(one) ? "This one" : one.text} ${Math.round(one.y)}`).sort()
   expect(places(await names(page))).toEqual(places(before))
   // It was there all the time, and did not fade in.
   expect(await page.evaluate(() => (window as unknown as { least: number }).least)).toBeGreaterThan(0.9)

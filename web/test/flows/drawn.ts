@@ -48,24 +48,24 @@ export async function settled(page: Page) {
     .toBe(true)
 }
 
-/** The names that can be read now. */
-export const names = async (page: Page) => {
+/** The names that can be read now. `least`: how bright they have to be for that. */
+export const names = async (page: Page, least = 0.6) => {
   await settled(page)
   const { texts } = await page.evaluate(() => window.picture)
-  return texts.filter(({ alpha }) => alpha > 0.6)
+  return texts.filter(({ alpha }) => alpha > least)
 }
 
 /** Where something with this name is, in the window. */
-export async function find(page: Page, name: string | RegExp) {
+export async function find(page: Page, name: string | RegExp, least?: number) {
   const isIt = ({ text }: Text) => (typeof name === "string" ? text === name : name.test(text))
-  const found = (await names(page)).find(isIt)
+  const found = (await names(page, least)).find(isIt)
   expect(found, `${name} is on the map`).toBeDefined()
   const { x, y } = (await page.locator(".map canvas").boundingBox())!
   return { x: x + found!.x + found!.w / 2, y: y + found!.y + found!.h / 2 }
 }
 
-export async function pressOn(page: Page, name: string | RegExp) {
-  const { x, y } = await find(page, name)
+export async function pressOn(page: Page, name: string | RegExp, least?: number) {
+  const { x, y } = await find(page, name, least)
   await page.mouse.click(x, y)
 }
 

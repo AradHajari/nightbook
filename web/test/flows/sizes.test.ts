@@ -150,6 +150,10 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       [390, 844],
     ]) {
       await page.setViewportSize({ width, height })
+      // An open list follows its field with the next picture.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      )
       expect.soft(await unreadable(page), `${width} pixels`).toEqual([])
     }
   })

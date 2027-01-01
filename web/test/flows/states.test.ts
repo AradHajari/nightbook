@@ -201,7 +201,8 @@ test("the first memory goes where the person presses on the empty map", async ({
   await open(page, "0", { started: true })
   await page.getByRole("button", { name: "Write a memory" }).click()
   await page.keyboard.type("Tea after lunch.")
-  await pressOn(page, "Taste")
+  // All sections are faint as long as nothing is in them.
+  await pressOn(page, "Taste", 0.2)
   await expect(panel(page).getByRole("combobox", { name: "Place" })).toHaveValue("Taste")
   await panel(page).getByRole("button", { name: "Save" }).click()
   await expect(panel(page).getByRole("heading", { name: "Tea after lunch" })).toBeVisible()
