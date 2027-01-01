@@ -131,7 +131,7 @@ export function EditMemory({ draft, tree }: { draft: Draft; tree: Tree }) {
       </label>
       {left <= NEAR && (
         <p className={left < 0 ? "too-long" : "quiet"} role="status">
-          {left < 0 ? `${count(-left, "letter")} too many` : `${count(left, "letter")} left`}
+          {left < 0 ? `${count(-left, "character")} too many` : `${count(left, "character")} left`}
         </p>
       )}
       <Choice

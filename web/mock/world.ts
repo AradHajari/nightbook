@@ -66,6 +66,7 @@ export type Scenario =
   | "pair"
   | "new"
   | "empty"
+  | "alone"
   | "huge"
   | "brought"
   | "trouble"
@@ -152,16 +153,17 @@ export class World {
     this.computer = isNew ? MINI : ["member", "stranger", "restored-member"].includes(scenario) ? AIR : PRO
     const number = scenario === "huge" ? 5000 : Number(scenario)
     this.memory =
-      isNew || scenario === "empty"
+      isNew || scenario === "empty" || scenario === "alone"
         ? { sessions: [], notes: [] }
         : Number.isNaN(number)
           ? madeUpMemory()
           : memoryOf(number)
     if (scenario === "brought") this.memory.notes.forEach(bringIn)
     if (scenario === "odd") addOdd(this.memory, now())
-    const connected = !["fresh", "new", "empty"].includes(scenario)
+    const connected = !["fresh", "new", "empty", "alone"].includes(scenario)
     this.seen = scenario === "fresh" ? 0 : this.memory.sessions.length
     this.agents = makeAgents(connected, scenario === "empty")
+    if (scenario === "alone") for (const agent of this.agents) agent.installed = false
     this.models = {
       state: "ready",
       done: MODEL_BYTES,
@@ -557,6 +559,11 @@ export class World {
       for (const note of this.memory.notes) {
         if (best.some(({ id }) => id === note.id))
           note.used = { times: (note.used?.times ?? 0) + 1, at: did.at }
+      }
+      // Nothing answers it, so the card names what only may matter.
+      if (!best.length && hits.length) {
+        did.near = true
+        did.notes = hits.slice(0, 4).map(({ id }) => this.named(id))
       }
       const lines = best.map(({ note }) => {
         const { id, place, title, text } = note!
@@ -1466,13 +1473,8 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
   })
   return [
     agent("claude", "Claude Code", true),
-    agent(
-      "claude-desktop",
-      "Claude desktop app",
-      !bare,
-      "It can use the memory. Its own conversations are not read.",
-    ),
-    agent("codex", "Codex", !bare),
+    agent("claude-desktop", "Claude Desktop", !bare, "It can use the memory. Its own chats are not read."),
+    agent("codex", "Codex", !bare, "Also in the ChatGPT desktop app."),
     agent(
       "antigravity",
       "Antigravity",
@@ -1480,7 +1482,7 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
       "This is for Antigravity by itself. In T3 Code, add Vixi Memory under Settings, Tools.",
     ),
     agent("opencode", "OpenCode", !bare),
-    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its own conversations are not read yet."),
+    agent("cursor", "Cursor", !bare, "It can use the memory. Its own chats are not read."),
     agent("gemini", "Gemini CLI", false),
     agent("pi", "Pi", false),
   ]

@@ -43,7 +43,7 @@ export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }
             <Models models={now.models} />
           </Section>
           {!embedded && (
-            <Section title="Look">
+            <Section title="Appearance">
               <Looks />
             </Section>
           )}
@@ -138,10 +138,10 @@ function Models({ models }: { models: State["models"] }) {
 
 function Looks() {
   const look = useLook()
-  const names: Record<Look, string> = { auto: "Like the computer", light: "Light", dark: "Dark" }
+  const names: Record<Look, string> = { auto: "System", light: "Light", dark: "Dark" }
   return (
     <fieldset className="looks">
-      <legend className="unseen">Look</legend>
+      <legend className="unseen">Appearance</legend>
       {(Object.keys(names) as Look[]).map((name) => (
         <label key={name}>
           <input type="radio" name="look" checked={look === name} onChange={() => setLook(name)} />

@@ -10,7 +10,7 @@
     plain            the app does not tell its colours
     width=380        a narrower chat
     ticket=empty     another made-up memory
-    calls            the agent used the memory six times, with a card at each
+    calls            the agent used the memory seven times, with a card at each
     calls=none       the same without calls: `makeCall` in the console adds one
 -->
 <html lang="en">
@@ -272,6 +272,9 @@
         const { hits } = await window.ask("GET", "/api/search?q=map+tiles")
         await makeCall("forget", { id: hits[0].id })
         add("", "Nothing about radar, and the tile server is forgotten.")
+        add("asked", "Recommend music for the long drive on Saturday.")
+        await makeCall("recall", { query: "Recommend music for a long drive" })
+        add("", "Something ambient then, without words.")
       }
 
       if (asked.has("width")) chat.style.maxWidth = `${asked.get("width")}px`

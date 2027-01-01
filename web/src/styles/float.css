@@ -118,7 +118,7 @@ body {
   min-height: 15.5rem;
 }
 
-/* The time that is left until a note is approved by itself. */
+/* The time that is left until a memory is approved automatically. */
 .time {
   position: absolute;
   right: 1rem;

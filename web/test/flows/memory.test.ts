@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import type { Note } from "../../src/api/types"
 import { find, names, pressOn } from "./drawn"
-import { ask, field, memories, open, openMemory, openTopic, panel, titled } from "./open"
+import { ask, field, memories, mustKnow, open, openMemory, openTopic, panel, titled } from "./open"
 import { test } from "./test"
 
 const needsYou = (note: Note) => !(note.confirmed || note.accepted) || note.conflictsWith.length > 0
@@ -507,6 +507,27 @@ test("a section that every agent knows keeps its name", async ({ page }) => {
   await openTopic(page, "Projects")
   await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
   await expect(panel(page).getByRole("button", { name: "Rename" })).toHaveCount(0)
+})
+
+test("what every answer brings says so, and keeps its name and place", async ({ page }) => {
+  await open(page, "demo")
+  await mustKnow(page, 12)
+  await expect(panel(page)).toContainText("Your AI apps get these with every answer.")
+  await expect(panel(page)).not.toContainText("Only 12 fit")
+  await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
+  for (const name of ["Rename", "Move"])
+    await expect(panel(page).getByRole("button", { name })).toHaveCount(0)
+  await openMemory(page, "Coffee without milk")
+  await panel(page).getByRole("button", { name: "Move" }).click()
+  await page.keyboard.type("must know")
+  await expect(page.getByRole("option")).toHaveText(["Me › Must know"])
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect
+    .poll(async () => (await titled(page, "Coffee without milk")).place)
+    .toEqual(["Me", "Must know"])
+  await openTopic(page, "Me", "Must know")
+  await expect(panel(page)).toContainText("Only 12 fit: the approved ones first, then the newest.")
 })
 
 test("two topics become one, and are two again", async ({ page }) => {

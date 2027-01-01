@@ -10,6 +10,7 @@ const SCENARIOS: Scenario[] = [
   "pair",
   "new",
   "empty",
+  "alone",
   "huge",
   "brought",
   "trouble",

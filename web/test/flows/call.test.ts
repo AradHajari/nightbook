@@ -258,9 +258,16 @@ test("a chat of version 0.1 that found only past chats has one line", async ({ p
   await call(page, "recall", CHARTS, { result })
   await expect(card(page)).toHaveText("Claude looked in past chats.")
   await call(page, "recall", { query: "radar" })
-  await expect(card(page, 1)).toHaveText("Claude looked in the memory. Nothing saved about this yet.")
+  await expect(card(page, 1)).toHaveText("Claude looked in the memory. Nothing directly about this.")
   for (const n of [0, 1]) await expect.poll(() => height(page, n)).toBe(80)
   expect(await heard(page, "resources/read")).toEqual([])
+})
+
+test("what answers nothing and may matter is shown as that", async ({ page }) => {
+  await openCalls(page)
+  await call(page, "recall", { query: "Recommend music for a long drive" })
+  await expect(head(page)).toHaveText("Claude found a memory that may matter")
+  await expect(titles(page)).toHaveText("Works to ambient, no lyrics")
 })
 
 test("what the memory had already, and what was changed in it", async ({ page }) => {
@@ -525,7 +532,7 @@ for (const theme of ["dark", "light"]) {
     await call(page, "forget", { id: ids[8] }, { result: { isError: true, content: [] } })
     await call(page, "recall", { query: "radar" })
     const last = SAVED.length + 4
-    await expect(card(page, last)).toContainText("Nothing saved")
+    await expect(card(page, last)).toContainText("Nothing directly")
     await titles(page).getByRole("button").first().click()
     for (const width of [280, 320, 360, 480, 728, 1000]) {
       await page.locator("main").evaluate((chat, width) => (chat.style.width = `${width}px`), width)

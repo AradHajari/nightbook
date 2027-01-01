@@ -29,13 +29,14 @@ export const agentName = (id: string | null) =>
 
 const some = (n: number) => (n === 1 ? "a memory" : count(n, "memory", "memories"))
 const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgot" }
-type Who = Did & { agent: string | null }
+type Who = Did & { agent: string | null; near?: boolean }
 
 /** "Claude used 2 memories". Only one that was somewhere else before was moved. */
-export const headOf = ({ tool, agent, known }: Who, n: number, isMoved = false) =>
-  known
-    ? `${agentName(agent)} already knew this`
-    : `${agentName(agent)} ${isMoved ? "moved" : DID[tool]} ${some(n)}`
+export const headOf = ({ tool, agent, known, near }: Who, n: number, isMoved = false) => {
+  if (known) return `${agentName(agent)} already knew this`
+  if (near) return `${agentName(agent)} found ${some(n)} that may matter`
+  return `${agentName(agent)} ${isMoved ? "moved" : DID[tool]} ${some(n)}`
+}
 
 const line = (text: string): Saying => ({ is: "line", text })
 
@@ -63,7 +64,7 @@ function sayCall(call: Call, around: Around | null, offline: boolean, undos: Und
     return tool === "recall" ? line("The memory could not be searched.") : sayAsked(call, FAILED)
   if (call.chats) return line(`${agentName(call.agent)} looked in past chats.`)
   if (!notes.length)
-    return line(`${agentName(call.agent)} looked in the memory. Nothing saved about this yet.`)
+    return line(`${agentName(call.agent)} looked in the memory. Nothing directly about this.`)
 
   const there = around?.notes.filter(
     ({ note, newer }) => !(newer ?? note).hidden || undos.has((newer ?? note).id),
@@ -81,7 +82,8 @@ function sayCall(call: Call, around: Around | null, offline: boolean, undos: Und
   })
   if (!leaves.length) {
     if (!around) return offline ? line(`${head}.`) : { is: "wait", head, leaves: notes.length }
-    const all = call.known ? ". It was" : notes.length === 1 ? " that was" : " that were"
+    const [it, they] = call.known || call.near ? [". It was", ". They were"] : [" that was", " that were"]
+    const all = notes.length === 1 ? it : they
     return line(`${head}${all} forgotten since.`)
   }
   const gone = around ? notes.length - leaves.length : 0
@@ -227,5 +229,5 @@ function belowOf(note: Note, { tool, known, rival, isNewer, mayChange, undos }: 
     return { text: WAITS, acts: answers }
   }
   if (!undo && (tool !== "remember" || known)) return null
-  return { text: confirmed ? "Approved" : "Approved by itself", acts }
+  return { text: confirmed ? "Approved" : "Approved automatically", acts }
 }

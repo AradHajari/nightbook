@@ -63,7 +63,25 @@ describe("a search", () => {
       "found nothing",
       told(asked, done({})),
       null,
-      ["Claude looked in the memory. Nothing saved about this yet."],
+      ["Claude looked in the memory. Nothing directly about this."],
+    ],
+    [
+      "found only what may matter",
+      told(asked, done({ notes: ["n1", "n2"], near: true })),
+      around([one(), note("n2", "People/Jonas")]),
+      [
+        "Claude found 2 memories that may matter",
+        "Projects › Harbour",
+        "Title of n1",
+        "People › Jonas",
+        "Title of n2",
+      ],
+    ],
+    [
+      "found what may matter and is gone",
+      told(asked, done({ notes: ["n1"], near: true })),
+      around([]),
+      ["Claude found a memory that may matter. It was forgotten since."],
     ],
     ["found something that is not read yet", told(asked, found), null, ["Claude used 2 memories", "… 2"]],
     [
@@ -211,7 +229,7 @@ describe("a saved memory", () => {
   test.each<[string, Partial<Note>, string]>([
     ["waits for the person", { confirmed: false }, "Not approved yet"],
     ["was approved since", {}, "Approved"],
-    ["was approved by itself", { confirmed: false, accepted: true }, "Approved by itself"],
+    ["was approved automatically", { confirmed: false, accepted: true }, "Approved automatically"],
     ["disagrees with one that is away", { conflictsWith: ["x"] }, "Disagrees with another memory"],
   ])("%s", (_, more, expected) => {
     expect(said(saved, around([one(more)]))).toEqual([
@@ -317,6 +335,13 @@ describe("an app that leaves out what the program adds", () => {
     const found =
       "[aaaa1111] Projects › Harbour · One: One [not2this].\n[bbbb2222] Me · Two: Two\n\nFrom past chats\n[cccc3333] user: Three"
     expect(read({ query: "x" }, found).notes.map(({ id }) => id)).toEqual(["aaaa1111", "bbbb2222"])
+    const others = "\n\nOthers that may matter here:\n[cccc3333] Me: Three"
+    expect(read({ query: "x" }, `[aaaa1111] Me: One.${others}`).notes.map(({ id }) => id)).toEqual([
+      "aaaa1111",
+    ])
+    expect(read({ query: "x" }, "No memory is directly about this.\n\n[cccc3333] Me: Three").notes).toEqual(
+      [],
+    )
     const saved = "Saved as [cccc3333] in People › Jonas.\nSimilar memories:\n[dddd4444] Three"
     expect(read({ text: "x" }, saved)).toMatchObject({
       tool: "remember",

@@ -5,7 +5,7 @@ import { useVixiMemory } from "../vixi-memory"
 import { Switch } from "../parts/parts"
 import { clock } from "../words"
 
-/** Only what the small window showed can be approved by itself, so these two go together. */
+/** Only what the small window showed can be approved automatically, so these two go together. */
 function useChange() {
   const { state, fail } = useVixiMemory()
   return async (next: Partial<Settings>) => {
@@ -39,7 +39,7 @@ export function Showing({ settings }: { settings: Settings }) {
       )}
       {settings.floating !== null && (
         <SwitchLine
-          title="Approve new memories by themselves"
+          title="Approve new memories automatically"
           inside
           on={settings.autoApprove}
           onChange={(autoApprove) => change({ autoApprove })}
