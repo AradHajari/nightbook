@@ -39,7 +39,7 @@ pub struct Wanted {
 }
 
 /// One memory that is to be there afterwards. What a single one leaves out stays as it was.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Part {
     pub text: Option<String>,
     pub title: Option<String>,

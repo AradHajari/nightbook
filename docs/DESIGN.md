@@ -272,8 +272,8 @@ title and the place: the answer asks for them. A section that does not exist is 
 A topic is read whole: every memory in it and under it, those elsewhere that are about it, which others only name it, and a
 plan that waits there. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
 which version of a memory a chat read last. What it has not read, or what changed since, `rearrange` refuses, and answers
-with the memory as it is now. `remember` names what says nearly the same, what else is near in its topic, and what
-disagrees, and does not say what to do about it.
+with the memory as it is now. `remember` names what disagrees and up to six older memories that are close in meaning, and says
+which way fits which case. `forget` names what is left in the topic, if that is little, and a plan what it leaves out there.
 
 Not every chat can show a window. T3 Code does it for Claude and Codex and not for its other agents, a terminal never does, and nobody
 says so beforehand, except for a host that announces it when it connects. But whoever shows the map fetches it right after `show`. If

@@ -1,20 +1,20 @@
 //! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 4.
 
-use super::Client;
+use super::{Client, close_line, is_whole};
 use crate::{
     app::App,
     recall::{line_in_topic, lock, note_line},
     record::{Id, now},
     store::{
         Found, NoteView, Store,
-        plans::{Counts, Plan, State, Wanted, Wish},
+        plans::{Counts, Part, Plan, State, Wanted, Wish},
     },
     text,
     topics::{self, UNSORTED, is_in, is_same},
 };
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// So much of a topic or of the map comes at once.
@@ -24,6 +24,8 @@ const NAMED: usize = 20;
 /// So many existing memories one chat may change one by one within an hour. The next ones wait in a plan: many small steps
 /// are no way around the person.
 const SINGLE: usize = 5;
+/// So many that a plan leaves out are named to the agent.
+const MOST_LEFT: usize = 12;
 const HOUR: i64 = 60 * 60 * 1000;
 /// So many chats are known at a time.
 const CHATS: usize = 200;
@@ -94,9 +96,17 @@ pub fn add_to_plan(store: &mut Store, chat: &str, agent: &str, change: Wanted) -
 
 /// What the agent proposes waits for the person. Gives the answer and the plan.
 pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> Result<(String, Plan)> {
-    let wish = Wish::deserialize(arguments).context(
+    // A single change is often sent without the list around it.
+    let is_one =
+        arguments.get("changes").is_none() && (arguments.get("from").is_some() || arguments.get("to").is_some());
+    let one = is_one.then(|| json!({"why": arguments["why"], "changes": [arguments]}));
+    let mut wish = Wish::deserialize(one.as_ref().unwrap_or(arguments)).context(
         "Write changes as [{\"from\": [ids], \"to\": [{\"text\", \"title\", \"place\"}]}] and topics as [{\"from\", \"to\"}]",
     )?;
+    for id in wish.changes.iter_mut().flat_map(|change| &mut change.from) {
+        *id = id.trim_matches(['[', ']']).into();
+    }
+    wish.changes = wish.changes.into_iter().flat_map(each_moves).collect();
     let mut store = lock(&app.store);
     let mut others = vec![];
     for id in wish.changes.iter().flat_map(|change| &change.from) {
@@ -123,15 +133,32 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
         in_short(&plan.counts)
     );
     let left = left_out(&store, &plan)?;
-    if left > 0 {
-        text += &format!(" {left} other {} in the same topics stay as they are.", memories(left));
+    if !left.is_empty() {
+        text += &format!(" {} other {} in the same topics stay as they are.", left.len(), memories(left.len()));
     }
     if before.is_some() {
         text += " It took the place of your plan before it.";
     }
+    // Whoever proposes three of twelve has mostly not looked at the others.
+    if (1..=MOST_LEFT).contains(&left.len()) {
+        let lines: Vec<String> = left.iter().map(close_line).collect();
+        text +=
+            &format!(" If one of these has to change too, send the whole plan again with it:\n{}", lines.join("\n"));
+        has_read(app, chat, left.iter().filter(|view| is_whole(view)));
+    }
     drop(store);
     app.tell("memory");
     Ok((text, plan))
+}
+
+/// Several memories and one place for them, without a text or title that says what they become: each one moves there as it
+/// is.
+fn each_moves(change: Wanted) -> Vec<Wanted> {
+    match change.to.as_slice() {
+        [Part { text: None, title: None, place: Some(_), .. }] if change.from.len() > 1 => {}
+        _ => return vec![change],
+    }
+    change.from.into_iter().map(|id| Wanted { from: vec![id], to: change.to.clone() }).collect()
 }
 
 /// `12 memories become 7 (3 merged, 2 reworded)`.
@@ -156,8 +183,8 @@ pub fn memories(many: usize) -> &'static str {
     if many == 1 { "memory" } else { "memories" }
 }
 
-/// How many memories of the topics that a plan touches are not in it.
-fn left_out(store: &Store, plan: &Plan) -> Result<usize> {
+/// The memories of the topics that a plan touches which are not in it.
+fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
     let before = || plan.groups.iter().flat_map(|group| &group.before);
     let named: HashSet<&Id> = before().map(|seen| &seen.id).collect();
     let moved: Vec<&Vec<String>> = plan.groups.iter().filter_map(|group| group.from.as_ref()).collect();
@@ -172,7 +199,9 @@ fn left_out(store: &Store, plan: &Plan) -> Result<usize> {
             && !moved.iter().any(|from| is_in(place, from))
             && !named.contains(&view.note.id)
     };
-    Ok(store.standing()?.iter().filter(|view| is_left(view)).count())
+    let mut left = store.standing()?;
+    left.retain(is_left);
+    Ok(left)
 }
 
 // ---- reading ----
