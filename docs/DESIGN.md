@@ -168,8 +168,8 @@ Both searches work in the same way:
    "Is vegetarian" does not answer "What should I cook tonight?", so a model that looks for answers scores it low, and
    without it the dinner is wrong. Only the agent can tell which ones matter. The order comes from both, the searches and
    that model, and while there are few notes or no models yet, the newest fill up. What is in `Me › Must know` comes
-   besides these. With the bar alone, an app got 2 to 53
-   of 100 notes that matter to an everyday request, now 77 to 97
+   besides these. With the bar alone, the queries that Claude writes find 19
+   of 100 notes that matter to an everyday request, now 92
    ([measured](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)). The person sees of the others only
    those of the first four that probably matter, as such, and they do not count as used. If there is no note and no chat
    about it, the answer is "Nothing about this in the memory or in past chats".
