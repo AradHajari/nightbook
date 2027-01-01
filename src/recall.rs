@@ -110,8 +110,9 @@ pub struct Hit {
     pub far: bool,
     /// It is far, and matters all the same, probably.
     pub likely: bool,
-    /// It comes with every answer, in the words that the person typed if they did not approve it.
+    /// It comes with every answer.
     pub must: bool,
+    /// What the person typed, for one that no AI may miss and that they did not approve: an agent wrote the rest.
     pub typed: Option<String>,
 }
 
@@ -228,8 +229,15 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
     if !question.chats {
         far.sort_by(|a, b| b.0.total_cmp(&a.0));
         let is_new = |hit: &Hit| !hits.iter().any(|other| same(&other.found, &hit.found));
-        let (mut must, known): (Vec<Hit>, Vec<Hit>) = must_know(&store)?.into_iter().take(MUST_KNOW).partition(is_new);
-        // Also if it answers: an agent can have saved the opposite of what the person typed.
+        let mut must = must_know(&store)?;
+        let too_many = must.split_off(MUST_KNOW.min(must.len()));
+        let (mut must, known): (Vec<Hit>, Vec<Hit>) = must.into_iter().partition(is_new);
+        // Also if it answers: an agent can have saved the opposite of what the person typed. And also if it is one too
+        // many to come with every answer.
+        for hit in hits.iter_mut().chain(far.iter_mut().map(|(_, hit)| hit)) {
+            let known = too_many.iter().find(|known| same(&known.found, &hit.found));
+            hit.typed = known.and_then(|known| known.typed.clone());
+        }
         for known in known {
             let Some(hit) = hits.iter_mut().find(|hit| same(&hit.found, &known.found)) else { continue };
             (hit.must, hit.typed) = (true, known.typed);
@@ -594,8 +602,9 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
             let room = budget.saturating_sub(taken + text::tokens(&lay_out(&chosen)));
             chosen.pop();
             // What they typed is in the line already, and short.
-            let fits = |range: &Range<usize>| {
-                hit.typed.is_some() || text::tokens(&excerpt(words_of(&hit.found), range)) <= room
+            let fits = |range: &Range<usize>| match hit.typed {
+                Some(_) => hit.must || room > 0,
+                None => text::tokens(&excerpt(words_of(&hit.found), range)) <= room,
             };
             let around = (budget >= ROOMY && rank < WITH_NEIGHBOURS).then(|| hit.around.clone());
             let whole = around.into_iter().chain([hit.range.clone()]).find(fits);
