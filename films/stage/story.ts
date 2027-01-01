@@ -35,11 +35,6 @@ const TO_SHOP = "#/topic/Projects/Fernleaf%20shop"
 const OTHER = "/me"
 /** The button that approves a memory. */
 const YES = ".ask .button.strong"
-/**
- * A memory that takes the place of another one has an id of its own, and the map would let it grow anew. Here it keeps
- * the one of the first, so that everybody sees that it is the same dot.
- */
-const STAR = "the-memory"
 
 /** How long the map and the film take to go somewhere else. */
 const GOES = 1800
@@ -50,7 +45,7 @@ const OPEN = 460
 /** The title and the terminals end here. */
 const BESIDE = 672
 const views = {
-  first: { x: 60, y: 236, w: 650, h: 400, near: 0.94, left: 78, top: 78, frame: 1 },
+  first: { x: 30, y: 204, w: 680, h: 490, near: 1.72, left: 386, top: 156, frame: 1 },
 } satisfies Record<string, View>
 
 export type Film = {
@@ -83,11 +78,10 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   const above = paintOn(stage, WIDTH, HEIGHT)
   const pointer = new Pointer(stage)
 
-  // What is used more stands higher up. It stays in its row, so that only its words change.
-  const { strength } = log.own.at(-1)!
-  const own = log.own.map((note) => ({ ...note, id: STAR, strength }))
+  const { own } = log
   const after = (step: number) => [...log.before, own[step]]
-  const about = { ...log.story, note: { ...log.story.note, id: STAR } }
+  /** The memory of the film as it is now. The new fact is a memory of its own, and takes over the dot of the old one. */
+  let star = own[0].id
 
   const cues: { at: number; do: () => void | Promise<void> }[] = []
   const cue = (at: number, act: () => void | Promise<void>) => cues.push({ at, do: act })
@@ -103,7 +97,7 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
     return found.text
   }
   /** Where the memory is, or as long as it is not there, where it will grow. */
-  const dot = () => pro.where(pro.shown.where(STAR) ? STAR : SHOP, time)
+  const dot = () => pro.where(pro.shown.where(star) ? star : SHOP, time)
   const besides = (line: HTMLElement) => () => {
     const { right, top, height } = line.getBoundingClientRect()
     return { x: right + 14, y: top + height / 2 }
@@ -157,7 +151,10 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   begins.push(t)
   const read = captions.say(CAPTIONS.change, t)
   const other = say(codex, changed, "remember", read - 2400, true)
-  cue(other.lit, () => pro.know(after(2), about))
+  cue(other.lit, () => {
+    pro.know(after(2), log.story)
+    star = own[2].id
+  })
   t = other.done + reading(words(changed, "agent"), own[2].title) - 300
   shines.push({ from: other.lit, until: t })
   moments.push(t - 300)
@@ -168,14 +165,14 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   codex.move(t, -WIDTH, 0, GOES)
   cue(t, () => pro.shown.cover(0))
   pro.slowly(t, OPEN, GOES)
-  const reaches = pointer.go(Math.max(t + GOES, hollow - 1400), () => [dot().x, dot().y], 1100) + 250
+  const reaches = pointer.go(Math.max(t + GOES, hollow - 2100), () => [dot().x, dot().y], 1100) + 250
   pointer.click(reaches)
-  cue(reaches, () => pro.press(STAR))
+  cue(reaches, () => pro.press(star))
   // It shines only for a moment, so that everybody sees that it is hollow.
   shines.push({ from: t + GOES, until: t + GOES + 500 })
   pro.slowly(reaches, OPEN, 1400)
   const open = reaches + 1400
-  const asks = open + reading(own[2].title, own[2].text, "Is this right?")
+  const asks = open + reading(own[2].text, "Is this right?")
   // The button is gone after the click, and the pointer stays.
   // It goes out of the way of the dot.
   pointer.go(reaches + 500, () => [WIDTH * 0.72, HEIGHT * 0.86], 1100)
@@ -191,8 +188,8 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
     button = overYes()
     pro.find(YES).click()
   })
-  t = yes + 2800
-  pointer.go(yes + 500, () => [WIDTH * 0.8, HEIGHT * 0.78], 900)
+  t = yes + 2000
+  pointer.go(yes + 300, () => [WIDTH * 0.8, HEIGHT * 0.78], 900)
   shines.push({ from: yes, until: t - 500 })
   moments.push(yes - 300, yes + 1200)
 
@@ -214,7 +211,11 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   // 6. The second computer
   begins.push(t)
   const learned = captions.say(CAPTIONS.second, t)
-  cue(t, () => pro.shown.map.fit())
+  // Each map has half of its window, and the film looks only at that half. So its names are large enough to read.
+  cue(t, async () => {
+    await pro.shown.cover(BESIDE / FULL.near)
+    pro.shown.map.fit()
+  })
   pro.slowly(t, OPEN, 2200)
   pro.look(t, views.first, 2200)
   air.look(0, { ...views.first, x: WIDTH + 60 }, 0)
@@ -244,6 +245,11 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   await pro.shown.cover(BESIDE / FULL.near)
   for (let i = 0; i < 60; i++) await pro.shown.run(1000 / 60)
   await air.open(log.at, [])
+  await air.shown.cover(BESIDE / FULL.near)
+  // The film sees less of the height than the window has.
+  const { x, y } = air.shown.where("/")
+  air.shown.map.zoom(0.6, { x: x - 30, y })
+  for (let i = 0; i < 60; i++) await air.shown.run(1000 / 60)
   cues.sort((a, b) => a.at - b.at)
 
   const TICK = 1000 / 60
@@ -267,7 +273,7 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
     for (const { from, until, on = pro } of shines) {
       const lit = during(time, from, 400, land) * (1 - during(time, until, 1100))
       if (!lit) continue
-      const at = on === pro ? dot() : on.where(STAR, time)
+      const at = on === pro ? dot() : on.where(star, time)
       drawn.push(at, lit, time - from < 1400 && time)
       // Its light lies around the dot, which has to be seen: hollow or not.
       shine(above, at, at.r, lit, time, from)

@@ -225,18 +225,19 @@ iframe {
 }
 
 .wide {
-  top: 680px;
-  width: 1320px;
-  height: 176px;
+  top: 714px;
+  left: 30px;
+  width: 1380px;
+  height: 148px;
 
   header {
-    height: 54px;
-    font-size: 25px;
+    height: 44px;
+    font-size: 21px;
   }
 
   .lines {
-    margin: 16px 32px 12px;
-    font-size: 28px;
+    margin: 12px 28px 10px;
+    font-size: 24px;
   }
 
   .lines p {

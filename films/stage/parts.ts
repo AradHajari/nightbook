@@ -72,7 +72,8 @@ export class Terminal {
 
   /** Where it stands from then on, as how far it is from its place. Where it begins it stands at once. */
   move(at: number, x: number, y: number, length = 1400) {
-    this.moves.push({ at, x, y, length: this.moves.length ? length : 0 })
+    // The first one says where it stands from the start, also in the first picture.
+    this.moves.push(this.moves.length ? { at, x, y, length } : { at: -1, x, y, length: 0 })
   }
 
   /** Somebody types this, and it can be read before the Enter key. Answers when that is pressed. */

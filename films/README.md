@@ -12,6 +12,7 @@ node film.mjs            # the film, its poster and its GIF, in out/
 node film.mjs --small    # half as large, 12 pictures a second, in /tmp/mara-small, to try something out
 node film.mjs --stills   # one picture for each step, or for the seconds that follow: --stills 3 12.5
 node film.mjs --gif      # only the GIF, from the film that is there
+node pictures.mjs        # docs/pictures: the map and a card in a chat, from the made-up program of the window
 node act.mjs             # play it again: new words from the agents. CHEAP=1 tries it with small models
 ```
 
@@ -46,7 +47,7 @@ What is not as it was, or not in the pictures:
 - The map moves more slowly than in the window, and names come when there is room for them. The bar, the buttons of the
   map, the panel of a topic and the messages are left out, and so is what the panel of a memory says about the one before
   it. That panel slides away before it is closed.
-- A new fact is a memory of its own and grows anew in the window. Here it keeps the dot and the row of the one before.
 - On a computer without a memory, the first ones stand there at once. Here they grow.
+- At the end only the half of each window with the map in it is to be seen, so that its names can be read.
 
 macOS only, because of the terminal's sandbox and the way Claude Code finds its sign-in.

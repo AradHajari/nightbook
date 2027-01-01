@@ -92,11 +92,11 @@ MemoryMap.prototype.show = function (tree) {
   // The map of the first memories takes the place of an empty one, and everything would stand there at once. In the film
   // it begins where the empty one was, and all of it grows out of the person, for the eye to follow.
   const isFirst = old && old !== map
-  const known = isFirst ? old.byId : map.byId
   if (isFirst) Object.assign(map, { byId: old.byId, camera: old.camera })
   show.call(this, tree)
   if (isFirst) map.isNew = false
-  grows = [...map.byId.keys()].filter((id) => !known.has(id))
+  // One that takes over a dot has the name of the old one at first.
+  grows = [...map.byId].filter(([, { said }]) => !said).map(([id]) => id)
 }
 
 const played = MemoryMap.prototype as unknown as Inside

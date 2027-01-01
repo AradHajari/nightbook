@@ -93,9 +93,9 @@ function makeGif() {
     const best = `palettegen=max_colors=${count}:stats_mode=diff`
     execFileSync(ffmpeg, [...film, "-vf", `${small},${best}`, "-frames:v", "1", colours])
     execFileSync(ffmpeg, [...film, "-i", colours, "-filter_complex", `[0]${small}[a];[a][1]${use}`, out("gif")])
-    if (statSync(out("gif")).size < 9_500_000) return
+    if (statSync(out("gif")).size < 8_000_000) return
   }
-  throw new Error("The GIF is larger than 9.5 MB")
+  throw new Error("The GIF is larger than 8 MB")
 }
 
 mkdirSync(folder, { recursive: true })
