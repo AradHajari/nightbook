@@ -22,7 +22,8 @@ export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?:
       </ul>
       {!here.length && (
         <p className="quiet">
-          {`Vixi Memory found none of the AI apps it works with on this computer: ${missing.join(", ")}, and T3 Code through the apps it runs.`}
+          {`Vixi Memory found none of the AI apps it works with on this computer: ${missing.join(", ")}, and T3 Code through the apps it runs. Another app that can start an MCP server can use it too, with this command: `}
+          <code>vixi-memory mcp</code>
         </p>
       )}
       {here.length > 0 && missing.length > 0 && (

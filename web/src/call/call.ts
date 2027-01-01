@@ -51,7 +51,8 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
     },
     known:
       did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
-    near: did?.near ?? false,
+    // The text does not say which of them it was really about, so nobody can say that they were used.
+    near: did ? (did.near ?? false) : tool === "recall" && answer.notes.length > 0,
     at: did?.at ?? null,
     ...answer,
     // An answer that names nothing is still about the one that was asked for.
