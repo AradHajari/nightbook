@@ -220,6 +220,8 @@ test("where no app is that it knows, it says which there could be", async ({ pag
   const text = page.getByText("Vixi Memory found none of the AI apps it works with on this computer:")
   await expect(text).toContainText("Claude Code, Claude Desktop, Codex (also in the ChatGPT desktop app),")
   await expect(text).toContainText(", and T3 Code through the apps it runs.")
+  await expect(text).toContainText("Another app that can start an MCP server can use it too")
+  await expect(text).toContainText("vixi-memory mcp")
 })
 
 test("the first steps are two, and they do not come again", async ({ page }) => {

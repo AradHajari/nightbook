@@ -640,22 +640,7 @@ fn rename(
     if change.title.is_none() && change.place.is_none() && change.about.is_none() {
         bail!("Say what changes: title, place or about");
     }
-    let leaves = change.place.as_ref().is_some_and(|place| !topics::is_must_know(place));
-    if leaves && old.confirmed && topics::is_must_know(&old.spot.place) {
-        bail!("The user approved this as something that no AI may miss. To propose that it moves: rearrange");
-    }
-    // It would push out another one that they approved, and nobody would notice.
-    let comes = change.place.as_ref().is_some_and(|place| topics::is_must_know(place));
-    if comes && old.confirmed && !topics::is_must_know(&old.spot.place) {
-        let all = recall::must_know(&store)?;
-        let approved = all.iter().filter_map(memory).filter(|view| view.confirmed).count();
-        if approved >= recall::MUST_KNOW {
-            bail!(
-                "{} is full: {approved} come with every answer. Ask the user which one may go. They can move it in Vixi Memory",
-                topics::MUST_KNOW.join("/")
-            );
-        }
-    }
+    may_move(&store, &old, &change)?;
     // Where the person agreed that it is.
     if old.confirmed && old.spot.placed && !arrange::may_change(app, chat) {
         let Change { title, place, about, .. } = change;
@@ -678,6 +663,30 @@ fn rename(
     Ok((text, new, None))
 }
 
+/// What the person approved as something that no AI may miss stays there, and no other one may push it out.
+fn may_move(store: &Store, old: &NoteView, change: &Change) -> Result<()> {
+    let Some(place) = &change.place else { return Ok(()) };
+    let (is_there, comes) = (topics::is_must_know(&old.spot.place), topics::is_must_know(place));
+    if !old.confirmed || is_there == comes {
+        return Ok(());
+    }
+    if is_there {
+        bail!("The user approved this as something that no AI may miss. To propose that it moves: rearrange");
+    }
+    let approved = approved_in(&recall::must_know(store)?);
+    if approved >= recall::MUST_KNOW {
+        bail!(
+            "{} is full: {approved} come with every answer. Ask the user which one may go. They can move it in Vixi Memory",
+            topics::MUST_KNOW.join("/")
+        );
+    }
+    Ok(())
+}
+
+fn approved_in(all: &[recall::Hit]) -> usize {
+    all.iter().filter_map(memory).filter(|view| view.confirmed).count()
+}
+
 /// What an agent should know about a memory that it put among those that no AI may miss.
 fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     if !topics::is_must_know(&view.spot.place) {
@@ -686,6 +695,10 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     let (all, most) = (recall::must_know(store)?, recall::MUST_KNOW);
     let place = all.iter().position(|hit| memory(hit).is_some_and(|must| must.note.id == view.note.id));
     Ok(match place {
+        None if approved_in(&all) >= most => format!(
+            "\nIt does not come with every answer: {} is full, with {most} that the user approved. Tell them.",
+            topics::MUST_KNOW.join("/")
+        ),
         None => "\nIt comes with every answer once the user approves it. Tell them.".into(),
         Some(place) if place < most => String::new(),
         Some(_) => format!(
@@ -788,6 +801,7 @@ fn remember(
         let is_sorted = new.is_none() && !known.spot.placed && change.place.is_some();
         let uses = |store: &mut Store| store.use_notes(std::slice::from_ref(&id), now());
         if is_sorted {
+            may_move(&store, &known, &change)?;
             known = store.whole(|store| {
                 uses(store)?;
                 store.change(vec![(id.clone(), change)])?;
@@ -1477,7 +1491,7 @@ mod tests {
         for n in 0..30 {
             agent.remember(json!({"text": format!("Fact {n}."), "title": "One", "place": "Taste/Food"}));
         }
-        let quote = "i have a severe latex allergy";
+        let quote = "I HAVE a Severe Latex Allergy";
         let latex = json!({"text": "Allergic to latex.", "title": "Latex", "place": "Me/Must know", "quote": quote});
         let (_, rest) = agent.remember(latex);
         assert!(!rest.contains("once the user approves"), "{rest}");
@@ -1506,10 +1520,24 @@ mod tests {
         let other = approve("Taste/Food", 99);
         let (said, _) = agent.call("remember", json!({"id": other, "place": "Me/Must know"}));
         assert!(said.contains("is full: 12 come with every answer"), "{said}");
+        // Nor by saving the words of one that has no place yet once more.
+        let mut note = json!({"text": "Approved and not sorted."});
+        let id = agent.view(&agent.remember(note.clone()).0).note.id;
+        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
+        note["place"] = json!("Me/Must know");
+        let said = agent.call("remember", note).0;
+        assert!(said.contains("is full: 12 come with every answer"), "{said}");
         let text = agent.call("recall", json!({"query": "fact 3"})).0;
         assert!((0..recall::MUST_KNOW).all(|n| text.contains(&format!("Approved {n}."))), "{text}");
+        // What answers is still in the person's own words, and not as an agent turned it round.
+        let latex =
+            json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know", "quote": quote});
+        agent.remember(latex);
+        let text = agent.call("recall", json!({"query": "Is latex fine?"})).0;
+        assert!(text.contains("severe latex allergy") && !text.contains("fine for them"), "{text}");
         let more = json!({"text": "No grapefruit.", "title": "Grapefruit", "place": "Me/Must know/Food"});
-        assert!(agent.remember(more).1.ends_with("once the user approves it. Tell them."));
+        let said = agent.remember(more).1;
+        assert!(said.contains("is full, with 12 that the user approved"), "{said}");
     }
 
     #[test]

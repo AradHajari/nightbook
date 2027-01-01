@@ -14,11 +14,12 @@ use tempfile::NamedTempFile;
 
 /// What this program puts in its folder. The database is there from the first start on.
 pub const DATABASE: &str = "memory.db";
+/// What the person chose, also which chats not to read.
+pub const SETTINGS: &str = "settings.json";
 /// How the name of a file that is still being written begins. One stays behind if the program is killed then. Version
 /// 0.2 had the other one.
 const UNFINISHED: [&str; 2] = [".vixi-memory-", ".nightbook-"];
-const FILES: [&str; 8] =
-    ["lock", "log.txt", "models", "process.json", "settings.json", "share", "token.json", ".DS_Store"];
+const FILES: [&str; 8] = ["lock", "log.txt", "models", "process.json", SETTINGS, "share", "token.json", ".DS_Store"];
 
 #[derive(Clone, Debug)]
 pub struct Home(PathBuf);
@@ -86,12 +87,17 @@ impl Home {
     }
 }
 
+/// What a path leads to is not there, or cannot be there because a file has the name of a folder on the way.
+pub fn is_missing(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+}
+
 /// A link may lead to a disk that is not connected now. What it leads to is not missing then, and nobody wants an empty one
 /// instead. A link to itself is none of the person's, see [`crate::former`].
 pub fn leads_somewhere(link: &Path, help: &str) -> Result<()> {
     if let Ok(target) = fs::read_link(link)
         && target != link
-        && matches!(fs::metadata(link), Err(error) if error.kind() == ErrorKind::NotFound)
+        && matches!(fs::metadata(link), Err(error) if is_missing(&error))
     {
         let text = format!("{} leads to {}, which is not there.", link.display(), target.display());
         bail!(Trouble { text, help: Some(help.into()), needs: None });
@@ -117,7 +123,7 @@ impl std::fmt::Display for NotWritten {
 }
 
 /// The database counts too, with the files that SQLite keeps beside it: another process may be making them right now.
-fn is_ours(name: &str) -> bool {
+pub fn is_ours(name: &str) -> bool {
     FILES.contains(&name) || name.starts_with(DATABASE) || is_unfinished(name)
 }
 

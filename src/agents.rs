@@ -271,9 +271,44 @@ impl Agent {
             (Entry::Missing, Some(_)) => self.edit_entry(&self.rename(old)?, program),
             (Entry::Foreign, None) => self.remove(old, FORMER),
             (Entry::Foreign, Some(_)) => bail!("It has an entry called {NAME} that is not from this program"),
-            // Both start us, and one is enough.
-            _ => self.edit_entry(&self.remove(old, FORMER)?, program),
+            (_, None) => self.edit_entry(&self.remove(old, FORMER)?, None),
+            // Both start us, and one is enough. What the person set for either one holds for it.
+            (Entry::Ours(..), Some(_)) => {
+                let [former, now] = [self.set_on(old, FORMER)?, self.set_on(old, NAME)?];
+                ensure!(
+                    former.iter().all(|one| now.contains(one)),
+                    "It has different settings for {FORMER} and for {NAME}. Delete one of them"
+                );
+                let left = self.remove(old, FORMER)?;
+                let left = if matches!(self.shape, Shape::Toml) { left } else { rename_in_lists(&left)? };
+                self.edit_entry(&left, program)
+            }
         }
+    }
+
+    /// What an entry of ours says besides what to start, as it is written there.
+    fn set_on(&self, text: &str, name: &str) -> Result<Vec<(String, String)>> {
+        let all: Vec<(String, String)> = if matches!(self.shape, Shape::Toml) {
+            let all = Document::parse(text).context("It is not valid TOML")?;
+            let mut out = vec![];
+            if let Some(entry) = all.get("mcp_servers").and_then(|servers| servers.get(name)) {
+                values("", entry, &mut out);
+            }
+            out
+        } else {
+            let all = json::parse(text)?;
+            let entry = all.get(self.key())?.context("It has no servers")?.get(name)?.context("It has no entry")?;
+            let mut all = vec![];
+            for (key, _) in entry.names() {
+                let value = entry.get(key)?.map(|value| text[value.span.clone()].to_string());
+                all.push((key.to_string(), value.unwrap_or_default()));
+            }
+            all
+        };
+        let is_usual = |key: &str, value: &str| {
+            ["command", "args", "type"].contains(&key) || [("enabled", "true"), ("env", "{}")].contains(&(key, value))
+        };
+        Ok(all.into_iter().filter(|(key, value)| !is_usual(key, value)).collect())
     }
 
     /// Our entry from before gets its name of now, and what else the person set about it stays.
@@ -386,11 +421,20 @@ fn renamed(list: &str, name: &str) -> Option<String> {
     is_ours.then(|| name.replacen(FORMER, NAME, 1))
 }
 
-/// Where there is a rule under both names, only the stricter one stays.
+/// Where there is a rule under both names, only the stricter one stays. What a list names is in it once.
 fn settle_doubles(text: &str) -> Result<String> {
     let strict = ["true", "\"allow\"", "\"ask\"", "\"deny\"", "false"];
     let all = json::parse(text)?;
     for (list, rules) in all.named() {
+        let names = rules.elements().iter().map(|one| serde_json::from_str::<String>(&text[one.span.clone()]).ok());
+        let names: Vec<_> = names.collect();
+        for (n, name) in names.iter().enumerate() {
+            let Some(name) = name else { continue };
+            let Some(new) = renamed(list, name) else { continue };
+            if names.contains(&Some(new)) || names[..n].contains(&Some(name.clone())) {
+                return settle_doubles(&json::remove_at(text, rules, n));
+            }
+        }
         for (name, _) in rules.names() {
             let Some(new) = renamed(list, name) else { continue };
             let (Some(former), Some(now)) = (rules.get(name)?, rules.get(&new)?) else { continue };
@@ -474,6 +518,20 @@ fn remove_table(old: &str, name: &str) -> Result<String> {
         }
     }
     Ok(new + &old[from..])
+}
+
+/// Every value in a table and in the tables in it, each with its path.
+fn values(path: &str, item: &Item, out: &mut Vec<(String, String)>) {
+    let inner = |key: &str| if path.is_empty() { key.to_string() } else { format!("{path}.{key}") };
+    if let Some(table) = item.as_table_like() {
+        table.iter().for_each(|(key, item)| values(&inner(key), item, out));
+    } else if let Some(all) = item.as_array_of_tables() {
+        for (n, table) in all.iter().enumerate() {
+            table.iter().for_each(|(key, item)| values(&inner(&format!("{n}.{key}")), item, out));
+        }
+    } else {
+        out.push((path.into(), item.to_string().trim().into()));
+    }
 }
 
 /// Where a table is, from its header to its last value, and where the tables in it are.
@@ -742,6 +800,77 @@ mod tests {
         }
         let unclear = r#"{"permission": {"nightbook_recall": {"*": "ask"}, "vixi-memory_recall": "allow"}}"#;
         assert!(rename_in_lists(unclear).unwrap_err().to_string().contains("Delete one of them"));
+    }
+
+    #[test]
+    fn what_a_list_names_under_both_names_is_in_it_once() {
+        let old = r#"{"permissions": {"allow": ["mcp__nightbook__recall", "Bash", "mcp__vixi-memory__recall"],
+            "ask": ["mcp__nightbook__read", "mcp__nightbook__read"], "deny": [
+              "mcp__vixi-memory", // all of it
+              "mcp__nightbook"
+            ]}, "disabledMcpServers": ["nightbook", "vixi-memory"], "mine": ["nightbook", "nightbook"]}"#;
+        let new = r#"{"permissions": {"allow": ["Bash", "mcp__vixi-memory__recall"],
+            "ask": ["mcp__vixi-memory__read"], "deny": [
+              "mcp__vixi-memory" // all of it
+            ]}, "disabledMcpServers": ["vixi-memory"], "mine": ["nightbook", "nightbook"]}"#;
+        assert_eq!(rename_in_lists(old).unwrap(), new);
+    }
+
+    #[test]
+    fn of_two_entries_the_rules_of_both_hold() {
+        let [claude, opencode] = ["claude", "opencode"].map(|id| Agent::find(id).unwrap());
+        let entry = |name: &str| format!(r#""{name}": {{"command": "/bin/{name}", "args": ["mcp"]}}"#);
+        let both = format!("{}, {}", entry(FORMER), entry(NAME));
+        let old = format!(r#"{{"mcpServers": {{{both}}}, "disabledMcpServers": ["nightbook"]}}"#);
+        let new = format!(r#"{{"mcpServers": {{{}}}, "disabledMcpServers": ["vixi-memory"]}}"#, entry(NAME));
+        assert_eq!(on(claude, &old), new);
+
+        let entry = |name: &str| format!(r#""{name}": {{"type": "local", "command": ["/bin/{name}", "mcp"]}}"#);
+        let both = format!("{}, {}", entry(FORMER), entry(NAME));
+        for (rules, left) in [
+            (r#"{"nightbook_recall": "deny"}"#, r#"{"vixi-memory_recall": "deny"}"#),
+            (r#"{"nightbook_recall": "deny", "vixi-memory_recall": "allow"}"#, r#"{"vixi-memory_recall": "deny"}"#),
+        ] {
+            let old = format!(r#"{{"mcp": {{{both}}}, "permission": {rules}}}"#);
+            assert_eq!(on(opencode, &old), format!(r#"{{"mcp": {{{}}}, "permission": {left}}}"#, entry(NAME)));
+            assert!(!is_on(opencode, &off(opencode, &old)));
+        }
+    }
+
+    /// Codex has such rules in the entry itself, and the others may have some there too.
+    #[test]
+    fn two_entries_that_are_set_differently_are_the_persons_to_settle() {
+        let entry =
+            |name: &str, more: &str| format!("[mcp_servers.{name}]\ncommand = \"{name}\"\nargs = [\"mcp\"]\n{more}\n");
+        let rule = "disabled_tools = [\"forget\"]";
+        let here = Some(Path::new(HERE));
+        for (former, now, is_same) in
+            [(rule, "", false), ("enabled = false", "", false), (rule, rule, true), ("", rule, true)]
+        {
+            let both = entry(FORMER, former) + &entry(NAME, now);
+            let new = codex().edit(&both, here);
+            assert_eq!(new.is_ok(), is_same, "{both}");
+            assert!(new.map_or_else(|error| error.to_string().contains("Delete one"), |new| new.contains(rule)));
+            assert!(!is_on(codex(), &off(codex(), &both)));
+        }
+        // Also deep in it, where each tool has a table of its own.
+        let tool = |name: &str, tool: &str| format!("[mcp_servers.{name}.tools.{tool}]\napproval_mode = \"prompt\"");
+        for (at, is_same) in [("forget", true), ("recall", false)] {
+            let both = entry(FORMER, &tool(FORMER, "forget")) + &entry(NAME, &tool(NAME, at));
+            let new = codex().edit(&both, here);
+            assert_eq!(new.as_ref().is_ok_and(|new| new.contains(&tool(NAME, "forget"))), is_same, "{both}");
+            assert_eq!(new.is_ok(), is_same, "{both}");
+        }
+        for agent in json_agents() {
+            let now = on(agent, "");
+            let all = json::parse(&now).unwrap();
+            let former = match agent.shape {
+                Shape::OpenCode => json!({"command": ["nightbook", "mcp"], "enabled": false}),
+                _ => json!({"command": "nightbook", "args": ["mcp"], "env": {"A": "b"}}),
+            };
+            let both = json::insert(&now, all.get(agent.key()).unwrap().unwrap(), FORMER, &former).unwrap();
+            assert!(agent.edit(&both, here).unwrap_err().to_string().contains("Delete one of them"), "{both}");
+        }
     }
 
     #[test]

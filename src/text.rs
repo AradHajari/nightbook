@@ -188,6 +188,15 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
+/// Where these words begin in the text. Capitals do not matter.
+pub fn find(text: &str, words: &str) -> Option<usize> {
+    let small = |text: &str| text.chars().flat_map(char::to_lowercase).collect::<Vec<_>>();
+    let words = small(words);
+    let is_there =
+        |at: usize| text[at..].chars().flat_map(char::to_lowercase).take(words.len()).eq(words.iter().copied());
+    text.char_indices().map(|(at, _)| at).find(|at| !words.is_empty() && is_there(*at))
+}
+
 /// A text letter for letter and sign for sign, for [`holds`]. Only capitals and the kind of spaces do not matter.
 pub fn exact(text: &str) -> String {
     one_line(text).to_lowercase()
@@ -400,6 +409,13 @@ mod tests {
         assert_eq!(title(&line[..80]), &line[..80]);
         assert_eq!(title(&format!("{}, everything", "w".repeat(72))), format!("{}…", "w".repeat(72)));
         assert_eq!(title(&"潮".repeat(200)), format!("{}…", "潮".repeat(80)));
+    }
+
+    #[test]
+    fn words_are_found_whatever_their_capitals() {
+        let text = "Ich bin gegen ERDNÜSSE allergisch. İyi.";
+        assert_eq!(find(text, "erdnüsse ALLERGISCH"), text.find("ERDNÜSSE"));
+        assert_eq!((find(text, "iyi"), find(text, ""), find(text, "nuts")), (None, None, None));
     }
 
     #[test]

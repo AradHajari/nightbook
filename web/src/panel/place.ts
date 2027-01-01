@@ -6,7 +6,7 @@ import { wayOf } from "../words"
 
 export const DEEPEST = 3
 export const LONGEST_NAME = 40
-/** What is approved in this topic comes with every answer that an AI app gets, up to `MOST_KNOWN` of them. */
+/** What is in this topic, or in one in it, comes with every answer that an AI app gets, up to `MOST_KNOWN` of them. */
 export const MUST_KNOW = ["Me", "Must know"]
 export const MOST_KNOWN = 12
 
@@ -26,6 +26,9 @@ export const readPlace = (text: string) => namesIn(text).slice(0, DEEPEST)
 /** Its name alone is enough: nobody means another section with it. */
 const isMustKnow = (place: string[]) =>
   place.length === 1 ? same(place[0], MUST_KNOW[1]) : topicId(place) === topicId(MUST_KNOW)
+
+export const isInMustKnow = (place: string[]) =>
+  topicId(place.slice(0, MUST_KNOW.length)) === topicId(MUST_KNOW)
 
 /** The same names as they are written already. */
 export function asWritten(place: string[], tree: Tree): string[] {

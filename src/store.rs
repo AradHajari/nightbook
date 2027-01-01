@@ -104,9 +104,10 @@ CREATE INDEX IF NOT EXISTS uses_note ON uses(note);
 CREATE TABLE IF NOT EXISTS became(old TEXT, n INT, new TEXT, PRIMARY KEY(old, n)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS became_new ON became(new);
 PRAGMA temp_store=MEMORY;
-CREATE TEMP VIEW instead AS SELECT old, new FROM became JOIN mark ON target=old AND field='hidden' AND is_on;
 CREATE VIRTUAL TABLE temp.part USING fts5(text, tokenize='porter unicode61 remove_diacritics 2');
 ";
+const INSTEAD: &str =
+    "CREATE TEMP VIEW instead AS SELECT old, new FROM became JOIN mark ON target=old AND field='hidden' AND is_on;";
 
 /// What merging records did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -302,17 +303,8 @@ impl Store {
                 "This memory was written by a newer version of Vixi Memory (format {newer}). Update Vixi Memory on this computer."
             ),
         }
-        db.execute_batch(&[HELPERS, plans::SCHEMA, checkpoints::SCHEMA].concat())?;
-        let mut store = Store {
-            db,
-            me: Id::default(),
-            vectors: None,
-            heard: true,
-            news: false,
-            revision: now(),
-            topics: Default::default(),
-            uncounted: vec![],
-        };
+        db.execute_batch(&[HELPERS, INSTEAD, plans::SCHEMA, checkpoints::SCHEMA].concat())?;
+        let mut store = Store::of(db);
         store.me = match store.meta("computer")?.and_then(|id| Id::parse(&id)) {
             Some(id) => id,
             None => store.set_me(Id::random())?,
@@ -328,6 +320,29 @@ impl Store {
         }
         store.try_to_tidy();
         Ok(store)
+    }
+
+    fn of(db: Connection) -> Store {
+        Store {
+            db,
+            me: Id::default(),
+            vectors: None,
+            heard: true,
+            news: false,
+            revision: now(),
+            topics: Default::default(),
+            uncounted: vec![],
+        }
+    }
+
+    /// How many memories a database has that is only looked at: nothing in it is caught up or tidied.
+    pub fn count_in(db: Connection) -> Result<usize> {
+        // One from before 0.4 has no list of what was merged.
+        if !db.prepare("SELECT 1 FROM sqlite_master WHERE name='became'")?.exists([])? {
+            db.execute_batch("CREATE TEMP TABLE became(old, n, new)")?;
+        }
+        db.execute_batch(INSTEAD)?;
+        Ok(Store::of(db).standing()?.len())
     }
 
     /// Once, for a memory from before 0.2: a note is found by the name of its project too, and the others hear how often
