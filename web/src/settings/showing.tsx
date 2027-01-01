@@ -39,12 +39,12 @@ export function Showing({ settings }: { settings: Settings }) {
       )}
       {settings.floating !== null && (
         <SwitchLine
-          title="Approve new notes by themselves"
+          title="Approve new memories by themselves"
           inside
           on={settings.autoApprove}
           onChange={(autoApprove) => change({ autoApprove })}
         >
-          You see each note for a few seconds. Say nothing and it is approved. You can still change it later.
+          You see each one for a few seconds. Say nothing and it is approved. You can still change it later.
           {!settings.floating && " Turns on the small window."}
         </SwitchLine>
       )}

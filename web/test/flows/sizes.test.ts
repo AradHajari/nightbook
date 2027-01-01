@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { test } from "./test"
-import { open } from "./open"
+import { memories, open, openMemory, panel } from "./open"
 import { SCREENS } from "./screens"
 
 /** What still moves can lie under something else for a moment. */
@@ -16,7 +16,8 @@ const small = async (page: Page, least: number) => {
     return all.flatMap((element) => {
       // What is in a label is pressed with it, and a word in a sentence is as large as the sentence.
       if (element.closest("label") && !element.matches("label")) return []
-      if (element.matches(".said-by .link") || element.closest("[inert]")) return []
+      // The field of a label is right below it.
+      if (element.closest("[inert]") || element.matches("label[for]")) return []
       // In a list only what is wholly in view can be measured.
       element.scrollIntoView({ block: "center", behavior: "instant" })
       const { x, y, width, height } = element.getBoundingClientRect()
@@ -154,72 +155,66 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   })
 }
 
-test("the list has more than half of a small window, and a low one has only the list", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await open(page, "demo")
-  const map = page.locator(".sky-map")
-  for (const height of [844, 667, 560, 480, 360, 256]) {
-    await page.setViewportSize({ width: 390, height })
-    const list = (await page.locator(".list-area").boundingBox())!
-    expect(list.height / height, `${height} px`).toBeGreaterThan(height > 300 ? 0.55 : 0.5)
-    if (height > 480) await expect(map).toBeVisible()
-    else await expect(map).toBeHidden()
-  }
-})
-
-for (const width of [1280, 400]) {
-  test(`at ${width} pixels the focus goes back to where it was`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await open(page, "demo")
-    const row = page.getByRole("button", { name: /^Map tiles come from/ })
-    const note = page.getByRole("region", { name: "Note" })
-    await row.press("Enter")
-    await expect(note).toBeFocused()
-
-    const erase = note.getByRole("button", { name: "Erase" })
-    await erase.press("Enter")
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused()
-    await page.keyboard.press("Escape")
-    await expect(erase).toBeFocused()
-
-    await page.keyboard.press("e")
-    await page.keyboard.press("Escape")
-    await expect(note).toBeFocused()
-    await page.keyboard.press("Escape")
-    await expect(row).toBeFocused()
-
-    // The row of an edited note is another one.
-    await page.keyboard.press("Enter")
-    await page.keyboard.press("e")
-    await page.keyboard.type(" Yes.")
-    await page.keyboard.press("ControlOrMeta+Enter")
-    await expect(note.getByRole("heading", { name: /Yes\.$/ })).toBeVisible()
-    await page.keyboard.press("Escape")
-    await expect(page.locator("#list .row-open").first()).toBeFocused()
-  })
-}
-
 for (const [width, height] of [
   [1280, 800],
   [728, 620],
   [390, 844],
 ] as const) {
-  test(`at ${width} pixels what was done covers nothing`, async ({ page }) => {
+  test(`at ${width} pixels what was done covers nothing that can be pressed`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await open(page, "demo")
-    await page.getByRole("button", { name: /^Forget: Map tiles/ }).click()
+    await openMemory(page, "Uses pnpm in every project")
+    await panel(page).getByRole("button", { name: "Forget" }).click()
     await expect(page.locator(".toast")).toBeVisible()
     await isStill(page)
     const toast = (await page.locator(".toast").boundingBox())!
-    const list = (await page.locator("#list").boundingBox())!
-    expect(list.y + list.height).toBeLessThanOrEqual(toast.y)
-    expect((await page.locator(".status").boundingBox())!.y).toBeGreaterThanOrEqual(toast.y + toast.height)
+    for (const button of await page.locator(".panel button, .bar button, .map-tools button").all()) {
+      const box = (await button.boundingBox())!
+      const isOver =
+        box.x < toast.x + toast.width &&
+        box.x + box.width > toast.x &&
+        box.y < toast.y + toast.height &&
+        box.y + box.height > toast.y
+      expect(isOver, (await button.getAttribute("aria-label")) ?? "a button").toBe(false)
+    }
   })
 }
+
+for (const width of [320, 400, 768, 1024]) {
+  test(`everything fits at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, "demo")
+    for (const place of ["", "topic/Projects/Tidemark", "settings", "chats", "add", "recovery"]) {
+      await page.goto(`/#/${place}`)
+      const wider = await page.evaluate(() => {
+        const inside = [...document.querySelectorAll<HTMLElement>(".tree, .panel, .page, .stage, .bar")]
+        return inside.filter((element) => element.scrollWidth > element.clientWidth).map((e) => e.className)
+      })
+      expect(wider, place).toEqual([])
+    }
+  })
+}
+
+test("a long memory is read to its end, in a panel that scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await open(page, "odd")
+  const longest = (await memories(page)).toSorted((a, b) => b.text.length - a.text.length)[0]
+  await openMemory(page, longest.title)
+  await panel(page)
+    .getByText(/saved this|You wrote this|Imported/)
+    .first()
+    .scrollIntoViewIfNeeded()
+  await expect(
+    panel(page)
+      .getByText(/saved this|You wrote this|Imported/)
+      .first(),
+  ).toBeInViewport()
+  await expect(panel(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 })
+})
 
 test("the way out of the settings stays in reach", async ({ page }) => {
   await open(page, "demo")
   await page.goto("/#/settings/kept")
-  await expect(page.getByRole("heading", { name: "Where it is kept" })).toBeInViewport()
+  await expect(page.getByRole("heading", { name: "What is kept" })).toBeInViewport()
   await expect(page.getByRole("button", { name: "Close settings" })).toBeInViewport()
 })

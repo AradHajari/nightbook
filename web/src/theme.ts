@@ -11,7 +11,7 @@ const LOOK = "nightbook.look"
 const system = media("(prefers-color-scheme: light)")
 const listeners = new Set<() => void>()
 let hostTheme: "dark" | "light" | null = null
-let sky = ""
+let page = ""
 
 export function look(): Look {
   const chosen = readKept().look ?? store.get(LOOK)
@@ -27,7 +27,7 @@ function theme(): "dark" | "light" {
 
 export function applyTheme() {
   document.documentElement.dataset.theme = theme()
-  sky = getComputedStyle(document.body).backgroundColor
+  page = getComputedStyle(document.body).backgroundColor
   for (const tell of listeners) tell()
 }
 
@@ -41,8 +41,8 @@ export function followHostLook(host: Host) {
     const { theme, styles, safeAreaInsets } = host.context
     hostTheme = theme ?? null
     const ground = styles?.variables?.["--color-background-primary"]
-    if (ground) root.style.setProperty("--sky", ground)
-    else root.style.removeProperty("--sky")
+    if (ground) root.style.setProperty("--page", ground)
+    else root.style.removeProperty("--page")
     for (const [side, size] of Object.entries(safeAreaInsets ?? {})) {
       root.style.setProperty(`--safe-${side}`, `${size}px`)
     }
@@ -66,4 +66,4 @@ function follow(tell: () => void) {
 export const useTheme = () => useSyncExternalStore(follow, theme)
 export const useLook = () => useSyncExternalStore(follow, look)
 /** The colour behind everything, which the map needs to know to draw on it. */
-export const useSkyColour = () => useSyncExternalStore(follow, () => sky)
+export const usePageColour = () => useSyncExternalStore(follow, () => page)

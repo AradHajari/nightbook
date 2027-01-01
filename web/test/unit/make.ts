@@ -30,3 +30,14 @@ export function note(id: string, place = "Unsorted", more: Partial<Note> = {}): 
 }
 
 export const range = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+const SECTIONS = ["Projects", "How I work", "Me", "Taste", "People", "Work", "Devices & tools"]
+
+/** So many memories, in topics as a person has them: some with many in them, most with few. Always the same ones. */
+export const many = (count: number) =>
+  range(count).map((i) => {
+    const section = SECTIONS[Math.floor(((i * 37) % 97) ** 1.4 / 87)]
+    const topic = Math.floor(((i * 53) % 89) ** 1.5 / 60)
+    const inner = i % 5 ? "" : `/Part ${(i * 7) % 3}`
+    return note(`n${i}`, `${section}/Topic ${topic}${inner}`, { strength: ((i * 31) % 100) / 100 })
+  })

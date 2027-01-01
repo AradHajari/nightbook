@@ -7,7 +7,7 @@ import { go } from "../route"
 import { ago, silence } from "../words"
 import { RemoveComputer, StopRoute } from "./leaving"
 import { Questions } from "./questions"
-import { Section } from "./settings"
+import { Section } from "./page"
 import { useAct } from "./use-act"
 
 export function Computers({ sharing }: { sharing: Sharing }) {

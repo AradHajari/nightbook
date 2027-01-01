@@ -1,8 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { CODES, WORDS } from "../../mock/world"
-import { search } from "./open"
-
-const PROJECT = `/#/project/${encodeURIComponent("github.com/maralind/tidemark")}`
+import { ask, openMemory, openTopic, panel, search, titled } from "./open"
 
 export async function join(page: Page, code: string) {
   await page.goto("/#/join")
@@ -16,77 +14,130 @@ type Screen = { ticket: string; started?: boolean; go?: (page: Page) => Promise<
 /** Every screen, and how a person gets there. */
 export const SCREENS: Record<string, Screen> = {
   door: { ticket: "wrong" },
-  "first run": { ticket: "fresh" },
-  "connect agents": { ticket: "fresh", go: (page) => page.getByRole("button", { name: "Continue" }).click() },
+  "connect agents": { ticket: "fresh" },
   "other computers": {
     ticket: "fresh",
+    go: (page) => page.getByRole("button", { name: "Continue" }).click(),
+  },
+  "nothing saved": { ticket: "empty", started: true },
+  "no agent": { ticket: "fresh", started: true },
+  map: { ticket: "demo" },
+  "a large map": { ticket: "1000", started: true },
+  section: { ticket: "demo", go: (page) => openTopic(page, "Projects") },
+  topic: { ticket: "demo", go: (page) => openTopic(page, "Projects", "Tidemark") },
+  unsorted: { ticket: "demo", go: (page) => openTopic(page, "Unsorted") },
+  rename: {
+    ticket: "demo",
     go: async (page) => {
-      await page.getByRole("button", { name: "Continue" }).click()
-      await page.getByRole("button", { name: "Continue" }).click()
+      await openTopic(page, "Projects", "Tidemark")
+      await panel(page).getByRole("button", { name: "Rename" }).click()
+      await page.keyboard.type("Kettle")
+      await expect(panel(page)).toContainText("The two become one.")
     },
   },
-  review: { ticket: "demo" },
-  notes: { ticket: "demo", go: (page) => page.getByRole("tab", { name: "Notes" }).click() },
-  sessions: { ticket: "demo", go: (page) => page.getByRole("tab", { name: "Conversations" }).click() },
-  forgotten: {
-    ticket: "demo",
+  memory: { ticket: "demo", go: (page) => openMemory(page, "Uses pnpm in every project") },
+  "a memory of the odd ones": {
+    ticket: "odd",
     go: async (page) => {
-      await page.getByRole("button", { name: /^Forget: Map tiles/ }).click()
-      await page.getByRole("tab", { name: "Notes" }).click()
-      await page.locator(".forgotten summary").click()
-      await expect(page.locator(".forgotten .row-open").first()).toBeInViewport()
+      await openTopic(page, "Projects")
+      await search(page, "just release")
+      await page.keyboard.press("Enter")
+      await expect(panel(page).locator("code").first()).toBeVisible()
     },
   },
-  note: { ticket: "demo", go: (page) => page.getByRole("button", { name: /^Map tiles come from/ }).click() },
-  "notes that disagree": {
-    ticket: "demo",
-    go: (page) => page.getByRole("button", { name: /^Offline charts cover 25/ }).click(),
-  },
-  "approved by itself": {
+  "memories that disagree": {
     ticket: "demo",
     go: async (page) => {
-      await search(page, "last harbour")
-      await page.getByRole("button", { name: /opens on the last harbour/ }).click()
-      await expect(page.getByText("Approved by itself.")).toBeVisible()
+      await openMemory(page, "Offline charts reach 25 kilometres")
+      await expect(panel(page)).toContainText("Which one is right?")
     },
   },
   edit: {
     ticket: "demo",
     go: async (page) => {
-      await page.getByRole("button", { name: /^Map tiles come from/ }).click()
-      await page.getByRole("button", { name: "Edit" }).click()
+      await openMemory(page, "Uses pnpm in every project")
+      await panel(page).getByRole("button", { name: "Edit" }).click()
+      await panel(page).getByRole("combobox", { name: "Place" }).click()
     },
   },
-  erase: {
+  move: {
     ticket: "demo",
     go: async (page) => {
-      await page.getByRole("button", { name: /^Map tiles come from/ }).click()
-      await page.getByRole("button", { name: "Erase" }).click()
+      await openMemory(page, "Uses pnpm in every project")
+      await panel(page).getByRole("button", { name: "Move" }).click()
+      await page.keyboard.type("garden")
     },
   },
-  project: { ticket: "demo", go: async (page) => void (await page.goto(PROJECT)) },
-  subject: { ticket: "demo", go: async (page) => void (await page.goto("/#/subject/You")) },
-  conversation: {
+  check: {
     ticket: "demo",
     go: async (page) => {
-      await page.getByRole("button", { name: /^Map tiles come from/ }).click()
-      await page.getByRole("button", { name: /Open the conversation/ }).click()
-      await expect(page.locator(".messages")).toBeVisible()
+      await page.getByRole("button", { name: /to check$/ }).click()
+      await expect(panel(page)).toContainText("1 of")
+    },
+  },
+  "check many": {
+    ticket: "brought",
+    started: true,
+    go: async (page) => {
+      await page.getByRole("button", { name: /to check$/ }).click()
+      await expect(panel(page).getByRole("button", { name: /are right$/ })).toBeVisible()
+    },
+  },
+  "just forgotten": {
+    ticket: "demo",
+    go: async (page) => {
+      await openMemory(page, "Uses pnpm in every project")
+      await panel(page).getByRole("button", { name: "Forget" }).click()
+      await expect(page.locator(".toast")).toBeVisible()
     },
   },
   results: {
     ticket: "demo",
     go: async (page) => {
       await search(page, "charts")
-      await expect(page.locator(".list mark").first()).toBeVisible()
+      await expect(page.getByRole("option").first()).toBeVisible()
     },
   },
-  "nothing relevant": {
+  "nothing found": {
     ticket: "demo",
     go: async (page) => {
       await search(page, "dinosaur")
-      await page.keyboard.press("Enter")
-      await expect(page.getByRole("heading", { name: "Nothing relevant" })).toBeVisible()
+      await expect(page.locator(".results").getByText("Nothing saved about this.")).toBeVisible()
+    },
+  },
+  list: {
+    ticket: "demo",
+    go: async (page) => {
+      const button = page.getByRole("button", { name: "Show as a list" })
+      if (await button.isVisible()) await button.click()
+      await expect(page.getByRole("tree")).toBeVisible()
+    },
+  },
+  "past chats": {
+    ticket: "demo",
+    go: async (page) => {
+      await page.goto("/#/chats")
+      await page.getByRole("searchbox").fill("offline")
+      const found = page.getByRole("list", { name: "Found in past chats" })
+      await found.getByRole("button").first().click()
+    },
+  },
+  "forgotten memories": {
+    ticket: "demo",
+    go: async (page) => {
+      const { id } = await titled(page, "Coffee without milk")
+      await ask(page, "POST", "/api/marks", { marks: [{ id, field: "hidden", on: true }] })
+      await page.goto("/#/forgotten")
+      await expect(page.getByText("Coffee without milk", { exact: true })).toBeVisible()
+    },
+  },
+  erase: {
+    ticket: "demo",
+    go: async (page) => {
+      await page.goto("/#/chats")
+      await page.getByRole("listitem").getByRole("button").first().click()
+      await page.getByRole("button", { name: "Erase for good" }).click()
+      await expect(page.getByRole("dialog")).toContainText("This cannot be undone.")
     },
   },
   help: { ticket: "demo", go: (page) => page.keyboard.press("?") },
@@ -174,7 +225,7 @@ export const SCREENS: Record<string, Screen> = {
     ticket: "stopped",
     go: async (page) => {
       await lookForTwo(page)
-      await page.getByRole("button", { name: /^500 conversations/ }).click()
+      await page.getByRole("button", { name: /500 past chats/ }).click()
       await expect(page.getByText("What is only there does not come back.")).toBeVisible()
     },
   },
@@ -182,38 +233,7 @@ export const SCREENS: Record<string, Screen> = {
     ticket: "troubles",
     go: async (page) => void (await page.goto("/#/settings/computers")),
   },
-  "a real memory": { ticket: "odd", go: (page) => page.getByRole("tab", { name: "Notes" }).click() },
   "settings of a real memory": { ticket: "odd", go: async (page) => void (await page.goto("/#/settings")) },
-  "a note with code": {
-    ticket: "odd",
-    go: (page) => page.getByRole("button", { name: /^Runs just release, and checks/ }).click(),
-  },
-  "a long note": {
-    ticket: "odd",
-    go: async (page) => {
-      await search(page, "The release goes")
-      await page.getByRole("button", { name: /^The release goes/ }).click()
-    },
-  },
-  "other chats": { ticket: "odd", go: async (page) => void (await page.goto("/#/project/no%20project")) },
-  "a conversation without words": {
-    ticket: "odd",
-    go: async (page) => {
-      await page.getByRole("tab", { name: "Conversations" }).click()
-      await page.getByRole("button", { name: /^tidemark \d/ }).click()
-      await page.getByRole("button", { name: /^A conversation without words/ }).click()
-      await expect(page.locator(".messages")).toBeVisible()
-    },
-  },
-  "a conversation of a program": {
-    ticket: "odd",
-    go: async (page) => {
-      await page.getByRole("tab", { name: "Conversations" }).click()
-      await page.getByRole("button", { name: /^tidemark \d/ }).click()
-      await page.getByRole("button", { name: /^Check the deployment pipeline/ }).click()
-      await expect(page.locator(".messages")).toBeVisible()
-    },
-  },
   "removing a computer": {
     ticket: "trouble",
     go: async (page) => {
@@ -236,9 +256,10 @@ export const SCREENS: Record<string, Screen> = {
   "not running": {
     ticket: "demo",
     go: async (page) => {
+      const { id } = await titled(page, "Uses pnpm in every project")
       await page.route(/api\//, (route) => route.abort())
-      await page.getByRole("button", { name: /^Map tiles come from/ }).click()
-      await expect(page.locator(".offline")).toBeVisible()
+      await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
+      await expect(page.locator(".news")).toContainText("Nightbook is not running.")
     },
   },
   "adding failed": {

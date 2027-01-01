@@ -21,8 +21,8 @@ end-to-end encrypted.
   hide or replace one you approved.
 - **Share it the way you like**: a private GitHub repository, Tailscale, a cloud folder, S3, or several at once. They see
   only encrypted files.
-- **You see it work.** A map of your projects and notes, a card in the chat when an agent uses the memory, and a small
-  window where you approve or forget what it saved.
+- **You see it work.** One map of everything that is remembered, by topic. A card in the chat when an agent uses the
+  memory, and a small window where you approve or forget what it saved.
 
 ## Quick start
 

@@ -21,9 +21,11 @@ export const heard = (page: Page, method: string) =>
     method,
   )
 
-/** Opens a note through the search, as the map cannot be clicked by name. */
-export async function openNote(window: FrameLocator, words: string) {
-  await window.getByRole("textbox", { name: "Search" }).fill(words)
-  await window.locator(".list .row-open", { hasText: words }).first().click()
-  await expect(window.getByRole("region", { name: "Note" })).toBeVisible()
+export const found = (window: FrameLocator) => window.getByRole("option")
+
+/** Opens a memory through the search, as the map cannot be pressed by name. */
+export async function openMemory(window: FrameLocator, title: string) {
+  await window.getByRole("combobox", { name: "Search your memories" }).fill(title)
+  await found(window).filter({ hasText: title }).first().click()
+  await expect(window.locator(".panel")).toBeVisible()
 }

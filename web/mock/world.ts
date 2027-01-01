@@ -1396,7 +1396,7 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
       "This is for Antigravity by itself. In T3 Code, add Nightbook under Settings, Tools.",
     ),
     agent("opencode", "OpenCode", !bare),
-    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its own conversations are not read yet."),
+    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its past chats are not read yet."),
     agent("gemini", "Gemini CLI", false),
     agent("pi", "Pi", false),
   ]

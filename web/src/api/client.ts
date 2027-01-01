@@ -5,16 +5,17 @@ import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
-  Conversation,
   ForgottenMessage,
   Found,
   JoinHelp,
   Lost,
   Mark,
-  Memory,
+  Moved,
   Note,
+  NoteChange,
   NoteStory,
   Pairing,
+  Project,
   Session,
   Saved,
   Settings,
@@ -51,27 +52,33 @@ const id = encodeURIComponent
 
 export const api = {
   state: () => call<State>("GET", "/api/state"),
-  memory: () => call<Memory>("GET", "/api/map"),
-  notes: (ask: { project?: string; hidden?: boolean; before?: number; limit?: number }) =>
-    call<{ notes: Note[]; more: boolean }>("GET", `/api/notes${query(ask)}`),
+  map: () => call<{ notes: Note[] }>("GET", "/api/map"),
+  /** Those that were forgotten. */
+  forgotten: (ask: { before?: number; limit?: number }) =>
+    call<{ notes: Note[]; more: boolean }>("GET", `/api/notes${query({ hidden: true, ...ask })}`),
   note: (note: string) => call<NoteStory>("GET", `/api/notes/${id(note)}`),
-  sessions: (ask: { project?: string; hidden?: boolean; before?: number; limit?: number }) =>
-    call<{ sessions: Session[]; more: boolean }>("GET", `/api/sessions${query(ask)}`),
-  /** Those that were forgotten by themselves. */
-  messages: (ask: { before?: number; limit?: number }) =>
+  /** What the person changes they also approve. Another sentence makes another memory, which replaces this one. */
+  change: (note: string, change: NoteChange) => call<Note>("PUT", `/api/notes/${id(note)}`, change),
+  /** Moves or renames a topic with all in it. If there is one with that name already they become one. */
+  move: (from: string[], to: string[]) => call<Moved>("POST", "/api/places", { from, to }),
+  putBack: (notes: Moved["before"]) => call<Moved>("POST", "/api/places", { notes }),
+
+  /** Where past chats took place, and how many. */
+  chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),
+  /** Chats and messages that were forgotten by themselves. */
+  forgottenChats: (ask: { before?: number; limit?: number }) =>
+    call<{ sessions: Session[]; more: boolean }>("GET", `/api/sessions${query({ hidden: true, ...ask })}`),
+  forgottenMessages: (ask: { before?: number; limit?: number }) =>
     call<{ messages: ForgottenMessage[]; more: boolean }>(
       "GET",
       `/api/messages${query({ hidden: true, ...ask })}`,
     ),
-  session: (session: string, ask: { around?: string | null; limit?: number }) =>
-    call<Conversation>("GET", `/api/sessions/${id(session)}${query(ask)}`),
-  search: (q: string, typing: boolean, signal: AbortSignal) =>
-    call<Found>("GET", `/api/search${query({ q, typing: typing || null })}`, undefined, signal),
+  /** `typing`: only the words, and quickly. `chats`: past chats instead of memories. */
+  search: (q: string, how: { typing?: boolean; chats?: boolean }, signal: AbortSignal) =>
+    call<Found>("GET", `/api/search${query({ q, ...how })}`, undefined, signal),
   /** Some memories, and a few that lie beside them. */
   around: (ids: string[]) => call<Around>("GET", `/api/around${query({ ids: ids.join(",") })}`),
 
-  save: (note: { text: string; about: string[]; project: string | null; replaces?: string }) =>
-    call<Note>("POST", "/api/notes", note),
   /** All of them or none. Confirming a note that disagrees with others also forgets those, and answers which. */
   mark: (marks: Mark[]) => call<{ hid: string[] }>("POST", "/api/marks", { marks }),
   toll: (target: string) => call<Toll>("GET", `/api/erase${query({ id: target })}`),

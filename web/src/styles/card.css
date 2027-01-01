@@ -2,8 +2,8 @@
 
 [data-embedded] {
   --raised: light-dark(
-    color-mix(in srgb, var(--sky) 98%, var(--text)),
-    color-mix(in srgb, var(--sky) 95%, var(--text))
+    color-mix(in srgb, var(--page) 98%, var(--text)),
+    color-mix(in srgb, var(--page) 95%, var(--text))
   );
 }
 
@@ -11,213 +11,17 @@
   padding: var(--safe-top, 0) var(--safe-right, 0) var(--safe-bottom, 0) var(--safe-left, 0);
 }
 
-[data-embedded] .sky {
-  background: radial-gradient(
-    circle at 60% 46%,
-    color-mix(in srgb, var(--sky) 97%, var(--text)),
-    var(--sky) 72%
-  );
-}
-
-/* A card between messages: the map, and what was asked for lies on it. */
+/* A card between messages: the map without a frame of its own. It fades into the page around it. */
 
 .frame[data-card] {
-  --edge: 12px;
-  --panel: 336px;
-  --bar: max(38px, var(--target));
+  --gap: 10px;
 
-  .sky {
-    background: none;
-  }
-
-  /* The map has no frame of its own: it fades into the page around it. */
-  .sky canvas {
+  .map canvas {
     touch-action: pan-y;
     mask-image:
-      linear-gradient(90deg, transparent, #000 22px calc(100% - 22px), transparent),
-      linear-gradient(transparent, #000 22px calc(100% - 22px), transparent);
+      linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent),
+      linear-gradient(transparent, #000 18px calc(100% - 18px), transparent);
     mask-composite: intersect;
-  }
-
-  .column {
-    inset: var(--edge) auto var(--edge) var(--edge);
-    gap: 8px;
-    width: var(--panel);
-    pointer-events: none;
-    background: none;
-  }
-
-  .column > * {
-    pointer-events: auto;
-  }
-
-  .top {
-    display: flex;
-    gap: 10px;
-    height: auto;
-    padding: 0 0 0 4px;
-  }
-
-  .name {
-    flex: none;
-    width: 22px;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  .search {
-    width: 236px;
-  }
-
-  .search input {
-    height: var(--bar);
-    font-size: 0.9375rem;
-    background: var(--raised);
-    border-color: var(--line);
-  }
-
-  .search input:focus {
-    border-color: var(--accent);
-  }
-
-  /* The chat has the keyboard until somebody clicks here. */
-  .search kbd {
-    display: none;
-  }
-
-  .list-area,
-  .details {
-    background: var(--raised);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    animation: appear 0.2s;
-  }
-
-  .list-area {
-    flex: 0 1 auto;
-    overflow: hidden;
-  }
-
-  .list {
-    flex: 0 1 auto;
-    padding: 6px 16px 14px;
-  }
-
-  .details {
-    --covers-list: 1;
-
-    inset: calc(var(--edge) + var(--bar) + 8px) auto auto var(--edge);
-    width: var(--panel);
-    max-height: calc(100% - 2 * var(--edge) - var(--bar) - 8px);
-  }
-
-  &[data-details] .list-area {
-    visibility: hidden;
-  }
-
-  .details-bar {
-    height: calc(var(--target) + 10px);
-    padding: 0 6px;
-  }
-
-  .details-body {
-    padding: 16px 18px 18px;
-  }
-
-  .sentence {
-    font-size: 1.25rem;
-    line-height: 1.26;
-  }
-
-  .empty {
-    padding: 12px 0;
-  }
-
-  .list > .failed {
-    margin-top: 10px;
-  }
-
-  .details .button {
-    height: var(--target);
-    padding: 0 11px;
-    border-radius: 9px;
-  }
-
-  .note-form textarea {
-    margin-top: 2px;
-  }
-
-  .part {
-    padding-top: 16px;
-    margin-top: 18px;
-  }
-
-  .messages > li {
-    padding: 10px 18px;
-    margin: 0 -18px;
-  }
-
-  .grow {
-    position: absolute;
-    top: var(--edge);
-    right: var(--edge);
-    z-index: 1;
-  }
-
-  .sky-tools {
-    right: var(--edge);
-    bottom: var(--edge);
-  }
-}
-
-/* A small card: what is open rises from below, and the map stays above it. Its height is always the same, so that the map stays still. */
-
-@media (max-width: 559px) {
-  .frame[data-card] {
-    .column {
-      right: var(--edge);
-      justify-content: space-between;
-      width: auto;
-    }
-
-    &:has(.grow) .top {
-      padding-right: calc(var(--target) + 12px);
-    }
-
-    .search {
-      flex: 1;
-    }
-
-    .list-area {
-      height: 58%;
-    }
-
-    .details {
-      inset: auto var(--edge) var(--edge);
-      width: auto;
-      height: 58%;
-    }
-
-    /* The cross alone stands beside the title, which leaves room for what can be done. */
-    .details-bar:not(:has(.icon-button + .icon-button), :has(~ .talk)) {
-      align-items: start;
-      height: 0;
-      padding: 0 6px;
-      border: 0;
-
-      .icon-button {
-        margin-top: 8px;
-        background: var(--raised);
-      }
-
-      ~ .details-body > .sentence:first-child {
-        padding-right: var(--target);
-      }
-    }
-
-    .sky-tools {
-      display: none;
-    }
   }
 }
 

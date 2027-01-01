@@ -61,26 +61,6 @@ function tellHeight() {
   host!.tell("ui/notifications/size-changed", { width: document.documentElement.clientWidth, height })
 }
 
-const SOON = 1000
-
-/** Whether the app gave most of the height that was asked for. It says so as soon as it did. */
-export function hasRoom(height: number) {
-  const isEnough = () => innerHeight > height * 0.7
-  return new Promise<boolean>((resolve) => {
-    const settle = () => {
-      removeEventListener("resize", look)
-      clearTimeout(end)
-      resolve(isEnough())
-    }
-    const look = () => {
-      if (isEnough()) settle()
-    }
-    const end = setTimeout(settle, SOON)
-    addEventListener("resize", look)
-    look()
-  })
-}
-
 /** From here on the window lives inside this app, and does what it allows. */
 export function liveIn(next: Host, height: number) {
   host = next

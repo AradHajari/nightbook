@@ -1,17 +1,22 @@
-import { expect, type FrameLocator, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
+import type { Note } from "../../src/api/types"
+import { readMap } from "./drawn"
+
+/** Tickets that begin with the first steps. */
+const FIRST = ["fresh", "new", "empty"]
 
 /** Opens the window as `nightbook open` does. Every ticket gets a memory of its own. */
 export async function open(page: Page, ticket: string, options: { started?: boolean } = {}) {
+  await readMap(page)
   await page.goto(`/#ticket=${ticket}`)
-  if (ticket !== "wrong") await page.waitForFunction(() => sessionStorage.getItem("nightbook.token"))
+  if (ticket === "wrong") return
+  await page.waitForFunction(() => sessionStorage.getItem("nightbook.token"))
   if (options.started) {
     await ask(page, "POST", "/api/settings", { window: { started: true } })
     await page.reload()
   }
-  if (ticket === "demo" || ticket === "odd")
-    await expect(page.getByText("These disagree").first()).toBeVisible()
-  // An empty map is as still as a full one.
-  if (ticket === "huge") await expect(page.getByRole("tabpanel")).toHaveText(/^(?!Loading)./)
+  if (options.started || !FIRST.includes(ticket))
+    await expect(page.locator(".map, .tree, .stage .actions").first()).toBeVisible()
 }
 
 /** Asks the made-up program for something, past the window. */
@@ -24,25 +29,32 @@ export const ask = (page: Page, method: string, path: string, body: object | nul
     [method, path, body && JSON.stringify(body)] as const,
   )
 
-export const details = (page: Page) => page.getByRole("region", { name: /Note|Project|Subject|Conversation/ })
+export const memories = async (page: Page): Promise<Note[]> => (await ask(page, "GET", "/api/map")).notes
+
+/** The memory with this title, as the program has it. */
+export async function titled(page: Page, title: string) {
+  const found = (await memories(page)).find((note) => note.title === title)
+  expect(found, title).toBeDefined()
+  return found!
+}
+
+export const panel = (page: Page) => page.locator(".panel")
+export const field = (page: Page) => page.getByRole("combobox", { name: "Search your memories" })
 
 export async function search(page: Page, words: string) {
   await page.keyboard.press("/")
-  await expect(page.getByRole("textbox", { name: "Search" })).toBeFocused()
+  await expect(field(page)).toBeFocused()
   await page.keyboard.type(words)
 }
 
-/** Waits until the map has stopped moving, by asking for two pictures that are the same. */
-export async function settled(page: Page | FrameLocator) {
-  let before = ""
-  await expect
-    .poll(async () => {
-      const now = await page
-        .locator(".sky canvas")
-        .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
-      const same = now === before
-      before = now
-      return same
-    })
-    .toBe(true)
+/** Opens a memory by its title, through its address. */
+export async function openMemory(page: Page, title: string) {
+  const { id } = await titled(page, title)
+  await page.evaluate((id) => (location.hash = `#/note/${encodeURIComponent(id)}`), id)
+  await expect(panel(page).getByRole("heading").first()).toBeVisible()
 }
+
+export const openTopic = (page: Page, ...place: string[]) =>
+  page.evaluate((place) => {
+    location.hash = `#/topic/${place.map(encodeURIComponent).join("/")}`
+  }, place)

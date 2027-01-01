@@ -1,0 +1,96 @@
+/* The same tree as on the map, in lines */
+
+.tree {
+  position: absolute;
+  inset: var(--bar) 0 0;
+  padding: 0 max(var(--gap), (100% - 720px) / 2) 64px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+
+  li {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    min-height: var(--target);
+    padding: 5px 12px 5px calc(12px + 22px * var(--level));
+    cursor: pointer;
+    border-radius: 9px;
+  }
+
+  li:hover {
+    background: var(--softer);
+  }
+
+  li:focus-visible {
+    outline-offset: -2px;
+  }
+
+  [aria-selected="true"],
+  [aria-selected="true"]:hover {
+    background: var(--soft);
+  }
+
+  .dot {
+    translate: 0 -0.5px;
+    width: 7px;
+    height: 7px;
+    color: var(--ink);
+  }
+
+  small {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tree-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tree-topic {
+  font-weight: 540;
+
+  &[data-level="1"] {
+    margin-top: 14px;
+    font-family: var(--title);
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  &[data-level="1"] .dot {
+    width: 11px;
+    height: 11px;
+  }
+
+  small {
+    font-weight: 400;
+  }
+}
+
+@media (min-width: 700px) {
+  .frame:has(.panel) .tree {
+    padding-right: calc(var(--panel) + 3 * var(--gap));
+  }
+}
+
+@media (max-width: 699px) {
+  .frame:has(.tree) {
+    display: flex;
+    flex-direction: column;
+
+    .main,
+    .panel {
+      position: relative;
+      inset: auto;
+    }
+
+    .main {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+}

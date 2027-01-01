@@ -1,0 +1,51 @@
+import { describe, expect, test } from "vitest"
+import { asWritten, heightOf, placesFor, readPlace } from "../../src/panel/place"
+import { topicId, treeOf, type Topic } from "../../src/map/tree"
+import { note } from "./make"
+
+const tree = treeOf([
+  note("a", "Projects/Harbour/Tides"),
+  note("b", "Projects/Shop"),
+  note("c", "People/Jonas"),
+  note("d", "Unsorted"),
+])
+const ids = (text: string, here = ["Projects", "Shop"], room = 3) =>
+  placesFor(text, tree, here, room).map(({ text, isNew }) => (isNew ? `new: ${text}` : text))
+
+describe("where something can go", () => {
+  test("a place is read with any sign between the names, and never deeper than three", () => {
+    expect(readPlace("Projects / Harbour")).toEqual(["Projects", "Harbour"])
+    expect(readPlace("Projects › Harbour > Tides/Deep")).toEqual(["Projects", "Harbour", "Tides"])
+    expect(readPlace(" / ")).toEqual([])
+  })
+
+  test("names that exist are written as they are", () => {
+    expect(asWritten(["projects", "HARBOUR", "New"], tree)).toEqual(["Projects", "Harbour", "New"])
+    expect(asWritten(["taste"], tree)).toEqual(["Taste"])
+    expect(asWritten(["garden"], tree)).toEqual(["garden"])
+  })
+
+  test("everything but where it is, and what is unsorted", () => {
+    const all = ids("")
+    expect(all).toContain("Projects › Harbour")
+    expect(all).not.toContain("Projects › Shop")
+    expect(all.join()).not.toContain("Unsorted")
+  })
+
+  test("a few letters find a topic, by its own name first", () => {
+    expect(ids("harb").slice(0, 2)).toEqual(["Projects › Harbour", "Projects › Harbour › Tides"])
+    expect(ids("jon")[0]).toBe("People › Jonas")
+  })
+
+  test("a new name is offered beside it, and as a section of its own", () => {
+    expect(ids("Garden")).toEqual(["new: Projects › Garden", "new: Garden"])
+    expect(ids("people/Elin")).toEqual(["new: People › Elin"])
+    expect(ids("Projects/Harbour")).toEqual(["Projects › Harbour", "Projects › Harbour › Tides"])
+  })
+
+  test("a topic with topics in it does not go too deep", () => {
+    expect(heightOf(tree.byId.get(topicId(["Projects", "Harbour"])) as Topic)).toBe(2)
+    expect(ids("", ["Projects"], 1).every((name) => !name.includes("›"))).toBe(true)
+    expect(ids("People/Elin", ["Projects"], 1)).toEqual([])
+  })
+})
