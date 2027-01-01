@@ -1383,9 +1383,20 @@ impl Store {
             Body::Mark { target, field: Field::Hidden, on: true, into, .. } if into.is_empty() => Some(target.clone()),
             _ => None,
         });
-        let forgotten = forgotten.collect();
+        let mut forgotten: HashSet<Id> = forgotten.collect();
+        // With each one that goes, the one before it would count again.
+        let mut older = HashSet::new();
+        loop {
+            let mut again = self.count_again(&forgotten)?;
+            again.retain(|id| !forgotten.contains(id));
+            if again.is_empty() {
+                break;
+            }
+            forgotten.extend(again.iter().cloned());
+            older.extend(again);
+        }
         let mut hid = vec![];
-        for id in wrong.iter().cloned().chain(self.count_again(&forgotten)?) {
+        for id in wrong.iter().cloned().chain(older) {
             if !named.contains(&id) && !hid.contains(&id) && self.is_shown(&id)? {
                 hid.push(id);
             }

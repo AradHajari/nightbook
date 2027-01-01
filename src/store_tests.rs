@@ -1568,11 +1568,12 @@ fn erasing_a_message_takes_along_what_was_made_of_its_notes() {
 fn who_forgets_a_correction_forgets_what_it_corrected_but_never_what_was_approved() {
     let mut store = Store::in_memory().unwrap();
     let (npm, tea) = (note("Uses npm", &[]), note("Drinks tea", &[]));
-    let (pnpm, mate) = (note("Uses pnpm", &[&npm]), note("Drinks mate", &[&tea]));
-    store.write([&npm, &pnpm, &tea, &mate].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+    let yarn = note("Uses yarn", &[&npm]);
+    let (pnpm, mate) = (note("Uses pnpm", &[&yarn, &npm]), note("Drinks mate", &[&tea]));
+    store.write([&npm, &yarn, &pnpm, &tea, &mate].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
     store.write(vec![mark(&tea.id, Field::Confirmed, true)]).unwrap();
     let Marked { hid, .. } = store.mark(&[&pnpm, &mate].map(|note| (note.id.clone(), Field::Hidden, true))).unwrap();
-    assert_eq!(hid, std::slice::from_ref(&npm.id));
+    assert_eq!(hid, in_order([&npm, &yarn]));
     standing(&store, [&tea]);
 }
 
