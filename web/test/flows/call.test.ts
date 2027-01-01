@@ -160,7 +160,10 @@ test("of many the first six are shown, and the others with one click", async ({ 
 test("everything in a card is reached with the keyboard", async ({ page }) => {
   await openCalls(page)
   await call(page, "recall", CHARTS)
-  await card(page).getByRole("button", { name: "Open map" }).focus()
+  await expect(titles(page)).toHaveCount(FOUND.length)
+  const map = card(page).getByRole("button", { name: "Open map" })
+  await map.focus()
+  await expect.poll(() => map.evaluate(() => document.getAnimations().length)).toBe(0)
   for (const name of FOUND) {
     await page.keyboard.press("Tab")
     await expect(card(page).getByRole("button", { name })).toBeFocused()
