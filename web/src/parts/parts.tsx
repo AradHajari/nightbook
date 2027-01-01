@@ -73,15 +73,6 @@ export function Loading({ children = "Loading" }: { children?: string }) {
   )
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="empty">
-      <h2>{title}</h2>
-      {children && <p>{children}</p>}
-    </div>
-  )
-}
-
 export function Progress({ label, done, total }: { label: string; done: number; total: number }) {
   const part = total ? Math.min(1, done / total) : 0
   return (
@@ -124,37 +115,6 @@ export function Dialog(props: { title: string; wide?: boolean; onClose: () => vo
         {props.children}
       </div>
     </dialog>
-  )
-}
-
-/** The same signs as on the map. */
-export function NoteMark({ needs, twin }: { needs: boolean; twin?: boolean }) {
-  return (
-    <svg
-      className={needs ? "mark needs" : "mark"}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-    >
-      <circle className="mark-dot" cx="8" cy="8" r="2.5" />
-      {needs && (
-        <circle className="mark-ring" cx="8" cy="8" r="6" strokeDasharray={twin ? undefined : "2.5 2.21"} />
-      )}
-    </svg>
-  )
-}
-
-/** A project and a conversation in a list of results, where notes have the sign above. */
-export function KindMark({ kind }: { kind: "project" | "conversation" }) {
-  return (
-    <svg className="mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      {kind === "project" ? (
-        <circle className="mark-dot" cx="8" cy="8" r="5" />
-      ) : (
-        <path className="mark-talk" d="M2 3.5h12v7.75H8.25L5 13.75v-2.5H2z" />
-      )}
-    </svg>
   )
 }
 
@@ -254,6 +214,11 @@ function copyWhenAsked(text: string) {
   document.removeEventListener("copy", answer)
   return isCopied
 }
+
+/** What a person can say to an agent. Pressed it is copied. */
+export const Words = ({ children }: { children: string }) => (
+  <CopyButton className="words" text={children} label={children} />
+)
 
 type CopyProps = { text: string; label: string; className?: string }
 

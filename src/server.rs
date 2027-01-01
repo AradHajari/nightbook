@@ -3,7 +3,7 @@
 use crate::{
     api,
     app::{App, explain},
-    browser, float,
+    asker, browser, float,
     home::Home,
     login::{self, AtLogin},
     mcp,
@@ -432,8 +432,11 @@ async fn agent(State(server): Shared, headers: HeaderMap, request: Request) -> R
             Some(String::from_utf8_lossy(&data_encoding::BASE64.decode(value.as_bytes()).ok()?).into_owned())
         })
     };
+    let [session, thread] = asker::named(text);
     let client = mcp::Client {
         agent: text("x-agent").unwrap_or_default(),
+        session,
+        thread,
         folder: text("x-folder").map(Into::into),
         process: headers.get("x-process").and_then(|value| value.to_str().ok()?.parse().ok()),
         first: headers.contains_key("x-first"),

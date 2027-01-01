@@ -2,9 +2,23 @@
 
 import type { Needs } from "./problem"
 
+/** One saved memory. */
 export type Note = {
   id: string
+  /** A few words. Never empty: without one of its own it is how the sentence begins, with "…". */
+  title: string
   text: string
+  /** One to three names, and the first one is a section: `["Projects", "Harbor", "Payments"]`. */
+  place: string[]
+  /** Somebody said where it belongs. Else the program guessed. */
+  placed: boolean
+  /** Where it was before its last change, if that moved it. */
+  was: string[] | null
+  /** Its version: another one after every change of its title, place or `about`. */
+  changed: string
+  /** 0 to 1: how much it is used, and how lately. */
+  strength: number
+  /** Other topics that it also concerns. */
   about: string[]
   project: string | null
   quote: string | null
@@ -16,7 +30,7 @@ export type Note = {
   /** The person was shown it and said nothing. Weaker than a yes, but settled. */
   accepted: boolean
   hidden: boolean
-  /** How often agents found it on this computer, and when last. */
+  /** How often agents used it, on all computers, and when last. */
   used: { times: number; at: number } | null
   replaces: { id: string; text: string; made: number }[]
   replacedBy: string | null
@@ -101,10 +115,21 @@ export type Trouble = { text: string; help: string | null }
 export type State = {
   version: string
   computer: { id: string; name: string }
-  counts: { projects: number; sessions: number; messages: number; notes: number; review: number }
-  /** Whether there is anything to bring back, by itself or with its project. */
+  counts: {
+    projects: number
+    sessions: number
+    messages: number
+    notes: number
+    /** What the map shows. */
+    memories: number
+    /** Those among them that stand in no topic yet. */
+    unsorted: number
+    /** Those that wait for a yes, or disagree with another. */
+    review: number
+  }
   /** Another one after every change of the memory. */
   revision: number
+  /** Whether there is anything to bring back, by itself or with its project. */
   forgotten: { notes: boolean; sessions: boolean; messages: boolean }
   indexing: { reading: boolean; done: number; total: number }
   models: {
@@ -136,6 +161,8 @@ export type Computer = {
   seen: number
   /** This computer took over, and that one asks the person there whether it may. */
   waits: boolean
+  /** It had an older version when it last shared. */
+  old: boolean
 }
 
 export type SharingRoute = {
@@ -257,60 +284,71 @@ export type Toll = {
 
 export type Topic = "memory" | "activity" | "sharing" | "models" | "agents" | "settings"
 
-/** `accepted`: the person was shown a note and said nothing. */
-export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean }
+/**
+ * `accepted`: the person was shown a note and said nothing. `changed`: the version they read, so that approving it also
+ * approves the names of its place.
+ */
+export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean; changed?: string }
+/** `changed`: those that were not so before. `hid`: what was forgotten with them, because it disagreed. */
+export type Marked = { hid: string[]; changed: Mark[] }
 
-export type Memory = { projects: Project[]; notes: Note[] }
 export type NoteStory = {
   note: Note
   /** The one that replaced it. */
   newer: Note | null
   /** What it replaced, and until when each of these held. */
   history: { note: Note; until: number }[]
-  message: Message | null
-  session: Session | null
+  /** What the person said, when it came from that. */
+  message: { text: string; said: number } | null
+}
+/** What a person can change of a memory. */
+export type NoteChange = { text?: string; title?: string; place?: string[]; about?: string[] }
+/** How memories were before a change. Sent back, it undoes that, but not for those that were changed since. */
+export type Before = {
+  id: string
+  title: string
+  place: string[]
+  about: string[]
+  was: string[]
+  /** Its version after the change. */
+  changed: string
+  /** What takes back what the change marked, each with the version of that mark after it. Null: nobody has made it yet. */
+  marks?: [id: string, field: Mark["field"], on: boolean, changed: string | null][]
+}[]
+export type Edited = Note & { before: Before }
+/** How many memories moved. */
+export type Moved = {
+  moved: number
+  /** Those that were changed since, and stay. */
+  left: number
+  before: Before
 }
 /** A message that was forgotten by itself. */
 export type ForgottenMessage = { message: Message; session: Session }
-export type Conversation = { session: Session; messages: Message[]; before: boolean; after: boolean }
 /** `weak`: the matches may not answer the question. */
 export type Found = { hits: Hit[]; nothing: boolean; weak: boolean; ms: number }
-/** What one call saved or found, as far as it is still there, and what lies around it. */
+/** Some memories, as far as they are still there, and what lies around them. */
 export type Around = {
-  /** `from`: the conversation a note came from. */
-  notes: { note: Note; newer: Note | null; from: Session | null }[]
-  sessions: Session[]
-  /** The messages among them, with how they begin. `hidden`: by itself, and then `sessions` leaves its conversation out. */
-  messages: { id: string; text: string; hidden: boolean; session: Session }[]
-  /** The projects of all that is here, with what the map calls them. */
-  projects: { name: string; title: string; hidden: boolean }[]
-  /**
-   * What most of it belongs to, and how many notes that has: a project, or outside of one what the first note is about,
-   * and otherwise the other chats. Neither: what holds everywhere.
-   */
-  place: { project: string | null; subject: string | null; notes: number }
-  /** Others in the same place, those nearest to the first one first, and how many of these there are. */
+  notes: { note: Note; newer: Note | null }[]
+  /** The strongest others of the same topic, and if these are few, of the one above it. */
   near: Note[]
+  /** How many others there are in all. */
   others: number
-  /** The sentence that was found, as somebody said it, unless it is forgotten. */
-  passage: { text: string; message: string; session: string; who: Message["who"] } | null
   /** Whether the program takes changes from who is looking. In most chats it does not. */
   mayChange: boolean
 }
-/** What an agent did with the memory, without the words. */
+/** A memory as it was called when an agent used it. */
+export type Named = { id: string; title: string; place: string[] }
+/** What an agent did with the memory. `move`: another title, place or `about`. */
 export type Activity = {
   id: string
   at: number
-  tool: "recall" | "remember" | "forget"
+  tool: "recall" | "remember" | "move" | "forget"
   agent: string
-  project: string | null
-  query: string | null
-  weak: boolean
   /** The best first. */
-  notes: string[]
-  sessions: string[]
-  /** The place of the sentence that was found, for `around`. */
-  passage: string | null
+  notes: Named[]
+  /** It was asked to save what was there already. */
+  known?: boolean
   /** The program that the agent started, which says in which app it works. */
   process?: number
 }

@@ -1,123 +1,85 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { api, asProblem, type Problem } from "../api/client"
-import type { Found, Hit, Memory } from "../api/types"
-import { useNightbook } from "../nightbook"
-import { findNotes, findProjects, matchWords, wordsOf } from "./words"
+import type { Note } from "../api/types"
+import { findNotes, wordsOf, type Found } from "./words"
 
-/** The program is asked when the person has not pressed a key for so long. */
-const PAUSE = 20
+/** So long after the last key the program is asked for what is close in meaning. */
+const PAUSE = 280
+/** With so many that have the words nobody needs more. */
+const ENOUGH = 5
+const MOST = 60
 
-/** `full` is what Enter asks for. Before that, only words are looked up, while the person types. */
-type Answer = { query: string; full: boolean; found: Found }
+/** So many are there before somebody asks for anything. */
+const LAST = 5
 
-/**
- * Finds projects and notes with every key, because the window has them. What was said in conversations only the program
- * can find. `first` is a search somebody else asked for: it starts by itself.
- */
-export function useSearch(memory: Memory | null, first: string | null) {
-  const { names, gone } = useNightbook()
-  const [text, setText] = useState("")
+/** When an agent last did something with it, or the person wrote it. */
+export const lastOf = ({ made, used }: Note) => Math.max(made, used?.at ?? 0)
+
+/** What the program found for a question, by its meaning. */
+type Answer = { query: string; ids: string[]; problem: Problem | null }
+
+/** `first`: what somebody else asked for, in a chat. */
+export function useSearch(notes: Note[] | null, first: string | null) {
+  const [text, setText] = useState(first ?? "")
   const [answer, setAnswer] = useState<Answer | null>(null)
-  const [problem, setProblem] = useState<Problem | null>(null)
-  const [working, setWorking] = useState(false)
-  const running = useRef<AbortController | null>(null)
-  const pause = useRef(0)
   const query = text.trim()
   const words = useMemo(() => wordsOf(query), [query])
   const on = words.length > 0
+  const exact = useMemo(() => findNotes(notes ?? [], words).slice(0, MOST), [notes, words])
 
-  const stop = () => {
-    clearTimeout(pause.current)
-    running.current?.abort()
-    setWorking(false)
-    setProblem(null)
-  }
-  useEffect(() => stop, [])
-
-  const run = async (query: string, full: boolean) => {
-    stop()
-    const own = new AbortController()
-    running.current = own
-    setWorking(full)
-    try {
-      setAnswer({ query, full, found: await api.search(query, !full, own.signal) })
-    } catch (cause) {
-      if (!own.signal.aborted) setProblem(asProblem(cause))
-    }
-    if (running.current === own) setWorking(false)
-  }
-
-  const type = (next: string) => {
-    stop()
-    setText(next)
-    const query = next.trim()
-    if (!wordsOf(query).length) return setAnswer(null)
-    pause.current = window.setTimeout(() => run(query, false), PAUSE)
-  }
-  const ask = () => {
-    if (on) void run(query, true)
-  }
+  // By meaning, when the words alone find little.
+  const mustAsk = on && query.length > 2 && exact.length < ENOUGH
   useEffect(() => {
-    if (!first) return
-    setText(first)
-    void run(first, true)
-  }, [first])
-
-  const isAnswered = answer?.query === query
-  const full = isAnswered && answer.full
-
-  const projects = useMemo(
-    () => findProjects(memory?.projects ?? [], names.project, words),
-    [memory, names, words],
-  )
-  const notes = useMemo(() => findNotes(memory?.notes ?? [], words), [memory, words])
-  /** What only the program found. After another key, what has the new words too is still right. */
-  const hits = useMemo(() => {
-    if (!answer || !on) return []
-    const known = new Map(memory?.notes.map((note) => [note.id, note]))
-    const shown = new Set(notes.map(({ note }) => note.id))
-    return answer.found.hits.flatMap((hit): Hit[] => {
-      const marks = isAnswered ? hit.marks : matchWords(hit.text, words)
-      if (!marks) return []
-      if (hit.note) {
-        const note = known.get(hit.id)
-        return note && !note.hidden && !shown.has(hit.id) ? [{ ...hit, note, marks }] : []
+    if (!mustAsk) return
+    const stop = new AbortController()
+    const wait = setTimeout(async () => {
+      try {
+        const { hits, weak } = await api.search(query, {}, stop.signal)
+        setAnswer({ query, ids: weak ? [] : hits.map(({ id }) => id), problem: null })
+      } catch (cause) {
+        if (!stop.signal.aborted) setAnswer({ query, ids: [], problem: asProblem(cause) })
       }
-      const isGone = gone.has(hit.session?.id ?? "") || gone.has(hit.project ?? "")
-      return isGone ? [] : [{ ...hit, marks }]
+    }, PAUSE)
+    return () => {
+      clearTimeout(wait)
+      stop.abort()
+    }
+  }, [mustAsk, query])
+
+  const isAnswered = !mustAsk || answer?.query === query
+  const near = useMemo((): Found[] => {
+    if (!mustAsk || !isAnswered) return []
+    const known = new Map(notes?.map((note) => [note.id, note]))
+    const shown = new Set(exact.map(({ note }) => note.id))
+    return (answer?.ids ?? []).flatMap((id) => {
+      const note = known.get(id)
+      return note && !shown.has(id) ? [{ note, title: [], text: [] }] : []
     })
-  }, [answer, isAnswered, on, words, notes, memory, gone])
-
-  /** What the matches light up on the map. A message lights its project. */
-  const lit = useMemo(() => {
-    if (!on) return null
-    const ofHits = hits.map((hit) => (hit.kind === "note" ? hit.id : (hit.project ?? "")))
-    return new Set([
-      ...projects.map(({ project }) => project.name),
-      ...notes.map(({ note }) => note.id),
-      ...ofHits,
-    ])
-  }, [on, projects, notes, hits])
-
+  }, [answer, mustAsk, isAnswered, notes, exact])
+  const lit = useMemo(
+    () => (on ? new Set([...exact, ...near].map(({ note }) => note.id)) : null),
+    [on, exact, near],
+  )
+  const latest = useMemo(
+    () =>
+      [...(notes ?? [])]
+        .sort((a, b) => lastOf(b) - lastOf(a))
+        .slice(0, LAST)
+        .map((note): Found => ({ note, title: [], text: [] })),
+    [notes],
+  )
   return {
     text,
-    type,
-    ask,
-    clear: () => type(""),
+    type: setText,
+    clear: () => setText(""),
     on,
-    query,
-    projects,
-    notes,
-    hits,
+    /** First those that have the words, and then those that only mean something like it. Before a word: the last ones. */
+    found: on ? [...exact, ...near] : latest,
+    /** Where those begin that only mean something like it. */
+    nearAt: exact.length,
     lit,
-    problem,
-    /** The answer to what is written now is still on its way. */
-    waiting: on && !problem && !isAnswered,
-    /** Everything is read for the question. */
-    working,
-    full,
-    /** What was found may not be the answer. */
-    weak: full && answer.found.weak,
+    waiting: on && !isAnswered,
+    problem: isAnswered ? (answer?.problem ?? null) : null,
   }
 }
 

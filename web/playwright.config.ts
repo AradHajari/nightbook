@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test"
 
-const address = "http://127.0.0.1:4199"
+// Another PORT for each checkout, so that two at once do not test each other.
+const address = `http://127.0.0.1:${process.env.PORT ?? 4199}`
 
 // The flows run against the build, with its strict policy, and a made-up program behind it.
 export default defineConfig({

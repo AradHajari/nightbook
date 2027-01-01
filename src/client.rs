@@ -1,6 +1,7 @@
 //! The other side of the background process: finds it, starts it when needed, and passes agents' messages to it.
 
 use crate::{
+    asker,
     home::Home,
     mcp,
     server::{self, Address, MOST_BYTES},
@@ -145,7 +146,7 @@ impl Client {
     }
 }
 
-fn is_older(version: &str) -> bool {
+pub fn is_older(version: &str) -> bool {
     let numbers = |version: &str| version.split('.').map(|part| part.parse().unwrap_or(0)).collect::<Vec<u32>>();
     numbers(version) < numbers(env!("CARGO_PKG_VERSION"))
 }
@@ -154,6 +155,7 @@ fn is_older(version: &str) -> bool {
 pub fn pipe(home: Home) -> Result<()> {
     let client = Client::new(home);
     let folder = std::env::current_dir().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
+    let chat = asker::NAMES.map(|(header, name)| (header, std::env::var(name).unwrap_or_default()));
     let agent = Arc::new(Mutex::new(String::new()));
     let recalled = Arc::new(AtomicBool::new(false));
     let encode = |text: &str| data_encoding::BASE64.encode(text.as_bytes());
@@ -185,6 +187,7 @@ pub fn pipe(home: Home) -> Result<()> {
                 ("x-agent", encode(&agent.lock().unwrap())),
                 ("x-process", std::process::id().to_string()),
             ];
+            headers.extend(chat.iter().map(|(header, name)| (*header, encode(name))));
             if call["params"]["name"] == "recall" && !recalled.swap(true, Relaxed) {
                 headers.push(("x-first", "1".into()));
             }

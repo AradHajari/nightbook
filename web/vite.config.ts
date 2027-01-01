@@ -33,8 +33,8 @@ function strictPolicy(): Plugin {
 /** `--mode float` adds the page of the floating window to the build. It shares nothing, so that it starts quickly. */
 export default defineConfig(({ mode }) => ({
   plugins: [react(), strictPolicy(), mode !== "float" && oneFile(), madeUpProgram()],
-  server: { port: 5199 },
-  preview: { port: 4199 },
+  server: { port: Number(process.env.PORT ?? 4199) + 1000 },
+  preview: { port: Number(process.env.PORT ?? 4199) },
   // Files stay files: the policy allows nothing inside the page itself.
   build: {
     assetsInlineLimit: 0,

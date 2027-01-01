@@ -1,0 +1,209 @@
+/* A piece of the map: a topic, and the memories at the tips of its branch. */
+
+.branches {
+  --ground: var(--raised);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.625rem 2rem;
+}
+
+/* The drawing has the room at the left. */
+.branch {
+  position: relative;
+  min-width: 0;
+  padding-left: 2.125rem;
+  overflow-wrap: anywhere;
+}
+
+.place {
+  font: 500 0.8125rem/1.125rem var(--body);
+  color: var(--ink);
+}
+
+.memory-title {
+  padding-block: 0.1875rem;
+  font: 600 1rem/1.375rem var(--title);
+  text-wrap: pretty;
+}
+
+.memory,
+.bones {
+  /* Above and below a title that can be pressed. */
+  --press: max(0.1875rem, calc((var(--target) - 1.375rem) / 2));
+}
+
+/* Text from the right begins at its dot too, and has its lines on its own side. */
+.memory-title span,
+.memory-text span {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.memory .cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.memory-title:has(button) {
+  padding: 0;
+}
+
+.memory-title button {
+  display: flex;
+  gap: 0.375rem;
+  justify-content: space-between;
+  width: 100%;
+  padding-block: var(--press);
+  text-wrap: inherit;
+  border-radius: 6px;
+}
+
+.memory-title .icon {
+  width: 0.875rem;
+  height: 1.375rem;
+  color: var(--quiet);
+  opacity: 0.6;
+  transition: rotate 0.15s;
+}
+
+.memory-title button:hover .icon {
+  opacity: 1;
+}
+
+.memory-title [aria-expanded="true"] .icon {
+  rotate: 90deg;
+}
+
+.memory-text {
+  max-width: 34rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: color-mix(in srgb, var(--text) 78%, var(--ground));
+  text-wrap: pretty;
+}
+
+.memory-below {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: 0.125rem;
+  font: 400 0.8125rem/1.125rem var(--body);
+  color: var(--quiet);
+}
+
+.memory-below[data-loud] {
+  color: var(--text);
+}
+
+.memory-below:has(.place) {
+  column-gap: 0.375rem;
+}
+
+/* Small words, but easy to hit. */
+.memory-below button {
+  position: relative;
+  font-weight: 560;
+  color: var(--text);
+  text-decoration: var(--underlined);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+
+.memory-below button::after {
+  position: absolute;
+  inset: calc((100% - var(--target)) / 2) -0.5rem;
+  content: "";
+}
+
+.memory-below button:hover {
+  text-decoration-color: currentcolor;
+}
+
+/* What follows a title that can be pressed belongs to it, and not to the next one. */
+.memory:has(> .memory-title > button) > :not(.memory-title) {
+  &:nth-child(2) {
+    margin-top: calc(0.1875rem - var(--press));
+  }
+
+  &:last-child {
+    margin-bottom: 0.5rem;
+  }
+}
+
+[data-gone] .memory-title {
+  color: var(--quiet);
+  text-decoration: line-through;
+}
+
+/* The drawing */
+
+.branch-drawing {
+  /* As strong as on the map. */
+  --line-ink: light-dark(
+    color-mix(in srgb, var(--ink) 70%, var(--ground)),
+    color-mix(in srgb, var(--ink) 78%, var(--ground))
+  );
+
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--ink);
+}
+
+.glow stop {
+  stop-color: var(--ink);
+}
+
+.glow stop:first-child {
+  stop-color: light-dark(
+    color-mix(in srgb, var(--ink) 14%, transparent),
+    color-mix(in srgb, var(--ink) 32%, transparent)
+  );
+}
+
+.twig {
+  fill: var(--line-ink);
+}
+
+/* Not approved yet: a ring, as on the map. */
+.dot[data-waits] :last-child {
+  fill: var(--ground);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.dot[data-gone] :last-child {
+  fill: var(--ground);
+  stroke: var(--line-ink);
+  stroke-dasharray: 2 1.5;
+}
+
+.dot[data-gone] :first-child {
+  opacity: 0;
+}
+
+/* First the branch reaches out, then the dot is there and then the words, all within a third of a second. */
+
+[data-arrives] .twig {
+  animation: reach 0.2s var(--calm) backwards;
+}
+
+[data-arrives] :is(.dot, .memory-title) {
+  animation: appear 0.16s 0.12s backwards;
+}
+
+[data-arrives] :is(.memory-text, .memory-below) {
+  animation: appear 0.16s 0.18s backwards;
+}
+
+@keyframes reach {
+  from {
+    scale: 0;
+  }
+}

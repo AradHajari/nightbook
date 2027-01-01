@@ -14,6 +14,7 @@ use super::s3;
 use super::tailscale::{Server, tailnet};
 use super::vault::{Goodbye, State, Store, Used, Vault, Visit, no_words, took_over, unread, uptime, words_first};
 use super::{Needs, Trouble, command, git, limits, lock, needing, trouble};
+use crate::client::is_older;
 use crate::record::{Id, now};
 use anyhow::{Context, Result, bail, ensure};
 use std::collections::{BTreeMap, BTreeSet};
@@ -623,6 +624,7 @@ fn computers(vault: &Vault, me: Option<&Id>) -> Vec<Computer> {
         owner: member.id == roster.owner,
         seen: vault.last_from(&member.id).ok().flatten().unwrap_or(0).max(added(member)),
         waits: vault.is_owner() && vault.waits(&member.id),
+        old: me != Some(&member.id) && vault.report_of(&member.id).is_some_and(|said| is_older(&said.version)),
     };
     roster.members.iter().map(computer).collect()
 }

@@ -37,7 +37,7 @@ class Nightbook(Tool):
         return [self.binary, "mcp"]
 
     def query(self, question):
-        return "recall", {"query": question}
+        return "recall", {"query": question, "chats": True}
 
     def more(self, text):  # `[k3ts8x2m:4]`: the match is in passage 4 of that message, and `read` opens it there
         for found in dict.fromkeys(re.findall(r"\[([0-9a-z]{6,12}(?::\d+)?)\]", text)):
@@ -48,10 +48,10 @@ class Nightbook(Tool):
         return [*starts[1:], len(text)] if starts else []
 
     def is_doubtful(self, text):
-        return "Weak matches: they may not answer this." in text.partition("\n")[0]
+        return "Weak matches: they may not answer this." in text
 
     def is_empty(self, text):
-        return "Nothing relevant" in text[:200]
+        return text.startswith("Nothing ")
 
 
 class NightbookMost(Nightbook):
@@ -60,7 +60,7 @@ class NightbookMost(Nightbook):
     store_of = "nightbook"
 
     def query(self, question):
-        return "recall", {"query": question, "budget": 4000}
+        return "recall", {"query": question, "chats": True, "budget": 4000}
 
 
 class NightbookBefore(Nightbook):

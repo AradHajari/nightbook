@@ -10,6 +10,8 @@ use nightbook::{
     home::Home,
     share::Trouble,
     store::Saved,
+    text::one_line,
+    topics,
 };
 use serde_json::{Map, Value, json};
 use std::{
@@ -41,23 +43,36 @@ enum Command {
     },
     /// Search your memory
     Recall { question: Vec<String> },
-    /// Save a note
+    /// Save a memory
     Remember {
         text: Vec<String>,
         /// Only for the project in this folder
         #[arg(long)]
         here: bool,
     },
-    /// Bring notes from another memory: a file with one JSON object a line, {"text", "about", "project", "agent",
-    /// "made"}. All but "text" are optional; "made" is a time in milliseconds
+    /// Say what a memory is called and where it is on the map. Without an id: list those that are not sorted
+    Place {
+        id: Option<String>,
+        /// Section/Topic, or Section/Topic/Subtopic
+        #[arg(requires = "id")]
+        place: Option<String>,
+        title: Option<String>,
+        /// Do that for each line of a file, as `nightbook place` lists them: id | place | title. A | in a name is written
+        /// \|. Those that have a place by now stay there
+        #[arg(long, conflicts_with = "id")]
+        file: Option<std::path::PathBuf>,
+    },
+    /// Bring memories from elsewhere: a file with one JSON object a line, {"text", "title", "place", "about", "project",
+    /// "agent", "made"}. All but "text" are optional; "place" is a list such as ["Projects", "Harbor"], and "made" a time
+    /// in milliseconds
     Import { file: std::path::PathBuf },
-    /// Hide a note, message or session. `--undo` brings it back
+    /// Hide a memory, or a message or chat of the past chats. `--undo` brings it back
     Forget {
         id: String,
         #[arg(long)]
         undo: bool,
     },
-    /// Erase a note, message or session for good, on all your computers
+    /// Erase a memory, message or chat for good, on all your computers
     Erase { id: String },
     /// Share this memory with another computer of yours, or add a way to share through
     Share {
@@ -98,7 +113,7 @@ fn main() {
     let command = Line::parse().command;
     // `nightbook status | head` ends without a word when `head` has enough.
     #[cfg(unix)]
-    if matches!(command, Command::Recall { .. } | Command::Status) {
+    if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Status) {
         unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     }
     if let Err(error) = run(command) {
@@ -121,7 +136,7 @@ fn run(command: Command) -> Result<()> {
             let answer = client.ask("GET", &format!("/api/search?q={}", encode(&question.join(" "))), None)?;
             let hits = answer["hits"].as_array().cloned().unwrap_or_default();
             if hits.is_empty() {
-                println!("Nothing relevant.");
+                println!("Nothing about this in the memory.");
             } else if answer["weak"] == true {
                 println!("Weak matches: they may not answer this.\n");
             }
@@ -129,22 +144,15 @@ fn run(command: Command) -> Result<()> {
                 let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
                 let day = nightbook::recall::day(hit["at"].as_i64().unwrap_or_default());
                 let note = &hit["note"];
-                // Who said it, and with which agent.
-                let agent = hit["session"]["agent"].as_str().or(note["agent"].as_str());
-                let who = match (hit["who"].as_str(), agent) {
-                    (Some("person"), Some(agent)) => format!("you to {agent}"),
-                    (Some("program"), Some(agent)) => format!("a program to {agent}"),
-                    (_, agent) => agent.unwrap_or("you").to_string(),
-                };
-                let mut facts = vec![day, text(&hit["project"]), who];
+                let mut facts = vec![day, note["agent"].as_str().unwrap_or("you").to_string()];
                 if note["confirmed"] == false && note["accepted"] == false {
                     facts.push("unconfirmed".into());
                 }
                 if note["conflictsWith"].as_array().is_some_and(|others| !others.is_empty()) {
-                    facts.push("another note says something else".into());
+                    facts.push("another memory says something else".into());
                 }
-                facts.retain(|fact| !fact.is_empty());
-                println!("{} {}\n{}\n", short(&hit["id"]), facts.join(" · "), text(&hit["text"]));
+                let named = format!("{} · {}", place_of(note).join(" › "), text(&note["title"]));
+                println!("{} {named}\n{}\n({})\n", short(&hit["id"]), text(&hit["text"]), facts.join(", "));
             }
             Ok(())
         }
@@ -152,6 +160,28 @@ fn run(command: Command) -> Result<()> {
             let project = if here { Some(nightbook::project::name(&std::env::current_dir()?)) } else { None };
             let note = client.ask("POST", "/api/notes", Some(&json!({"text": text.join(" "), "project": project})))?;
             println!("Saved as {}.", short(&note["id"]));
+            Ok(())
+        }
+        Command::Place { id: Some(id), place, title, .. } => {
+            let Some(place) = place else { bail!("Say where it belongs: nightbook place {id} \"Section/Topic\"") };
+            sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?], false)
+        }
+        Command::Place { file: Some(file), .. } => {
+            let text = std::fs::read_to_string(file)?;
+            let mut all = vec![];
+            for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
+                let one = read_line(line);
+                all.push(
+                    one.map_err(|error| error.context(format!("Line {} has a mistake, and nothing was moved", n + 1)))?,
+                );
+            }
+            // The list can be old, and somebody else may have put one in its place since.
+            sort(&client, all, true)
+        }
+        Command::Place { .. } => {
+            let map = client.ask("GET", "/api/map", None)?;
+            let notes = map["notes"].as_array().into_iter().flatten();
+            notes.filter(|note| note["placed"] == false).for_each(|note| println!("{}", write_line(note)));
             Ok(())
         }
         Command::Import { file } => import(&client, &file),
@@ -225,8 +255,8 @@ fn repair(client: &Client, home: &Home) -> Result<()> {
         println!("Nothing is damaged.");
         return Ok(());
     };
-    let (messages, sessions) = (count(messages as i64, "message"), count(sessions as i64, "session"));
-    println!("Saved {messages} from {sessions}, and {}.", count(notes as i64, "note"));
+    let (messages, sessions) = (count(messages as i64, "message"), count(sessions as i64, "past chat"));
+    println!("Saved {messages} from {sessions}, and {}.", memories(notes as i64));
     if incomplete && without_logs {
         println!("The rest comes back if it is on another computer you share with.");
         println!("It is not read from your agents' logs again, because something you erased could come back.");
@@ -234,6 +264,75 @@ fn repair(client: &Client, home: &Home) -> Result<()> {
         println!("The rest comes back if it is still in your agents' logs or on another computer you share with.");
     }
     println!("The damaged file is still in {}. Its name begins with memory.db-damaged.", home.folder().display());
+    Ok(())
+}
+
+fn place_of(note: &Value) -> Vec<&str> {
+    note["place"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
+/// A memory with the place and title that it is shown with, as [`read_line`] reads it, and its sentence after that.
+fn write_line(note: &Value) -> String {
+    let [title, words] = ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
+    let place: Vec<String> = place_of(note).iter().map(|name| escaped(name, &['\\', '|', '/', '›'])).collect();
+    format!("{} | {} | {} | {words}", short(&note["id"]), place.join("/"), escaped(&title, &['\\', '|']))
+}
+
+fn read_line(line: &str) -> Result<Value> {
+    let mut parts = pieces(line, &['|']);
+    let [id, place, title] = [(); 3].map(|()| parts.next().unwrap_or_default());
+    sorted(id.trim(), place, unescaped(title))
+}
+
+/// One memory with its place and title, as the background process takes it.
+fn sorted(id: &str, place: &str, title: String) -> Result<Value> {
+    let names: Vec<String> = pieces(place, &['/', '›']).map(unescaped).collect();
+    let place = topics::checked(&names)?;
+    // A line that broke off must not take a memory out of its place.
+    if place.is_empty() && !topics::is_same(&names.concat(), topics::UNSORTED) {
+        bail!("It has no place. Write {} if it belongs nowhere", topics::UNSORTED);
+    }
+    Ok(json!({"id": id, "place": place, "title": Some(title).filter(|title| !title.is_empty())}))
+}
+
+/// With a `\` before each of these signs, so that no piece ends there.
+fn escaped(text: &str, signs: &[char]) -> String {
+    text.chars().flat_map(|c| signs.contains(&c).then_some('\\').into_iter().chain([c])).collect()
+}
+
+/// What stands between these signs, still [`escaped`].
+fn pieces<'a>(text: &'a str, signs: &'a [char]) -> impl Iterator<Item = &'a str> {
+    let mut is_escaped = false;
+    text.split(move |c| {
+        let was_escaped = is_escaped;
+        is_escaped = c == '\\' && !was_escaped;
+        signs.contains(&c) && !was_escaped
+    })
+}
+
+fn unescaped(piece: &str) -> String {
+    let mut chars = piece.trim().chars().peekable();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        // Any other `\` is one, as in a path of Windows.
+        let sign = chars.next_if(|next| c == '\\' && ['\\', '|', '/', '›'].contains(next));
+        out.push(sign.unwrap_or(c));
+    }
+    out
+}
+
+/// Puts memories where they belong, or only those that are `unplaced`. A list can come from an agent, so this approves
+/// nothing.
+fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
+    let body = json!({"notes": notes, "agent": "nightbook", "unplaced": unplaced});
+    let answer = client.ask("POST", "/api/places", Some(&body))?;
+    let [moved, left] = ["moved", "left"].map(|name| answer[name].as_i64().unwrap_or_default());
+    println!("{} {} place now.", memories(moved), if moved == 1 { "has its" } else { "have their" });
+    match left {
+        0 => {}
+        1 => println!("1 was placed already, and stays as it is."),
+        _ => println!("{left} were placed already, and stay as they are."),
+    }
     Ok(())
 }
 
@@ -260,7 +359,7 @@ fn import(client: &Client, file: &Path) -> Result<()> {
             _ => new += 1,
         }
     }
-    println!("{} came in.", count(new, "note"));
+    println!("{} came in.", memories(new));
     match known {
         0 => {}
         1 => println!("1 was already here."),
@@ -355,12 +454,15 @@ fn status(client: &Client) -> Result<()> {
         println!("{text}\n{}\n", state["damage"]["help"].as_str().unwrap_or_default());
     }
     let of = |name: &str| state["counts"][name].as_i64().unwrap_or_default();
-    let (sessions, projects) = (count(of("sessions"), "session"), count(of("projects"), "project"));
-    println!("{sessions} in {projects}, {}.", count(of("notes"), "note"));
+    let (chats, projects) = (count(of("sessions"), "past chat"), count(of("projects"), "project"));
+    println!("{chats} in {projects}, {}.", memories(of("memories")));
     match of("review") {
         0 => {}
-        1 => println!("1 note waits for you: nightbook open"),
-        review => println!("{review} notes wait for you: nightbook open"),
+        1 => println!("1 memory waits for you: nightbook open"),
+        review => println!("{review} memories wait for you: nightbook open"),
+    }
+    if of("unsorted") > 0 {
+        println!("{} not sorted: ask any agent to sort your unsorted memories", memories(of("unsorted")));
     }
     for agent in state["agents"].as_array().into_iter().flatten().filter(|agent| agent["installed"] == true) {
         let connected = match (agent["connected"] == true, agent["off"] == true) {
@@ -369,7 +471,7 @@ fn status(client: &Client) -> Result<()> {
             _ => "not connected: nightbook setup",
         };
         let name = agent["name"].as_str().unwrap_or_default();
-        let read = count(agent["sessions"].as_i64().unwrap_or_default(), "session");
+        let read = count(agent["sessions"].as_i64().unwrap_or_default(), "chat");
         println!("{name}: {connected}, {read} read{}", if agent["read"] == false { ", new ones are not" } else { "" });
     }
     let models = &state["models"];
@@ -419,6 +521,10 @@ fn count(n: i64, one: &str) -> String {
     format!("{n} {one}{}", if n == 1 { "" } else { "s" })
 }
 
+fn memories(n: i64) -> String {
+    if n == 1 { "1 memory".into() } else { format!("{n} memories") }
+}
+
 fn megabytes(value: &Value) -> u64 {
     value.as_u64().unwrap_or_default() / 1_000_000
 }
@@ -435,6 +541,26 @@ fn encode(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn what_is_listed_is_read_as_it_is(
+            names in prop::collection::vec("[a-z|\\\\ .›/-]{0,5}[a-z|\\\\]", 1..4),
+            title in "[a-z|\\\\ .›/-]{0,9}[a-z|\\\\]",
+            text in "[a-z|\\\\ ]{0,9}",
+        ) {
+            let names: Vec<String> = names.iter().map(|name| one_line(name)).collect();
+            let line = write_line(&json!({"id": "k3ts8x2m", "place": names, "title": title, "text": text}));
+            match read_line(&line) {
+                Ok(read) => prop_assert_eq!(read, json!({"id": "k3ts8x2m", "place": names, "title": one_line(&title)})),
+                // Agents and people write a place with them, so a name cannot have them.
+                Err(_) => prop_assert!(names.iter().any(|name| name.contains(['/', '›'])), "{}", line),
+            }
+        }
+    }
+
     #[test]
     fn enter_alone_gives_the_answer_in_capitals_and_silence_is_no() {
         for (answer, usual, is_yes) in [

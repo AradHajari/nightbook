@@ -4,12 +4,10 @@ import { api } from "./api/client"
 /** Small things about the window itself. */
 export type Kept = {
   look?: string
-  /** The list that was open. */
-  tab?: string
+  /** The memories as a list instead of a map, or the other way round where the list comes first. */
+  view?: string
   /** The first steps were seen or skipped. */
   started?: boolean
-  /** Where everything stands on the map. */
-  places?: string
 }
 
 /**
@@ -24,15 +22,11 @@ const listeners = new Set<() => void>()
 
 export const readKept = () => kept
 
-/** Takes over what the program has kept. What was changed here meanwhile is newer. */
+/** Takes over what the program has kept, without what older versions did. What was changed here meanwhile is newer. */
 export function takeKept(saved: Kept | null | undefined) {
   mayTell = true
-  show({ ...saved, ...changedHere })
-}
-
-/** Inside another app only the map is the same as in the window. */
-export function takeMap(saved: Kept | null | undefined) {
-  show({ places: saved?.places, ...changedHere })
+  const { look, view, started } = saved ?? {}
+  show({ look, view, started, ...changedHere })
 }
 
 export function keep(change: Kept) {

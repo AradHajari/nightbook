@@ -12,7 +12,8 @@ body {
   bottom: 0;
   left: 0;
   overflow: hidden;
-  background: var(--sky);
+  container-type: inline-size;
+  background: var(--page);
   border-radius: 16px;
   opacity: 0;
   transition: opacity 0.16s;
@@ -34,115 +35,100 @@ body {
 /* Its height is asked for, so it holds the margins of what is in it. */
 .card {
   display: flow-root;
+  padding: 0.75rem 1rem 1rem;
   animation: appear 0.16s;
 }
 
-.float .fan {
-  margin: 14px 12px 8px 19px;
-}
-
-/* The menu stands beside the first name, and over nothing. */
-.float .fan li:first-child {
-  right: 30px;
-}
-
-.words {
-  padding: 0 20px 20px;
-}
-
-.caption,
-.small {
+.card header {
   display: flex;
-  gap: 12px;
-  font: 500 0.875rem/1.125rem var(--body);
-  letter-spacing: 0;
+  gap: 0.75rem;
+  align-items: baseline;
+  /* Beside it is the menu. */
+  margin: 0 1.625rem 0.5rem 0;
+  font: 400 0.8125rem/1.25rem var(--body);
   color: var(--quiet);
 }
 
-.caption bdi {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.small {
-  justify-content: space-between;
-  min-height: 1.125rem;
-  margin-top: 6px;
-  white-space: nowrap;
-
-  > [data-answer] {
-    color: var(--text);
-  }
-
-  > .link {
-    min-height: 0;
-    color: var(--text);
-  }
-
-  > .link[data-over] {
-    text-decoration-color: currentcolor;
-  }
-}
-
-/* What a star says stands in the place of the sentence, and takes no other room. */
-.large {
-  display: grid;
-  align-items: start;
-  min-height: 4.3125rem;
-  margin-top: 4px;
-  font: 600 1.0625rem/1.4375rem var(--title);
-  letter-spacing: -0.005em;
+.card h1 {
+  flex: 1;
+  font: inherit;
   text-wrap: pretty;
 }
 
-.large > * {
-  grid-area: 1 / 1;
-  min-width: 0;
+.card header .link {
+  min-height: 0;
+  text-decoration: none;
 }
 
-.large [data-away] {
-  visibility: hidden;
+.card header .link[data-over] {
+  color: var(--text);
 }
 
-[data-dense] {
-  letter-spacing: 0;
+.float .branches {
+  --ground: var(--page);
 }
 
-.float .fan button,
-.float .actions button,
-.large button,
-.small button {
-  position: relative;
-  z-index: 1;
+/* The others are there to be seen, and the current one to be read. */
+.float .memory:not([data-open]) .memory-title {
+  color: var(--quiet);
 }
 
 .float .actions {
-  align-items: center;
   min-height: 2.25rem;
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
 /* At the lower edge nothing moves when a sentence is longer, so the arrows stay under the pointer. */
-.float .fan-steps {
-  margin-inline: auto -8px;
+.steps {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-inline: auto -5px;
+  font: 500 0.8125rem/1.125rem var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.steps .icon-button {
+  position: relative;
+  width: 26px;
+}
+
+/* Room for the finger. */
+.steps .icon-button::before {
+  position: absolute;
+  inset: 0 calc((26px - var(--target)) / 2);
+  content: "";
+}
+
+/* The title opens the map too. */
+@container (max-width: 19.9rem) {
+  .card header .link {
+    display: none;
+  }
+
+  .float .button {
+    padding: 0 9px;
+  }
+}
+
+/* The menu needs so much, however little there is to say. */
+.float:has(.menu) .card {
+  min-height: 15.5rem;
 }
 
 /* The time that is left until a note is approved by itself. */
 .time {
   position: absolute;
-  right: 20px;
-  bottom: 10px;
-  left: 20px;
+  right: 1rem;
+  bottom: 6px;
+  left: 1rem;
   height: 2px;
-  background: var(--accent);
+  background: var(--ink);
   border-radius: 1px;
   transform-origin: left;
   animation: run-out var(--time) linear both paused;
-}
-
-[dir="rtl"] .time {
-  transform-origin: right;
 }
 
 .time[data-runs] {
@@ -160,8 +146,12 @@ body {
   z-index: 3;
   top: 6px;
   right: 6px;
-  opacity: 0.7;
+  opacity: 0.85;
   transition: opacity 0.15s;
+
+  .icon {
+    stroke-width: 2.2;
+  }
 }
 
 .float[data-over] .more,
@@ -178,7 +168,7 @@ body {
   flex-direction: column;
   justify-content: center;
   padding: 40px 12px 8px;
-  background: var(--sky);
+  background: var(--page);
 }
 
 .menu button {
@@ -200,7 +190,7 @@ body {
 }
 
 .float .button.strong[data-over] {
-  background: color-mix(in srgb, var(--text) 86%, var(--sky));
+  background: color-mix(in srgb, var(--text) 86%, var(--page));
 }
 
 /* The page itself hears of the pointer only with a click, and never that it left. */

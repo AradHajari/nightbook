@@ -4,7 +4,7 @@
 use nightbook::{
     model::Models,
     recall::{Question, recall, words_of},
-    store::Store,
+    store::{Among, DIMENSIONS, Store},
     text,
 };
 use serde_json::{Value, json};
@@ -31,8 +31,9 @@ fn main() -> anyhow::Result<()> {
             .lines()
             .map(|line| serde_json::from_str::<Value>(line).unwrap()["question"].as_str().unwrap().to_string())
             .collect();
-        let ask =
-            |text: &String| recall(&store, Some(&models), &Question { text: text.clone(), ..Question::default() });
+        let ask = |text: &String| {
+            recall(&store, Some(&models), &Question { text: text.clone(), chats: true, ..Question::default() })
+        };
 
         // After half an hour without questions, the models and vectors are gone from memory.
         let mut rested = vec![];
@@ -50,9 +51,9 @@ fn main() -> anyhow::Result<()> {
             let (vectors, time) = timed(|| models.embed(vec![question.clone()]))?;
             meaning.push(time);
             let mut store = store.lock().unwrap();
-            let (found, time) = timed(|| store.near(&vectors[0], None, 300))?;
+            let (found, time) = timed(|| store.near(&vectors[0], &Among::default(), 300))?;
             near.push(time);
-            words.push(timed(|| store.matching(&text::terms(question), false, None, 100))?.1);
+            words.push(timed(|| store.matching(&text::terms(question), false, &Among::default(), 100))?.1);
             let mut some = vec![];
             for (passage, _) in found.iter().take(24) {
                 let item = store.item(passage.item)?.unwrap();
@@ -67,7 +68,7 @@ fn main() -> anyhow::Result<()> {
         println!(
             "{}",
             json!({
-                "set": set, "passages": store.lock().unwrap().near(&[0; nightbook::store::DIMENSIONS], None, usize::MAX)?.len(),
+                "set": set, "passages": store.lock().unwrap().near(&[0; DIMENSIONS], &Among::default(), usize::MAX)?.len(),
                 "questions": questions.len(), "ms, median and p95": {
                     "question": median_and_p95(whole), "first after a rest": median_and_p95(rested), "vector of the question": median_and_p95(meaning),
                     "nearest passages": median_and_p95(near), "words": median_and_p95(words), "second model": median_and_p95(second),

@@ -1,4 +1,4 @@
-// Everything on the stage is a function of the time, so any frame can be drawn by itself.
+// Everything on the stage is a function of the time. Only the window has to be played in order.
 
 export const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
@@ -13,8 +13,11 @@ export const during = (now: number, from: number, length: number, ease = calm) =
 
 export const between = (from: number, to: number, part: number) => from + (to - from) * part
 
-/** How long somebody needs for these words: three in a second, and one second to find them. */
+/** How long somebody needs for these words without hurry: eleven in four seconds, and more than one second to find them. */
 export function reading(...texts: string[]) {
-  const words = texts.join(" ").split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word))
-  return 1000 + (words.length * 1000) / 3
+  const words = texts
+    .join(" ")
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
+  return 1200 + words.length * 365
 }

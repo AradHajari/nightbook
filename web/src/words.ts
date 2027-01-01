@@ -25,21 +25,19 @@ function write(at: number, how: Intl.DateTimeFormatOptions) {
   return written.get(key)!.format(at)
 }
 
-export function date(at: number, now = Date.now(), month: "long" | "short" = "long") {
+export function date(at: number, now = Date.now()) {
   if (!exists(at)) return "an unknown day"
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear()
-  return write(at, { day: "numeric", month, ...(!sameYear && { year: "numeric" }) })
+  return write(at, { day: "numeric", month: "long", ...(!sameYear && { year: "numeric" }) })
 }
 
-/** "today", "yesterday", "3 March", "3 March 2025", and in a list "3 Mar" */
-export function day(at: number, now = Date.now(), month: "long" | "short" = "long") {
+/** "today", "yesterday", "3 March", "3 March 2025" */
+export function day(at: number, now = Date.now()) {
   if (!exists(at)) return date(at)
   const days = daysBefore(at, now)
   if (days === 0) return "today"
-  return days === 1 ? "yesterday" : date(at, now, month)
+  return days === 1 ? "yesterday" : date(at, now)
 }
-
-export const shortDay = (at: number) => day(at, Date.now(), "short")
 
 /** The same day inside a sentence: "today", "yesterday", "on 3 March" */
 export function onDay(at: number, now = Date.now()) {
@@ -65,13 +63,6 @@ const isSilent = (seen: number, now: number) => now - seen >= 2 * DAY
 export const silence = (seen: number, now = Date.now()) =>
   isSilent(seen, now) ? `Not heard from since ${date(seen, now)}` : null
 
-/** The same about all others together, short enough for the line below the list. */
-export function silences(computers: { name: string; seen: number; you: boolean }[], now = Date.now()) {
-  const silent = computers.filter(({ you, seen }) => !you && isSilent(seen, now))
-  if (silent.length > 1) return `Nothing from ${silent.length} of them for days`
-  return silent[0] ? `Nothing from ${silent[0].name} since ${date(silent[0].seen, now, "short")}` : null
-}
-
 /** The other way round: when something comes. */
 export function within(at: number, now = Date.now()) {
   const minutes = Math.ceil((at - now) / 60_000)
@@ -87,15 +78,17 @@ export function size(bytes: number) {
 }
 
 /** Without a first sentence there is still something to click on. */
-export const titleOf = ({ title }: { title: string }) => unmarked(title) || "A conversation without words"
+export const titleOf = ({ title }: { title: string }) => unmarked(title) || "A chat without words"
 export const messageOf = ({ text }: { text: string }) => unmarked(text) || "A message without words"
 
-/** What there is in a project, or in anything else that has notes and conversations. */
-export const holds = (notes: number, sessions: number) =>
-  [notes && count(notes, "note"), sessions && count(sessions, "conversation")].filter(Boolean).join(", ") ||
-  "Nothing in it"
+/** A short sentence is its own title. */
+export const isOwnTitle = ({ title, text }: { title: string; text: string }) =>
+  text.trim().replace(/\.$/, "") === title
 
-/** Where chats outside of any project are kept. */
+/** Where a memory is, as people read it. */
+export const wayOf = (place: string[]) => place.join(" › ")
+
+/** Where chats outside of any project took place. */
 export const NO_PROJECT = "no project"
 
 /** Short names for projects: the last part of the whole name, and the owner too where two would look the same. */
@@ -106,16 +99,6 @@ export function titles(projects: { name: string }[]) {
   return (name: string) =>
     (seen.get(last(name)) ?? 0) > 1 ? name.split("/").slice(-2).join("/") : last(name)
 }
-
-/** What the program calls the projects of something it was asked about. It knows whether two would look the same. */
-export const calledBy = (projects: { name: string; title: string }[]) => (name: string | null) =>
-  name === null ? "everywhere" : (projects.find((one) => one.name === name)?.title ?? titles([])(name))
-
-const BEGINNINGS = [
-  /^(for|in|on|while|when|from) [^,]{3,60}, /i,
-  /^(wants|would like|prefers|always|needs|decided that|finds|likes|uses|has|is) /i,
-  /^(the|an?|to|every|all) /i,
-]
 
 /** Without the signs around `code` and **strong** words. Everything else stays, such as 2**10. src/api.rs does the same. */
 function withoutPairs(line: string) {
@@ -153,74 +136,6 @@ export const unmarked = (text: string) =>
     .map(withoutPairs)
     .join("\n")
     .replace(/([.:;!?,]?)\s*\n\s*[-*] /g, (_, end) => `${end || ";"} `)
-
-/** What a note is called on the map: what tells it from others, without what most of them begin with. */
-export function nameOf(sentence: string) {
-  const plain = unmarked(sentence)
-    .replace(/["“”]/g, "")
-    .replace(/ ?\([^)]*\)/g, "")
-  const name = BEGINNINGS.reduce((left, begin) => left.replace(begin, ""), plain.trim()).replace(/[.。]$/, "")
-  if (name.length < 3) return unmarked(sentence)
-  const isPlace = /^\S*[:/\\]\S/.test(name)
-  return isPlace ? name : name.replace(/^./u, (first) => first.toUpperCase())
-}
-
-/** The end of a word that may go on. Chinese and Japanese can be cut anywhere. */
-const OPEN_END = /(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])*$/u
-
-/**
- * For each of these names, how much of its beginning another one has too. A shortened name that ends before that says
- * nothing, so then its beginning is left out instead.
- */
-export function alike(names: string[]) {
-  const sorted = names.map((name, at) => ({ name, at })).sort((a, b) => (a.name < b.name ? -1 : 1))
-  const shared = new Array<number>(names.length).fill(0)
-  sorted.slice(1).forEach(({ name, at }, i) => {
-    const before = sorted[i]
-    let same = 0
-    while (same < name.length && name[same] === before.name[same]) same++
-    if (/[\p{L}\p{N}]/u.test(name[same] ?? "") || /[\p{L}\p{N}]/u.test(before.name[same] ?? ""))
-      same = name.slice(0, same).search(OPEN_END)
-    shared[at] = Math.max(shared[at], same)
-    shared[before.at] = Math.max(shared[before.at], same)
-  })
-  // One that is only a beginning of another has nothing else to show.
-  return shared.map((same, at) => (same < names[at].length ? same : 0))
-}
-
-const words = new Intl.Segmenter(undefined, { granularity: "word" })
-/** So many words say what a name is about, and with less than so many a name says nothing. */
-const SUBJECT = 2
-const LEAST = 3
-
-/**
- * A name whose first `shared` letters another one has too, without most of these, "Offline charts… 25 kilometres around a
- * harbour". Less than its first `least` letters say no more than before. Null where nothing can be left out.
- */
-export function apart(name: string, shared: number) {
-  const common = wordsOf(name.slice(0, shared))
-  const last = common.findIndex((word, i) => i >= SUBJECT - 1 && mayEnd(word))
-  if (last < 0 || last === common.length - 1) return null
-  const subject = name.slice(0, common[last].index + common[last].segment.length)
-  return upTo(`${subject}… ${name.slice(shared)}`, Math.max(last + 1, LEAST - 1))
-}
-
-/** Only what the other one does not have, "…25 kilometres around a harbour". This is for names below each other. */
-export const onlyItsOwn = (name: string, shared: number) => upTo(`…${name.slice(shared).trimStart()}`, 0)
-
-const wordsOf = (text: string) => [...words.segment(text)].filter(({ isWordLike }) => isWordLike)
-
-function upTo(text: string, word: number) {
-  const enough = wordsOf(text).slice(word).find(mayEnd)
-  return enough ? { text, least: enough.index + enough.segment.length } : null
-}
-
-/** After one of these a sentence sounds broken off. */
-const LOOSE = /^(an?|the|of|in|on|at|to|by|for|from|with|and|or|is|are|as|that|than|its?|his|her|their|\d+)$/i
-
-/** Whether a sentence may be cut after this piece of it. */
-export const mayEnd = ({ segment, isWordLike }: Intl.SegmentData) =>
-  isWordLike === undefined || (isWordLike && !LOOSE.test(segment))
 
 /** The first words of a sentence, cut between words. */
 export function short(text: string, max = 30) {

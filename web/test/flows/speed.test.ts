@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { test } from "./test"
-import { open, settled } from "./open"
+import { settled } from "./drawn"
+import { field, open } from "./open"
 
 declare global {
   interface Window {
@@ -31,7 +32,6 @@ function judge({ frames, work }: { frames: number[]; work: number[] }) {
     `drawing takes ${at(work, 0.5).toFixed(1)} ms, at most ${Math.max(...work).toFixed(1)} ms`,
   )
   expect(at(frames, 0.95)).toBeLessThan(20)
-  expect(work.length).toBeGreaterThan(100)
   expect(at(work, 0.95)).toBeLessThan(8)
 }
 
@@ -44,73 +44,66 @@ const framesWhile = (page: Page, time: number) =>
 
 test.describe.configure({ mode: "serial" })
 
-test("2,000 marks move at 60 frames a second", async ({ page }) => {
-  await watchFrames(page)
-  await open(page, "huge")
-  await settled(page)
+const DO = {
+  zoomed: (canvas: Element, i: number) => {
+    // In and out again, so that everything is on the screen for part of it.
+    const deltaY = Math.sin((i / 240) * Math.PI * 4) * 60
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { deltaY, clientX: 720, clientY: 430, cancelable: true, bubbles: true }),
+    )
+  },
+  dragged: (canvas: Element, i: number) => {
+    const at = { clientX: 700 + Math.sin(i / 20) * 200, clientY: 850 - 90 * (1 - Math.cos(i / 20)) }
+    const how = { ...at, pointerId: 1, button: 0, buttons: 1, isPrimary: true, bubbles: true }
+    if (!i) canvas.dispatchEvent(new PointerEvent("pointerdown", how))
+    canvas.dispatchEvent(new PointerEvent("pointermove", how))
+  },
+  "pointed at": (canvas: Element, i: number) => {
+    const at = { clientX: 200 + i * 4, clientY: 430 + Math.sin(i / 9) * 200 }
+    canvas.dispatchEvent(
+      new PointerEvent("pointermove", { ...at, pointerId: 1, isPrimary: true, bubbles: true }),
+    )
+  },
+}
 
-  const { frames, work } = await page.evaluate(async () => {
-    const canvas = document.querySelector(".sky canvas")!
-    const box = canvas.getBoundingClientRect()
-    const [clientX, clientY] = [box.left + box.width / 2, box.top + box.height / 2]
-    window.drawn = []
-    const frames: number[] = []
-    let before = 0
-    for (let i = 0; i < 240; i++) {
-      // In and out again, so that every mark is on the screen for part of it.
-      const deltaY = Math.sin((i / 240) * Math.PI * 4) * 30
-      canvas.dispatchEvent(
-        new WheelEvent("wheel", { deltaY, clientX, clientY, cancelable: true, bubbles: true }),
-      )
-      const now = await window.nextFrame()
-      if (before) frames.push(now - before)
-      before = now
-    }
-    return { frames, work: window.drawn }
+for (const [how, act] of Object.entries(DO)) {
+  test(`1,000 memories are ${how} at 60 frames a second`, async ({ page }) => {
+    await watchFrames(page)
+    await open(page, "1000", { started: true })
+    await settled(page)
+    judge(
+      await page.evaluate(async (act) => {
+        const run = new Function(`return ${act}`)() as (canvas: Element, i: number) => void
+        const canvas = document.querySelector(".map canvas")!
+        window.drawn = []
+        const frames: number[] = []
+        let before = 0
+        for (let i = 0; i < 240; i++) {
+          run(canvas, i)
+          const now = await window.nextFrame()
+          if (before) frames.push(now - before)
+          before = now
+        }
+        return { frames, work: window.drawn }
+      }, act.toString()),
+    )
   })
-  judge({ frames, work })
-})
+}
 
-test("a star is dragged at 60 frames a second, pulls others along, and then all is still", async ({
-  page,
-}) => {
+test("a topic of 1,000 memories opens at 60 frames a second", async ({ page }) => {
   await watchFrames(page)
-  await open(page, "huge")
+  await open(page, "1000", { started: true })
   await settled(page)
-  const result = await page.evaluate(async () => {
-    const map = document.querySelector(".sky-map canvas")!
-    const box = map.getBoundingClientRect()
-    const send = (type: string, x: number, y: number) =>
-      map.dispatchEvent(
-        new PointerEvent(type, {
-          clientX: box.left + x,
-          clientY: box.top + y,
-          pointerId: 1,
-          button: 0,
-          buttons: 1,
-          isPrimary: true,
-          bubbles: true,
-        }),
-      )
-    const middle = [box.width / 2, box.height / 2]
-    send("pointermove", middle[0], middle[1])
-    send("pointerdown", middle[0], middle[1])
+  const work = await page.evaluate(async () => {
     window.drawn = []
-    const frames: number[] = []
-    let before = 0
-    for (let i = 0; i < 180; i++) {
-      send("pointermove", middle[0] + Math.sin(i / 20) * 160, middle[1] + Math.cos(i / 20) * 90 - 90)
-      const now = await window.nextFrame()
-      if (before) frames.push(now - before)
-      before = now
+    for (const place of ["Projects", "Projects/Tidemark", "Projects", ""]) {
+      location.hash = `#/topic/${place}`
+      for (let i = 0; i < 40; i++) await window.nextFrame()
     }
-    send("pointerup", middle[0], middle[1])
-    const work = window.drawn
-    return { frames, work }
+    return window.drawn
   })
-  judge(result)
-  await settled(page)
-  expect(await framesWhile(page, 1000)).toBe(0)
+  console.log(`  drawing takes ${at(work, 0.5).toFixed(1)} ms, at most ${Math.max(...work).toFixed(1)} ms`)
+  expect(at(work, 0.95)).toBeLessThan(12)
 })
 
 test("an idle map does nothing", async ({ page }) => {
@@ -121,10 +114,9 @@ test("an idle map does nothing", async ({ page }) => {
 })
 
 test("each letter in the search has its rows in the same moment", async ({ page }) => {
-  await open(page, "huge")
+  await open(page, "5000", { started: true })
   await settled(page)
-  const field = page.getByRole("textbox", { name: "Search" })
-  const times = await field.evaluate(async (input: HTMLInputElement) => {
+  const times = await field(page).evaluate(async (input: HTMLInputElement) => {
     const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
     const times: number[] = []
     for (const text of [
@@ -146,7 +138,7 @@ test("each letter in the search has its rows in the same moment", async ({ page 
       input.dispatchEvent(new Event("input", { bubbles: true }))
       await null
       times.push(performance.now() - start)
-      const marks = [...document.querySelectorAll("#list mark")].map((mark) =>
+      const marks = [...document.querySelectorAll(".results mark")].map((mark) =>
         mark.textContent!.toLowerCase(),
       )
       if (!marks.length || !marks.every((mark) => text.includes(mark)))

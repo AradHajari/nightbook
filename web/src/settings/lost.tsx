@@ -288,5 +288,6 @@ const shorter = (names: string[]) =>
     : names
 
 const inside = ({ sessions, notes }: Lost) =>
-  [sessions && count(sessions, "conversation"), notes && count(notes, "note")].filter(Boolean).join(", ") ||
-  "An empty memory"
+  [notes && count(notes, "memory", "memories"), sessions && count(sessions, "past chat")]
+    .filter(Boolean)
+    .join(", ") || "An empty memory"

@@ -3,7 +3,7 @@
 
 use nightbook::{
     record::{Body, Id, Message, Note, Session, Who},
-    store::{DIMENSIONS, Store},
+    store::{Among, DIMENSIONS, Store},
     text,
 };
 use rand::{RngExt, SeedableRng, rngs::StdRng};
@@ -70,9 +70,13 @@ fn main() -> anyhow::Result<()> {
         all.sort();
         println!("{name}: median {:.1?}, slowest {:.1?}", all[all.len() / 2], all[all.len() - 1]);
     };
-    time("first question, loads the vectors", 1, Box::new(|store| drop(store.near(&vector(), None, 300).unwrap())));
-    time("nearest in meaning", 50, Box::new(|store| drop(store.near(&vector(), None, 300).unwrap())));
-    time("the map, for the window", 50, Box::new(|store| drop(store.map().unwrap())));
+    time(
+        "first question, loads the vectors",
+        1,
+        Box::new(|store| drop(store.near(&vector(), &Among::default(), 300).unwrap())),
+    );
+    time("nearest in meaning", 50, Box::new(|store| drop(store.near(&vector(), &Among::default(), 300).unwrap())));
+    time("the map, for the window", 50, Box::new(|store| drop(store.standing().unwrap())));
     let mut n = 0;
     time(
         "best by words, 8 words",
@@ -81,7 +85,7 @@ fn main() -> anyhow::Result<()> {
             n += 1;
             let words =
                 text::terms(&(0..8).map(|k| format!("w{}", 3 + n * (k * k * k + 1))).collect::<Vec<_>>().join(" "));
-            store.matching(&words, false, None, 100).unwrap();
+            store.matching(&words, false, &Among::default(), 100).unwrap();
         }),
     );
     time(

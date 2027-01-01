@@ -41,7 +41,10 @@ impl File {
         ensure!(text.len() as u64 <= limits::UNPACKED && ring[n].hash(&text) == hash, "not what its name says");
         let lines = text.lines().map(serde_json::from_str);
         let (records, others): (Vec<serde_json::Result<Record>>, Vec<_>) = lines.partition(Result::is_ok);
-        let records = records.into_iter().flatten().collect();
+        let records = records.into_iter().flatten();
+        #[cfg(test)]
+        let records = records.map(crate::record::as_read_here);
+        let records = records.collect();
         let file = File { hash: hash.into(), sealed: sealed.into(), long: text.len(), records, refused: others.len() };
         Ok((file, n))
     }
@@ -64,6 +67,9 @@ pub struct Report {
     pub ways: Vec<Hint>,
     /// It does not use the way any more on which this lies.
     pub gone: bool,
+    /// Of Nightbook. 0.1 did not say it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 fn known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Hint>, D::Error> {
@@ -81,7 +87,8 @@ impl Report {
         let ends = |one: &Report, other: &Report| {
             one.gone && !other.gone && one.folders.iter().any(|folder| other.folders.contains(folder))
         };
-        ends(self, other) || !ends(other, self) && self.at > other.at
+        // What 0.1 kept of the same report has no version.
+        ends(self, other) || !ends(other, self) && (self.at, &self.version) > (other.at, &other.version)
     }
 
     pub fn close(&self, vault: &Id, by: &Keys, name: &str, to: &VaultKey) -> Result<Vec<u8>> {

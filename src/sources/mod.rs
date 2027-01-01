@@ -8,7 +8,7 @@ mod gemini;
 mod jsonl;
 mod opencode;
 mod pi;
-mod t3;
+pub mod t3;
 
 pub use antigravity::Antigravity;
 pub use claude::Claude;
@@ -190,7 +190,7 @@ impl Database {
 }
 
 /// Whether an error passes by itself. Anything else means that a database is not what we know.
-fn is_busy(error: &rusqlite::Error) -> bool {
+pub fn is_busy(error: &rusqlite::Error) -> bool {
     matches!(error.sqlite_error_code(), Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked))
 }
 

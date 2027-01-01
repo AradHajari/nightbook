@@ -13,7 +13,7 @@ test("a computer is added: pick a way, paste the code, compare the numbers", asy
 
   const newComputer = await (await browser.newContext()).newPage()
   await open(newComputer, "new")
-  await newComputer.getByRole("button", { name: "Skip setup" }).click()
+  await newComputer.getByRole("button", { name: "Skip", exact: true }).click()
   await newComputer.getByRole("button", { name: "Settings" }).click()
   await newComputer.getByRole("button", { name: "I have a code" }).click()
 
@@ -41,8 +41,7 @@ test("a computer is added: pick a way, paste the code, compare the numbers", asy
   await expect(newComputer.getByRole("heading", { name: "This computer is in" })).toBeVisible()
   await expect(newComputer.getByText("It now remembers the same as MacBook Pro.")).toBeVisible()
   await newComputer.getByRole("button", { name: "Open the map" }).click()
-  await newComputer.getByRole("tab", { name: "Conversations" }).click()
-  await expect(newComputer.getByRole("button", { name: /^tidemark \d/ })).toBeVisible()
+  await expect(newComputer.locator(".map")).toBeVisible()
 
   await expect(page.getByRole("heading", { name: "Mac mini is in" })).toBeVisible()
   await page.getByRole("button", { name: "Write down the recovery words" }).click()
@@ -81,7 +80,7 @@ test("a window that is closed while the numbers are compared shows them again", 
   await page.getByRole("button", { name: "They are the same" }).click()
   await page.getByRole("button", { name: "Close" }).click()
   await page.goto("/#/")
-  await expect(page.getByRole("tab", { name: "Notes" })).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
   await expect(page.getByRole("heading", { name: "Almost there" })).toBeHidden()
 })
 
@@ -146,26 +145,25 @@ for (const ticket of ["fresh", "pair", "demo", "member"]) {
 
 test("the first steps stay until a code has worked", async ({ page }) => {
   await open(page, "new")
-  const first = page.getByRole("heading", { name: "No conversations yet" })
+  await page.getByRole("button", { name: "Continue" }).click()
+  const second = page.getByRole("heading", { name: "Your other computers" })
   await page.getByRole("button", { name: "I lost my other computers" }).click()
   await page.getByRole("button", { name: "Close" }).click()
-  await page.getByRole("button", { name: "I have a code from another computer" }).click()
+  await expect(second).toBeVisible()
+  await page.getByRole("button", { name: "I have a code" }).click()
   await page.getByRole("button", { name: "Close" }).click()
-  await expect(first).toBeVisible()
-
-  // Also at the last of them, and from the way that leads into the settings.
-  await page.getByRole("button", { name: "Continue" }).click()
-  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(second).toBeVisible()
+  // Also from the way that leads into the settings.
   await page.getByRole("button", { name: "Add a computer" }).click()
   await page.keyboard.press("Escape")
-  await expect(page.getByRole("heading", { name: "Your other computers" })).toBeVisible()
+  await expect(second).toBeVisible()
 
   await page.getByRole("button", { name: "I have a code" }).click()
   await page.getByRole("textbox", { name: "Code" }).fill(CODES.plain)
   await page.getByRole("button", { name: "Continue" }).click()
   await page.getByRole("button", { name: "They are the same" }).click()
   await page.getByRole("button", { name: "Open the map" }).click()
-  await expect(page.getByRole("tab", { name: "Notes" })).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
 })
 
 test("Tailscale is one click, and nobody has to know the other computers", async ({ page }) => {
@@ -254,7 +252,6 @@ test("a code asks for the key of a bucket, and another code asks for nothing", a
 test("the memory comes back with the words, and this computer adds the others", async ({ page }) => {
   await open(page, "new")
   await page.getByRole("button", { name: "Continue" }).click()
-  await page.getByRole("button", { name: "Continue" }).click()
   await page.getByRole("button", { name: "I lost my other computers" }).click()
 
   const words = page.getByRole("textbox", { name: "Recovery words" })
@@ -285,7 +282,7 @@ test("the memory comes back with the words, and this computer adds the others", 
   await page.getByRole("button", { name: /GitHub/ }).click()
 
   // It only looked, and says what is there.
-  await expect(page.getByRole("heading", { name: /^500 conversations, \d+ notes$/ })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /^\d+ memories, 500 past chats$/ })).toBeVisible()
   // Nobody is removed by somebody who only goes on.
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0)
   const take = page.getByRole("button", { name: /^Bring it back/ })
@@ -307,15 +304,14 @@ test("the memory comes back with the words, and this computer adds the others", 
   await page.goto("/#/")
   await page.reload()
   await page.getByRole("button", { name: "Later" }).click()
-  await page.getByRole("button", { name: "Your computers need a look" }).click()
+  await page.getByRole("button", { name: "Show", exact: true }).click()
   await expect(page.getByText("Nothing is shared until they are.")).toBeVisible()
   await page.getByRole("button", { name: "Close settings" }).click()
   await page.reload()
   await page.getByRole("button", { name: "Show the words" }).click()
   await page.getByRole("button", { name: "I wrote them down" }).click()
 
-  await page.getByRole("tab", { name: "Conversations" }).click()
-  await expect(page.getByRole("button", { name: /^tidemark \d/ })).toBeVisible()
+  await expect(page.locator(".map")).toBeVisible()
   await page.getByRole("button", { name: "Settings" }).click()
   await expect(page.getByRole("button", { name: "Remove MacBook Air" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Remove MacBook Pro" })).toBeHidden()
@@ -360,7 +356,7 @@ const TAKEOVERS = [
 for (const { ticket, name, text } of TAKEOVERS) {
   test(`a new owner is a question, and nothing changes before the answer: ${ticket}`, async ({ page }) => {
     await open(page, ticket)
-    await page.getByRole("button", { name: "Your computers need a look" }).click()
+    await page.getByRole("button", { name: "Show", exact: true }).click()
     const question = page.getByRole("group", { name: text })
     await expect(question).toContainText("Until you answer, nothing new goes from here to the others.")
     await expect(question.getByRole("button")).toHaveText(["That was me", "That was not me"])
@@ -405,7 +401,7 @@ test("what a removed computer left is added or deleted after one question", asyn
   await open(page, "trouble")
   await page.goto("/#/settings/computers")
   const left = page.getByRole("group", { name: /^ThinkPad was removed/ })
-  await expect(left).toContainText("14 notes, 3 conversations and 1 thing that it erased.")
+  await expect(left).toContainText("14 memories, 3 past chats and 1 thing that it erased.")
   await expect(left).toContainText("somebody else may have written them")
   await left.getByRole("button", { name: "Delete them" }).click()
   await expect(left).toBeHidden()
@@ -435,11 +431,10 @@ test("while a code waits, only the quick answer is asked for", async ({ page }) 
   expect(asked).not.toContain("/api/sharing")
 })
 
-test("an agent says how many conversations it has, and what else there is to know", async ({ page }) => {
+test("an agent says what else there is to know", async ({ page }) => {
   await open(page, "demo")
   await page.getByRole("button", { name: "Settings" }).click()
   const line = page.getByRole("listitem").filter({ hasText: "Antigravity" })
-  await expect(line).toContainText(/\d+ conversations/)
   await expect(line).toContainText("In T3 Code, add Nightbook under Settings, Tools.")
 })
 
@@ -461,7 +456,7 @@ test("a way that does not work says why", async ({ page }) => {
 
 test("computers and ways are removed after a question", async ({ page }) => {
   await open(page, "trouble")
-  await page.getByRole("button", { name: "Your computers need a look" }).click()
+  await page.getByRole("button", { name: "Show", exact: true }).click()
   await expect(page.getByText("iCloud Drive is full.")).toBeVisible()
   await page.getByRole("button", { name: "Stop using iCloud Drive" }).click()
   const dialog = page.getByRole("dialog")
@@ -598,39 +593,11 @@ test("after sharing stopped, what is erased goes from this computer, and says no
   page,
 }) => {
   await open(page, "stopped")
-  await page.goto(`/#/project/${encodeURIComponent("github.com/maralind/tidemark")}`)
-  await page.getByRole("button", { name: "Erase" }).click()
+  await page.goto("/#/chats")
+  await page.getByRole("listitem").getByRole("button").first().click()
+  await page.getByRole("button", { name: "Erase for good" }).click()
   await expect(page.getByRole("dialog")).toContainText("on this computer.")
   await expect(page.getByRole("dialog")).not.toContainText("all your computers")
-})
-
-test("the line about sharing names a computer that nothing came from for days", async ({ page }) => {
-  await open(page, "demo")
-  const seen = async (...ago: number[]) => {
-    await page.unroute("**/api/state")
-    await page.route("**/api/state", async (route) => {
-      const response = await route.fetch()
-      const state = await response.json()
-      const [you, one] = state.sharing.computers
-      const others = ago.map((days, i) => ({
-        ...one,
-        id: `one-${i}`,
-        name: i ? `Mac mini ${i}` : "Mara’s MacBook Pro",
-        seen: you.seen - days * 86_400_000,
-      }))
-      const sharing = { ...state.sharing, computers: [you, ...others] }
-      await route.fulfill({ response, json: { ...state, sharing } })
-    })
-    await page.reload()
-  }
-  const line = page.getByRole("button", { name: /computers, shared/ })
-  await seen(1)
-  await expect(line).toHaveText(/^2 computers, shared [^,]*$/)
-  await seen(9, 0)
-  await expect(line).toHaveText(/^3 computers, shared .*Nothing from Mara’s MacBook Pro since 8 Jun$/)
-  expect(await line.locator("small").evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
-  await seen(9, 5, 0)
-  await expect(line).toHaveText(/^4 computers, shared .*Nothing from 2 of them for days$/)
 })
 
 test("a computer that was added is no answer to who adds the next one", async ({ page }) => {
@@ -829,10 +796,10 @@ test("of two memories the words open, one is picked, and a wrong click leads bac
   await page.getByRole("button", { name: "Continue" }).click()
   await page.getByRole("button", { name: /A folder/ }).click()
   await page.getByRole("button", { name: "Google Drive", exact: true }).click()
-  await page.getByRole("button", { name: "1 conversation Mac mini", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "1 conversation", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "1 past chat Mac mini", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "1 past chat", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Back", exact: true }).click()
-  await page.getByRole("button", { name: /^500 conversations, 58 notes/ }).click()
+  await page.getByRole("button", { name: /^58 memories, 500 past chats/ }).click()
   await expect(page.getByText("3 files in Google Drive cannot be read yet.")).toBeVisible()
   await page.getByRole("checkbox", { name: /MacBook Air/ }).check()
   await page.getByRole("button", { name: "Bring it back, and remove MacBook Pro" }).click()
@@ -845,7 +812,7 @@ test("after sharing stopped nobody hears that it goes on with the words", async 
   await open(page, "stopped")
   await expect(page.getByText("The old ones no longer work. Take a pen.")).toBeVisible()
   await page.getByRole("button", { name: "Later" }).click()
-  await page.getByRole("button", { name: "Your computers need a look" }).click()
+  await page.getByRole("button", { name: "Show", exact: true }).click()
   const computers = page.locator("#computers")
   await expect(computers).toContainText("Two computers made different lists of who shares this memory.")
   await expect(computers).toContainText("Your new recovery words are not written down yet.")
@@ -861,7 +828,7 @@ test("one thing that was left is an it, and all troubles stand together", async 
   await open(page, "troubles")
   await page.goto("/#/settings/computers")
   const left = page.getByRole("group", {
-    name: /^Mac Studio was removed.*: 1 note\. Add it, or delete it\?$/,
+    name: /^Mac Studio was removed.*: 1 memory\. Add it, or delete it\?$/,
   })
   await expect(left.getByRole("button")).toHaveText(["Add it", "Delete it"])
   await expect(page.getByRole("group", { name: /^ThinkPad.*: 1 file\./ })).toContainText(

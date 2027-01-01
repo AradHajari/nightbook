@@ -1,10 +1,13 @@
-import { now } from "./clock"
-import { NO_PROJECT, titles } from "../src/words"
+import { now } from "./clock.ts"
+import { SECTIONS, UNSORTED } from "../src/map/colours.ts"
+import { NO_PROJECT, short, titles } from "../src/words.ts"
 import { randomBytes } from "node:crypto"
 import type {
   Activity,
   Agent,
   Around,
+  Before,
+  Edited,
   Bucket,
   Former,
   Hit,
@@ -22,18 +25,23 @@ import type {
   State,
   Topic,
   Mark,
+  Marked,
+  Moved,
+  Named,
+  NoteStory,
 } from "../src/api/types.ts"
 import type { Needs } from "../src/api/problem.ts"
 import { needsYou } from "../src/needs-you.ts"
 import { matchWords, wordsOf } from "../src/search/words.ts"
 import {
   AIR,
-  hugeMemory,
   idOf,
   madeUpMemory,
+  memoryOf,
   MINI,
   PRO,
   projectId,
+  strengthOf,
   STRANGER,
   type Memory,
   type StoredNote,
@@ -45,11 +53,14 @@ import { addOdd, THINKPAD } from "./odd.ts"
 
 const MINUTE = 60_000
 const MODEL_BYTES = 325_044_860
-/** The program takes no longer note. */
+/** The program takes nothing longer. */
 const LONGEST = 1000
+const TITLE = 60
+const NAME = 40
 
-/** What the ticket in the address asks for: `/#ticket=demo`. */
+/** What the ticket in the address asks for: `/#ticket=demo`. A number gives so many memories. */
 export type Scenario =
+  | `${number}`
   | "demo"
   | "fresh"
   | "pair"
@@ -116,7 +127,7 @@ const NO_PAIRING: Pairing = {
 export class World {
   readonly scenario: Scenario
   private isBroken: boolean
-  readonly computer: { id: string; name: string; waits: boolean }
+  readonly computer: typeof PRO
   private memory: Memory
   private listeners = new Set<(topic: Topic) => void>()
   private revision = 1
@@ -129,18 +140,23 @@ export class World {
   private agreed = false
   private activity: Activity[] = []
   private words = WORDS
+  /** Counts the changes of memories. */
+  private version = 0
+  /** The version of each mark that somebody made. */
+  private marked = new Map<string, string>()
 
   constructor(scenario: Scenario) {
     this.scenario = scenario
     this.isBroken = scenario === "broken"
     const isNew = scenario === "new"
     this.computer = isNew ? MINI : ["member", "stranger", "restored-member"].includes(scenario) ? AIR : PRO
+    const number = scenario === "huge" ? 5000 : Number(scenario)
     this.memory =
       isNew || scenario === "empty"
         ? { sessions: [], notes: [] }
-        : scenario === "huge"
-          ? hugeMemory(1900)
-          : madeUpMemory()
+        : Number.isNaN(number)
+          ? madeUpMemory()
+          : memoryOf(number)
     if (scenario === "brought") this.memory.notes.forEach(bringIn)
     if (scenario === "odd") addOdd(this.memory, now())
     const connected = !["fresh", "new", "empty"].includes(scenario)
@@ -223,9 +239,12 @@ export class World {
     }
     if (parts[0] === "sharing") return this.share(method, parts.slice(1), query, body)
     if (at === "GET state") return this.state()
-    if (at === "GET map") {
-      return { projects: this.projects().filter(maySee(query)), notes: this.live() }
-    }
+    // What agents may read is said in docs/API.md, and past chats are not in it.
+    const isForAll = ["state", "map", "notes", "search", "around"].includes(parts[0])
+    if (method === "GET" && query.get("viewer") === "agent" && !isForAll)
+      throw new Refusal(`There is nothing at ${path}`, null, 404)
+    if (at === "GET map") return { notes: this.live() }
+    if (at === "GET chats") return { projects: this.projects() }
     if (at === "GET notes") return parts[1] ? this.noteStory(parts[1], query) : this.notePage(query)
     if (at === "GET sessions") return parts[1] ? this.conversation(parts[1], query) : this.sessionPage(query)
     if (at === "GET messages") return this.messagePage(query)
@@ -234,6 +253,8 @@ export class World {
     if (at === "POST tool") return this.tool(String(body.name), body.arguments as Body)
     if (at === "POST settings") return this.changeSettings(body)
     if (at === "POST notes") return this.save(body)
+    if (at === "PUT notes") return this.change(parts[1], body)
+    if (at === "POST places") return this.movePlaces(body)
     if (at === "POST marks") return this.mark(body.marks as Mark[])
     if (at === "GET erase") return this.toll(String(query.get("id")))
     if (at === "POST repair") return this.repair()
@@ -269,13 +290,15 @@ export class World {
     const [notes, talks] = [this.live(), this.talks()]
     const said = talks.flatMap(({ talk }) => talk)
     return {
-      version: "0.1.0",
+      version: "0.2.0",
       computer: this.computer,
       counts: {
         projects: this.projects().filter(({ hidden }) => !hidden).length,
         sessions: talks.length,
         messages: said.filter(({ hidden }) => !hidden).length,
         notes: notes.length,
+        memories: notes.length,
+        unsorted: notes.filter(({ place }) => place[0] === UNSORTED).length,
         review: notes.filter(needsYou).length,
       },
       revision: this.revision,
@@ -358,15 +381,13 @@ export class World {
   private hiddenProjects = new Set<string>()
 
   private names() {
-    return new Set([
-      ...this.sessions.map((session) => session.project),
-      ...this.memory.notes.flatMap((note) => note.project ?? []),
-    ])
+    const all = [...this.sessions, ...this.memory.notes].flatMap(({ project }) => project ?? [])
+    return [...new Set(all)]
   }
 
   private projects(): Project[] {
     const alone = new Set(this.memory.notes.flatMap((note) => (note.hidden ? note.id : [])))
-    const all = [...this.names()].map((name) => {
+    const all = this.names().map((name) => {
       const sessions = this.sessions.filter(
         ({ project, hidden, messages }) => project === name && !hidden && messages > 0,
       )
@@ -418,12 +439,21 @@ export class World {
       return [...family].filter((one) => one !== note && !this.isForgotten(one) && !successor(one))
     }
 
+    const project = titles(this.names().map((name) => ({ name })))
+    const guessed = (name: string | null) =>
+      name === null || name === NO_PROJECT ? [UNSORTED] : ["Projects", project(name)]
     return all.map((note) => {
       const hidden = this.isForgotten(note)
       const replacedBy = lastOf(note)?.id ?? null
       const conflictsWith = hidden || replacedBy ? [] : rivals(note).map(({ id }) => id)
       return {
         ...note,
+        title: note.title ?? short(unmarked(note.text), TITLE - 1),
+        place: note.place ?? guessed(note.project),
+        placed: note.place !== null,
+        was: note.was ?? null,
+        changed: note.changed ?? "0",
+        strength: strengthOf(note),
         // One that was approved and still stands is no past.
         replaces: note.replaces.flatMap((id) => {
           const old = byId.get(id)
@@ -439,13 +469,18 @@ export class World {
 
   private findNote(id: string) {
     const note = this.notes().find((one) => one.id === id)
-    if (!note) throw new Refusal("This note no longer exists", null, 404)
+    if (!note) throw new Refusal("This memory no longer exists", null, 404)
     return note
   }
 
-  private noteStory(id: string, query: Query) {
+  private named(id: string): Named {
+    const { title, place } = this.findNote(id)
+    return { id, title, place }
+  }
+
+  private noteStory(id: string, query: Query): NoteStory {
     const note = this.findNote(id)
-    if (!maySee(query)(note)) throw new Refusal("This note no longer exists", null, 404)
+    if (!maySee(query)(note)) throw new Refusal("This memory no longer exists", null, 404)
     const replaced = (one: Note) => this.memory.notes.find(({ id }) => id === one.id)!.replaces
     const line = new Set([note])
     for (const one of line)
@@ -465,100 +500,35 @@ export class World {
       .filter(maySee(query))
       .sort((a, b) => b.made - a.made)
       .map((old) => ({ note: old, until: until(old) }))
-    const session = this.sessionOf(note)
-    const message = session?.talk.find((one) => one.id === note.source) ?? null
+    const source = this.messages().find((one) => one.id === note.source && !one.hidden)
+    const message = source ? { text: note.quote ?? source.text, said: source.said } : null
     const newer = note.replacedBy ? this.findNote(note.replacedBy) : null
-    return { note, newer, history, message, session: session ? plain(session) : null }
+    return { note, newer, history, message }
   }
 
   private around(query: Query): Around {
-    const isAgent = query.get("viewer") === "agent"
-    const isSeen = maySee(query)
-    const all = this.notes()
     const ids = (query.get("ids") ?? "").split(",").filter((id) => id.length >= 8)
-    const isOne = ({ id }: { id: string }) => ids.some((one) => id.startsWith(one))
-    const asSeen = (session: StoredSession) => ({ ...plain(session), hidden: this.isForgotten(session) })
-    // Of a message its conversation is shown. Of a forgotten one only the person hears, and only that it is there.
-    const messages = this.sessions
-      .flatMap((session) => session.talk.map((message) => ({ message, session: asSeen(session) })))
-      .filter(({ message, session }) => isOne(message) && isSeen(message) && isSeen(session))
-    const isMeant = (session: StoredSession) =>
-      isOne(session) || messages.some((one) => !one.message.hidden && one.session.id === session.id)
-    const notes = all
-      .filter((note) => isOne(note) && isSeen(note))
-      .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((note) => {
-        const newer = note.replacedBy ? this.findNote(note.replacedBy) : null
-        const from = this.sessionOf(newer ?? note)
-        return { note, newer, from: from && !from.hidden ? plain(from) : null }
-      })
-    const sessions = this.sessions.filter(isMeant).map(asSeen).filter(isSeen)
-
-    const places = [...notes.map(({ note }) => note.project), ...sessions.map((session) => session.project)]
-    const weight = (place: string | null) => places.filter((one) => one === place).length
-    const most = [...places].sort((a, b) => weight(b) - weight(a))[0] ?? null
-    const live = this.live()
-    const isOutside = most === NO_PROJECT
-    const isShared = (name: string) =>
-      live.some((note) => note.id !== notes[0].note.id && note.about.includes(name))
-    const about = isOutside ? (notes[0]?.note.about ?? []) : []
-    const subject = about.find(isShared) ?? about[0] ?? null
-    const project = subject === null ? most : null
-    const hub = subject ?? (project === null ? "you" : titles(this.projects())(project))
-    const isHere = (note: Note) => subject === null && note.project === project
-    const here = live.filter(
-      (note) => isHere(note) || note.about.some((name) => name.toLowerCase() === hub.toLowerCase()),
-    )
+    const isAsked = ({ id }: Note) => ids.some((one) => id.startsWith(one))
+    const order = ({ id }: Note) => ids.findIndex((one) => id.startsWith(one))
+    const notes = this.notes()
+      .filter((note) => isAsked(note) && maySee(query)(note))
+      .sort((a, b) => order(a) - order(b))
+      .map((note) => ({ note, newer: note.replacedBy ? this.findNote(note.replacedBy) : null }))
     const lit = notes.map(({ note, newer }) => newer ?? note)
-    const far = (note: Note) => {
-      if (lit[0]?.conflictsWith.includes(note.id)) return 0
-      return lit[0]?.about.some((name) => note.about.includes(name)) ? 1 : 2
-    }
-    const others = here
+    const isUnder = ({ place }: Note, topic: string[]) => topic.every((name, i) => place[i] === name)
+    const others = this.live()
       .filter((note) => !lit.some(({ id }) => id === note.id))
-      .sort((a, b) => far(a) - far(b) || b.made - a.made)
-    const near = others.slice(0, Number(query.get("near") ?? 12))
-    const [said, from, to] = (query.get("passage") ?? "").split(".")
-    const message = sessions.length ? this.messages().find((one) => one.id === said && !one.hidden) : null
-    const passage = message && {
-      text: message.text.slice(Number(from), Number(to)),
-      message: message.id,
-      session: message.session,
-      who: message.who,
-    }
-    const place = { project, subject, notes: here.length }
+      .sort((a, b) => b.strength - a.strength)
+    const at = lit[0]?.place ?? []
+    const here = at.length ? others.filter((note) => isUnder(note, at)) : []
+    const wider = at.length > 1 ? others.filter((note) => isUnder(note, at.slice(0, -1))) : []
+    const near = here.length < 3 ? [...new Set([...here, ...wider])] : here
     return {
       notes,
-      sessions,
-      place,
-      near,
-      others: others.length,
-      messages: messages.map(({ message: { id, text, hidden }, session }) => ({
-        id,
-        text: titled(text),
-        hidden,
-        session,
-      })),
-      projects: this.projectsOf([
-        ...notes.flatMap(({ note, newer, from }) => [note, newer ?? note, from ?? note]),
-        ...sessions,
-        ...messages.map(({ session }) => session),
-        ...near,
-      ]),
-      passage: passage ?? null,
-      mayChange: !isAgent,
+      near: near.slice(0, Number(query.get("near") ?? 12)),
+      others: near.length,
+      mayChange: query.get("viewer") !== "agent",
     }
-  }
-
-  /** The projects of these, as the window calls them. */
-  private projectsOf(all: { project: string | null }[]) {
-    const title = titles(this.projects())
-    const names = new Set(all.flatMap(({ project }) => project ?? []))
-    return [...names].map((name) => ({ name, title: title(name), hidden: this.hiddenProjects.has(name) }))
-  }
-
-  private sessionOf({ source }: { source: string | null }) {
-    return this.sessions.find(({ talk }) => talk.some((message) => message.id === source))
   }
 
   private messages() {
@@ -567,75 +537,68 @@ export class World {
 
   /** What the program answers an agent, with what it adds for the card. */
   private tool(name: string, asks: Body) {
-    const project = String(asks.project ?? "github.com/maralind/tidemark")
     const did: Activity = {
       id: randomBytes(13).toString("hex"),
       at: now(),
       tool: name as Activity["tool"],
       agent: "claude",
-      project,
-      query: null,
-      weak: false,
       notes: [],
-      sessions: [],
-      passage: null,
     }
     const answer = (text: string) => ({
       content: [{ type: "text", text }],
       isError: false,
-      _meta: { "nightbook/activity": did },
+      _meta: { "nightbook/activity": { ...did } },
     })
+    const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
     if (name === "recall") {
-      did.query = String(asks.query)
-      const { hits } = this.search({ get: (key) => (key === "q" ? did.query : null) })
-      const best = hits.filter((hit) => hit.marks.length > 1).slice(0, 12)
-      did.notes = best.flatMap((hit) => hit.note?.id ?? []).slice(0, 4)
+      const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
+      const best = hits.filter((hit) => hit.marks.length > 1).slice(0, 4)
+      did.notes = best.map(({ id }) => this.named(id))
       for (const note of this.memory.notes) {
-        if (did.notes.includes(note.id)) note.used = { times: (note.used?.times ?? 0) + 1, at: did.at }
+        if (best.some(({ id }) => id === note.id))
+          note.used = { times: (note.used?.times ?? 0) + 1, at: did.at }
       }
-      did.sessions = [...new Set(best.flatMap((hit) => hit.session?.id ?? []))].slice(0, 5)
-      const said = best.find((hit) => hit.kind === "message")
-      if (said) {
-        const { text } = this.messages().find((message) => message.id === said.id)!
-        const words = wordsOf(did.query)
-        const value = (sentence: string) => words.filter((word) => matchWords(sentence, [word])).length
-        const [sentence] = (text.match(/[^.!?\n]+[.!?]?/g) ?? [text]).sort((a, b) => value(b) - value(a))
-        const from = text.indexOf(sentence.trim())
-        did.passage = `${said.id}.${from}.${from + sentence.trim().length}`
-      }
-      const lines = best.map((hit) => `[${hit.id.slice(0, 8)}] ${hit.text}`)
-      return answer(lines.length ? lines.join("\n") : "Nothing relevant in 9,000 messages and 60 notes.")
+      const lines = best.map(({ note }) => {
+        const { id, place, title, text } = note!
+        return `[${id.slice(0, 8)}] ${place.join(" › ")} · ${title}: ${text}`
+      })
+      return answer(lines.length ? lines.join("\n") : "Nothing is saved about this.")
+    }
+    const place = asks.place ? this.settled(String(asks.place).split("/")) : undefined
+    if (name === "remember" && asks.id) {
+      const note = this.stored(String(asks.id))
+      const was = place && this.findNote(note.id).place
+      Object.assign(note, {
+        was,
+        title: asks.title ?? note.title,
+        place: place ?? note.place,
+        about: asks.about ?? note.about,
+        changed: this.nextVersion(),
+      })
+      did.tool = "move"
+      did.notes = [this.named(note.id)]
+      this.tell("memory")
+      return answer(`Moved: ${said(this.findNote(note.id))}.`)
     }
     if (name === "remember") {
-      const where = asks.scope === "project" ? project : null
-      const known = this.notes().find(
-        ({ text, project, hidden }) => text === asks.text && project === where && !hidden,
-      )
-      did.notes = known ? [known.id] : []
-      if (known) return answer(`Already known: [${known.id.slice(0, 8)}] ${known.text}`)
-      const saved = this.save({
-        text: asks.text,
-        about: asks.about,
-        project: where,
-        replaces: asks.replaces,
-        agent: "claude",
-      })
-      did.notes = [saved.id]
-      return answer(`Saved as [${saved.id.slice(0, 8)}].`)
+      const known = this.live().find(({ text }) => text === asks.text)
+      if (known) {
+        did.known = true
+        did.notes = [this.named(known.id)]
+        return answer(`Already known: ${said(known)}`)
+      }
+      const saved = this.save({ ...asks, place, project: null, agent: "claude" })
+      did.notes = [this.named(saved.id)]
+      return answer(`Saved as ${said(saved)}.`)
     }
     const id = String(asks.id)
-    const note = this.memory.notes.find((one) => one.id === id)
-    if (note?.confirmed) {
+    const note = this.stored(id)
+    if (note.confirmed) {
       const text =
-        "The user approved this note, so only they can forget it. Tell them that it is in Nightbook"
+        "The user approved this memory, so only they can forget it. Tell them that it is in Nightbook"
       return { content: [{ type: "text", text }], isError: true }
     }
-    if (note) did.notes = [id]
-    else {
-      const isIn = ({ id: session, talk }: StoredSession) =>
-        session === id || talk.some((one) => one.id === id)
-      did.sessions = this.sessions.filter(isIn).map((one) => one.id)
-    }
+    did.notes = [this.named(id)]
     this.mark([{ id, field: "hidden", on: true }])
     return answer("Forgotten. The user can bring it back in Nightbook.")
   }
@@ -706,6 +669,8 @@ export class World {
   private search(query: Query) {
     const start = performance.now()
     const typing = query.get("typing") === "true"
+    const inChats = query.get("chats") === "true"
+    if (inChats && query.get("viewer") === "agent") throw new Refusal("Only the person can search past chats")
     const words = typing ? wordsOf(query.get("q") ?? "") : alike(wordsOf(query.get("q") ?? ""))
     const hits: (Hit & { score: number })[] = []
     const look = (
@@ -727,10 +692,9 @@ export class World {
         marks.length * 10 + (more.kind === "note" ? 25 : 0) + (more.who === "person" ? 4 : 0) + more.at / 1e13
       hits.push({ ...more, text: cut, marks, score })
     }
-    if (words.length) {
-      for (const note of this.notes()) {
-        if (note.hidden || note.replacedBy) continue
-        look(note.text, {
+    if (words.length && !inChats) {
+      for (const note of this.live()) {
+        look([note.title, note.text, note.place.join(" › "), ...note.about].join("\n"), {
           kind: "note",
           id: note.id,
           note,
@@ -740,6 +704,8 @@ export class World {
           project: note.project,
         })
       }
+    }
+    if (words.length && inChats) {
       const said = new Set<string>()
       for (const session of this.sessions) {
         for (const message of session.talk) {
@@ -768,7 +734,7 @@ export class World {
   }
 
   /** Only for tests: an agent did this. With `text` it saves a note first. */
-  private pretend({ text, project = null, replaces = [], ...did }: Body) {
+  private pretend({ text, title = null, place = null, replaces = [], notes = [], ...did }: Body) {
     const id = randomBytes(13).toString("hex")
     if (text) {
       const quoted = {
@@ -784,25 +750,24 @@ export class World {
         ...quoted,
         id,
         text: String(text),
-        project: project as string | null,
+        title: title as string | null,
+        place: place as string[] | null,
+        project: null,
         agent: "claude",
         computer: this.computer.id,
         made: now(),
         replaces: replaces as string[],
       })
     }
-    const nothing = { query: null, weak: false, sessions: [], passage: null }
-    const activity = { ...nothing, agent: "claude", notes: text ? [id] : [] }
-    const tool = text ? "remember" : "recall"
     this.activity.unshift({
-      ...activity,
+      agent: "claude",
+      notes: (text ? [id] : (notes as string[])).map((one) => this.named(one)),
+      tool: text ? "remember" : "recall",
       at: now(),
       ...did,
       id: randomBytes(13).toString("hex"),
-      tool,
-      project,
-    } as Activity)
-    this.tell("activity")
+    })
+    this.tell("activity", ...(text ? (["memory"] as const) : []))
     return { id }
   }
 
@@ -811,13 +776,15 @@ export class World {
   private save(body: Body) {
     const text = String(body.text ?? "").trim()
     if (!text) throw new Refusal("Write a sentence first")
-    if ([...text].length > LONGEST) throw new Refusal(`A note has at most ${LONGEST} characters`)
+    if ([...text].length > LONGEST) throw new Refusal(`A memory has at most ${LONGEST} characters`)
     const old = body.replaces ? this.memory.notes.find((note) => note.id === body.replaces) : undefined
     const note: StoredNote = {
       // What an agent saves gets the same place in each picture.
       id: body.agent ? idOf(`${body.project} ${text}`) : randomBytes(13).toString("hex"),
       text,
-      about: (body.about ?? []) as string[],
+      title: body.title ? titleOf(String(body.title)) : (old?.title ?? null),
+      place: body.place ? this.settled(body.place as string[]) : (old?.place ?? null),
+      about: (body.about ?? old?.about ?? []) as string[],
       project: (body.project ?? null) as string | null,
       quote: old?.quote ?? null,
       source: old?.source ?? null,
@@ -835,8 +802,113 @@ export class World {
     return this.findNote(note.id)
   }
 
+  private stored(id: string) {
+    const note = this.memory.notes.find((one) => one.id === id)
+    if (!note) throw new Refusal("This memory no longer exists", null, 404)
+    return note
+  }
+
+  private nextVersion() {
+    return String(++this.version)
+  }
+
+  /** How a memory is, to go back to after it was `changed`. */
+  private before({ id, title, place, about, was }: StoredNote, changed: string) {
+    return { id, title: title ?? "", place: place ?? [], about, was: was ?? [], changed }
+  }
+
+  /** Changes what the person says, and so approves it. Another sentence is another memory in its place. */
+  private change(id: string, { text, title, place, about, changed }: Body): Edited {
+    const note = this.stored(id)
+    if (changed !== undefined && (changed !== (note.changed ?? "0") || this.findNote(id).replacedBy))
+      throw new Refusal("This memory was changed since you read it, so nothing was saved", null, 409)
+    const next = {
+      // Without one it is called by its sentence again.
+      title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
+      place: place === undefined ? note.place : this.settled(place as string[]),
+      about: about === undefined ? note.about : (about as string[]),
+    }
+    if (text !== undefined && String(text).trim() !== note.text) {
+      const saved = this.save({ ...next, text, project: note.project, replaces: id })
+      const before = this.before(this.stored(saved.id), saved.changed)
+      return { ...saved, before: [{ ...before, marks: [[saved.id, "hidden", true, null]] }] }
+    }
+    const before = this.before(note, this.nextVersion())
+    const back: Mark[] = note.confirmed ? [] : [{ id, field: "confirmed", on: false }]
+    Object.assign(note, next, { changed: before.changed })
+    const { hid } = this.mark([{ id, field: "confirmed", on: true }])
+    back.push(...hid.map((id): Mark => ({ id, field: "hidden", on: false })))
+    const marks = back.map(({ id, field, on }): NonNullable<Before[number]["marks"]>[number] => [
+      id,
+      field,
+      on,
+      this.marked.get(`${id} ${field}`) ?? null,
+    ])
+    return { ...this.findNote(id), before: [{ ...before, marks }] }
+  }
+
+  /** One to three names, each spelled as it is there already. */
+  private settled(names: string[]) {
+    const place = names.map((name) => name.trim())
+    if (!place.length || place.length > 3 || place.some((name) => !name))
+      throw new Refusal("A place has one to three names")
+    if (place.some((name) => [...name].length > NAME))
+      throw new Refusal(`A name has at most ${NAME} characters`)
+    const all = [...SECTIONS.map((name) => [name]), [UNSORTED], ...this.notes().map((note) => note.place)]
+    const settled: string[] = []
+    for (const [i, name] of place.entries()) {
+      const there = all.find(
+        (one) => settled.every((name, i) => one[i] === name) && one[i]?.toLowerCase() === name.toLowerCase(),
+      )
+      settled.push(there?.[i] ?? name)
+    }
+    return settled
+  }
+
+  /** A topic goes somewhere else with all in it, one memory does, or each of these is again as it was. */
+  private movePlaces({ from, to, notes }: Body): Moved {
+    const goes = new Map<string, Partial<StoredNote>>()
+    const list = (notes ?? []) as (Before[number] | { id: string; place: string[]; changed?: undefined })[]
+    for (const one of list) {
+      if (one.changed === undefined) {
+        goes.set(this.stored(one.id).id, { place: this.settled(one.place) })
+        continue
+      }
+      const { id, changed, title, place, about, was, marks = [] } = one
+      const note = this.memory.notes.find((other) => other.id === id)
+      if (!note || (note.changed ?? "0") !== changed) continue
+      for (const [id, field, on, version] of marks)
+        if ((this.marked.get(`${id} ${field}`) ?? null) === version) this.markOne(id, field, on)
+      goes.set(id, {
+        title: title || null,
+        place: place.length ? place : null,
+        about,
+        was: was.length ? was : undefined,
+      })
+    }
+    const left = list.length - goes.size
+    if (!notes) {
+      const old = (from as string[]).map((name) => name.toLowerCase())
+      const next = this.settled(to as string[])
+      for (const { id, place } of this.notes()) {
+        if (!old.every((name, i) => place[i]?.toLowerCase() === name)) continue
+        const names = [...next, ...place.slice(old.length)]
+        if (names.length > 3) throw new Refusal("A place has at most three names", "Choose one further up.")
+        goes.set(id, { place: names })
+      }
+    }
+    const before = [...goes].map(([id, next]) => {
+      const note = this.stored(id)
+      const before = this.before(note, this.nextVersion())
+      Object.assign(note, next, { changed: before.changed })
+      return before
+    })
+    this.tell("memory")
+    return { moved: this.live().filter(({ id }) => goes.has(id)).length, left, before }
+  }
+
   /** All of them or none. */
-  private mark(marks: Mark[]) {
+  private mark(marks: Mark[]): Marked {
     if (!Array.isArray(marks)) throw new Refusal("Which marks?")
     const all = [...this.projects(), ...this.memory.notes, ...this.sessions, ...this.messages()]
     const known = new Set(all.map((one) => one.id))
@@ -848,13 +920,23 @@ export class World {
     const right = marks
       .filter((one) => one.field === "confirmed" && one.on && isNote(one))
       .map(({ id }) => id)
+    const isSo = ({ id, field }: Mark) => {
+      if (field === "hidden" && this.projects().some((one) => one.id === id && one.hidden)) return true
+      const note = this.memory.notes.find((one) => one.id === id)
+      const other = [...this.sessions, ...this.messages()].find((one) => one.id === id)
+      return note ? note[field] : field === "hidden" && other?.hidden === true
+    }
+    const changed = marks
+      .filter((one) => isSo(one) !== one.on)
+      .map(({ id, field, on }) => ({ id, field, on }))
     const hid = this.forgetRivals(right)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
-    return { hid }
+    return { hid, changed }
   }
 
   private markOne(id: string, field: Mark["field"], on: boolean) {
+    this.marked.set(`${id} ${field}`, this.nextVersion())
     const project = this.projects().find((one) => one.id === id)
     if (project && on) this.hiddenProjects.add(project.name)
     if (project && !on) this.hiddenProjects.delete(project.name)
@@ -869,8 +951,8 @@ export class World {
     const line = (id: string) => [id, ...this.memory.notes.find((note) => note.id === id)!.replaces]
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
-    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id)))
-    for (const note of this.memory.notes) if (losing.has(note.id)) note.hidden = true
+    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id) && !this.stored(id).hidden))
+    for (const id of losing) this.markOne(id, "hidden", true)
     return [...losing]
   }
 
@@ -928,7 +1010,7 @@ export class World {
     this.memory.sessions = this.memory.sessions.filter((session) => !sessions.includes(session))
     this.seen -= before - this.memory.sessions.length
     // Of a forgotten project of which nothing is left, what comes next is remembered again.
-    const left = this.names()
+    const left = new Set(this.names())
     for (const name of names) if (!left.has(name)) this.hiddenProjects.delete(name)
     this.tell("memory")
     return {}
@@ -1026,11 +1108,11 @@ export class World {
         problems: [text],
       })
     }
-    const { id, name } = this.sharing.newOwner?.known ? MINI : STRANGER
+    const next = this.sharing.newOwner?.known ? MINI : STRANGER
     const others = this.sharing.computers
-      .filter((one) => one.id !== id)
+      .filter((one) => one.id !== next.id)
       .map((one) => ({ ...one, owner: false }))
-    const owner = { id, name, waits: false, you: false, owner: true, seen: now() }
+    const owner = { ...next, you: false, owner: true, seen: now() }
     return this.changeSharing({ newOwner: null, computers: [...others, owner] })
   }
 
@@ -1321,6 +1403,13 @@ function threeNumbers(): [string, string, string] {
   return [number(), number(), number()]
 }
 
+function titleOf(text: string) {
+  const title = text.trim().replace(/\.$/, "")
+  if (!title) throw new Refusal("Write a title first")
+  if ([...title].length > TITLE) throw new Refusal(`A title has at most ${TITLE} characters`)
+  return title
+}
+
 /** What is forgotten only the person still sees. */
 const maySee =
   (query: Query) =>
@@ -1336,15 +1425,6 @@ const isSafe = (address: string) =>
   !address.includes("://") ||
   address.startsWith("https://") ||
   /^http:\/\/(localhost|127\.|10\.|192\.168\.|[\w-]+\.local)/.test(address)
-
-/** The first line of a message as the program cuts it for a list: after a word, unless there are no spaces. */
-function titled(text: string) {
-  const line = [...(text.split("\n").find((line) => line.trim()) ?? "").trim()]
-  if (line.length <= 80) return line.join("")
-  const end = line.slice(0, 81).findLastIndex((letter) => /\s/.test(letter))
-  const cut = line.slice(0, end > 40 ? end : 80).join("")
-  return `${cut.replace(/[ ,;:.]+$/, "")}…`
-}
 
 /** A line as search shows it, without the signs of Markdown. */
 const unmarked = (line: string) =>
@@ -1387,7 +1467,7 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
       "This is for Antigravity by itself. In T3 Code, add Nightbook under Settings, Tools.",
     ),
     agent("opencode", "OpenCode", !bare),
-    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its own conversations are not read yet."),
+    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its past chats are not read yet."),
     agent("gemini", "Gemini CLI", false),
     agent("pi", "Pi", false),
   ]

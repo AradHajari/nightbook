@@ -1,9 +1,12 @@
 //! Records and the one rule that merges them. See docs/DESIGN.md, section 2.
 
-use crate::{cuts::Cuts, redact::redact};
+use crate::{
+    cuts::{Cuts, GONE},
+    redact::{redact, secrets},
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fmt;
+use std::{fmt, mem::take};
 
 /// An identity: 128 bits as 26 lower-case letters and digits. Agents see the first [`Id::SHORT`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -88,8 +91,17 @@ pub enum Body {
     Message(Message),
     Note(Note),
     Link(Link),
-    Mark { target: Id, field: Field, on: bool },
-    Erased { target: Id },
+    /// With `used`, it only says how often a note was used, see [`Used`].
+    Mark {
+        target: Id,
+        field: Field,
+        on: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        used: Option<Used>,
+    },
+    Erased {
+        target: Id,
+    },
 }
 
 /// Two records with the same identity are versions of one thing, and the later one stays.
@@ -119,6 +131,9 @@ impl Body {
             Body::Session(session) => session.started,
             Body::Message(message) => message.said,
             Body::Note(note) => note.made,
+            // Nobody counts so far, and a sum of larger ones would be too large.
+            Body::Mark { used: Some(used), .. } if !(0..1 << 32).contains(&used.times) => return false,
+            Body::Mark { used: Some(used), .. } => used.at,
             Body::Link(_) | Body::Mark { .. } | Body::Erased { .. } => 0,
         };
         (0..=Stamp::LAST).contains(&date)
@@ -131,10 +146,18 @@ impl Body {
                 *text = safe;
             }
         }
+        if let Body::Note(note) = &mut self {
+            note.title.take_if(|title| has_secret(title));
+            for place in [&mut note.place, &mut note.was] {
+                if place.iter().any(|name| has_secret(name)) {
+                    place.clear();
+                }
+            }
+        }
         self
     }
 
-    /// Everything that can hold a secret. [`Cuts`] count on this order.
+    /// Everything that can hold a secret, except for what is in [`Added`]. [`Cuts`] count on this order.
     pub fn strings(&mut self) -> Vec<&mut String> {
         match self {
             Body::Session(session) => vec![&mut session.title, &mut session.project],
@@ -184,10 +207,100 @@ impl Message {
     }
 }
 
+/// What 0.1 does not know. It leaves these out of what it reads, and shares that again under the same stamp. So of two
+/// records of one moment, the one that has them counts.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Added {
+    title: Option<String>,
+    place: Vec<String>,
+    was: Vec<String>,
+    used: Option<Used>,
+}
+
+impl Added {
+    /// Takes them out of a record.
+    pub fn take(body: &mut Body) -> Added {
+        match body {
+            Body::Note(Note { title, place, was, .. }) => {
+                Added { title: title.take(), place: take(place), was: take(was), used: None }
+            }
+            Body::Mark { used, .. } => Added { used: used.take(), ..Added::default() },
+            _ => Added::default(),
+        }
+    }
+
+    pub fn give(self, body: &mut Body) {
+        match body {
+            Body::Note(note) => (note.title, note.place, note.was) = (self.title, self.place, self.was),
+            Body::Mark { used, .. } => *used = self.used,
+            _ => {}
+        }
+    }
+
+    /// What both have together. Two that are not the same are gone, so it does not matter who hears of which first.
+    pub fn join(self, other: Added) -> Added {
+        fn both<T: Default + PartialEq>(one: T, other: T, gone: T) -> T {
+            match (one == T::default(), other == T::default()) {
+                (true, _) => other,
+                (_, true) => one,
+                _ if one == other => one,
+                _ => gone,
+            }
+        }
+        Added {
+            title: both(self.title, other.title, Some(GONE.into())),
+            place: both(self.place, other.place, vec![GONE.into()]),
+            was: both(self.was, other.was, vec![GONE.into()]),
+            used: self.used.max(other.used),
+        }
+    }
+
+    /// Without those that a later rule knows to be a secret. They are gone as a whole, and stay it.
+    pub fn clean(mut self) -> Added {
+        if let Some(title) = self.title.as_mut().filter(|title| has_secret(title)) {
+            *title = GONE.into();
+        }
+        for place in [&mut self.place, &mut self.was] {
+            if place.iter().any(|name| has_secret(name)) {
+                *place = vec![GONE.into()];
+            }
+        }
+        self
+    }
+
+    fn is_gone(&self) -> [bool; 3] {
+        [self.title.as_deref() == Some(GONE), self.place == [GONE], self.was == [GONE]]
+    }
+}
+
+fn has_secret(text: &str) -> bool {
+    !secrets(text).is_empty()
+}
+
+/// How often agents used a note on one computer: together, all of them say how large it is on the map. To 0.1, a kind of
+/// record that it does not know is a mistake that it shows to the person. So this comes as a mark on something that does
+/// not exist, which means nothing to it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Used {
+    pub note: Id,
+    pub times: i64,
+    /// When last.
+    pub at: i64,
+}
+
+impl Used {
+    /// The one record that `computer` has for this note.
+    pub fn record(self, computer: &Id) -> Body {
+        let target = Id::of(&["used", self.note.as_str(), computer.as_str()]);
+        Body::Mark { target, field: Field::Accepted, on: false, used: Some(self) }
+    }
+}
+
 /// So many earlier versions a note names. What is older is forgotten.
 pub const LINE: usize = 50;
 
-/// Never changed once it is written: a correction is a new note.
+/// Its text never changes once it is written: a correction is a new note. What it is called, where it is and what it is
+/// about can change.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Note {
     pub id: Id,
@@ -208,6 +321,15 @@ pub struct Note {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     pub made: i64,
+    /// A few words. Without them it is called by how its text begins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Its section, its topic, and perhaps a topic in that. Empty for a note that nobody has put anywhere yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub place: Vec<String>,
+    /// Where it was before its last change, if that moved it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub was: Vec<String>,
 }
 
 impl Note {
@@ -237,6 +359,20 @@ pub struct Stamp {
     pub tag: u32,
 }
 
+impl Stamp {
+    /// Its three parts as [`Stamp::word`] writes them.
+    pub fn parse(word: &str) -> Option<Stamp> {
+        let mut parts = word.splitn(3, '-');
+        let (at, by, tag) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(Stamp { at: at.parse().ok()?, by: Id::parse(by)?, tag: tag.parse().ok()? })
+    }
+
+    /// As one word, for those who only compare it.
+    pub fn word(&self) -> String {
+        format!("{}-{}-{}", self.at, self.by, self.tag)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     #[serde(flatten)]
@@ -250,6 +386,20 @@ pub struct Record {
 impl Record {
     pub fn new(stamp: Stamp, body: Body) -> Record {
         Record { stamp, cuts: Cuts::default(), body }
+    }
+
+    /// Makes one out of two records of the same moment, see [`Cuts::join`].
+    pub fn join(&mut self, other: &Record) {
+        self.cuts.join(&mut self.body, &other.cuts, &other.body);
+    }
+
+    /// What was taken out of it later, because it is a secret.
+    pub fn gone(&self) -> (&Cuts, [bool; 3]) {
+        (&self.cuts, Added::take(&mut self.body.clone()).is_gone())
+    }
+
+    pub fn is_whole(&self) -> bool {
+        self.gone() == (&Cuts::default(), [false; 3])
     }
 }
 
@@ -269,6 +419,16 @@ pub fn now() -> i64 {
 thread_local! {
     /// How far the clock is ahead, for tests with several computers and for those that wait for hours.
     pub static SKEW: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+    /// Leaves out [`Added`] when it reads, for tests with computers that still have 0.1.
+    pub static IS_OLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub fn as_read_here(mut record: Record) -> Record {
+    if IS_OLD.get() {
+        Added::take(&mut record.body);
+    }
+    record
 }
 
 /// What is erased when the notes taken from a message or session go with it. It is a target of its own, so that a note
@@ -298,7 +458,7 @@ mod tests {
 
     #[test]
     fn a_record_is_one_flat_line() {
-        let mark = Body::Mark { target: Id::of(&["x"]), field: Field::Hidden, on: true };
+        let mark = Body::Mark { target: Id::of(&["x"]), field: Field::Hidden, on: true, used: None };
         let record = Record::new(Stamp { at: 5, by: Id::of(&["me"]), tag: 7 }, mark);
         let line = serde_json::to_string(&record).unwrap();
         assert!(line.starts_with(r#"{"at":5,"by":""#) && line.contains(r#""is":"mark""#), "{line}");

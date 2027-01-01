@@ -1,0 +1,44 @@
+/* Only the map, and what is open on it. Above it is room for the captions. */
+.frame {
+  --bar: 96px !important;
+  --gap: 24px !important;
+}
+
+.bar {
+  visibility: hidden;
+}
+
+.map-tools,
+.more-below,
+.nothing,
+.toaster {
+  display: none !important;
+}
+
+html {
+  scrollbar-width: none;
+}
+
+/* The terminals lie here. */
+.cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* One thing at a time: the sentence and the question. */
+.memory .part {
+  display: none;
+}
+
+/* About a topic there is nothing to do in the film. */
+.panel:has(.topic) {
+  display: none;
+}
+
+.panel.leaves {
+  translate: 120%;
+  transition: translate 0.7s cubic-bezier(0.5, 0, 0.5, 1);
+}

@@ -1,7 +1,7 @@
-import type { Hit, Note, Project } from "../api/types"
-import { unmarked } from "../words"
+import type { Note } from "../api/types"
+import { unmarked, wayOf } from "../words.ts"
 
-export type Marks = [number, number][]
+type Marks = [number, number][]
 
 /** A text as it is searched, and where each of its letters stands in the real one, unless that is the same place. */
 type Plain = { letters: string; places: number[] | null }
@@ -80,64 +80,61 @@ function joined(marks: Marks) {
 /** Where words of the text begin with a word of the query, or null when one of them is nowhere. */
 export const matchWords = (text: string, words: string[]) => find(plain(text), words)?.marks ?? null
 
-export type FoundProject = { project: Project; title: string; marks: Marks }
+/** Where the words are in the title, and in the sentence. */
+export type Found = { note: Note; title: Marks; text: Marks }
 
-export function findProjects(
-  projects: Project[],
-  title: (name: string) => string,
-  words: string[],
-): FoundProject[] {
-  return projects.flatMap((project) => {
-    const marks = project.hidden ? null : matchWords(title(project.name), words)
-    return marks ? [{ project, title: title(project.name), marks }] : []
-  })
-}
+/** Where a word can be found, what counts most first. */
+const PARTS = ["title", "place", "about", "text"] as const
+type Part = (typeof PARTS)[number]
 
-export type FoundNote = { note: Note; marks: Marks }
+/** A memory is searched with every key, and its words never change. */
+const read = new WeakMap<Note, Record<Part, Plain>>()
 
-/** A note is searched with every key, and its text never changes. */
-const read = new WeakMap<Note, Plain>()
-
-/**
- * The notes that have all the words: first those that have them whole, and then the newest. The marks are for the note
- * without the signs of Markdown, as it is shown.
- */
-export function findNotes(notes: Note[], words: string[]): FoundNote[] {
-  const found = notes.flatMap((note) => {
-    const text = read.get(note) ?? plain(unmarked(note.text))
-    read.set(note, text)
-    const there = note.hidden ? null : find(text, words)
-    return there ? [{ note, ...there }] : []
-  })
-  return found.sort((a, b) => b.whole - a.whole || b.note.made - a.note.made)
-}
-
-/** Only the letters of a text, and where each stands. */
-function lettersOf(text: string) {
-  let letters = ""
-  const places: number[] = []
-  for (const { 0: word, index } of text.matchAll(WORDS)) {
-    letters += word
-    for (let i = 0; i < word.length; i++) places.push(index + i)
+function plainOf(note: Note) {
+  const known = read.get(note)
+  if (known) return known
+  const made = {
+    title: plain(note.title),
+    place: plain(wayOf(note.place)),
+    about: plain(note.about.join("\n")),
+    text: plain(unmarked(note.text)),
   }
-  return { letters, places }
+  read.set(note, made)
+  return made
 }
 
-/** Where the words that the program found stand in the whole note, without the signs of Markdown. */
-export function marksInNote(note: Note, { text, marks }: Hit): Marks {
-  const [whole, part] = [lettersOf(unmarked(note.text)), lettersOf(text)]
-  const start = whole.letters.indexOf(part.letters)
-  if (start < 0) return []
-  return marks.flatMap(([from, to]): Marks => {
-    const first = part.places.findIndex((place) => place >= from)
-    const last = part.places.findLastIndex((place) => place < to)
-    return first < 0 || last < first ? [] : [[whole.places[start + first], whole.places[start + last] + 1]]
+/** How much a word counts there. A whole word counts more. */
+const WORTH: Record<Part, number> = { title: 6, place: 3.5, about: 3, text: 2 }
+const WHOLE = 1.5
+
+/** The memories that have all the words somewhere, the best first. */
+export function findNotes(notes: Note[], words: string[]): Found[] {
+  if (!words.length) return []
+  const found = notes.flatMap((note) => {
+    const parts = plainOf(note)
+    let worth = note.strength
+    const marks: Record<Part, Marks> = { title: [], place: [], about: [], text: [] }
+    for (const word of words) {
+      let best = 0
+      for (const part of PARTS) {
+        const there = find(parts[part], [word])
+        if (!there) continue
+        best = Math.max(best, WORTH[part] * (there.whole ? WHOLE : 1))
+        marks[part].push(...there.marks)
+      }
+      if (!best) return []
+      worth += best
+    }
+    return [{ note, title: joined(marks.title), text: joined(marks.text), worth }]
   })
+  return found
+    .sort((a, b) => b.worth - a.worth || b.note.made - a.note.made)
+    .map(({ worth: _, ...one }) => one)
 }
 
 /** A row shows about so many letters. */
-const SEEN = 120
-const LEAD = 40
+const SEEN = 70
+const LEAD = 24
 
 /** Begins a long text shortly before the words, and with a whole word. What the program cut may begin inside of one. */
 export function excerpt(text: string, marks: Marks): { text: string; marks: Marks } {

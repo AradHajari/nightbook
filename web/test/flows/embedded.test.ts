@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
 import { test } from "./test"
-import { heard, openChat, openNote } from "./chat"
+import { found, heard, openChat, openMemory } from "./chat"
 
 const asksForFullscreen = (page: Page) => heard(page, "ui/request-display-mode")
 
@@ -15,7 +15,8 @@ test("the map comes up inside a chat, in its colours and without a network", asy
   const card = await openChat(page)
   await expect(card.getByRole("application", { name: /^Map/ })).toBeVisible()
   await expect(card.locator(".frame")).toHaveAttribute("data-card")
-  await expect(card.getByRole("tab")).toHaveCount(0)
+  // There is no room for more buttons.
+  await expect(card.locator(".map-tools").getByRole("button")).toHaveAccessibleName("Show everything")
   await expect(page.locator("iframe")).toHaveCSS("height", "420px")
   await expect(card.locator("body")).toHaveCSS("background-color", "rgb(22, 22, 22)")
   expect(await heard(page, "ui/initialize")).toMatchObject([{ protocolVersion: "2026-01-26" }])
@@ -23,10 +24,10 @@ test("the map comes up inside a chat, in its colours and without a network", asy
   await card.getByRole("application").focus()
   await expect(async () => {
     await page.keyboard.press("ArrowUp")
-    await expect(card.locator(".sky [role=status]")).not.toBeEmpty({ timeout: 100 })
+    await expect(card.locator(".map ~ [role=status]").first()).not.toBeEmpty({ timeout: 100 })
   }).toPass()
   await page.keyboard.press("Enter")
-  await expect(card.locator(".details")).toBeVisible()
+  await expect(card.locator(".panel")).toBeVisible()
 
   expect(asked.filter((url) => !url.startsWith("data:"))).toEqual([`${baseURL}/host/window`])
   expect(errors.filter((text) => !text.includes("404"))).toEqual([])
@@ -34,78 +35,59 @@ test("the map comes up inside a chat, in its colours and without a network", asy
 
 test("what the agent was asked to show is searched for at once", async ({ page }) => {
   const card = await openChat(page, "query=charts")
-  await expect(card.getByRole("textbox", { name: "Search" })).toHaveValue("charts")
-  await expect(card.locator(".list mark").first()).toBeVisible()
-  await expect(card.getByText("Search by meaning")).toBeHidden()
+  await expect(card.getByRole("combobox", { name: "Search your memories" })).toHaveValue("charts")
+  await expect(card.locator(".results mark").first()).toBeVisible()
   // The chat keeps the keyboard.
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY")
 
-  await card.locator(".list .row-open").first().click()
-  await expect(card.getByRole("region", { name: "Note" })).toBeVisible()
-  await card.getByRole("button", { name: "Close" }).click()
-  await expect(card.locator(".list mark").first()).toBeVisible()
-  await card.getByRole("button", { name: "Clear search" }).click()
-  await expect(card.locator(".list")).toBeHidden()
+  await found(card).first().click()
+  await expect(card.locator(".panel")).toBeVisible()
+  await card.getByRole("button", { name: "Clear the search" }).click()
+  await expect(card.locator(".results")).toBeHidden()
 })
 
-test("where nothing may be changed, a note says where it can be", async ({ page }) => {
+test("with nothing saved it says what to say, and not to connect what is connected", async ({ page }) => {
+  const card = await openChat(page, "ticket=empty")
+  await expect(card.getByRole("button", { name: "Remember that I like short answers." })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Connect an agent" })).toHaveCount(0)
+})
+
+test("where nothing may be changed, a memory says where it can be", async ({ page }) => {
   const card = await openChat(page)
-  await openNote(card, "Map tiles come from")
-  await expect(card.locator(".details .actions")).toHaveCount(0)
+  await openMemory(card, "Uses pnpm in every project")
+  await expect(card.locator(".panel .actions")).toHaveCount(0)
   await page.keyboard.press("e")
-  await expect(card.getByRole("textbox", { name: "Search" })).toBeVisible()
   await expect(card.locator("textarea")).toHaveCount(0)
+  await expect(card.locator(".panel")).toContainText("nightbook open")
+  await expect(card.getByRole("button", { name: /to check$/ })).toHaveCount(0)
 
-  await expect(card.getByText("To change this, run nightbook open")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Copy" })).toBeVisible()
-
-  await card.getByRole("button", { name: /Open the conversation/ }).click()
-  await expect(card.locator(".messages")).toBeVisible()
-  await expect(card.locator(".details .actions")).toHaveCount(0)
-  await card.getByRole("button", { name: "Back" }).click()
-  await expect(card.getByRole("region", { name: "Note" })).toBeVisible()
-
-  await openNote(card, "Offline charts cover 25")
-  await expect(card.getByRole("button", { name: /^Keep/ })).toHaveCount(0)
-  await card.locator(".details .row-open", { hasText: "the whole coast" }).click()
-  await expect(card.getByRole("heading", { name: /the whole coast/ })).toBeVisible()
+  await openMemory(card, "Offline charts reach 25 kilometres")
+  await expect(card.getByRole("heading", { name: "These disagree" })).toBeVisible()
+  await expect(card.getByRole("button", { name: /^This one/ })).toHaveCount(0)
   expect(await heard(page, "tools/call")).toEqual([])
-  // The words do not touch the line above them.
-  const free = await card.locator(".details").evaluate((one) => {
-    const [words, bar] = [".sentence", ".details-bar"].map((name) =>
-      one.querySelector(name)!.getBoundingClientRect(),
-    )
-    return words.top - bar.bottom
-  })
-  expect(free).toBeGreaterThanOrEqual(12)
 })
 
 test("the whole window has everything to read and nothing to change", async ({ page }) => {
   const card = await openChat(page)
   await card.getByRole("button", { name: "Use the whole window" }).click()
-  await expect(card.getByRole("tab", { name: "Review" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Show as a list" })).toBeVisible()
   expect(await asksForFullscreen(page)).toEqual([{ mode: "fullscreen" }])
-
-  await card.getByRole("tab", { name: "Review" }).click()
-  await expect(card.getByText("Not approved yet")).toBeVisible()
-  // Nothing is asked where nobody can answer.
-  await expect(card.getByText("These disagree", { exact: true })).toBeVisible()
-  await expect(card.getByText("Open Nightbook to approve or change notes: run nightbook open")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Copy" })).toBeVisible()
-  for (const name of ["Approve", "Approve all", "Forget", "Settings"]) {
+  await openMemory(card, "Uses pnpm in every project")
+  for (const name of ["Edit", "Move", "Forget", "Settings"]) {
     await expect(card.getByRole("button", { name, exact: true })).toHaveCount(0)
   }
-  await card.getByRole("tab", { name: "Notes" }).click()
-  await page.keyboard.press("Escape")
-  await expect(card.locator(".frame")).toHaveAttribute("data-card")
+  // Out of the memory, out of its topics, and then back into the chat.
+  await expect(async () => {
+    await page.keyboard.press("Escape")
+    await expect(card.locator(".frame")).toHaveAttribute("data-card", "true", { timeout: 200 })
+  }).toPass()
   expect(await asksForFullscreen(page)).toEqual([{ mode: "fullscreen" }, { mode: "inline" }])
 })
 
 test("an app that may change the memory has all buttons", async ({ page }) => {
   const card = await openChat(page, "write&page")
-  await card.getByRole("button", { name: /^Map tiles come from/ }).click()
-  await card.locator(".details").getByRole("button", { name: "Approve" }).click()
-  await expect(card.locator(".details").getByRole("button", { name: "Approve" })).toHaveCount(0)
+  await card.getByRole("button", { name: /to check$/ }).click()
+  await card.locator(".panel").getByRole("button", { name: "Yes" }).click()
   await expect
     .poll(() => heard(page, "tools/call"))
     .toMatchObject([
@@ -144,24 +126,13 @@ test("the window follows the look of the app", async ({ page }) => {
 test("changes and a sleeping program are noticed without a stream", async ({ page }) => {
   await page.clock.install()
   const card = await openChat(page)
-  await openNote(card, "Map tiles come from")
+  await openMemory(card, "Uses pnpm in every project")
   await page.evaluate(() => (window.asleep = true))
   await page.clock.fastForward(5000)
   await expect(card.getByRole("alert")).toContainText("Nightbook is stopped.")
   await page.evaluate(() => (window.asleep = false))
   await page.clock.fastForward(5000)
   await expect(card.getByRole("alert")).toHaveCount(0)
-})
-
-test("a conversation in the damaged part is not called gone, and can be tried again", async ({ page }) => {
-  const json = { error: "The file with your memory is damaged.", help: "Run `nightbook repair`." }
-  await page.route("**/api/sessions/*", (route) => route.fulfill({ status: 500, json }))
-  const card = await openChat(page, "page")
-  await card.getByRole("tab", { name: "Conversations" }).click()
-  await card.locator(".list .row-open").first().click()
-  const details = card.locator(".details")
-  await expect(details.getByRole("alert")).toContainText(json.error)
-  await expect(details.getByRole("button", { name: "Try again" })).toBeVisible()
 })
 
 test("a program that sleeps from the start can be tried again", async ({ page }) => {
@@ -190,7 +161,7 @@ test("without an answer the window goes its own way after a second", async ({ pa
 
 test("fullscreen is not offered where the app does not have it", async ({ page }) => {
   const card = await openChat(page, "small")
-  await expect(card.getByRole("button", { name: "Closer" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Show everything" })).toBeVisible()
   await expect(card.getByRole("button", { name: "Use the whole window" })).toHaveCount(0)
 })
 
@@ -206,8 +177,8 @@ test("the wheel belongs to the chat, a pinch to the map", async ({ page }) => {
 for (const [name, asked, words] of [
   ["the map", "", null],
   ["results", "query=charts", null],
-  ["a note", "", "Map tiles come from"],
-  ["a note that can be changed", "write", "Offline charts cover 25"],
+  ["a memory", "", "Uses pnpm in every project"],
+  ["memories that disagree", "write", "Offline charts reach 25 kilometres"],
   ["nothing", "ticket=empty", null],
   ["a failure", "ticket=broken", null],
 ] as const) {
@@ -216,10 +187,10 @@ for (const [name, asked, words] of [
       await page.emulateMedia({ reducedMotion: "reduce" })
       const card = await openChat(page, `${asked}&width=${width}`)
       await expect(card.getByRole("application")).toBeAttached()
-      if (asked.startsWith("query")) await expect(card.locator(".list mark").first()).toBeVisible()
-      if (words) await openNote(card, words)
+      if (asked.startsWith("query")) await expect(card.locator(".results mark").first()).toBeVisible()
+      if (words) await openMemory(card, words)
       const wider = await card
-        .locator(".list, .details, .top")
+        .locator(".results, .panel, .bar")
         .evaluateAll((all) =>
           all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.className),
         )

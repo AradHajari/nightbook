@@ -1,46 +1,54 @@
-import { askWords } from "./list/results"
-import { useNightbook } from "./nightbook"
 import { Dialog } from "./parts/parts"
 
 const COMMAND = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl "
 
-const SEARCH = "Search"
 const KEYS: [keys: string[], does: string, changes?: true][] = [
-  [["/", `${COMMAND}K`], SEARCH],
-  [["↑", "↓"], "Move in the list"],
-  [["1", "2", "3"], "Switch lists"],
-  [["A"], "Approve", true],
+  [["/", `${COMMAND}K`], "Search"],
+  [["←", "↑", "↓", "→"], "Move around"],
+  [["Enter"], "Open"],
+  [["Esc"], "Back"],
+  [["+", "−", "0"], "Zoom"],
+  [["Y"], "Yes, this is right", true],
+  [["E"], "Edit or rename", true],
+  [["M"], "Move", true],
   [["F"], "Forget", true],
-  [["E"], "Edit", true],
+  [["L"], "Later", true],
   [[`${COMMAND}Z`], "Undo", true],
-  [["M"], "Go to the map"],
-  [["+", "−", "0"], "Zoom the map"],
-  [["Esc"], "Close"],
-  [["?"], "This help"],
 ]
 
 export function Help({ canChange, onClose }: { canChange: boolean; onClose: () => void }) {
-  const { state } = useNightbook()
-  const keys = KEYS.flatMap((key) =>
-    key[1] === SEARCH ? [key, [["Enter"], askWords(state.value)] as typeof key] : [key],
-  )
   return (
-    <Dialog title="On the map" wide onClose={onClose}>
-      <Signs />
+    <Dialog title="How to read the map" wide onClose={onClose}>
+      <ul className="signs">
+        <li>
+          <Sign r={3.4} />A memory. What is used more is larger and brighter.
+        </li>
+        <li>
+          <Sign r={3.4} isRing />
+          An agent saved it, and you have not said yet that it is right.
+        </li>
+        <li>
+          <Sign r={7} />A topic. Press it, and it opens.
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path className="dashed" d="M2 17Q12 3 22 11" />
+          </svg>
+          Two topics that share memories.
+        </li>
+      </ul>
       <h2 className="for-keys">With the keyboard</h2>
       <dl className="keys for-keys">
-        {keys
-          .filter(([, , changes]) => canChange || !changes)
-          .map(([keys, does]) => (
-            <div key={does}>
-              <dt>
-                {keys.map((key) => (
-                  <kbd key={key}>{key}</kbd>
-                ))}
-              </dt>
-              <dd>{does}</dd>
-            </div>
-          ))}
+        {KEYS.filter(([, , changes]) => canChange || !changes).map(([keys, does]) => (
+          <div key={does}>
+            <dt>
+              {keys.map((key) => (
+                <kbd key={key}>{key}</kbd>
+              ))}
+            </dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
       </dl>
       <div className="actions">
         <button className="button" onClick={onClose} data-safe>
@@ -51,44 +59,10 @@ export function Help({ canChange, onClose }: { canChange: boolean; onClose: () =
   )
 }
 
-function Signs() {
+function Sign({ r, isRing }: { r: number; isRing?: boolean }) {
   return (
-    <ul className="signs">
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="7" />
-        </svg>
-        A project or a subject. Larger means more notes.
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        A note, tied to what it is about. Brighter means that it was needed often or lately.
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" className="needs" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <circle className="ring" cx="12" cy="12" r="7.5" strokeDasharray="3.1 2.8" />
-        </svg>
-        A note that waits for you.
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" className="needs" aria-hidden="true">
-          <circle cx="5.5" cy="17" r="2.2" />
-          <circle className="ring" cx="5.5" cy="17" r="4.8" />
-          <circle cx="18.5" cy="7" r="2.2" />
-          <circle className="ring" cx="18.5" cy="7" r="4.8" />
-          <path className="ring" d="M9.3 14.1l5.4-4.2" />
-        </svg>
-        Two notes that disagree. You say which one is right.
-      </li>
-      <li>
-        <svg viewBox="0 0 24 24" className="open" aria-hidden="true">
-          <circle cx="12" cy="12" r="3.5" />
-        </svg>
-        A conversation, around its open project.
-      </li>
-    </ul>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle className={isRing ? "ring" : undefined} cx="12" cy="12" r={r} />
+    </svg>
   )
 }

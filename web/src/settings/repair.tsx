@@ -42,7 +42,7 @@ export function Repair({ damage }: { damage: Trouble | null }) {
       <div className="attention" role="status" tabIndex={-1} ref={focus}>
         <p>Your memory is repaired.</p>
         <p className="quiet">
-          {count(saved.messages, "message")} and {count(saved.notes, "note")} were saved.
+          {count(saved.notes, "memory", "memories")} and {count(saved.messages, "message")} were saved.
           {saved.incomplete && ` ${missing(saved)}`}
         </p>
       </div>

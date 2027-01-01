@@ -3,6 +3,9 @@
 export type Seed = {
   project: string | null
   text: string
+  /** Without these two it is one from before 0.2. */
+  title?: string
+  place?: string[]
   about: string[]
   days: number
   agent?: "claude" | "codex" | "opencode" | null
@@ -13,6 +16,8 @@ export type Seed = {
   /** Nobody said yes or no to it. */
   accepted?: true
   computer?: "air"
+  /** Agents used it so often. Without a number it is one that is always the same. */
+  used?: number
   /** The notes this one replaced, newest first. */
   before?: { text: string; days: number }[]
 }
@@ -129,7 +134,10 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Uses pnpm in every project.",
+    title: "Uses pnpm in every project",
+    place: ["How I work", "Tools"],
     about: ["pnpm", "packages"],
+    used: 19,
     days: 46,
     agent: "claude",
     said: "Why is there a package-lock.json again? [I moved everything to pnpm], please remove it and use the workspace file.",
@@ -143,6 +151,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Commit messages are one plain sentence, without prefixes like feat or fix.",
+    title: "Commit messages are one plain sentence",
+    place: ["How I work", "Git"],
     about: ["git", "commits"],
     days: 121,
     agent: "claude",
@@ -152,6 +162,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Prefers small pull requests: one change, under 300 lines.",
+    title: "Small pull requests, one change each",
+    place: ["How I work", "Git"],
     about: ["git", "review"],
     days: 210,
     agent: null,
@@ -159,6 +171,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Wants to see a failing test before a bug fix.",
+    title: "A failing test before the fix",
+    place: ["How I work", "Testing"],
     about: ["tests"],
     days: 164,
     agent: "claude",
@@ -169,6 +183,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Writes interface text in British English and avoids exclamation marks.",
+    title: "British English, no exclamation marks",
+    place: ["How I work", "Writing"],
     about: ["writing"],
     days: 188,
     agent: "claude",
@@ -178,6 +194,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Works from Gothenburg, so times in logs and tests are Europe/Stockholm.",
+    title: "Works from Gothenburg, on Stockholm time",
+    place: ["Me", "Home"],
     about: ["time"],
     days: 232,
     agent: "codex",
@@ -188,6 +206,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Do not add a dependency without asking. Mara would rather read 50 lines than install a package.",
+    title: "Ask before adding a package",
+    place: ["How I work", "Tools"],
     about: ["packages"],
     days: 95,
     agent: "claude",
@@ -197,6 +217,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Fridays are for reading and tidying up, not for releases.",
+    title: "No releases on Fridays",
+    place: ["How I work", "Git"],
     about: ["releases"],
     days: 74,
     agent: "claude",
@@ -206,6 +228,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Uses the MacBook Pro for work and the Air on the boat, often without a connection.",
+    title: "MacBook Pro for work, Air on the boat",
+    place: ["Devices & tools"],
     about: ["computers"],
     days: 60,
     agent: null,
@@ -213,6 +237,8 @@ export const NOTES: Seed[] = [
   {
     project: null,
     text: "Reads diffs on a phone in the evening, so summaries should come before code.",
+    title: "Summaries before code",
+    place: ["How I work", "Reviews"],
     about: ["review"],
     days: 2,
     agent: "codex",
@@ -225,6 +251,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Tide times come from the Swedish weather service, and are cached for six hours.",
+    title: "Tide times are cached for six hours",
+    place: ["Projects", "Tidemark", "Tide data"],
     about: ["tides", "cache"],
     days: 260,
     agent: "claude",
@@ -236,6 +264,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Heights are stored in centimetres and only turned into feet on screen.",
+    title: "Heights are stored in centimetres",
+    place: ["Projects", "Tidemark"],
     about: ["units"],
     days: 244,
     agent: "claude",
@@ -246,6 +276,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "The anchor alarm must work without a connection.",
+    title: "Works with no signal at all",
+    place: ["Projects", "Tidemark", "Anchor alarm"],
     about: ["anchor alarm", "offline"],
     days: 131,
     agent: "claude",
@@ -256,6 +288,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Beta testers are Jonas and the sailing club in Marstrand. They get builds on Tuesdays.",
+    title: "Beta builds go out on Tuesdays",
+    place: ["Projects", "Tidemark", "Releases"],
     about: ["testers", "releases"],
     days: 88,
     agent: "claude",
@@ -265,6 +299,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Charts are drawn with WebGL. The canvas version was too slow on the old iPad.",
+    title: "Charts are drawn with WebGL",
+    place: ["Projects", "Tidemark", "Charts"],
     about: ["charts"],
     days: 203,
     agent: "codex",
@@ -274,6 +310,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Station names keep their Swedish letters in search, but å also matches a.",
+    title: "Search ignores accents",
+    place: ["Projects", "Tidemark"],
     about: ["search", "stations"],
     days: 57,
     agent: "claude",
@@ -283,6 +321,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "The app opens on the last harbour, not on a map of Sweden.",
+    title: "Opens on the last harbour",
+    place: ["Projects", "Tidemark"],
     about: ["start page"],
     days: 34,
     agent: "claude",
@@ -294,6 +334,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Low tide is shown in amber, never in red, because red means danger at sea.",
+    title: "Low tide is amber, never red",
+    place: ["Projects", "Tidemark"],
     about: ["colours"],
     days: 21,
     agent: "claude",
@@ -303,6 +345,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Forecasts older than a day are shown grey with their age.",
+    title: "Old forecasts are grey, with their age",
+    place: ["Projects", "Tidemark", "Tide data"],
     about: ["forecast", "offline"],
     days: 12,
     agent: "claude",
@@ -312,6 +356,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "The wind overlay uses metres per second. Knots are a setting.",
+    title: "Wind in metres per second",
+    place: ["Projects", "Tidemark"],
     about: ["units", "wind"],
     days: 9,
     agent: "codex",
@@ -321,6 +367,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Map tiles come from a server Mara runs herself, at most 40 requests a second.",
+    title: "At most 40 tiles a second",
+    place: ["Projects", "Tidemark", "Charts"],
     about: ["charts", "tiles"],
     days: 1,
     agent: "claude",
@@ -331,6 +379,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark",
     text: "Version 3 ships before the season starts on 1 May.",
+    title: "Version 3 ships before 1 May",
+    place: ["Projects", "Tidemark", "Releases"],
     about: ["releases"],
     days: 4,
     agent: "claude",
@@ -343,6 +393,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Prices are stored without VAT. The shop adds 25 percent when it shows them.",
+    title: "Prices are stored without VAT",
+    place: ["Projects", "Fernleaf shop"],
     about: ["prices"],
     days: 280,
     agent: "claude",
@@ -352,6 +404,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Orders placed before two leave the same day.",
+    title: "Orders before two leave the same day",
+    place: ["Projects", "Fernleaf shop", "Shipping"],
     about: ["shipping"],
     days: 143,
     agent: "claude",
@@ -362,6 +416,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Large plants are never sent by post. They are picked up or delivered in Gothenburg.",
+    title: "Large plants are never posted",
+    place: ["Projects", "Fernleaf shop", "Shipping"],
     about: ["shipping"],
     days: 139,
     agent: "claude",
@@ -371,6 +427,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Care emails go out three days after delivery, once per plant.",
+    title: "Care emails after three days",
+    place: ["Projects", "Fernleaf shop"],
     about: ["emails"],
     days: 66,
     agent: "claude",
@@ -380,6 +438,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Elin packs the orders and only has a phone, so the stock page must work with one thumb.",
+    title: "Stock page works with one thumb",
+    place: ["Projects", "Fernleaf shop"],
     about: ["stock"],
     days: 41,
     agent: "claude",
@@ -389,6 +449,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Payments go through Klarna and cards. Swish is planned for spring.",
+    title: "Klarna and cards, Swish in spring",
+    place: ["Projects", "Fernleaf shop"],
     about: ["payments"],
     days: 29,
     agent: "codex",
@@ -398,6 +460,8 @@ export const NOTES: Seed[] = [
   {
     project: "fernleaf-shop",
     text: "Product photos are square, on a pale grey background, at least 1,600 pixels.",
+    title: "Product photos are square, on pale grey",
+    place: ["Projects", "Fernleaf shop"],
     about: ["photos"],
     days: 3,
     agent: "opencode",
@@ -410,6 +474,8 @@ export const NOTES: Seed[] = [
   {
     project: "kettle",
     text: "Kettle has no network code at all, on purpose.",
+    title: "No network code at all",
+    place: ["Projects", "Kettle"],
     about: ["scope"],
     days: 251,
     agent: "claude",
@@ -419,6 +485,8 @@ export const NOTES: Seed[] = [
   {
     project: "kettle",
     text: "Error messages say what to type next.",
+    title: "Errors say what to type next",
+    place: ["Projects", "Kettle"],
     about: ["errors"],
     days: 177,
     agent: "claude",
@@ -428,6 +496,8 @@ export const NOTES: Seed[] = [
   {
     project: "kettle",
     text: "Supports the last two stable versions of Rust.",
+    title: "The last two versions of Rust",
+    place: ["Projects", "Kettle"],
     about: ["rust"],
     days: 109,
     agent: "codex",
@@ -438,6 +508,8 @@ export const NOTES: Seed[] = [
   {
     project: "kettle",
     text: "Tasks run in the order they are written unless one says it needs another.",
+    title: "Tasks run in the order they are written",
+    place: ["Projects", "Kettle"],
     about: ["tasks"],
     days: 52,
     agent: "claude",
@@ -447,6 +519,8 @@ export const NOTES: Seed[] = [
   {
     project: "kettle",
     text: "Releases are cut with one script, `just release`, from the main branch.",
+    title: "Releases with one script",
+    place: ["Projects", "Kettle"],
     about: ["releases"],
     days: 26,
     agent: "claude",
@@ -458,6 +532,8 @@ export const NOTES: Seed[] = [
   {
     project: "inkwell-press",
     text: "The blog must be readable without JavaScript.",
+    title: "Readable without JavaScript",
+    place: ["Projects", "Inkwell press"],
     about: ["scope"],
     days: 236,
     agent: "claude",
@@ -467,6 +543,8 @@ export const NOTES: Seed[] = [
   {
     project: "inkwell-press",
     text: "Drafts live in the drafts folder and never appear in the feed.",
+    title: "Drafts never reach the feed",
+    place: ["Projects", "Inkwell press"],
     about: ["feed"],
     days: 152,
     agent: "claude",
@@ -476,6 +554,8 @@ export const NOTES: Seed[] = [
   {
     project: "inkwell-press",
     text: "Body text is set at 19 pixels with lines of about 65 letters.",
+    title: "19 pixels, 65 letters on a line",
+    place: ["Projects", "Inkwell press"],
     about: ["type"],
     days: 98,
     agent: "claude",
@@ -485,6 +565,8 @@ export const NOTES: Seed[] = [
   {
     project: "inkwell-press",
     text: "Posts are written in Markdown with one sentence per line.",
+    title: "One sentence per line",
+    place: ["Projects", "Inkwell press"],
     about: ["writing"],
     days: 63,
     agent: "codex",
@@ -496,6 +578,8 @@ export const NOTES: Seed[] = [
   {
     project: "greenhouse-sensors",
     text: "Sensors wake every ten minutes. A battery has to last a whole season.",
+    title: "Sensors wake every ten minutes",
+    place: ["Projects", "Greenhouse"],
     about: ["battery"],
     days: 193,
     agent: "claude",
@@ -505,6 +589,8 @@ export const NOTES: Seed[] = [
   {
     project: "greenhouse-sensors",
     text: "Soil probes drift. They are calibrated again every spring.",
+    title: "Probes are calibrated every spring",
+    place: ["Projects", "Greenhouse"],
     about: ["soil probe"],
     days: 118,
     agent: "claude",
@@ -514,6 +600,8 @@ export const NOTES: Seed[] = [
   {
     project: "greenhouse-sensors",
     text: "The board is an ESP32-C6. The older C3 boards are retired.",
+    title: "The board is an ESP32-C6",
+    place: ["Projects", "Greenhouse"],
     about: ["hardware"],
     days: 47,
     agent: "claude",
@@ -524,6 +612,8 @@ export const NOTES: Seed[] = [
   {
     project: "greenhouse-sensors",
     text: "Readings are sent by radio to the shed, not over Wi-Fi.",
+    title: "Readings go by radio, not Wi-Fi",
+    place: ["Projects", "Greenhouse"],
     about: ["radio"],
     days: 85,
     agent: "codex",
@@ -535,6 +625,8 @@ export const NOTES: Seed[] = [
   {
     project: "loopstation",
     text: "Latency below 12 milliseconds matters more than any feature.",
+    title: "Latency stays under 12 milliseconds",
+    place: ["Projects", "Loopstation"],
     about: ["latency"],
     days: 172,
     agent: "claude",
@@ -544,6 +636,8 @@ export const NOTES: Seed[] = [
   {
     project: "loopstation",
     text: "Tested with a Scarlett 2i2 and a borrowed Launchpad.",
+    title: "Tested with a Scarlett 2i2",
+    place: ["Projects", "Loopstation"],
     about: ["hardware"],
     days: 104,
     agent: "claude",
@@ -553,6 +647,8 @@ export const NOTES: Seed[] = [
   {
     project: "loopstation",
     text: "Loops are saved as WAV, never compressed.",
+    title: "Loops are saved as WAV",
+    place: ["Projects", "Loopstation"],
     about: ["files"],
     days: 78,
     agent: "claude",
@@ -564,6 +660,8 @@ export const NOTES: Seed[] = [
   {
     project: "dotfiles",
     text: "The setup script must be safe to run twice.",
+    title: "Setup is safe to run twice",
+    place: ["How I work", "Tools"],
     about: ["setup"],
     days: 156,
     agent: "claude",
@@ -573,6 +671,8 @@ export const NOTES: Seed[] = [
   {
     project: "dotfiles",
     text: "Uses Ghostty with the Berkeley Mono typeface.",
+    title: "Ghostty with Berkeley Mono",
+    place: ["How I work", "Tools"],
     about: ["terminal"],
     days: 37,
     agent: "claude",
@@ -583,6 +683,8 @@ export const NOTES: Seed[] = [
   {
     project: "dotfiles",
     text: "Secrets are kept in 1Password and never in the repository.",
+    title: "Secrets live in 1Password",
+    place: ["How I work", "Tools"],
     about: ["secrets"],
     days: 140,
     agent: null,
@@ -592,6 +694,8 @@ export const NOTES: Seed[] = [
   {
     project: "contour",
     text: "Hill shading has the light from the north-west, as printed maps do.",
+    title: "Light comes from the north-west",
+    place: ["Projects", "Contour"],
     about: ["hill shading"],
     days: 126,
     agent: "claude",
@@ -601,6 +705,8 @@ export const NOTES: Seed[] = [
   {
     project: "contour",
     text: "Elevation comes from Lantmäteriet with a one metre grid.",
+    title: "Heights come from Lantmäteriet",
+    place: ["Projects", "Contour"],
     about: ["data"],
     days: 113,
     agent: "codex",
@@ -610,6 +716,8 @@ export const NOTES: Seed[] = [
   {
     project: "contour",
     text: "Labels never cover a summit.",
+    title: "Labels never cover a summit",
+    place: ["Projects", "Contour"],
     about: ["labels"],
     days: 48,
     agent: "claude",
@@ -621,6 +729,8 @@ export const NOTES: Seed[] = [
   {
     project: "recipe-box",
     text: "Recipes keep the words they were written in. Only amounts are converted.",
+    title: "Recipes keep their own words",
+    place: ["Projects", "Recipe box"],
     about: ["recipes"],
     days: 134,
     agent: "claude",
@@ -630,6 +740,8 @@ export const NOTES: Seed[] = [
   {
     project: "recipe-box",
     text: "A krm is one millilitre, a tsk five and a msk fifteen.",
+    title: "Swedish measures: krm, tsk, msk",
+    place: ["Projects", "Recipe box"],
     about: ["units"],
     days: 116,
     agent: "claude",
@@ -641,6 +753,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark-watch",
     text: "The watch shows one number: hours until the next low tide.",
+    title: "One number on the watch",
+    place: ["Projects", "Tidemark", "Watch app"],
     about: ["watch face"],
     days: 31,
     agent: "claude",
@@ -650,6 +764,8 @@ export const NOTES: Seed[] = [
   {
     project: "tidemark-watch",
     text: "The watch refreshes at most four times an hour.",
+    title: "Refreshes four times an hour at most",
+    place: ["Projects", "Tidemark", "Watch app"],
     about: ["battery"],
     days: 18,
     agent: "claude",
@@ -702,6 +818,8 @@ export const CONFLICT: {
     {
       project: "tidemark",
       text: "Offline charts cover 25 kilometres around a harbour.",
+      title: "Offline charts reach 25 kilometres",
+      place: ["Projects", "Tidemark", "Charts"],
       about: ["offline", "charts"],
       days: 6,
       agent: "claude",
@@ -711,6 +829,8 @@ export const CONFLICT: {
     {
       project: "tidemark",
       text: "Offline charts cover the whole coast, in lower detail.",
+      title: "Offline charts cover the whole coast",
+      place: ["Projects", "Tidemark", "Charts"],
       about: ["offline", "charts"],
       days: 5,
       agent: "codex",
@@ -720,3 +840,332 @@ export const CONFLICT: {
     },
   ],
 }
+
+/** Memories of the person, which nobody finds a conversation for. */
+const PLAIN: [
+  place: string,
+  title: string,
+  text: string,
+  about: string,
+  days: number,
+  agent: Seed["agent"],
+  used: number,
+][] = [
+  [
+    "Projects/Tidemark/Tide data",
+    "Tide data comes from SMHI",
+    "Tidemark takes its tide data from the open SMHI service, never from scraped pages.",
+    "SMHI",
+    39,
+    "claude",
+    9,
+  ],
+  [
+    "Projects/Tidemark",
+    "Works fully offline",
+    "Tidemark has to open and show the next three days without a connection.",
+    "Offline",
+    59,
+    "codex",
+    14,
+  ],
+  [
+    "Projects/Tidemark/Anchor alarm",
+    "Alarm must wake a phone on silent",
+    "The anchor alarm has to sound when the phone is on silent, with the critical alert permission.",
+    "iPhone 17",
+    19,
+    "opencode",
+    6,
+  ],
+  [
+    "Projects/Tidemark/Anchor alarm",
+    "Radius starts at 30 metres",
+    "A new anchor alarm starts with a radius of 30 metres.",
+    "",
+    24,
+    "claude",
+    1,
+  ],
+  [
+    "Projects/Tidemark/Anchor alarm",
+    "GPS every 20 seconds at night",
+    "The anchor alarm asks for the place every 20 seconds, to save the battery at night.",
+    "",
+    21,
+    "codex",
+    2,
+  ],
+  [
+    "Projects/Tidemark/Charts",
+    "One curve, no second axis",
+    "The tide curve never gets a second axis; wind has a strip of its own.",
+    "Charts",
+    32,
+    "claude",
+    5,
+  ],
+  [
+    "Projects/Fernleaf shop",
+    "No parcels below minus five",
+    "Fernleaf holds back plants when it is colder than -5 °C where they go.",
+    "",
+    17,
+    "claude",
+    3,
+  ],
+  [
+    "Projects/Fernleaf shop",
+    "Emails sound like a gardener",
+    "Emails from Fernleaf are short and sound like a gardener, not like a shop.",
+    "Writing",
+    49,
+    "codex",
+    2,
+  ],
+  [
+    "Projects/Fernleaf shop",
+    "Stock is counted on Sundays",
+    "Ivar counts Fernleaf's stock on Sunday evenings; nothing is deployed then.",
+    "Ivar",
+    43,
+    "claude",
+    1,
+  ],
+  [
+    "Projects/Kettle",
+    "Config is TOML",
+    "Kettle's settings are in kettle.toml, and never in YAML.",
+    "",
+    76,
+    "opencode",
+    2,
+  ],
+  [
+    "Projects/Inkwell press",
+    "Footnotes in the margin",
+    "Inkwell shows footnotes in the margin on wide screens.",
+    "",
+    63,
+    "codex",
+    1,
+  ],
+  [
+    "Projects/Inkwell press",
+    "No tracking at all",
+    "Inkwell has no analytics, no cookies and no fonts from other servers.",
+    "Privacy",
+    57,
+    "claude",
+    2,
+  ],
+  [
+    "Projects/Greenhouse",
+    "Pump never runs over two minutes",
+    "The water pump stops after two minutes whatever the sensors say.",
+    "",
+    38,
+    "opencode",
+    2,
+  ],
+  ["How I work/Tools", "Zed, not VS Code", "Mara writes in Zed since the spring.", "", 65, "codex", 2],
+  [
+    "How I work/Testing",
+    "Runs tests before saying done",
+    "An agent runs the tests before it says that something is done.",
+    "",
+    44,
+    null,
+    16,
+  ],
+  [
+    "How I work/Testing",
+    "Real devices before a release",
+    "Mara tries each release on a real old phone, not only in a simulator.",
+    "iPhone 17",
+    27,
+    "opencode",
+    5,
+  ],
+  [
+    "How I work/Testing",
+    "No mocks for the database",
+    "Tests use a real SQLite file and no mock.",
+    "",
+    51,
+    "claude",
+    3,
+  ],
+  [
+    "How I work/Writing",
+    "Short and plain",
+    "Mara wants short, plain sentences and no exclamation marks.",
+    "",
+    74,
+    "codex",
+    12,
+  ],
+  [
+    "How I work/Git",
+    "Squash, one commit per change",
+    "Pull requests are squashed into one commit that says why.",
+    "",
+    59,
+    null,
+    8,
+  ],
+  [
+    "How I work/Design",
+    "Dark mode comes second",
+    "Mara designs in light first and checks dark after.",
+    "",
+    14,
+    "claude",
+    1,
+  ],
+  [
+    "Me/Home",
+    "A cat called Pixel",
+    "Mara has a cat called Pixel, who walks over the keyboard.",
+    "",
+    109,
+    "claude",
+    1,
+  ],
+  [
+    "Me/Health",
+    "Allergic to nuts",
+    "Mara is allergic to nuts; recipes need another idea.",
+    "Cooking",
+    94,
+    null,
+    3,
+  ],
+  [
+    "Me/Boat",
+    "Sails a 1978 Albin Vega",
+    "Mara's boat is an Albin Vega from 1978 called Skum.",
+    "Tidemark",
+    87,
+    "opencode",
+    4,
+  ],
+  ["Me/Boat", "Berth in Långedrag", "Skum lies in Långedrag from May to October.", "", 86, "claude", 1],
+  [
+    "People",
+    "Ivar runs the plant shop",
+    "Ivar is Mara's brother. He owns Fernleaf.",
+    "Fernleaf shop",
+    98,
+    "codex",
+    4,
+  ],
+  [
+    "People",
+    "Noor reviews the design",
+    "Noor looks at each new screen of Tidemark.",
+    "Tidemark",
+    56,
+    "claude",
+    2,
+  ],
+  [
+    "Work/Clinic app",
+    "Two days a week",
+    "Mara works Mondays and Tuesdays on an app for a clinic.",
+    "",
+    69,
+    null,
+    2,
+  ],
+  [
+    "Work/Clinic app",
+    "No real patients in tests",
+    "Test data of the clinic app is always made up.",
+    "Testing",
+    47,
+    "opencode",
+    5,
+  ],
+  [
+    "Work/Invoices",
+    "Sent on the last weekday",
+    "Mara sends invoices on the last weekday of the month.",
+    "",
+    32,
+    "claude",
+    1,
+  ],
+  [
+    "Taste/Music",
+    "Works to ambient, no lyrics",
+    "Mara listens to ambient without words while working.",
+    "",
+    60,
+    "codex",
+    1,
+  ],
+  ["Taste/Cooking", "Rye bread every Saturday", "Mara bakes rye bread on Saturdays.", "", 53, "claude", 2],
+  ["Taste/Cooking", "Coffee without milk", "Mara drinks filter coffee without milk.", "", 52, null, 1],
+  ["Taste/Books", "Reads sea stories", "Mara likes true stories about the sea.", "", 48, "opencode", 1],
+  [
+    "Devices & tools/iPhone 17",
+    "The phone for daily use",
+    "Mara's own phone is an iPhone 17.",
+    "",
+    36,
+    "claude",
+    2,
+  ],
+  [
+    "Devices & tools/iPhone SE",
+    "The old phone for tests",
+    "An iPhone SE from 2020 is the slow phone for tests.",
+    "Testing",
+    35,
+    "codex",
+    4,
+  ],
+  [
+    "Devices & tools/MacBook Air",
+    "Has 16 GB, builds are slow",
+    "Mara's MacBook Air has 16 GB; large builds run on the Mac mini.",
+    "Mac mini",
+    25,
+    "claude",
+    3,
+  ],
+  [
+    "Devices & tools/Mac mini",
+    "Runs the builds at night",
+    "The Mac mini under the desk makes the nightly builds.",
+    "Releases",
+    23,
+    null,
+    2,
+  ],
+]
+
+/** From before 0.2: nobody said yet where they belong. */
+const UNSORTED: [text: string, days: number, agent: Seed["agent"]][] = [
+  ["The harbour office answers the phone between nine and eleven.", 97, "claude"],
+  ["Ivar's birthday is on 14 March, and he likes books about birds.", 210, "claude"],
+  ["Letters from the clinic go to Karin and not to the front desk.", 64, "codex"],
+  ["The spare key of the boat is with Noor.", 152, null],
+]
+
+/** Everything that is saved, apart from the two that disagree. */
+export const ALL: Seed[] = [
+  ...NOTES,
+  ...PLAIN.map(([place, title, text, about, days, agent, used]) => ({
+    project: null,
+    text,
+    title,
+    place: place.split("/"),
+    about: about ? about.split(", ") : [],
+    days,
+    agent,
+    used,
+  })),
+  ...UNSORTED.map(([text, days, agent]) => ({ project: null, text, about: [], days, agent })),
+]
