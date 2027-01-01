@@ -117,6 +117,8 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     let mut agent = Agent::start(home.path());
     assert_eq!(agent.call("tools/list", json!({}))["tools"].as_array().unwrap().len(), 6);
     let nothing = "Nothing about this in the memory or in past chats.";
+    let first = agent.tool("recall", json!({"query": "package manager"}));
+    assert!(first.starts_with(&format!("{nothing}\n\nBefore you answer")), "{first}");
     assert_eq!(agent.tool("recall", json!({"query": "package manager"})), nothing);
 
     let place = "How I work/Packages";

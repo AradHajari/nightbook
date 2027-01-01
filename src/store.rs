@@ -1068,6 +1068,13 @@ impl Store {
         Ok(self.db.prepare_cached(sql)?.exists(params![item, section, topic])?)
     }
 
+    /// Also those that are hidden or were replaced.
+    pub fn newest_notes(&self) -> Result<Vec<i64>> {
+        let mut query =
+            self.db.prepare_cached("SELECT n FROM item WHERE note IS NOT NULL ORDER BY said DESC, n DESC")?;
+        Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The messages of a session.
     pub fn items_in(&self, session: &Id) -> Result<HashSet<i64>> {
         Ok(self.items("session=?", session.as_str())?.into_iter().collect())

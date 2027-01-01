@@ -127,6 +127,9 @@ pub struct Activity {
     pub agent: String,
     /// What it found (the best first), saved, moved or forgot.
     pub notes: Vec<Named>,
+    /// None of them answers directly, and they probably matter.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub near: bool,
     /// It wanted to save what was there already.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub known: bool,

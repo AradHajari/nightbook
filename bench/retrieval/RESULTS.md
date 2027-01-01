@@ -670,8 +670,8 @@ most 3 below the best. Past chats are searched too unless one is clearly about i
 | other memories shown, in all | 2 | 2 | 24 |
 | past chats searched too | 14 | 17 | 88 |
 
-All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. A memory that is not about the
-question is worse than none, so the bar for them is higher than for past chats. The agents' queries are the 32
+All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. One that is about something
+else must not pass for an answer, so the bar is higher than for past chats. What is below it may still matter: see section 10. The agents' queries are the 32
 different ones of `asked_short.jsonl` about the rules, and the 96 others in it ask for what no rule says.
 
 **What to know before trusting it**
@@ -714,13 +714,14 @@ Asked: does an app get the memories that matter to an everyday request which doe
 should I cook tonight?". Until 0.2 a memory came back only if the reranker found that it answers the query, so the dinner had chicken in it.
 
 Two made-up people, *a* with 100 memories and *b* with 130, and 133 requests to an assistant that say nothing of the memory. To 105 of
-them one to three memories matter, and to the other 28 none does. *a* was written by the one who built the rule, *b* by another model that did not know it. Each
+them one or two memories matter, and to the other 28 none does. *a* was written by the one who built the rule, *b* by another model that did not know it. Each
 request is looked up in four ways: with the person's words, with key words as an app would write them, with a question, and with the words
-and the key words together. The program itself, `cargo run --release --example everyday` (`everyday_a.log`, `everyday_b.log`, `everyday_ab.log`):
+and the key words together. The sets hold these words, so how well an app finds them is not in the table. The program itself,
+`cargo run --release --example everyday -- MODELS` (`everyday_a.log`, `everyday_b.log`, `everyday_ab.log`):
 
 | of what matters, in the answer | *a*: before | *a*: **now** | *b*: before | *b*: **now** |
 |---|---|---|---|---|
-| models: the person's words | 2% | **77%** | 10% | **83%** |
+| models: the person's words | 2% | **77%** | 9% | **83%** |
 | models: key words | 6% | **92%** | 47% | **95%** |
 | models: a question | 44% | **86%** | 53% | **80%** |
 | models: words and key words | 3% | **91%** | 38% | **97%** |
@@ -735,12 +736,20 @@ searches together lost a fifth of what the person's own words find, because "Wha
 memories. Reading 100 found no more and took three times as long, and with 12 in the answer it was 71 to 94%. The description of `recall`
 asks for the words and the key words together.
 
-**What it costs**: an answer has 430 to 460 tokens in the mean, where "Nothing about this" was one line. So every request pays for it, and most memories
-in an answer do not matter to it: they stand under "Others that may matter here", after those that answer. The person does not see them on a card or in their own search.
+*Before* is version 0.2.1 itself on the same files. The logs count it by what is not among the nearest others, which gives one pair more.
+
+**What it costs**: an answer has 430 to 460 tokens in the mean, where "Nothing about this" was one line. Every request pays for it, and gets 16
+memories, also each of the 28 to which none matters. With the words and the key words 149 of the 158 pairs were found, and everything for 96 of the
+105 requests, and 7% of all that was shown mattered. So they stand under "Others that may matter here", after those that answer. A bar for them
+was tried: one that leaves out a third where nothing matters loses 1 point of what does, and was not worth another number that depends on
+the language.
+
+**What a person sees.** The card in a chat names what answers. If nothing does, it names those of the first four others that reach a score of -7, as
+what may matter: for 69% of the requests one of them does, and for 12% of those to which nothing matters there is one all the same.
 
 **One that must not be missing.** In a chat about Thai food an app did not hear of the allergy to shellfish, with 12 memories in the answer. More
-memories make that rarer and never impossible. So there is one topic, `Me › Must know`, that comes with every answer and first in the text that each chat
-begins with. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
+memories make that rarer and never impossible. So there is one topic, `Me › Must know`, that comes with every answer, besides the 16, and first in the
+text that each chat begins with. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
 
 **What to know before trusting it**
 

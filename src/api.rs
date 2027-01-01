@@ -7,7 +7,7 @@ use crate::{
     app::{self, App, Named, Settings},
     cuts::GONE,
     project::NONE,
-    recall::{Question, is_weak, lock, recall, same, shown, telling, words_of},
+    recall::{Hit, Question, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
     share::{Needs, Trouble},
     store::{
@@ -597,7 +597,7 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
     let telling = telling(&terms);
     let question = Question { text: words.into(), project, chats, ..Question::default() };
     let mut hits = vec![];
-    let mut weak = false;
+    let (mut weak, mut near) = (false, None);
     // While the person types, only words count: all that tell something, and the last one may be unfinished.
     if is_on("typing") {
         let store = lock(&app.store);
@@ -619,14 +619,23 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
     } else {
         // The person knows what they look for. What only perhaps matters to it is for the apps.
         let answer = recall(&app.store, app.models(), &question)?;
-        let answer: Vec<_> = answer.into_iter().filter(|hit| !hit.far).collect();
+        let (far, answer): (Vec<_>, Vec<_>) = answer.into_iter().partition(|hit| hit.far);
         weak = is_weak(&answer);
         let store = lock(&app.store);
-        for one in &answer {
-            hits.push(hit(&store, viewer, &one.found, one.session.as_ref(), one.range.clone(), &telling, false)?);
-        }
+        let all = |some: &[Hit]| -> Result<Vec<Value>> {
+            let shown =
+                |one: &Hit| hit(&store, viewer, &one.found, one.session.as_ref(), one.range.clone(), &telling, false);
+            some.iter().map(shown).collect()
+        };
+        hits = all(&answer)?;
+        near = is_on("near").then(|| all(&far)).transpose()?;
     }
-    Ok(json!({"nothing": hits.is_empty(), "weak": weak, "hits": hits, "ms": start.elapsed().as_millis() as u64}))
+    let mut out =
+        json!({"nothing": hits.is_empty(), "weak": weak, "hits": hits, "ms": start.elapsed().as_millis() as u64});
+    if let Some(near) = near {
+        out["near"] = near.into();
+    }
+    Ok(out)
 }
 
 /// Where words of the question are in a text, in bytes, in any of their forms. With `typing`, the last word may be
