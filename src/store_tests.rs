@@ -403,7 +403,8 @@ fn a_note_knows_how_often_agents_found_it() {
     assert_eq!(shared(&store), [(1, 5)]);
     store.repack().unwrap();
     assert_eq!(shared(&store), [(1, 5)]);
-    store.db.execute("UPDATE mark SET at=at-?", [HOUR]).unwrap();
+    // More than an hour, as the clock of a computer may be set back a little just now.
+    store.db.execute("UPDATE mark SET at=at-?", [2 * HOUR]).unwrap();
     store.repack().unwrap();
     assert_eq!((shared(&store), store.uses(&kept).unwrap()), (vec![(2, 9)], Some((2, 9))));
 
