@@ -57,8 +57,7 @@ fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
         (home.join("Library/LaunchAgents/vixi-memory.plist"), text)
     } else if Path::new("/run/systemd/system").exists() {
         // In the folder of what is wanted at login, so that nothing has to be switched on.
-        let text = format!("[Unit]\nDescription=Vixi Memory\n\n[Service]\nExecStart=\"{program}\" daemon\n");
-        (home.join(".config/systemd/user/default.target.wants/vixi-memory.service"), text)
+        (home.join(".config/systemd/user/default.target.wants/vixi-memory.service"), service(&program))
     } else {
         let text =
             format!("[Desktop Entry]\nType=Application\nName=Vixi Memory\nExec=\"{program}\" daemon\nNoDisplay=true\n");
@@ -72,6 +71,11 @@ fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
         std::fs::remove_file(gone)?;
     }
     Ok(())
+}
+
+/// Without `KillMode`, systemd would end a browser with us that we opened for the map, and everything in it.
+fn service(program: &str) -> String {
+    format!("[Unit]\nDescription=Vixi Memory\n\n[Service]\nExecStart=\"{program}\" daemon\nKillMode=process\n")
 }
 
 fn windows(on: bool, program: &Path) -> Result<()> {
@@ -110,6 +114,11 @@ mod tests {
             });
         }
         assert_eq!(asked, [false, false, true, true]);
+    }
+
+    #[test]
+    fn a_browser_that_was_opened_outlives_the_service() {
+        assert!(service("/bin/vixi-memory").contains("\"/bin/vixi-memory\" daemon\nKillMode=process\n"));
     }
 
     #[test]
