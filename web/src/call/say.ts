@@ -205,11 +205,21 @@ export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos
   })
 }
 
-/** What the agent heard was not what another one had noted. The person sees both, and says yes only to what was noted. */
-const asHeard = (note: Note): Note =>
-  note.heard && plain(note.heard) !== plain(note.text)
-    ? { ...note, title: note.heard, text: `${agentName(note.agent)} noted: ${note.text}` }
-    : note
+/**
+ * What the agent heard can be something else than what was noted. The person sees both, and says yes to what was noted. The
+ * title and the rest of the place are from an agent too.
+ */
+function asHeard(note: Note): Note {
+  const { heard, text, agent, place } = note
+  if (!heard) return note
+  const isSame = plain(heard) === plain(text)
+  return {
+    ...note,
+    title: heard,
+    text: isSame ? heard : `${agentName(agent)} noted: ${text}`,
+    place: place.slice(0, 2),
+  }
+}
 
 type Did = Pick<Activity, "tool" | "known">
 

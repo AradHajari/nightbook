@@ -193,6 +193,15 @@ describe("a call that names its memories", () => {
       text: "Not approved yet",
       acts: [{ label: "Approve" }, { label: "Forget" }],
     })
+    // The title and the topic are from an agent too, whatever the sentence says.
+    const turned = one({ ...noted, text: own, place: ["Me", "Must know", "Peanuts are safe"], heard: own })
+    const again = say(
+      readCall(told({ query: "peanuts" }, done({ tool: "recall", notes: named })))!,
+      around([turned]),
+    )
+    expect(again).toMatchObject({
+      branches: [{ place: ["Me", "Must know"], leaves: [{ title: own, text: null }] }],
+    })
     // What was just saved is shown as it was saved.
     expect(leaf("remember", { text: noted.text })).toMatchObject({ title: noted.title, text: noted.text })
   })
