@@ -1,7 +1,7 @@
 // Each section has a colour of its own. Both themes were checked against their ground, and with each other for the usual
 // kinds of colour blindness. Two that stand side by side differ most.
 
-export type Colour = { light: string; dark: string }
+type Colour = { light: string; dark: string }
 
 export const UNSORTED = "Unsorted"
 

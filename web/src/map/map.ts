@@ -1,0 +1,546 @@
+import {
+  boxOf,
+  centred,
+  eased,
+  fit,
+  glide,
+  onScreen,
+  panned,
+  zoomed,
+  type Box,
+  type Camera,
+  type Size,
+} from "./camera"
+import { drawMap, fadeNames } from "./draw"
+import { inkFor, sectionInk, type Ink, type Rgb, type Theme } from "./ink"
+import type { Placed } from "./labels"
+import { HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
+import { AT_REST, type Look } from "./look"
+import { nameAll, nameOf, placeHint } from "./names"
+import { sizeOf } from "./paint"
+import { next, pick, REACH, type Way } from "./picking"
+import { hasRows, placeRows, rowsOf, type Rows } from "./rows"
+import { isThere, newSpot, radiusOf, towards, type Scene, type Spot } from "./scene"
+import { brightness, linkedTo } from "./seen"
+import { forgetWidths } from "./text"
+import { isIn, type Node, type Topic, type Tree } from "./tree"
+
+const { max, min } = Math
+
+type Events = {
+  /** Something was pressed, or the empty map. */
+  pick: (node: Node | null) => void
+  /** The person went so far away from what is open that it closes. */
+  leave: () => void
+}
+
+const GLIDE = 460
+const FOLLOW = 130
+/** How quickly something fades. */
+const FADE = 80
+/** The pointer has to rest for so long before the others fade for a topic. */
+const REST = 130
+const LINKED = 4
+/** Rows come nearer to each other rather than not all being there, but no more than so. */
+const TIGHT = 0.86
+/** So much farther away than when it opened, and it closes. */
+const AWAY = 0.7
+
+export class MemoryMap {
+  private tree: Tree | null = null
+  private layout: Layout = { places: new Map(), widths: new Map() }
+  private spots: Spot[] = []
+  private byId = new Map<string, Spot>()
+  private look: Look = AT_REST
+  private ink: Ink = inkFor("dark", "#080910")
+  private size: Size = { w: 0, h: 0 }
+  private ratio = 1
+  private free: Box = { x: 0, y: 0, w: 0, h: 0 }
+  private covered: Box[] = []
+  private isStill = false
+
+  private camera: Camera = { x: 0, y: 0, k: 1 }
+  private going: { from: Camera; to: Camera; start: number; time: number } | null = null
+  /** When the spots began to move, or null when they stand. */
+  private moving: number | null = null
+  /** Where the person had moved the whole map to, before they opened something. */
+  private before: Camera | null = null
+  private isMoved = false
+  /** What the camera was last pointed at, in which room, and what there was to see. */
+  private aim: { at: string; room: string; shown: string | undefined } | null = null
+  private opened = 1
+
+  private rows: Rows | null = null
+  private linked: { topic: Topic; shared: number }[] = []
+  private pointed: Spot | null = null
+  private pointedAt = 0
+  private isByKeys = false
+  private hint: Placed | null = null
+
+  private asked = 0
+  private last = 0
+  private isNew = true
+  private mustArrange = true
+  private mustName = true
+  /** After a flight to something else each name takes its best side, whatever it had before. */
+  private areNamesNew = true
+  private paint: CanvasRenderingContext2D
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private events: Events,
+  ) {
+    this.paint = canvas.getContext("2d")!
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.asked)
+    this.tree = null
+  }
+
+  resize(w: number, h: number, ratio: number) {
+    if (w === this.size.w && h === this.size.h && ratio === this.ratio) return
+    const wasWide = this.wide
+    this.size = { w, h }
+    this.ratio = ratio
+    this.canvas.width = Math.round(w * ratio)
+    this.canvas.height = Math.round(h * ratio)
+    if (this.wide !== wasWide && this.tree) this.layout = layoutOf(this.tree, this.wide)
+    this.arrangeSoon()
+    // A canvas with a new size is empty. It must not stay so until the next picture.
+    this.going = null
+    if (this.tree && w && h) this.frame(performance.now())
+  }
+
+  /** Where everything stands when nothing is in rows. */
+  private get home() {
+    return this.layout.places
+  }
+
+  /** Three maps: for a phone, for a window that is as high as wide, and for a wide one. */
+  private get wide() {
+    const { w, h } = this.size
+    return w < h * 0.65 ? HIGH : w < h * 1.1 ? 1 : WIDE
+  }
+
+  /** The part of the map that nothing covers, and all that lies over it. */
+  setFree(free: Box, covered: Box[]) {
+    const is = JSON.stringify([free, covered])
+    if (is === JSON.stringify([this.free, this.covered])) return
+    this.free = free
+    this.covered = covered
+    this.arrangeSoon()
+  }
+
+  setInk(theme: Theme, ground: string) {
+    this.ink = inkFor(theme, ground)
+    for (const spot of this.spots) spot.colour = this.colourOf(spot.node)
+    this.nameSoon()
+  }
+
+  setStill(isStill: boolean) {
+    this.isStill = isStill
+    this.draw()
+  }
+
+  setFontsReady() {
+    forgetWidths()
+    this.areNamesNew = true
+    this.arrangeSoon()
+  }
+
+  setLook(look: Look) {
+    this.look = look
+    this.hint = null
+    if (!this.isByKeys) this.pointed = null
+    this.arrangeSoon()
+  }
+
+  show(tree: Tree) {
+    if (tree === this.tree) return
+    this.isNew = !this.tree?.leaves.length
+    this.tree = tree
+    if (this.size.w) this.layout = layoutOf(tree, this.wide, this.isNew ? undefined : this.layout)
+    const old = this.byId
+    this.byId = new Map()
+    this.spots = []
+    const add = (node: Node) => {
+      const up = node.up ? this.byId.get(node.up.id)! : null
+      const known = old.get(node.id)
+      const at = known?.at ?? (this.isNew ? (this.home.get(node.id) ?? { x: 0, y: 0 }) : { ...up!.at })
+      const spot = newSpot(node, up, this.colourOf(node), at, known)
+      this.spots.push(spot)
+      this.byId.set(node.id, spot)
+    }
+    tree.topics.forEach(add)
+    tree.leaves.forEach(add)
+    this.pointed = (this.pointed && this.byId.get(this.pointed.id)) ?? null
+    this.arrangeSoon()
+  }
+
+  private colourOf = (node: Node): Rgb => {
+    const place = node.kind === "topic" ? node.place : node.note.place
+    return place.length ? sectionInk(place[0], this.ink) : this.ink.text
+  }
+
+  // Where everything goes
+
+  private get open() {
+    const { open } = this.look
+    const node = open === null ? undefined : this.tree?.byId.get(open)
+    return node?.kind === "topic" && node.up ? node : null
+  }
+
+  private arrangeSoon() {
+    this.mustArrange = true
+    this.nameSoon()
+  }
+
+  private nameSoon() {
+    this.mustName = true
+    this.draw()
+  }
+
+  private arrange(now: number) {
+    this.mustArrange = false
+    const { tree, open, free } = this
+    if (!tree || !this.size.w) return
+    if (!this.home.size) this.layout = layoutOf(tree, this.wide)
+    this.linked = open ? linkedTo(open, tree.links).slice(0, LINKED) : []
+    this.rows = null
+    let places = this.home
+    if (open && hasRows(open)) {
+      const linked = this.linked.map(({ topic }) => topic)
+      this.rows = rowsOf(open, linked, { w: free.w - 24, h: free.h - 24 }, (node, room) => {
+        const name = nameOf(this.scene, node, room)
+        return { lines: name.lines, width: sizeOf(name).w }
+      })
+      places = placeRows(this.rows, open, this.home.get(open.id)!, this.home)
+    }
+    let isMoving = false
+    for (const spot of this.spots) {
+      const to = places.get(spot.id)!
+      const tidy = this.rows && open && spot.node.up && isIn(spot.node, open) && spot.node !== open ? 1 : 0
+      if (to.x === spot.to.x && to.y === spot.to.y && tidy === spot.tidyTo) continue
+      Object.assign(spot, { from: spot.at, to, tidyFrom: spot.tidy, tidyTo: tidy })
+      isMoving = true
+    }
+    if (isMoving) {
+      // Those that stood already begin where they are.
+      for (const spot of this.spots) Object.assign(spot, { from: spot.at, tidyFrom: spot.tidy })
+      this.moving = this.isStill || this.isNew ? -Infinity : now
+    }
+    this.lookAt(now, open)
+    this.isNew = false
+  }
+
+  /** Points the camera at what is open, but only when that, or the room for it, is something else than before. */
+  private lookAt(now: number, open: Topic | null) {
+    const { free, size, rows, home } = this
+    const at = open?.id ?? ""
+    const room = JSON.stringify([free, size])
+    const shown = JSON.stringify(open ? rows?.box : boxOf([...home.values()]))
+    const was = this.aim
+    this.aim = { at, room, shown }
+    if (was?.at === at && was.room === room && was.shown === shown) return this.showChosen()
+    const isElsewhere = was?.at !== at
+    const isSameRoom = was?.room === room
+    // Whoever changes the size of the window sees the same all the time.
+    const time = isElsewhere || isSameRoom ? GLIDE : 0
+    this.areNamesNew ||= isElsewhere || !isSameRoom
+    if (!open) {
+      const { aimed } = this
+      const isKept = this.isMoved || (isSameRoom && this.showsAll(aimed))
+      const back = isElsewhere ? this.before : isKept ? aimed : null
+      if (isElsewhere) this.isMoved = back !== null
+      this.before = null
+      return this.go(back ?? this.whole(), now, time)
+    }
+    if (was?.at === "" && this.isMoved) this.before = this.camera
+    this.isMoved = false
+    const to = rows ? this.aimAtRows(rows, open) : this.aimAt(open)
+    this.opened = to.k
+    this.go(to, now, time)
+    this.showChosen()
+  }
+
+  private edge(): Size {
+    return { w: min(76, this.free.w * 0.07), h: min(34, this.free.h * 0.06) }
+  }
+
+  private whole() {
+    const points = this.spots.length > 1 ? [...this.home.values()] : [{ x: 0, y: 0 }]
+    return fit(boxOf(points), this.free, this.size, this.edge())
+  }
+
+  /** A map that grew a little and is still seen as a whole does not move. */
+  private showsAll({ k, ...camera }: Camera) {
+    const { free, size, home } = this
+    const box = boxOf([...home.values()])
+    const { x, y } = onScreen({ ...camera, k }, size, box)
+    const [right, bottom] = [x + box.w * k, y + box.h * k]
+    const isIn = x > free.x && y > free.y && right < free.x + free.w && bottom < free.y + free.h
+    return isIn && k > this.whole().k * 0.8
+  }
+
+  /** A topic with nothing but topics in it: the branches stay as they are, and come nearer. */
+  private aimAt(open: Topic) {
+    const inside = this.spots.filter(({ node }) => isIn(node, open)).map(({ to }) => to)
+    const { w, h } = this.edge()
+    return fit(boxOf(inside), this.free, this.size, { w: w * 1.6, h: h * 1.6 }, 1.5)
+  }
+
+  private aimAtRows({ box }: Rows, open: Topic): Camera {
+    const { free, size } = this
+    const k = min(1, max(TIGHT, (free.h - 20) / box.h))
+    const at = this.home.get(open.id)!
+    const x = at.x + box.x + box.w / 2
+    const isTall = box.h * k > free.h - 20
+    const y = at.y + (isTall ? box.y + (free.h / 2 - 10) / k : box.y + box.h / 2)
+    return centred({ x, y }, free, size, k)
+  }
+
+  /** Brings the row of the chosen memory into view, if it is not. */
+  private showChosen() {
+    const spot = this.look.chosen && this.byId.get(this.look.chosen)
+    if (this.rows && spot) this.reveal(spot)
+  }
+
+  private reveal(spot: Spot) {
+    const { free, size } = this
+    const camera = this.going?.to ?? this.camera
+    const { y } = onScreen(camera, size, spot.to)
+    const [top, bottom] = [free.y + 40, free.y + free.h - 40]
+    if (y < top) this.go(panned(camera, 0, top - y), performance.now(), GLIDE)
+    else if (y > bottom) this.go(panned(camera, 0, bottom - y), performance.now(), GLIDE)
+  }
+
+  private go(to: Camera, now: number, time: number) {
+    if (this.isStill || !time || this.isNew) {
+      this.camera = to
+      this.going = null
+    } else this.going = { from: this.camera, to, start: now, time }
+    this.nameSoon()
+  }
+
+  // What a person does
+
+  /** The camera as it is, or as it will be in a moment. */
+  private get aimed() {
+    return this.going?.to ?? this.camera
+  }
+
+  pan(dx: number, dy: number) {
+    this.camera = this.held(panned(this.aimed, dx, dy))
+    this.going = null
+    this.isMoved = true
+    this.pointed = null
+    this.nameSoon()
+  }
+
+  zoom(factor: number, at?: Point) {
+    const { free, size } = this
+    const middle = at ?? { x: free.x + free.w / 2, y: free.y + free.h / 2 }
+    let to = zoomed(this.aimed, factor, size, middle)
+    if (this.open && to.k < this.opened * AWAY) return this.events.leave()
+    if (this.rows) to = this.held(to.k > 1.6 ? { ...this.aimed } : to)
+    this.isMoved = true
+    this.pointed = null
+    this.go(to, performance.now(), FOLLOW)
+  }
+
+  /** The wheel zooms, but goes through rows that are longer than the window. */
+  wheel(dx: number, dy: number, at: Point) {
+    if (this.rows && this.rows.box.h * this.aimed.k > this.free.h) return this.pan(-dx, -dy)
+    this.zoom(Math.exp(-dy * 0.0018), at)
+  }
+
+  /** Rows do not leave the window. */
+  private held(camera: Camera): Camera {
+    const { rows, open, free, size } = this
+    if (!rows || !open) return camera
+    const at = this.home.get(open.id)!
+    const { k } = camera
+    const [x, y] = [
+      camera.x + (free.x + free.w / 2 - size.w / 2) / k,
+      camera.y + (free.y + free.h / 2 - size.h / 2) / k,
+    ]
+    const hold = (value: number, from: number, length: number, room: number) => {
+      const spare = max(0, length - room / k) / 2 + 20
+      const middle = from + length / 2
+      return min(middle + spare, max(middle - spare, value))
+    }
+    const to = {
+      x: hold(x, at.x + rows.box.x, rows.box.w, free.w),
+      y: hold(y, at.y + rows.box.y, rows.box.h, free.h),
+    }
+    return centred(to, free, size, k)
+  }
+
+  /** Everything again. */
+  fit() {
+    if (this.look.open) return this.events.leave()
+    this.isMoved = false
+    this.areNamesNew = true
+    this.go(this.whole(), performance.now(), GLIDE)
+  }
+
+  hover(at: Point | null) {
+    const id = at && pick(this.targets(), at)
+    this.isByKeys = false
+    this.point(id ? this.byId.get(id)! : null)
+  }
+
+  private point(spot: Spot | null) {
+    if (spot === this.pointed) return
+    this.pointed = spot
+    this.pointedAt = performance.now()
+    this.hint = null
+    this.canvas.style.cursor = spot ? "pointer" : ""
+    this.nameSoon()
+  }
+
+  press(at: Point, isFinger: boolean) {
+    const id = pick(this.targets(), at, isFinger ? REACH.coarse : REACH.fine)
+    this.events.pick(id ? this.tree!.byId.get(id)! : null)
+  }
+
+  private targets() {
+    const { scene } = this
+    return this.spots.filter((spot) => isThere(scene, spot) && spot.wanted > 0.15)
+  }
+
+  // With the arrow keys
+
+  /** Where the keys begin: at what is open. */
+  start(): Node | null {
+    const { chosen, open, best } = this.look
+    const id = best ?? chosen ?? open ?? this.tree?.root.id
+    return this.stand(id ? this.byId.get(id) : undefined)
+  }
+
+  step(way: Way): Node | null {
+    if (!this.pointed) return this.start()
+    // A quick press counts from where everything will be in a moment.
+    if (this.mustArrange) this.arrange(performance.now())
+    const from = this.pointed
+    const { open, rows } = this
+    const { lit } = this.look
+    const all = this.targets().filter(({ node, id }) => {
+      if (lit) return lit.has(id) || !node.up
+      if (rows) return rows.rows.has(id) || rows.above.has(id) || rows.below.has(id) || node === open
+      return node.kind === "topic"
+    })
+    const at = ({ id, to }: Spot) => ({ id, ...onScreen(this.aimed, this.size, to) })
+    const found = next(all.map(at), at(from), way)
+    return this.stand(found ? this.byId.get(found.id) : from)
+  }
+
+  private stand(spot: Spot | undefined) {
+    if (!spot) return null
+    this.isByKeys = true
+    this.point(spot)
+    this.reveal(spot)
+    return spot.node
+  }
+
+  get standsAt() {
+    return this.isByKeys ? (this.pointed?.node ?? null) : null
+  }
+
+  leaveKeys() {
+    if (this.isByKeys) this.point(null)
+    this.isByKeys = false
+  }
+
+  // Drawing
+
+  private draw() {
+    this.asked ||= requestAnimationFrame((now) => {
+      this.asked = 0
+      this.frame(now)
+    })
+  }
+
+  /** The map as it is now, for the names and the drawing. */
+  private get scene(): Scene {
+    const { spots, byId, look, open, rows, linked, ink, size, covered, camera, aimed } = this
+    const { pointed, isByKeys, isStill } = this
+    const rests = pointed !== null && performance.now() - this.pointedAt >= REST
+    return {
+      tree: this.tree!,
+      ...{ spots, byId, look, open, rows, linked, ink, size, covered, camera, aimed },
+      ...{ pointed, rests, isByKeys, isStill },
+    }
+  }
+
+  private frame(now: number) {
+    if (!this.tree || !this.size.w) return
+    if (this.mustArrange) this.arrange(now)
+    const time = min(50, now - this.last || 16)
+    this.last = now
+    const part = this.isStill ? 1 : 1 - Math.exp(-time / FADE)
+    const isMoving = this.move(now)
+    const isFading = this.fade(part)
+    const { scene, pointed } = this
+    if (this.mustName) nameAll(scene, this.areNamesNew)
+    if (this.mustName || !this.hint) this.hint = pointed && placeHint(scene, pointed)
+    this.mustName = this.areNamesNew = false
+    this.toScreen()
+    const areNamesFading = fadeNames(scene, this.hint, part)
+    this.paint.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+    drawMap(this.paint, scene, this.hint)
+    if (isMoving || isFading || areNamesFading) this.draw()
+    else this.last = 0
+  }
+
+  /** One step on the way to where things belong. */
+  private move(now: number) {
+    if (this.going) {
+      const { from, to, start, time } = this.going
+      const part = max(0, min(1, (now - start) / time))
+      this.camera = glide(from, to, eased(part))
+      if (part === 1) this.going = null
+    }
+    if (this.moving !== null) {
+      const part = max(0, min(1, (now - this.moving) / GLIDE))
+      const by = eased(part)
+      for (const spot of this.spots) {
+        const { from, to } = spot
+        spot.at = part === 1 ? to : { x: from.x + (to.x - from.x) * by, y: from.y + (to.y - from.y) * by }
+        spot.tidy = part === 1 ? spot.tidyTo : spot.tidyFrom + (spot.tidyTo - spot.tidyFrom) * by
+      }
+      if (part === 1) this.moving = null
+    }
+    return this.going !== null || this.moving !== null
+  }
+
+  private fade(part: number) {
+    const { pointed, rests } = this.scene
+    const how = brightness(this.tree!, this.look, {
+      pointed: rests ? pointed!.node : null,
+      below: this.rows && new Set(this.linked.map(({ topic }) => topic)),
+    })
+    let more = pointed !== null && !rests
+    for (const spot of this.spots) {
+      spot.wanted = how(spot.node)
+      const left = spot.wanted - spot.seen
+      const isNearly = Math.abs(left) < 0.012
+      spot.seen = isNearly ? spot.wanted : spot.seen + left * part
+      more ||= !isNearly
+    }
+    return more
+  }
+
+  /** From the map to the screen. */
+  private toScreen() {
+    const { camera, size } = this
+    for (const spot of this.spots) {
+      const { x, y } = onScreen(camera, size, spot.at)
+      spot.x = x
+      spot.y = y
+      spot.r = radiusOf(spot.node, camera.k)
+      if (spot.up) spot.ahead = towards(spot.up, spot)
+    }
+  }
+}
