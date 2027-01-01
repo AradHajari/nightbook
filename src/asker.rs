@@ -29,7 +29,7 @@ pub fn asker(store: &Mutex<Store>, client: &Client, meta: &Value, databases: &[P
     // Whatever one agent starts inherits its environment, also another agent.
     let inherited = match (&client.session, &client.thread) {
         (Some(native), _) if agent == "claude" => Some(native.clone()),
-        (_, Some(thread)) => t3::session_of(databases, agent, thread)?,
+        (_, Some(thread)) => t3::session_of(databases, agent, thread),
         _ => None,
     };
     let Some(native) = inherited else { return Ok(Asker::Unknown) };
@@ -97,10 +97,10 @@ mod tests {
         assert_eq!(ask("codex", Some("one"), Some("t"), nothing()), None);
         assert_eq!(ask("claude", None, Some("no such thread"), nothing()), None);
 
-        // T3 is writing just now. That is not the same as a thread that it does not know.
+        // T3 is writing just now, so what it said before counts.
         database.execute_batch("BEGIN EXCLUSIVE").unwrap();
-        let client = Client { agent: "claude".into(), thread: Some("t".into()), ..Client::default() };
-        assert!(asker(&store, &client, &nothing(), std::slice::from_ref(&t3)).is_err());
+        assert_eq!(ask("claude", None, Some("t"), nothing()), Some(Session::id("claude", native)));
+        assert_eq!(ask("codex", None, Some("t"), nothing()), None);
     }
 
     /// Claude keeps the program that it started when the person clears the chat, and so the name of the old one.

@@ -144,13 +144,14 @@ const leafOfNamed = (
 ) => leafOf({ ...NOTHING, id, title, text: text || title, place, confirmed: true, hidden }, below)
 
 function sayForgotten(
-  { agent, state, notes: [named], chats }: Call,
+  { agent, state, notes: [named], known, chats }: Call,
   around: Around | null,
   offline: boolean,
   undos: Undos,
 ): Saying {
   const who = agentName(agent)
   if (state === "stopped") return line("Nothing was forgotten.")
+  if (known) return line("It was forgotten already.")
   if (chats) return line(`${who} forgot something from a past chat.`)
   const isFailed = state === "failed"
   const head = `${who} ${isFailed ? "could not forget" : "forgot"} a memory`

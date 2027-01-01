@@ -10,7 +10,7 @@ export type Call = {
   asks: { text: string; title: string; place: string[] }
   /** The memories it touched, the best first. */
   notes: Named[]
-  /** It was saved already. */
+  /** It was saved already, or forgotten. */
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
   chats: boolean
@@ -45,7 +45,8 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
         .map((name) => name.trim())
         .filter(Boolean),
     },
-    known: did?.known ?? text.startsWith("Already known: "),
+    known:
+      did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
     at: did?.at ?? null,
     ...answer,
     // An answer that names nothing is still about the one that was asked for.

@@ -9,6 +9,7 @@ use crate::{
     },
     redact::{self, redact},
     share::{Trouble, limits},
+    sources::is_busy,
     text,
     topics::{self, SECTIONS, Spot, Topics, is_in, is_same},
 };
@@ -20,6 +21,7 @@ use std::{
     ops::Range,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 mod repair;
@@ -28,6 +30,8 @@ pub use repair::{COARSE, Saved};
 
 /// Vectors have this many dimensions, one byte each.
 pub const DIMENSIONS: usize = 384;
+/// So long we wait while somebody else writes.
+const PATIENCE: Duration = Duration::from_secs(5);
 /// Characters in a passage, and of the person's request that is read with its answers. Chosen in
 /// bench/retrieval/RESULTS.md.
 const PASSAGE: usize = 700;
@@ -117,6 +121,8 @@ pub struct Store {
     pub revision: i64,
     /// The names on the map, and at which revision.
     topics: RefCell<(i64, Arc<Topics>)>,
+    /// What agents used while somebody else was writing, and when.
+    uncounted: Vec<(Id, i64)>,
 }
 
 /// All vectors, side by side, so that a question can be compared with every one of them in a few milliseconds.
@@ -258,7 +264,7 @@ impl Store {
     }
 
     fn with(db: Connection) -> Result<Store> {
-        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        db.busy_timeout(PATIENCE)?;
         db.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON; PRAGMA cache_size=-16000;",
         )?;
@@ -279,6 +285,7 @@ impl Store {
             news: false,
             revision: now(),
             topics: Default::default(),
+            uncounted: vec![],
         };
         store.me = match store.meta("computer")?.and_then(|id| Id::parse(&id)) {
             Some(id) => id,
@@ -399,12 +406,14 @@ impl Store {
         let bodies: Vec<Body> = bodies.into_iter().map(Body::clean).collect();
         let (time, tag) = (self.next_time()?, rand::random());
         let (mut records, mut stuck) = (vec![], 0);
+        let is_yes = |body: &Body| matches!(body, Body::Mark { field: Field::Confirmed, on: true, .. });
         // Two versions of one thing may not share a time. The last one counts.
         let last: HashMap<_, usize> = bodies.iter().enumerate().map(|(n, body)| (body.identity(), n)).collect();
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
             let at = match self.stored(&body)? {
-                Some(old) if old.body == body => continue,
+                // Who says yes once more means it now, so nobody who takes back the first yes takes this one back.
+                Some(old) if old.body == body && !is_yes(&body) => continue,
                 Some(old) => time.max(old.stamp.at.saturating_add(1)),
                 None => time,
             };
@@ -418,6 +427,9 @@ impl Store {
     }
 
     fn merge(&mut self, records: &[Record]) -> Result<Applied> {
+        if records.is_empty() {
+            return Ok(Applied::default());
+        }
         let applied = self.whole(|store| store.take(records, false))?;
         self.try_to_tidy();
         Ok(applied)
@@ -754,7 +766,8 @@ impl Store {
         let sql = "SELECT note FROM item WHERE n=? AND note IS NOT NULL";
         let note: Option<String> = self.db.prepare_cached(sql)?.query_row([item], |row| row.get(0)).optional()?;
         if let Some(note) = note {
-            return Ok(with_subjects(&serde_json::from_str(&note)?, part));
+            // Of one that is damaged, its sentence.
+            return Ok(with_subjects(&serde_json::from_str(&note).unwrap_or_default(), part));
         }
         let sql = "SELECT q.id, q.text FROM item a JOIN item q ON q.session=a.session AND q.seq<a.seq AND q.who=0 WHERE a.n=? AND a.who=1
                    ORDER BY q.seq DESC, q.id DESC LIMIT 1";
@@ -830,6 +843,7 @@ impl Store {
         let mut out = vec![];
         while let Some(row) = rows.next()? {
             let part = row.get::<_, i64>(3)? as usize..row.get::<_, i64>(4)? as usize;
+            // Of one that does not fit its text, nothing. It gets a vector all the same, or it would be asked for again.
             let part = row.get_ref(2)?.as_str()?.get(part).unwrap_or_default();
             out.push((row.get(0)?, self.in_context(row.get(1)?, part)?));
         }
@@ -1249,6 +1263,12 @@ impl Store {
         Ok(self.db.prepare_cached(sql)?.exists([id.as_str(), field.name()])?)
     }
 
+    /// Which version of a mark is here, whether it is on or off. `None` if nobody ever made it.
+    pub fn marked(&self, id: &Id, field: Field) -> Result<Option<Stamp>> {
+        let mark = Body::Mark { target: id.clone(), field, on: true, used: None };
+        Ok(self.stored(&mark)?.map(|record| record.stamp))
+    }
+
     /// Marks all of these, or none. Where the person says that a note is right, those that disagree with it are hidden, and
     /// what they had replaced, so that none of it comes back in their place. Two that are both right, says the person, go on
     /// disagreeing. Gives the hidden ones, to undo it. It does not say that the person knows the names of its place.
@@ -1606,15 +1626,27 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Agents used these notes.
+    /// Agents used these notes. Nobody waits for that: if somebody else writes just now, it is counted the next time.
     pub fn use_notes(&mut self, notes: &[Id], at: i64) -> Result<()> {
-        self.whole(|store| {
-            for note in notes {
+        self.uncounted.extend(notes.iter().map(|note| (note.clone(), at)));
+        let used = std::mem::take(&mut self.uncounted);
+        if used.is_empty() {
+            return Ok(());
+        }
+        self.db.busy_timeout(Duration::ZERO)?;
+        let counted = self.whole(|store| {
+            for (note, at) in &used {
                 let sql = "INSERT INTO used VALUES(?,1,?) ON CONFLICT DO UPDATE SET times=times+1, at=excluded.at";
                 store.db.prepare_cached(sql)?.execute(params![note.as_str(), at])?;
             }
             store.write_uses()
-        })
+        });
+        self.db.busy_timeout(PATIENCE)?;
+        match counted {
+            Err(error) if error.downcast_ref().is_some_and(is_busy) => self.uncounted = used,
+            counted => counted?,
+        }
+        Ok(())
     }
 
     /// Writes for the other computers what was used here, at most once an hour for each note.
@@ -1754,7 +1786,9 @@ impl Store {
         }
         // The words of the notes that go are among those that can still be read elsewhere.
         let (mut said, mut gone) = (vec![], text::Gone::default());
-        let sql = "SELECT text, coalesce(json_extract(note,'$.quote'),''), who FROM item WHERE id=?1 OR session=?1";
+        let sql =
+            "SELECT text, coalesce(json_extract(note,'$.quote'),''), who, coalesce(json_extract(note,'$.title'),'')
+                   FROM item WHERE id=?1 OR session=?1";
         let mut query = self.db.prepare_cached(sql)?;
         for one in targets.iter().chain(&along.taken) {
             let mut rows = query.query([one.as_str()])?;
@@ -1762,6 +1796,11 @@ impl Store {
                 let text = row.get_ref(0)?.as_str()?;
                 gone.add(text);
                 gone.add(&redact(row.get_ref(1)?.as_str()?));
+                // A shorter title is a name that many have.
+                let title = row.get_ref(3)?.as_str()?;
+                if text::words(title).count() > 3 {
+                    gone.add(title);
+                }
                 if row.get::<_, Option<i64>>(2)? == Some(Who::Person as i64) {
                     said.push(text::Said::new(text));
                 }

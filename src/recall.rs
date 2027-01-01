@@ -112,11 +112,17 @@ pub fn is_weak<'a>(hits: impl IntoIterator<Item = &'a Hit>) -> bool {
 }
 
 /// Looks in the memories first. What was said in past chats is searched if none of them is enough, or if somebody asks for
-/// it.
-pub fn answer(store: &Mutex<Store>, models: Option<&Models>, question: &Question) -> Result<Answer> {
+/// it. Only then does it matter who the `asker` is, and it can take a moment to find out.
+pub fn answer(
+    store: &Mutex<Store>,
+    models: Option<&Models>,
+    question: &Question,
+    asker: impl FnOnce() -> Asker,
+) -> Result<Answer> {
     let memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
     let is_needed = question.chats || !memories.iter().any(|hit| hit.enough);
-    let chats = is_needed.then(|| recall(store, models, &Question { chats: true, ..question.clone() })).transpose()?;
+    let in_chats = || Question { chats: true, asker: asker(), ..question.clone() };
+    let chats = is_needed.then(|| recall(store, models, &in_chats())).transpose()?;
     Ok(Answer { memories, chats })
 }
 
@@ -156,11 +162,9 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
             Found::Message(message) => store.session(&message.session)?,
             _ => None,
         };
-        let passages = store.passages(item)?;
-        let around = match passages.iter().position(|passage| passage.range == range) {
-            Some(at) => {
-                passages[at.saturating_sub(1)].range.start..passages[(at + 1).min(passages.len() - 1)].range.end
-            }
+        let passages = passages(&store, item, words_of(&found))?;
+        let around = match passages.iter().position(|passage| *passage == range) {
+            Some(at) => passages[at.saturating_sub(1)].start..passages[(at + 1).min(passages.len() - 1)].end,
             None => range.clone(),
         };
         // The best sentence, and the best few words of it.
@@ -172,7 +176,7 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
                 best = best.start + piece.start..best.start + piece.end;
             }
         }
-        let place = passages.iter().rposition(|passage| passage.range.start <= best.start).unwrap_or(0);
+        let place = passages.iter().rposition(|passage| passage.start <= best.start).unwrap_or(0);
         let sure = reaches(BY_MODEL.1, BY_WORDS.1);
         let hit = Hit { found, session, range, around, best, place, enough: reaches(BY_MODEL.0, BY_WORDS.1), sure };
         hits.push((score.unwrap_or(0.0), is_relevant, hit));
@@ -183,31 +187,34 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
     Ok(once(best_first(hits)))
 }
 
-/// Whether a passage only says the question itself, and was said not long ago: by the one who asks now.
+/// Whether a passage only says the question itself, and was said not long ago: by the one who asks now. Agents change
+/// commas and capitals, but "< 50" is another question than "> 50".
 fn is_echo(found: &Found, range: &Range<usize>, question: &str) -> bool {
     let Found::Message(message) = found else { return false };
     let (passage, asked) = (&message.text[range.clone()], text::words(question).count());
+    let signs = |text: &str| text.chars().filter(|c| "<>=≤≥≠+-−%".contains(*c)).collect::<String>();
     (0..ECHO).contains(&(now() - message.said))
+        && signs(passage).contains(&signs(question))
         && (text::sentences(passage).into_iter().any(|one| text::is_same(&passage[one], question))
             || asked > 4 && text::says(passage, question))
 }
 
 /// What stands in the chat of the agent that asks, and whether the person typed it.
-fn own_words(store: &Store, asker: &Asker) -> Result<Vec<(bool, text::Said)>> {
+fn own_words(store: &Store, asker: &Asker) -> Result<Vec<(bool, String)>> {
     let Asker::Session(id) = asker else { return Ok(vec![]) };
     let own = store.messages(id, None, false, usize::MAX, true)?;
-    Ok(own.iter().map(|message| (message.who == Who::Person, text::Said::new(&message.text))).collect())
+    Ok(own.iter().map(|message| (message.who == Who::Person, text::exact(&message.text))).collect())
 }
 
 /// Whether the agent that asks has these words before it already, as its helpers and its forks have them from it. What
-/// the person typed elsewhere is no copy of what another agent sent to this one.
-fn is_copy(own: &[(bool, text::Said)], found: &Found, passage: &str) -> bool {
+/// the person typed elsewhere is no copy of what another agent sent to this one. Here every sign counts.
+fn is_copy(own: &[(bool, String)], found: &Found, passage: &str) -> bool {
     let Found::Message(message) = found else { return false };
-    let (words, quote) = (text::Said::new(passage), text::Quote::new(passage));
+    let words = text::exact(passage);
     // A few words can be the same by chance.
     let is_long = text::words(passage).count() > 4;
     let is_from = |typed: bool| typed || message.who != Who::Person;
-    own.iter().any(|(typed, said)| is_from(*typed) && (*said == words || is_long && said.has(&quote)))
+    own.iter().any(|(typed, said)| is_from(*typed) && (*said == words || is_long && text::holds(said, &words)))
 }
 
 /// What was said in the same words several times, once: in the place of the best of them.
@@ -314,9 +321,9 @@ fn candidates(
     let mut out: Vec<Candidate> = vec![];
     for (item, _) in ranked {
         let Some(old) = store.item(item)? else { continue };
+        let passages = passages(store, item, words_of(&old))?;
         // The passage closest in meaning. Until all have a vector, the one with most of the words.
         let by_words = if vector.is_none() || store.is_unread(item)? {
-            let passages: Vec<_> = store.passages(item)?.into_iter().map(|passage| passage.range).collect();
             store.fullest(words_of(&old), &passages, &weights)?.map(|best| passages[best].clone())
         } else {
             None
@@ -327,8 +334,8 @@ fn candidates(
             (None, None, Some(vector)) => store.closest(item, vector)?.map(|passage| passage.range),
             _ => None,
         };
-        let first = || Ok(store.passages(item)?.first().map_or(0..0, |passage| passage.range.clone()));
-        let range = range.map_or_else(first, anyhow::Ok)?;
+        let range = range.filter(|range| passages.contains(range)).or_else(|| passages.first().cloned());
+        let Some(range) = range else { continue };
         let matched = words_of(&old)[range.clone()].to_string();
         let Some(found) = shown(store, item, &among)? else { continue };
         let when = match &found {
@@ -357,6 +364,12 @@ fn candidates(
         }
     }
     Ok(out)
+}
+
+/// The passages of an item. In a damaged file, those that fit its text.
+pub fn passages(store: &Store, item: i64, text: &str) -> Result<Vec<Range<usize>>> {
+    let all = store.passages(item)?.into_iter().map(|passage| passage.range);
+    Ok(all.filter(|range| text.get(range.clone()).is_some()).collect())
 }
 
 pub fn same(a: &Found, b: &Found) -> bool {
@@ -413,12 +426,16 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
     let chats = answer.chats.as_deref().unwrap_or_default();
     let more = if answer.chats.is_none() { MORE } else { "" };
     let frame = if answer.memories.is_empty() { NOT_SAVED } else { FRAME };
-    let ranked = || answer.memories.iter().enumerate().chain(chats.iter().enumerate());
+    let mut ranked: Vec<_> = answer.memories.iter().enumerate().chain(chats.iter().enumerate()).collect();
+    // What was clearly said in a past chat has its room before memories that may be about something else.
+    let clear = chats.iter().find(|hit| hit.sure);
+    let is_clear = |hit: &Hit| clear.is_some_and(|clear| std::ptr::eq(clear, hit));
+    ranked.sort_by_key(|(_, hit)| !is_clear(hit) && !(hit.enough && matches!(hit.found, Found::Note(_))));
     let taken: usize = [frame, CHATS, WEAK, more, standing].map(text::tokens).iter().sum();
     let mut chosen: Vec<(&Hit, Range<usize>)> = vec![];
-    // Whole passages first, then what is left of the budget goes to parts of the others. Only the best is cut at once.
+    // Whole passages first, then what is left of the budget goes to parts of the others. Only the best ones are cut at once.
     for may_cut in [false, true] {
-        for (rank, hit) in ranked() {
+        for &(rank, hit) in &ranked {
             if chosen.iter().any(|(other, _)| std::ptr::eq(*other, hit)) {
                 continue;
             }
@@ -428,8 +445,8 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
             let fits = |range: &Range<usize>| text::tokens(&excerpt(words_of(&hit.found), range)) <= room;
             let around = (budget >= ROOMY && rank < WITH_NEIGHBOURS).then(|| hit.around.clone());
             let whole = around.into_iter().chain([hit.range.clone()]).find(fits);
-            let is_best = chosen.is_empty() && rank == 0;
-            let part = || if may_cut || is_best { cut(hit, is_best, fits) } else { None };
+            let is_best = chosen.is_empty();
+            let part = || if may_cut || is_best || is_clear(hit) { cut(hit, is_best, fits) } else { None };
             chosen.extend(whole.or_else(part).map(|range| (hit, range)));
         }
     }
@@ -581,6 +598,7 @@ mod tests {
     use super::*;
     use crate::record::{Body, Field, Note, Session, now};
     use proptest::prelude::*;
+    use std::cell::Cell;
 
     fn store() -> Mutex<Store> {
         let mut store = Store::in_memory().unwrap();
@@ -635,6 +653,10 @@ mod tests {
 
     fn of_chats(hits: Vec<Hit>) -> Answer {
         Answer { memories: vec![], chats: Some(hits) }
+    }
+
+    fn answer(store: &Mutex<Store>, models: Option<&Models>, question: &Question) -> Result<Answer> {
+        super::answer(store, models, question, || question.asker.clone())
     }
 
     #[test]
@@ -757,7 +779,7 @@ mod tests {
         assert_eq!(order(&answer), ["N5", "N0"], "{answer}");
         assert!(!answer.contains(CHATS) && answer.ends_with(MORE), "{answer}");
         let question = Question { text: "topic".into(), chats: true, ..Question::default() };
-        let answer = render(&super::answer(&store, None, &question).unwrap(), BUDGET, "").0;
+        let answer = render(&super::answer(&store, None, &question, || Asker::Person).unwrap(), BUDGET, "").0;
         assert_eq!(order(&answer), ["N5", "N0", "A1", "A2", "B3", "A4"], "{answer}");
         assert!(answer.find("N5") < answer.find(CHATS) && !answer.contains("With chats"), "{answer}");
 
@@ -811,6 +833,46 @@ mod tests {
         assert_eq!(ask("1")[0], words);
         // A copy in a longer text is one too.
         assert_eq!(ask("2"), [words, "The charts are old."]);
+    }
+
+    #[test]
+    fn what_has_another_sign_or_number_is_no_copy() {
+        let own = "Release the valve when the pressure is > 50.5 psi, not at -5 degrees.";
+        for (said, is_copy) in [
+            ("Release the valve when the pressure is\n> 50.5 PSI", true),
+            ("Release the valve when the pressure is < 50.5 psi", false),
+            ("Release the valve when the pressure is >= 50.5 psi", false),
+            ("Release the valve when the pressure is > 50 5 psi", false),
+            ("Release the valve when the pressure is > 50", false),
+            ("the pressure is > 50.5 psi, not at 5 degrees", false),
+        ] {
+            let store = sessions(&[&[(9, own)], &[(1, said)]]);
+            let asker = Asker::Session(Session::id("claude", "0"));
+            let question = Question { text: "pressure".into(), asker, chats: true, ..Question::default() };
+            assert_eq!(recall(&store, None, &question).unwrap().is_empty(), is_copy, "{said}");
+        }
+        // Nor is it the question itself, which was asked just now.
+        for (text, is_it) in [("pressure is > 50 psi", true), ("pressure is < 50 psi", false)] {
+            let store = sessions(&[&[(now(), "Pressure is > 50 psi?")]]);
+            let question = Question { text: text.into(), asker: Asker::Unknown, chats: true, ..Question::default() };
+            assert_eq!(recall(&store, None, &question).unwrap().is_empty(), is_it, "{text}");
+        }
+    }
+
+    #[test]
+    fn who_asks_matters_only_where_chats_are_searched() {
+        let store = store();
+        lock(&store).write(vec![Body::Note(note("The mast is nine metres.", 1))]).unwrap();
+        let ask = |text: &str, chats: bool| {
+            let (question, asked) = (Question { text: text.into(), chats, ..Question::default() }, Cell::new(false));
+            let asker = || {
+                asked.set(true);
+                Asker::Unknown
+            };
+            super::answer(&store, None, &question, asker).unwrap();
+            asked.get()
+        };
+        assert_eq!([ask("nine mast", false), ask("nine mast", true), ask("parser", false)], [false, true, true]);
     }
 
     fn first_message(store: &Mutex<Store>, chat: &str) -> Message {
@@ -953,11 +1015,13 @@ mod tests {
             answer = of_chats(hits);
             assert_eq!(render(&answer, BUDGET, "").0.contains(WEAK), is_weak);
         }
-        // The one that answers clearly does not fit.
-        let long = sessions(&[&[(1, &format!("parser {}", "word ".repeat(180)))]]);
-        answer = of_chats([vec![doubtful], search(&long, "parser")].concat());
-        let (text, shown) = render(&answer, 90, "");
-        assert!(shown.len() == 1 && text.contains(WEAK), "{text}");
+        // The one that answers clearly does not fit beside a memory that is enough.
+        lock(&store).write(vec![Body::Note(note("The parser is new.", 1))]).unwrap();
+        let memories = recall(&store, None, &Question { text: "parser".into(), ..Question::default() }).unwrap();
+        let long = sessions(&[&[(1, &format!("parser {}", "harbours ".repeat(150)))]]);
+        answer = Answer { memories, chats: Some([search(&long, "parser"), vec![doubtful]].concat()) };
+        let (text, shown) = render(&answer, 160, "");
+        assert!(shown.len() == 2 && text.contains(WEAK), "{text}");
     }
 
     #[test]

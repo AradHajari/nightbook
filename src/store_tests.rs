@@ -417,6 +417,26 @@ fn an_old_memory_learns_the_topics_of_its_projects_and_tells_what_was_used() {
 }
 
 #[test]
+fn a_use_waits_for_the_next_one_while_somebody_else_writes() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("memory.db");
+    let mut store = Store::open(&path).unwrap();
+    let kept = note("Uses pnpm", &[]);
+    store.write(vec![Body::Note(kept.clone())]).unwrap();
+    let other = Connection::open(&path).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let start = std::time::Instant::now();
+    store.use_notes(std::slice::from_ref(&kept.id), 5).unwrap();
+    store.use_notes(&[], 6).unwrap();
+    store.write(vec![Body::Note(kept.clone())]).unwrap();
+    assert!(start.elapsed() < PATIENCE, "Nothing here waits");
+    assert_eq!(store.uses(&kept).unwrap(), None);
+    other.execute_batch("COMMIT").unwrap();
+    store.use_notes(&[], 7).unwrap();
+    assert_eq!(store.uses(&kept).unwrap(), Some((1, 5)));
+}
+
+#[test]
 fn what_stays_the_same_is_no_change() {
     let mut store = Store::in_memory().unwrap();
     let [kept, other] = [note("Uses pnpm", &[]), note("Drinks tea.", &[])];

@@ -3,12 +3,13 @@
 
 use super::{About, Database, is_busy, open};
 use crate::home::{user_folder, variable};
+use crate::recall::lock;
 use crate::record::Who;
 use anyhow::Result;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 
 /// The folders of T3 Code and Vixi that hold a database and the agents' profiles.
 pub fn homes() -> Vec<PathBuf> {
@@ -100,21 +101,27 @@ impl Threads {
     }
 }
 
-/// The agent's own id of the session that it runs in a thread now. Fails if T3 is writing just then.
-pub fn session_of(databases: &[PathBuf], agent: &str, thread: &str) -> Result<Option<String>> {
+/// The agent's own id of the session that it runs in a thread now. While T3 writes, the last answer for the same thread.
+pub fn session_of(databases: &[PathBuf], agent: &str, thread: &str) -> Option<String> {
+    static LAST: Mutex<BTreeMap<[String; 2], String>> = Mutex::new(BTreeMap::new());
+    let asked = [agent, thread].map(String::from);
     let driver = if agent == "claude" { CLAUDE } else { agent };
     let sql = "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId')
                FROM orchestration_v2_projection_provider_threads
                WHERE thread_id = ?1 AND driver = ?2 AND json_valid(payload_json) ORDER BY updated_at DESC LIMIT 1";
     for database in databases.iter().filter_map(|path| open(path).ok()) {
         match database.query_row(sql, [thread, driver], |row| row.get(0)) {
-            Ok(native @ Some(_)) => return Ok(native),
-            Err(error) if is_busy(&error) => return Err(error.into()),
+            Ok(Some(native)) => {
+                let native: String = native;
+                lock(&LAST).insert(asked, native.clone());
+                return Some(native);
+            }
+            Err(error) if is_busy(&error) => return lock(&LAST).get(&asked).cloned(),
             // It does not know the thread, or has other tables in this version.
             _ => {}
         }
     }
-    Ok(None)
+    None
 }
 
 /// Whether a text is this prompt. T3 lists attachments after a prompt. When it moves a thread to another agent, it
