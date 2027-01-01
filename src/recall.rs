@@ -265,8 +265,8 @@ pub fn must_know(store: &Store) -> Result<Vec<Hit>> {
         // Of a long one, what is around the words that the agent copied.
         let typed = typed.map(|words| {
             let quote = view.note.quote.as_deref().unwrap_or_default();
-            let longest = || text::words(quote).max_by_key(|word| word.len()).and_then(|word| words.find(word));
-            let at = words.find(quote).or_else(longest).unwrap_or(0);
+            let longest = || text::words(quote).max_by_key(|word| word.len()).and_then(|word| text::find(&words, word));
+            let at = text::find(&words, quote).or_else(longest).unwrap_or(0);
             excerpt(&words, &in_short(&words, at))
         });
         let is_known = out.iter().any(|hit| same(&hit.found, &found));
