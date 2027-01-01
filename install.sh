@@ -50,7 +50,24 @@ case "$folder" in "$HOME"/*) shown="~${folder#"$HOME"}" ;; *) shown=$folder ;; e
 echo "Installed $("$folder/vixi-memory" --version) in $shown."
 case ":$PATH:" in
   *":$folder:"*) ;;
-  *) echo "To type \"vixi-memory\" in a terminal, add $folder to your PATH." ;;
+  *)
+    case "$folder" in "$HOME"/*) named="\$HOME${folder#"$HOME"}" ;; *) named=$folder ;; esac
+    line="echo 'export PATH=\"$named:\$PATH\"' >>"
+    shell=${SHELL:-}
+    case "${shell##*/} $(uname -s)" in
+      "zsh "*) line="$line ~/.zshrc" ;;
+      "bash Darwin") line="$line ~/.bash_profile" ;;
+      "bash "*) line="$line ~/.bashrc" ;;
+      "fish "*) line="fish_add_path \"$named\"" ;;
+      *) line= ;;
+    esac
+    if [ -n "$line" ]; then
+      echo "To type \"vixi-memory\" in a terminal, run this line once, then open a new terminal:"
+      echo "  $line"
+    else
+      echo "To type \"vixi-memory\" in a terminal, add $folder to your PATH, then open a new terminal."
+    fi
+    ;;
 esac
 first=$(command -v vixi-memory || true)
 if [ -n "$first" ] && [ ! "$first" -ef "$folder/vixi-memory" ]; then

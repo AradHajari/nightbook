@@ -353,7 +353,7 @@ function PairingStage(props: PairingProps) {
           </div>
           <p className="lead small">
             There, run <Command>{OPEN}</Command> and choose “I have a code”. If Vixi Memory is set up there
-            already, you find that in its Settings, under Computers.
+            already, you find that in its Settings, under Computers. It has to be version 0.3 or newer.
           </p>
           <Loading>
             {`Waiting for the other computer${pairing.expires ? ` until ${clock(pairing.expires)}` : ""}. Keep this open.`}

@@ -2,7 +2,7 @@
 //! folders where the agents keep their files.
 
 use crate::share::Trouble;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     ffi::OsString,
@@ -34,6 +34,7 @@ impl Home {
     /// The path is made absolute here, once: the background process starts in another folder than its caller.
     pub fn at(folder: PathBuf) -> Result<Home> {
         let folder = std::path::absolute(folder).context("VIXI_MEMORY_HOME does not name a folder")?;
+        leads_somewhere(&folder.join(DATABASE), "Connect the disk with your memory.")?;
         let is_new = !folder.join(DATABASE).exists();
         if is_new && folder.exists() {
             for entry in fs::read_dir(&folder)? {
@@ -67,6 +68,7 @@ impl Home {
     /// What the person chose. `None` only when the file is missing: one that is damaged may have said no to something.
     pub fn read_chosen<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>> {
         let path = self.path(name);
+        leads_somewhere(&path, "Bring that file back, or delete the link to start with the usual settings.")?;
         let bytes = match fs::read(&path) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             bytes => bytes.with_context(|| format!("Cannot read {}", path.display()))?,
@@ -82,6 +84,19 @@ impl Home {
         let bytes = serde_json::to_vec_pretty(value)?;
         write_private(&self.path(name), &bytes)
     }
+}
+
+/// A link may lead to a disk that is not connected now. What it leads to is not missing then, and nobody wants an empty one
+/// instead. A link to itself is none of the person's, see [`crate::former`].
+pub fn leads_somewhere(link: &Path, help: &str) -> Result<()> {
+    if let Ok(target) = fs::read_link(link)
+        && target != link
+        && matches!(fs::metadata(link), Err(error) if error.kind() == ErrorKind::NotFound)
+    {
+        let text = format!("{} leads to {}, which is not there.", link.display(), target.display());
+        bail!(Trouble { text, help: Some(help.into()), needs: None });
+    }
+    Ok(())
 }
 
 /// Our own folder does not take what we write.
@@ -312,6 +327,22 @@ mod tests {
             let rights = String::from_utf8_lossy(&output.stdout).into_owned();
             assert_eq!(rights.matches(":(").count(), 1, "only the owner: {rights}");
         }
+    }
+
+    /// What it says may be a no to something, such as reading the chats of an app.
+    #[cfg(unix)]
+    #[test]
+    fn settings_behind_a_link_are_not_missing_because_they_cannot_be_found() {
+        use std::os::unix::fs::symlink;
+        let place = tempfile::tempdir().unwrap();
+        let home = Home::at(place.path().join("memory")).unwrap();
+        symlink("../choices.json", home.path("settings.json")).unwrap();
+        let read = || home.read_chosen::<serde_json::Value>("settings.json");
+        assert!(read().unwrap_err().to_string().contains("leads to ../choices.json, which is not there."));
+        fs::write(place.path().join("choices.json"), "{}").unwrap();
+        assert!(read().unwrap().is_some());
+        symlink("/not/connected/memory.db", home.path(DATABASE)).unwrap();
+        assert!(Home::at(home.folder().into()).is_err());
     }
 
     #[cfg(unix)]

@@ -56,6 +56,8 @@ pub struct App {
     pub download: Mutex<Download>,
     /// A damaged page of the memory was met since this process started.
     damaged: AtomicBool,
+    /// When a chat last fetched the map to show it, or a browser was opened with it.
+    pub shown: Mutex<Option<Instant>>,
     /// When somebody last asked for something, or something new was read.
     used: Mutex<Instant>,
     /// When this computer last shared over every way.
@@ -238,6 +240,7 @@ impl App {
             look_at_all: AtomicBool::new(false),
             download: Mutex::default(),
             damaged: AtomicBool::new(false),
+            shown: Mutex::default(),
             used: Mutex::new(Instant::now()),
             shared: Mutex::default(),
             read_now: Bell::default(),

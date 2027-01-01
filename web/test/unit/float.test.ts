@@ -73,6 +73,12 @@ test("one that was moved is as small a thing as a lookup", () => {
   expect(line.add(moved("c"), 10 * SECOND)).toBe(null)
 })
 
+test("what only may matter is no news", () => {
+  expect(line.add({ ...found("a"), near: true }, 0)).toBe(null)
+  expect(show()).toBe(null)
+  expect(line.add(found("a"), 0)).toBe("next")
+})
+
 describe("lookups", () => {
   const isShown = (activity: Activity, at: number) => {
     line.add(activity, at)

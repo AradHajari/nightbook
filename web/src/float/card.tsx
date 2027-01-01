@@ -126,7 +126,7 @@ function Card({ content, float, runs, over }: CardProps) {
     const answer = answers.get(one)
     if (answer && answer !== "waits") return { text: SAID[answer] }
     if (kind === "forgotten") return { text: gone ? "Forgotten" : "You brought it back" }
-    if (one === id && approvesItself) return { text: over ? "Paused" : "Approves by itself" }
+    if (one === id && approvesItself) return { text: over ? "Paused" : "Will be approved automatically" }
     return below
   }
   const first = firstInView(at, order.length, ROOM)

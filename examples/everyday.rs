@@ -44,13 +44,18 @@ fn main() -> anyhow::Result<()> {
         let store = Mutex::new(store);
         // By who wrote the query, and with the models or with words alone.
         let mut sums: HashMap<(usize, bool), [usize; 6]> = HashMap::new();
+        // What the card in the chat names: one that matters, one where nothing matters, and how many requests are such.
+        let mut cards: HashMap<(usize, bool), [usize; 4]> = HashMap::new();
         let questions: Vec<&Value> = all.iter().filter_map(|one| one["questions"].as_array()).flatten().collect();
         for question in &questions {
             let needs: Vec<Id> =
                 question["needs"].as_array().into_iter().flatten().map(|key| Id::of(&[&text(key)])).collect();
             let queries: Vec<String> = question["queries"].as_array().into_iter().flatten().map(text).collect();
             let both = format!("{} {}", text(&question["says"]), queries[0]);
-            for (who, query) in std::iter::once(text(&question["says"])).chain(queries).chain([both]).enumerate() {
+            // `asked` is what two models wrote when they were told only what `recall` says of itself.
+            let asked = question["asked"].as_array().into_iter().flatten().map(text);
+            let says = std::iter::once(text(&question["says"]));
+            for (who, query) in says.chain(queries).chain([both]).chain(asked).enumerate() {
                 for with in [true, false] {
                     let asked = Question { text: query.clone(), ..Question::default() };
                     let memories = recall(&store, with.then_some(&models), &asked)?;
@@ -70,16 +75,36 @@ fn main() -> anyhow::Result<()> {
                         sum[4] += (found == needs.len()) as usize;
                     }
                     sum[5] += vixi_memory::text::tokens(&said);
+                    let is_sure = shown.iter().any(|hit| hit.enough);
+                    let named: Vec<_> =
+                        shown.iter().filter(|hit| if is_sure { hit.enough } else { hit.likely }).collect();
+                    let is_right = needs.iter().any(|id| {
+                        named.iter().any(|hit| matches!(&hit.found, Found::Note(view) if view.note.id == *id))
+                    });
+                    let card = cards.entry((who, with)).or_default();
+                    if needs.is_empty() {
+                        (card[2], card[3]) = (card[2] + !named.is_empty() as usize, card[3] + 1);
+                    } else {
+                        (card[0], card[1]) = (card[0] + is_right as usize, card[1] + 1);
+                    }
                 }
             }
         }
         for with in [true, false] {
-            for (who, name) in
-                ["the person's words", "key words", "a question", "words and key words"].iter().enumerate()
-            {
+            let names = [
+                "the person's words",
+                "key words",
+                "a question",
+                "words and key words",
+                "as Haiku asks",
+                "as Sonnet asks",
+            ];
+            for (who, name) in names.iter().enumerate() {
                 let [needs, found, close, with_needs, whole, tokens] = sums[&(who, with)];
+                let [right, of, idle, others] = cards[&(who, with)];
                 println!(
-                    "{set}, {}, {name}: {:.0}% of what matters ({:.0}% by the old rule), all of it for {:.0}%, {} tokens",
+                    "{set}, {}, {name}: {:.0}% of what matters ({:.0}% by the old rule), all of it for {:.0}%, {} tokens; \
+                     the card names one that matters for {right} of {of}, and one for {idle} of the {others} without",
                     if with { "models" } else { "words alone" },
                     100.0 * found as f64 / needs as f64,
                     100.0 * close as f64 / needs as f64,

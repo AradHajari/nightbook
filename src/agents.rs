@@ -3,7 +3,7 @@
 
 mod json;
 
-use crate::home::{agent_folder, new_beside, user_folder, variable};
+use crate::home::{agent_folder, new_beside, setting, user_folder, variable};
 use anyhow::{Context, Result, bail, ensure};
 use regex::Regex;
 use serde_json::json;
@@ -12,27 +12,20 @@ use std::{
     io::ErrorKind,
     ops::Range,
     path::{Path, PathBuf},
+    str::FromStr,
     sync::Mutex,
 };
-use toml_edit::{Document, Item, Key, Table};
+use toml_edit::{Document, DocumentMut, Item, Key, Table};
 
 /// What our entry is called, and what version 0.2 called it.
 const NAME: &str = "vixi-memory";
 const FORMER: &str = "nightbook";
-/// Where a settings file names servers or their tools besides the entry itself: what Claude Code, Gemini CLI and OpenCode
-/// may use or may not.
-const LISTS: [&str; 10] = [
-    "allow",
-    "deny",
-    "ask",
-    "allowedTools",
-    "disabledMcpServers",
-    "enabledMcpServers",
-    "allowed",
-    "excluded",
-    "tools",
-    "permission",
-];
+/// Where a settings file names servers besides the entry itself, and where it names their tools: what Claude Code, Gemini
+/// CLI and OpenCode may use or may not.
+const SERVERS: [&str; 4] = ["disabledMcpServers", "enabledMcpServers", "allowed", "excluded"];
+const RULES: [&str; 6] = ["allow", "deny", "ask", "allowedTools", "tools", "permission"];
+/// What an AI can call, as OpenCode names it after the server. `*` is all of it.
+const TOOLS: [&str; 6] = ["recall", "read", "remember", "forget", "show", "*"];
 
 pub struct Agent {
     pub id: &'static str,
@@ -57,17 +50,27 @@ enum Shape {
     Toml,
 }
 
+const BY_HAND: &str = "It is written in a way that only you can change";
+const UNREAD: &str = "It can use the memory. Its own chats are not read.";
+
 pub const AGENTS: [Agent; 8] = [
     Agent { id: "claude", name: "Claude Code", sign: "", file: ".claude.json", shape: Shape::Typed, note: None },
     Agent {
         id: "claude-desktop",
-        name: "Claude desktop app",
+        name: "Claude Desktop",
         sign: "",
         file: "claude_desktop_config.json",
         shape: Shape::Servers,
-        note: Some("It can use the memory. Its own conversations are not read."),
+        note: Some(UNREAD),
     },
-    Agent { id: "codex", name: "Codex", sign: "", file: "config.toml", shape: Shape::Toml, note: None },
+    Agent {
+        id: "codex",
+        name: "Codex",
+        sign: "",
+        file: "config.toml",
+        shape: Shape::Toml,
+        note: Some("Also in the ChatGPT desktop app."),
+    },
     Agent {
         id: "antigravity",
         name: "Antigravity",
@@ -86,14 +89,7 @@ pub const AGENTS: [Agent; 8] = [
         shape: Shape::Servers,
         note: None,
     },
-    Agent {
-        id: "cursor",
-        name: "Cursor",
-        sign: "",
-        file: "mcp.json",
-        shape: Shape::Servers,
-        note: Some("Cursor can use the memory. Its own conversations are not read yet."),
-    },
+    Agent { id: "cursor", name: "Cursor", sign: "", file: "mcp.json", shape: Shape::Servers, note: Some(UNREAD) },
 ];
 
 /// An entry in an agent's settings.
@@ -104,6 +100,31 @@ enum Entry {
     /// say so.
     Ours(String, Range<usize>),
     Foreign,
+}
+
+/// All of them, for somebody who has none.
+pub fn known() -> String {
+    let name = |agent: &Agent| match agent.id {
+        "codex" => "Codex (also in the ChatGPT desktop app)",
+        _ => agent.name,
+    };
+    format!("{}, and T3 Code through the apps it runs", AGENTS.iter().map(name).collect::<Vec<_>>().join(", "))
+}
+
+/// The ChatGPT desktop app has the settings of Codex, and makes their folder when it starts for the first time. An older
+/// app with the same name knows nothing of them. See https://learn.chatgpt.com/docs/extend/mcp. Where it is on Windows is
+/// not documented.
+fn has_chatgpt() -> bool {
+    let folders = match setting("APPS") {
+        Some(folder) => vec![folder.into()],
+        None => vec![PathBuf::from("/Applications"), user_folder("Applications")],
+    };
+    let is_it = |folder: PathBuf| {
+        let about = fs::read(folder.join("ChatGPT.app/Contents/Info.plist")).unwrap_or_default();
+        let id = b"com.openai.codex";
+        about.windows(id.len()).any(|part| part == id)
+    };
+    cfg!(target_os = "macos") && folders.into_iter().any(is_it)
 }
 
 impl Agent {
@@ -132,11 +153,16 @@ impl Agent {
     }
 
     pub fn is_installed(&self) -> bool {
-        agent_folder(self.id).join(self.sign).exists()
+        agent_folder(self.id).join(self.sign).exists() || self.id == "codex" && has_chatgpt()
     }
 
     pub fn is_connected(&self) -> bool {
         fs::read_to_string(self.path()).is_ok_and(|text| self.ours(&text).is_some())
+    }
+
+    /// Whether our entry still has the name from before, which [`Agent::connect`] changes.
+    pub fn has_former_name(&self) -> bool {
+        fs::read_to_string(self.path()).is_ok_and(|text| self.is_former(&text))
     }
 
     /// Whether our entry is there, but switched off by the person. That stays as it is.
@@ -218,12 +244,16 @@ impl Agent {
         static ONE: Mutex<()> = Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(|error| error.into_inner());
         let settings = Change::new(&self.path(), |text| self.edit(text, program))?;
-        // Claude Code keeps what its tools may do in a file of its own. That goes first: until the entry has its new name
-        // too, the next try does both again.
+        // Claude Code keeps what its tools may do in a file of its own, and the names in both have to be the same. That one
+        // goes first: if the program is killed between the two, the next try does both again.
         if self.id == "claude" && program.is_some() && settings.old.as_deref().is_some_and(|old| self.is_former(old)) {
             let rules = Change::new(&agent_folder(self.id).join("settings.json"), rename_in_lists)?;
-            if rules.old.is_some() {
+            if let Some(old) = &rules.old {
+                may_write(&settings.path).with_context(|| is_left(&settings.path))?;
                 rules.save()?;
+                return settings.save().inspect_err(|_| {
+                    let _ = save(&rules.path, Some(&rules.new), old);
+                });
             }
         }
         settings.save()
@@ -271,16 +301,19 @@ impl Agent {
         }
         let new = replace(old, names.into_iter().map(|name| (name, NAME.into())).collect());
         let is_right = matches!(self.entry(&new, FORMER)?, Entry::Missing);
-        ensure!(is_right && self.ours(&new).is_some(), "It is written in a way that only you can change");
+        ensure!(is_right && self.ours(&new).is_some(), BY_HAND);
         Ok(new)
     }
 
     fn remove(&self, old: &str, name: &str) -> Result<String> {
-        if matches!(self.shape, Shape::Toml) {
-            return remove_table(old, name);
-        }
-        let all = json::parse(old)?;
-        json::remove(old, all.get(self.key())?.context("It has no servers")?, name)
+        let new = if matches!(self.shape, Shape::Toml) {
+            remove_table(old, name)?
+        } else {
+            let all = json::parse(old)?;
+            json::remove(old, all.get(self.key())?.context("It has no servers")?, name)?
+        };
+        ensure!(matches!(self.entry(&new, name), Ok(Entry::Missing)), BY_HAND);
+        Ok(new)
     }
 
     fn edit_entry(&self, old: &str, program: Option<&Path>) -> Result<String> {
@@ -318,7 +351,7 @@ impl Agent {
             (Entry::Missing, None) => true,
             _ => false,
         };
-        ensure!(is_right, "It is written in a way that only you can change");
+        ensure!(is_right, BY_HAND);
         Ok(new)
     }
 }
@@ -326,20 +359,51 @@ impl Agent {
 /// What else a settings file says about our server and its tools, under the name of now: what the person allowed, asked to
 /// be asked about, or switched off.
 fn rename_in_lists(text: &str) -> Result<String> {
-    let tools = format!("mcp__{FORMER}");
-    let new = |name: &str| {
-        // `mcp__nightbook__recall` in Claude Code, `nightbook_recall` in OpenCode, or the server alone.
-        let rest = name.strip_prefix(&tools).filter(|rest| rest.is_empty() || rest.starts_with("__"));
-        let is_ours = rest.is_some() || name == FORMER || name.starts_with(&format!("{FORMER}_"));
-        is_ours.then(|| name.replacen(FORMER, NAME, 1))
+    let text = settle_doubles(or_empty(text))?;
+    let all = json::parse(&text)?;
+    let mut places = vec![];
+    for (list, node) in all.named() {
+        let elements = node.elements().iter().map(|element| element.span.clone());
+        for name in elements.chain(node.names().map(|(_, span)| span)) {
+            let new = serde_json::from_str::<String>(&text[name.clone()]).ok().and_then(|name| renamed(list, &name));
+            places.extend(new.map(|new| (name, json!(new).to_string())));
+        }
+    }
+    Ok(replace(&text, places))
+}
+
+/// What a name in one of these lists becomes, if it is of our server or one of its tools: the server alone,
+/// `mcp__nightbook__recall` in Claude Code, `nightbook_recall` in OpenCode. Another server may be called `nightbook_work`.
+fn renamed(list: &str, name: &str) -> Option<String> {
+    let rest = name.strip_prefix("mcp__").unwrap_or(name).strip_prefix(FORMER)?;
+    let is_ours = if SERVERS.contains(&list) {
+        name == FORMER
+    } else if name.starts_with("mcp__") {
+        RULES.contains(&list) && (rest.is_empty() || rest.starts_with("__"))
+    } else {
+        RULES.contains(&list) && rest.strip_prefix('_').is_some_and(|tool| TOOLS.contains(&tool))
     };
-    let all = json::parse(or_empty(text))?;
-    let lists = all.named().into_iter().filter(|(list, _)| LISTS.contains(list));
-    let names = lists.filter_map(|(_, name)| {
-        let new = new(&serde_json::from_str::<String>(&text[name.clone()]).ok()?)?;
-        Some((name, json!(new).to_string()))
-    });
-    Ok(replace(text, names.collect()))
+    is_ours.then(|| name.replacen(FORMER, NAME, 1))
+}
+
+/// Where there is a rule under both names, only the stricter one stays.
+fn settle_doubles(text: &str) -> Result<String> {
+    let strict = ["true", "\"allow\"", "\"ask\"", "\"deny\"", "false"];
+    let all = json::parse(text)?;
+    for (list, rules) in all.named() {
+        for (name, _) in rules.names() {
+            let Some(new) = renamed(list, name) else { continue };
+            let (Some(former), Some(now)) = (rules.get(name)?, rules.get(&new)?) else { continue };
+            let [former, now] = [former, now].map(|rule| &text[rule.span.clone()]);
+            let [is, was] = [now, former].map(|rule| strict.iter().position(|one| *one == rule));
+            ensure!(
+                former == now || is.is_some() && was.is_some(),
+                "It has rules for {name} and for {new}. Delete one of them"
+            );
+            return settle_doubles(&json::remove(text, rules, if was > is { &new } else { name })?);
+        }
+    }
+    Ok(text.into())
 }
 
 /// Puts something else in some places, and leaves every other byte as it is.
@@ -372,12 +436,26 @@ fn add_table(old: &str, program: &str) -> String {
     }
 }
 
-/// Takes out our table and the tables in it, with the empty line that [`add_table`] put before it.
+/// Takes out our table and the tables in it, with the empty line that [`add_table`] put before it. Somebody may have written
+/// it as `vixi-memory = { … }`, in `[mcp_servers]` or in `mcp_servers = { … }`.
 fn remove_table(old: &str, name: &str) -> Result<String> {
     let all = Document::parse(old).context("It is not valid TOML")?;
-    let table = all.get("mcp_servers").and_then(|servers| servers.get(name)).and_then(Item::as_table);
+    let servers = all.get("mcp_servers").context(BY_HAND)?;
+    if let Some(inline) = servers.as_inline_table() {
+        let mut left = DocumentMut::from_str(old)?["mcp_servers"].as_inline_table().context(BY_HAND)?.clone();
+        left.remove(name);
+        let place = inline.span().context(BY_HAND)?;
+        return Ok(replace(old, vec![(place, left.to_string().trim().into())]));
+    }
+    let servers = servers.as_table().context(BY_HAND)?;
+    if let Some((key, entry)) = servers.get_key_value(name).filter(|(_, entry)| entry.is_inline_table()) {
+        let (start, end) = (key.span().context(BY_HAND)?.start, entry.span().context(BY_HAND)?.end);
+        let start = old[..start].rfind('\n').map_or(0, |end| end + 1);
+        let end = old[end..].find('\n').map_or(old.len(), |line| end + line + 1);
+        return Ok(replace(old, vec![(start..end, String::new())]));
+    }
     let mut spans = Vec::new();
-    collect(table.context("It is written in a way that only you can change")?, &mut spans);
+    collect(servers.get(name).and_then(Item::as_table).context(BY_HAND)?, &mut spans);
     spans.sort_by_key(|span| span.start);
     let mut new = String::new();
     let mut from = 0;
@@ -462,6 +540,11 @@ fn is_left(path: &Path) -> String {
     format!("{} was left as it is", path.display())
 }
 
+/// Opening a file says whether we may write in it, which moving another one to its place would not ask.
+fn may_write(path: &Path) -> Result<()> {
+    fs::File::options().write(true).open(path).map(drop).context("It may not be changed")
+}
+
 /// Replaces the settings, or creates them, unless another program changed them after we read `old`.
 fn save(path: &Path, old: Option<&str>, new: &str) -> Result<()> {
     let folder = path.parent().context("no folder")?;
@@ -469,8 +552,7 @@ fn save(path: &Path, old: Option<&str>, new: &str) -> Result<()> {
     let part = new_beside(path, new.as_bytes())?;
     let changed = "Another program changed it just now. Try again";
     if let Some(old) = old {
-        // Opening it says whether we may write in it, which moving another file there would not ask.
-        fs::File::options().write(true).open(path).context("It may not be changed")?;
+        may_write(path)?;
         let data = path.metadata()?;
         #[cfg(unix)]
         {
@@ -630,6 +712,57 @@ mod tests {
             "mcp": {"excluded": ["vixi-memory", "other"]}, "tools": {"vixi-memory_forget": false}, "names": ["nightbook"]}"#;
         assert_eq!(rename_in_lists(old).unwrap(), new);
         assert_eq!(rename_in_lists(new).unwrap(), new);
+    }
+
+    #[test]
+    fn what_another_server_is_called_or_allowed_stays() {
+        let old = r#"{"mcpServers": {"nightbook": {"command": "/old/nightbook", "args": ["mcp"]}, "nightbook_work": {"command": "other"}},
+            "projects": {"/work": {"disabledMcpServers": ["nightbook", "nightbook_work", "nightbook_recall"]}},
+            "tools": {"nightbook_work_*": false, "nightbook_*": true}, "permission": {"nightbook_work": "deny"}}"#;
+        let new = old.replace("\"nightbook\"", "\"vixi-memory\"").replace("nightbook_*", "vixi-memory_*");
+        assert_eq!(on(Agent::find("claude").unwrap(), old), new.replace("/old/nightbook", HERE));
+    }
+
+    #[test]
+    fn of_two_rules_for_one_tool_the_stricter_one_stays() {
+        for (former, now, left) in [
+            (r#""deny""#, r#""ask""#, r#""deny""#),
+            (r#""allow""#, r#""ask""#, r#""ask""#),
+            (r#""ask""#, r#""ask""#, r#""ask""#),
+            ("false", "true", "false"),
+            ("true", "false", "false"),
+        ] {
+            let old = format!(
+                r#"{{"permission": {{"nightbook_recall": {former}, "bash": "ask", "vixi-memory_recall": {now}}}}}"#
+            );
+            let new: serde_json::Value = serde_json::from_str(&rename_in_lists(&old).unwrap()).unwrap();
+            let left: serde_json::Value = serde_json::from_str(left).unwrap();
+            assert_eq!(new, json!({"permission": {"vixi-memory_recall": left, "bash": "ask"}}), "{old}");
+            assert!(!rename_in_lists(&old).unwrap().contains("nightbook"));
+        }
+        let unclear = r#"{"permission": {"nightbook_recall": {"*": "ask"}, "vixi-memory_recall": "allow"}}"#;
+        assert!(rename_in_lists(unclear).unwrap_err().to_string().contains("Delete one of them"));
+    }
+
+    #[test]
+    fn an_entry_on_one_line_goes_too() {
+        for name in [NAME, FORMER] {
+            let line = format!("{name} = {{ command = \"{name}\", args = [\"mcp\"], enabled = false }} # why\n");
+            for (old, new) in [
+                (format!("[mcp_servers]\n{line}"), "[mcp_servers]\n"),
+                (format!("[mcp_servers]\na = {{}}\n{line}b = {{}}\n[c]\n"), "[mcp_servers]\na = {}\nb = {}\n[c]\n"),
+                (
+                    format!(
+                        "# mine\nmcp_servers = {{ a = {{ command = \"x\" }}, {} }}\nb = 1\n",
+                        line.trim_end_matches(" # why\n")
+                    ),
+                    "# mine\nmcp_servers = { a = { command = \"x\" }}\nb = 1\n",
+                ),
+            ] {
+                assert!(codex().ours(&old).is_some());
+                assert_eq!(off(codex(), &old), new);
+            }
+        }
     }
 
     #[test]

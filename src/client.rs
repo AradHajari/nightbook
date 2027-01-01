@@ -168,6 +168,7 @@ pub fn pipe(home: Home) -> Result<()> {
     let chat = asker::NAMES.map(|(header, name)| (header, std::env::var(name).unwrap_or_default()));
     let agent = Arc::new(Mutex::new(String::new()));
     let recalled = Arc::new(AtomicBool::new(false));
+    let can_show = AtomicBool::new(false);
     let encode = |text: &str| data_encoding::BASE64.encode(text.as_bytes());
     // As many calls at once as an agent could sensibly make. The next one waits until one of them is done.
     let (begin, end) = sync_channel::<()>(16);
@@ -190,6 +191,8 @@ pub fn pipe(home: Home) -> Result<()> {
                 continue;
             };
             if call["method"] == "initialize" {
+                let shows = &call["params"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"];
+                can_show.store(!shows.is_null(), Relaxed);
                 *agent.lock().unwrap() = name_of(call["params"]["clientInfo"]["name"].as_str().unwrap_or("an agent"));
             }
             let mut headers = vec![
@@ -198,7 +201,12 @@ pub fn pipe(home: Home) -> Result<()> {
                 ("x-process", std::process::id().to_string()),
             ];
             headers.extend(chat.iter().map(|(header, name)| (*header, encode(name))));
-            if call["params"]["name"] == "recall" && !recalled.swap(true, Relaxed) {
+            if can_show.load(Relaxed) {
+                headers.push(("x-shows", "1".into()));
+            }
+            // One without a word is asked again at once.
+            let is_asked = call["params"]["arguments"]["query"].as_str().is_some_and(|query| !query.trim().is_empty());
+            if call["params"]["name"] == "recall" && is_asked && !recalled.swap(true, Relaxed) {
                 headers.push(("x-first", "1".into()));
             }
             let (client, end) = (client.clone(), &end);

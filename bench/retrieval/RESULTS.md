@@ -716,7 +716,8 @@ should I cook tonight?". Until 0.2 a memory came back only if the reranker found
 Two made-up people, *a* with 100 memories and *b* with 130, and 133 requests to an assistant that say nothing of the memory. To 105 of
 them one or two memories matter, and to the other 28 none does. *a* was written by the one who built the rule, *b* by another model that did not know it. Each
 request is looked up in four ways: with the person's words, with key words as an app would write them, with a question, and with the words
-and the key words together. The sets hold these words, so how well an app finds them is not in the table. The program itself,
+and the key words together. Those words are in the sets. And as two models ask, Claude Haiku and Claude Sonnet, who were told only what
+`recall` says of itself and wrote a query for each request. The program itself,
 `cargo run --release --example everyday -- MODELS` (`everyday_a.log`, `everyday_b.log`, `everyday_ab.log`):
 
 | of what matters, in the answer | *a*: before | *a*: **now** | *b*: before | *b*: **now** |
@@ -725,6 +726,8 @@ and the key words together. The sets hold these words, so how well an app finds 
 | models: key words | 6% | **92%** | 47% | **95%** |
 | models: a question | 44% | **86%** | 53% | **80%** |
 | models: words and key words | 3% | **91%** | 38% | **97%** |
+| models: as Haiku asks | 5% | **92%** | 27% | **93%** |
+| models: as Sonnet asks | 8% | **97%** | 30% | **89%** |
 | words alone: the person's words | 6% | **45%** | 6% | **41%** |
 | words alone: key words | 64% | **67%** | 74% | **84%** |
 | words alone: a question | 38% | **77%** | 43% | **69%** |
@@ -736,7 +739,8 @@ searches together lost a fifth of what the person's own words find, because "Wha
 memories. Reading 100 found no more and took three times as long, and with 12 in the answer it was 71 to 94%. The description of `recall`
 asks for the words and the key words together.
 
-*Before* is version 0.2.1 itself on the same files. The logs count it by what is not among the nearest others, which gives one pair more.
+*Before* is version 0.2.1 itself on the same files, and for the two models the old rule in this version. The logs count all of it by that
+rule, which gives one pair more. **As Claude asks, 292 of 316 pairs are found, 92%, before 19%.**
 
 **What it costs**: an answer has 430 to 460 tokens in the mean, where "Nothing about this" was one line. Every request pays for it, and gets 16
 memories, also each of the 28 to which none matters. With the words and the key words 149 of the 158 pairs were found, and everything for 96 of the
@@ -744,16 +748,18 @@ memories, also each of the 28 to which none matters. With the words and the key 
 was tried: one that leaves out a third where nothing matters loses 1 point of what does, and was not worth another number that depends on
 the language.
 
-**What a person sees.** The card in a chat names what answers. If nothing does, it names those of the first four others that reach a score of -7, as
-what may matter: for 69% of the requests one of them does, and for 12% of those to which nothing matters there is one all the same.
+**What a person sees.** The card in a chat names what answers. If nothing does, it names those of the first four others that reach a score of -7.5, as
+what may matter. As Claude asks, one that matters is on the card for 118 of 210 requests, and for 17 of the 56 to which nothing matters there is one all
+the same. A lower bar, -8, would name one for more of both: it was tried on the recorded scores.
 
 **One that must not be missing.** In a chat about Thai food an app did not hear of the allergy to shellfish, with 12 memories in the answer. More
 memories make that rarer and never impossible. So there is one topic, `Me › Must know`, that comes with every answer, besides the 16, and first in the
-text that each chat begins with. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
+text that each chat begins with. It holds what the person approved, or the words they typed themselves. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
 
 **What to know before trusting it**
 
 - What matters was decided by whoever wrote the set, and a cook may see it differently. 64 and 94 pairs of a request and a memory are few.
-- The more memories, the more is missed: with those of both people in one memory of 230 it is 89% for the words and key words, 87, 78 and
-  67% for the other three. More than that was not measured.
+- The more memories, the more is missed: with those of both people in one memory of 230 it is 82 and 84% as the two models ask, 89% for
+  the words and key words, 87, 78 and 67% for the other three. More than that was not measured.
+- Topics were tried: a memory counts more if others of its topic are near. It moved one or two pairs in either direction, so it is not built.
 - Whether an app looks at all is up to its model. PLACEHOLDER

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { CODES, WORDS } from "../../mock/world"
-import { ask, openMemory, openTopic, panel, search, titled } from "./open"
+import { ask, mustKnow, openMemory, openTopic, panel, search, titled } from "./open"
 
 export async function join(page: Page, code: string) {
   await page.goto("/#/join")
@@ -15,6 +15,7 @@ type Screen = { ticket: string; started?: boolean; go?: (page: Page) => Promise<
 export const SCREENS: Record<string, Screen> = {
   door: { ticket: "wrong" },
   "connect agents": { ticket: "fresh" },
+  "no app that it knows": { ticket: "alone" },
   "other computers": {
     ticket: "fresh",
     go: (page) => page.getByRole("button", { name: "Continue" }).click(),
@@ -25,6 +26,7 @@ export const SCREENS: Record<string, Screen> = {
   "a large map": { ticket: "1000", started: true },
   section: { ticket: "demo", go: (page) => openTopic(page, "Projects") },
   topic: { ticket: "demo", go: (page) => openTopic(page, "Projects", "Tidemark") },
+  "must know": { ticket: "demo", go: (page) => mustKnow(page, 13) },
   unsorted: { ticket: "demo", go: (page) => openTopic(page, "Unsorted") },
   rename: {
     ticket: "demo",

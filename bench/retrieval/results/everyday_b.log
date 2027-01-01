@@ -1,8 +1,12 @@
-b, models, the person's words: 83% of what matters (10% by the old rule), all of it for 75%, 455 tokens
-b, models, key words: 95% of what matters (47% by the old rule), all of it for 92%, 456 tokens
-b, models, a question: 80% of what matters (53% by the old rule), all of it for 68%, 463 tokens
-b, models, words and key words: 97% of what matters (38% by the old rule), all of it for 95%, 457 tokens
-b, words alone, the person's words: 41% of what matters (6% by the old rule), all of it for 30%, 459 tokens
-b, words alone, key words: 84% of what matters (74% by the old rule), all of it for 75%, 480 tokens
-b, words alone, a question: 69% of what matters (43% by the old rule), all of it for 57%, 474 tokens
-b, words alone, words and key words: 84% of what matters (21% by the old rule), all of it for 77%, 458 tokens
+b, models, the person's words: 83% of what matters (10% by the old rule), all of it for 75%, 455 tokens; the card names one that matters for 22 of 60, and one for 1 of the 20 without
+b, models, key words: 95% of what matters (47% by the old rule), all of it for 92%, 456 tokens; the card names one that matters for 48 of 60, and one for 6 of the 20 without
+b, models, a question: 80% of what matters (53% by the old rule), all of it for 68%, 463 tokens; the card names one that matters for 43 of 60, and one for 7 of the 20 without
+b, models, words and key words: 97% of what matters (38% by the old rule), all of it for 95%, 457 tokens; the card names one that matters for 34 of 60, and one for 2 of the 20 without
+b, models, as Haiku asks: 93% of what matters (27% by the old rule), all of it for 88%, 458 tokens; the card names one that matters for 35 of 60, and one for 4 of the 20 without
+b, models, as Sonnet asks: 89% of what matters (30% by the old rule), all of it for 83%, 460 tokens; the card names one that matters for 32 of 60, and one for 9 of the 20 without
+b, words alone, the person's words: 41% of what matters (6% by the old rule), all of it for 30%, 459 tokens; the card names one that matters for 0 of 60, and one for 0 of the 20 without
+b, words alone, key words: 84% of what matters (74% by the old rule), all of it for 75%, 480 tokens; the card names one that matters for 40 of 60, and one for 1 of the 20 without
+b, words alone, a question: 69% of what matters (43% by the old rule), all of it for 57%, 474 tokens; the card names one that matters for 4 of 60, and one for 0 of the 20 without
+b, words alone, words and key words: 84% of what matters (21% by the old rule), all of it for 77%, 458 tokens; the card names one that matters for 1 of 60, and one for 0 of the 20 without
+b, words alone, as Haiku asks: 85% of what matters (12% by the old rule), all of it for 77%, 451 tokens; the card names one that matters for 0 of 60, and one for 0 of the 20 without
+b, words alone, as Sonnet asks: 76% of what matters (4% by the old rule), all of it for 65%, 452 tokens; the card names one that matters for 0 of 60, and one for 0 of the 20 without

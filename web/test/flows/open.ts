@@ -3,7 +3,7 @@ import type { Note } from "../../src/api/types"
 import { readMap } from "./drawn"
 
 /** Tickets that begin with the first steps. */
-const FIRST = ["fresh", "new", "empty"]
+const FIRST = ["fresh", "new", "empty", "alone"]
 
 /** Opens the window as `vixi-memory open` does. Every ticket gets a memory of its own. */
 export async function open(page: Page, ticket: string, options: { started?: boolean } = {}) {
@@ -52,6 +52,17 @@ export async function openMemory(page: Page, title: string) {
   const { id } = await titled(page, title)
   await page.evaluate((id) => (location.hash = `#/note/${encodeURIComponent(id)}`), id)
   await expect(panel(page).getByRole("heading").first()).toBeVisible()
+}
+
+/** Puts the first ones, so many of them, where every answer has them from. */
+export async function mustKnow(page: Page, n: number) {
+  const notes = (await memories(page)).slice(0, n).map(({ id }) => ({ id, place: ["Me", "Must know"] }))
+  await ask(page, "POST", "/api/places", { notes })
+  // The window hears of it a moment later, and until then there is no such topic.
+  await expect(async () => {
+    await openTopic(page, "Me", "Must know")
+    await expect(panel(page).getByRole("heading", { name: "Must know" })).toBeVisible({ timeout: 300 })
+  }).toPass()
 }
 
 export const openTopic = (page: Page, ...place: string[]) =>

@@ -221,6 +221,28 @@ fn the_first_of_many_corrections_never_comes_back() {
     }
 }
 
+#[test]
+fn a_choice_ends_a_disagreement_with_one_that_was_corrected_many_times() {
+    for corrections in [1, LINE, LINE + 1, LINE + 20] {
+        let mut store = Store::in_memory().unwrap();
+        let first = note("Keeps logs for seventeen years", &[]);
+        let right = note("Keeps no logs", &[&first]);
+        store.write(vec![Body::Note(first.clone()), Body::Note(right.clone())]).unwrap();
+        let mut last = first;
+        for days in 0..corrections {
+            last = note(&format!("Keeps logs for {days} days"), &[&last]);
+            store.write(vec![Body::Note(last.clone())]).unwrap();
+        }
+        let before = current(&store);
+        let Marked { hid, .. } = store.mark(&[(right.id.clone(), Field::Confirmed, true)]).unwrap();
+        assert_eq!(current(&store), std::slice::from_ref(&right.id), "{corrections}");
+        // And back.
+        let back = hid.iter().map(|id| hide(id, false)).chain([mark(&right.id, Field::Confirmed, false)]);
+        store.write(back.collect()).unwrap();
+        assert_eq!(current(&store), before, "{corrections}");
+    }
+}
+
 /// The notes that are true now.
 pub fn current(store: &Store) -> Vec<Id> {
     let (notes, _) = store.notes(&Page { limit: usize::MAX, ..Page::default() }, false).unwrap();

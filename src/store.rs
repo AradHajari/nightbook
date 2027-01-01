@@ -1389,7 +1389,9 @@ impl Store {
         }
         for rival in right.iter().flat_map(|view| &view.conflicts_with) {
             let Some(Found::Note(rival)) = self.find(rival.as_str())? else { continue };
-            wrong.extend(rival.note.line().into_iter().filter(|id| !stays.contains(id)));
+            // All that it names, which is one more than its line has room for.
+            let all = std::iter::once(rival.note.id).chain(rival.note.replaces);
+            wrong.extend(all.filter(|id| !stays.contains(id)));
         }
         let named: HashSet<&Id> =
             marks.iter().filter(|(_, field, _)| *field == Field::Hidden).map(|(id, ..)| id).collect();

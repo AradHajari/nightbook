@@ -10,7 +10,9 @@ export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?:
   // One that is gone, or only on another computer, may still have chats here.
   const isKnown = (agent: Agent) => agent.installed || agent.sessions > 0
   const here = agents.filter(isKnown).sort((a, b) => b.sessions - a.sessions)
-  const missing = agents.filter((agent) => !isKnown(agent)).map((agent) => agent.name)
+  const missing = agents
+    .filter((agent) => !isKnown(agent))
+    .map(({ id, name }) => (id === "codex" ? `${name} (also in the ChatGPT desktop app)` : name))
   return (
     <>
       <ul className="lines">
@@ -19,7 +21,9 @@ export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?:
         ))}
       </ul>
       {!here.length && (
-        <p className="quiet">None of the AI apps that Vixi Memory knows is on this computer.</p>
+        <p className="quiet">
+          {`Vixi Memory found none of the AI apps it works with on this computer: ${missing.join(", ")}, and T3 Code through the apps it runs.`}
+        </p>
       )}
       {here.length > 0 && missing.length > 0 && (
         <p className="quiet missing">Not on this computer: {join(missing)}.</p>

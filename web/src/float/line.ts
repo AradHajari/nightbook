@@ -31,7 +31,8 @@ export class Line {
 
   add(activity: Activity, now: number): Change {
     const kind = KIND[activity.tool]
-    if (!activity.notes.length) return null
+    // What only may matter is in the chat's card, and no news.
+    if (!activity.notes.length || activity.near) return null
     if (kind === "saved" || kind === "forgotten") {
       const isShown = this.current?.kind === kind
       const line = isShown ? this.current!.activities : this[kind]

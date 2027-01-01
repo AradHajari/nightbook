@@ -71,6 +71,7 @@ impl Person {
         let mut command = Command::new(program);
         command.env_clear().env("HOME", self.0.path()).env("PATH", "/usr/bin:/bin").current_dir(self.0.path());
         command.env("VIXI_MEMORY_NO_BROWSER", "1").env("NIGHTBOOK_NO_BROWSER", "1");
+        command.env("VIXI_MEMORY_APPS", self.path("Applications"));
         command
     }
 
@@ -377,6 +378,102 @@ fn a_folder_that_was_chosen_is_used_and_nothing_moves() {
     person.is_moved("1 memory");
 }
 
+/// Somebody keeps the settings or the memory itself somewhere else. From another folder the links would lead elsewhere.
+#[test]
+fn what_the_folder_links_to_is_still_found() {
+    let chat = r#"{"type":"user","uuid":"u1","timestamp":"2026-03-01T10:00:00.000Z","cwd":"/work/aster","sessionId":"11111111-1111-4111-8111-111111111111","entrypoint":"cli","origin":{"kind":"human"},"message":{"role":"user","content":"The blue heron lives here."}}"#;
+    let person = Person::with_former();
+    person.former().arg("stop").output().unwrap();
+    fs::File::open(person.old().join("lock")).unwrap().lock().unwrap();
+    fs::write(person.path("choices.json"), r#"{"models": false, "unread": ["claude"]}"#).unwrap();
+    fs::remove_file(person.old().join("settings.json")).unwrap();
+    symlink("../choices.json", person.old().join("settings.json")).unwrap();
+    let chats = person.path(".claude/projects/-work-aster");
+    fs::create_dir_all(&chats).unwrap();
+    fs::write(chats.join("11111111-1111-4111-8111-111111111111.jsonl"), format!("{chat}\n")).unwrap();
+    for _ in 0..2 {
+        person.is_not_moved("0 past chats in 0 projects, 1 memory.");
+        assert!(person.says(&["status"]).contains("0 chats read, new ones are not"));
+        std::thread::sleep(Duration::from_millis(500));
+    }
+
+    person.says(&["stop"]);
+    fs::File::open(person.old().join("lock")).unwrap().lock().unwrap();
+    for folder in ["data", ".vixi/data"] {
+        fs::create_dir_all(person.path(folder)).unwrap();
+    }
+    for file in ["memory.db", "memory.db-wal", "memory.db-shm"] {
+        let (from, to) = (person.old().join(file), person.path("data").join(file));
+        if from.exists() {
+            fs::rename(from, to).unwrap();
+        }
+    }
+    symlink("../data/memory.db", person.old().join("memory.db")).unwrap();
+    person.is_not_moved("1 memory");
+    assert_eq!(fs::read_dir(person.path(".vixi/data")).unwrap().count(), 0);
+
+    // What is not there now may have said no to something, or is everything they have.
+    for (file, its) in [("choices.json", "settings.json"), ("data", "memory.db")] {
+        person.says(&["stop"]);
+        fs::rename(person.path(file), person.path("away")).unwrap();
+        let error = person.refuses(&["status"]);
+        assert!(error.contains(its) && error.contains("which is not there."), "{error}");
+        fs::rename(person.path("away"), person.path(file)).unwrap();
+        person.is_not_moved("1 memory");
+    }
+}
+
+/// The old program can go on after `uninstall` and begin anew in the old folder.
+#[test]
+fn two_memories_are_never_chosen_from_in_silence() {
+    let person = Person::with_former();
+    person.is_moved("1 memory");
+    person.says(&["uninstall"]);
+    fs::create_dir(person.old()).unwrap();
+    fs::write(person.old().join("settings.json"), r#"{"models": false}"#).unwrap();
+    for words in ["Has a dog.", "Has a horse."] {
+        assert!(person.former().args(["remember", words]).status().unwrap().success());
+    }
+    let files = || {
+        let all = [person.old(), person.new_place()].map(|folder| {
+            let names = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name());
+            names.collect::<std::collections::BTreeSet<_>>()
+        });
+        (all, fs::read(person.new_place().join("memory.db")).unwrap())
+    };
+    let before = files();
+    for words in [&["status"][..], &["remember", "Has a cow."]] {
+        let error = person.refuses(words);
+        let [old, new] = [person.old(), person.new_place()].map(|folder| folder.display().to_string());
+        assert!(
+            error.contains(&format!("There are two memories: {old} (with 2 memories, changed last on 20")),
+            "{error}"
+        );
+        assert!(error.contains(&format!(" and {new} (with 1 memory, changed last on 20")), "{error}");
+        assert!(error.contains("move the folder that you do not want to another place"), "{error}");
+    }
+    assert!(before == files(), "nothing was written");
+
+    // Two names of one file are no choice.
+    person.former().arg("stop").output().unwrap();
+    fs::rename(person.old(), person.path("away")).unwrap();
+    fs::create_dir(person.old()).unwrap();
+    symlink(person.new_place().join("memory.db"), person.old().join("memory.db")).unwrap();
+    assert!(person.says(&["status"]).contains("1 memory"));
+}
+
+#[test]
+fn setup_says_once_what_is_new() {
+    let person = Person::with_former();
+    let config = person.path(".codex/config.toml");
+    fs::create_dir(config.parent().unwrap()).unwrap();
+    fs::write(&config, "[mcp_servers.nightbook]\ncommand = \"nightbook\"\nargs = [\"mcp\"]\n").unwrap();
+    let moved = "Nightbook is now Vixi Memory. Restart these apps: Codex.\nYour memory is now in ~/.vixi/memory.\n";
+    for new in [moved, ""] {
+        assert_eq!(person.says(&["setup"]), format!("Codex is connected.\n{new}"));
+    }
+}
+
 #[test]
 fn what_starts_at_login_is_exchanged() {
     let person = Person::with_former();
@@ -448,9 +545,12 @@ fn installing_puts_a_link_where_the_old_program_was() {
         fs::write(path, format!("#!/bin/sh\necho '{says}'\n")).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     };
-    let install = |person: &Person, path: &str| {
+    let install = |person: &Person, shell: &str, path: &str| {
         let mut install = person.start("sh");
-        install.arg(concat!(env!("CARGO_MANIFEST_DIR"), "/install.sh")).env("PATH", path);
+        install
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/install.sh"))
+            .env("PATH", path)
+            .env("SHELL", format!("/bin/{shell}"));
         install.env("VIXI_MEMORY_RELEASES", format!("file://{}", release.path().display()));
         let run = install.output().unwrap();
         assert!(run.status.success(), "{run:?}");
@@ -463,7 +563,7 @@ fn installing_puts_a_link_where_the_old_program_was() {
         let path = |first: &Path| format!("{}:{}:/usr/bin:/bin", first.display(), bin.display());
         // The second time it is an update.
         for _ in 0..2 {
-            let said = install(&person, &path(&bin));
+            let said = install(&person, "zsh", &path(&bin));
             assert!(said.starts_with(&format!("Installed vixi-memory {} in ~/.local/bin.", env!("CARGO_PKG_VERSION"))));
             assert!(!said.contains("PATH") && said.contains("Next: ~/.local/bin/vixi-memory setup"), "{said}");
             assert_eq!(fs::read_link(bin.join("nightbook")).is_ok_and(|to| to == Path::new("vixi-memory")), is_ours);
@@ -473,12 +573,29 @@ fn installing_puts_a_link_where_the_old_program_was() {
         assert_eq!(fs::read_dir(&bin).unwrap().count(), 2, "nothing is left over");
 
         script(&other.join("vixi-memory"), "");
-        let said = install(&person, &path(&other));
+        let said = install(&person, "zsh", &path(&other));
         let first = other.join("vixi-memory");
         assert!(
             said.contains(&format!("Another program called vixi-memory comes first in your PATH: {}", first.display()))
         );
         assert!(said.contains("type ~/.local/bin/vixi-memory instead."), "{said}");
+    }
+
+    // Where the terminal would not find it, one line to paste makes it so, and the person decides.
+    let person = Person::new();
+    let bash = if cfg!(target_os = "macos") { ".bash_profile" } else { ".bashrc" };
+    for (shell, file) in [("zsh", ".zshrc"), ("bash", bash), ("fish", ""), ("tcsh", "")] {
+        let said = install(&person, shell, "/usr/bin:/bin");
+        assert!(said.contains("open a new terminal"), "{said}");
+        let line = said.lines().find_map(|line| line.strip_prefix("  "));
+        if file.is_empty() {
+            assert_eq!(line, (shell == "fish").then_some(r#"fish_add_path "$HOME/.local/bin""#));
+            continue;
+        }
+        assert!(!person.path(file).exists());
+        assert!(person.start("sh").args(["-c", line.unwrap()]).status().unwrap().success());
+        let find = format!(". ~/{file} && vixi-memory --version");
+        assert!(person.start("sh").args(["-c", &find]).status().unwrap().success(), "{said}");
     }
 }
 
