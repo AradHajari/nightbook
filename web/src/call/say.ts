@@ -15,6 +15,7 @@ export type Undos = ReadonlyMap<string, Act>
 
 const NAMES: Record<string, string> = {
   claude: "Claude",
+  "claude-desktop": "Claude",
   codex: "Codex",
   opencode: "OpenCode",
   antigravity: "Antigravity",

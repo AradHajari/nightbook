@@ -24,6 +24,18 @@ jobs:
       - run: npm ci --prefix web
       - run: npm run build --prefix web
       - run: cargo clippy --locked --all-targets -- -D warnings
+      # `tests/former.rs` moves a memory away from the last version that was called Nightbook.
+      - if: runner.os != 'Windows'
+        run: |
+          case "$RUNNER_OS" in
+            macOS) target=aarch64-apple-darwin sum=f0f0db6d8c3927f6b52189eae5a6d430881f73890df5eaee0f38035ca077902c ;;
+            Linux) target=x86_64-unknown-linux-gnu sum=f668fbb61630d136e25e15c80d725ed9ba3f6f471d4fc739f17c54bccf75a307 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/AradHajari/nightbook/releases/download/v0.2.1/nightbook-$target.tar.gz"
+          echo "$sum  nightbook-$target.tar.gz" | shasum -a 256 -c
+          tar -xzf "nightbook-$target.tar.gz"
+          echo "FORMER_PROGRAM=$PWD/nightbook" >> "$GITHUB_ENV"
       - run: cargo test --locked --no-fail-fast
       - run: cargo fmt --check
         if: runner.os == 'Linux'

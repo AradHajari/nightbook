@@ -8,6 +8,7 @@ pub mod browser;
 pub mod client;
 pub mod cuts;
 pub mod float;
+pub mod former;
 pub mod home;
 pub mod login;
 pub mod mcp;

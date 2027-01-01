@@ -1454,17 +1454,24 @@ function page<T>(items: T[], query: Query, time: (item: T) => number) {
 }
 
 function makeAgents(connected: boolean, bare: boolean): Agent[] {
+  const unread = ["claude-desktop", "cursor"]
   const agent = (id: string, name: string, installed: boolean, note: string | null = null): Agent => ({
     id,
     name,
     installed,
-    connected: connected && installed && id !== "cursor",
+    connected: connected && installed && !unread.includes(id),
     sessions: 0,
     note,
-    read: id === "cursor" ? null : true,
+    read: unread.includes(id) ? null : true,
   })
   return [
     agent("claude", "Claude Code", true),
+    agent(
+      "claude-desktop",
+      "Claude desktop app",
+      !bare,
+      "It can use the memory. Its own conversations are not read.",
+    ),
     agent("codex", "Codex", !bare),
     agent(
       "antigravity",
@@ -1473,7 +1480,7 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
       "This is for Antigravity by itself. In T3 Code, add Vixi Memory under Settings, Tools.",
     ),
     agent("opencode", "OpenCode", !bare),
-    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its past chats are not read yet."),
+    agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its own conversations are not read yet."),
     agent("gemini", "Gemini CLI", false),
     agent("pi", "Pi", false),
   ]

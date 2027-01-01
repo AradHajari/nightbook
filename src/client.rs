@@ -2,7 +2,7 @@
 
 use crate::{
     asker,
-    home::{Home, chosen},
+    home::{Home, chosen, program},
     mcp,
     server::{self, Address, MOST_BYTES},
     share::Trouble,
@@ -38,13 +38,23 @@ impl Client {
             .timeout_connect(Some(Duration::from_secs(2)))
             .proxy(None)
             .max_redirects(0);
-        Client { home, http: settings.build().new_agent(), program: std::env::current_exe().unwrap_or_default() }
+        Client { home, http: settings.build().new_agent(), program: program().unwrap_or_default() }
+    }
+
+    /// What the process wrote that started last. It may be gone.
+    pub fn last(&self) -> Option<Address> {
+        self.home.read("process.json")
+    }
+
+    /// Asks a process to end. Whether it does shows by its lock.
+    pub fn stop(&self, address: &Address) {
+        let _ = self.send(address, "POST", "/api/stop", &[], vec![]);
     }
 
     /// The running process, or `None`. When one crashed, its file stays and another program can get its port. So it has to
     /// show that it knows the key before it is sent anything.
     pub fn running(&self) -> Option<Address> {
-        let address: Address = self.home.read("process.json")?;
+        let address = self.last()?;
         let nonce = server::secret();
         let hello = self.http.get(format!("http://127.0.0.1:{}/api/hello?nonce={nonce}", address.port));
         let mut answer = hello.config().timeout_global(Some(Duration::from_secs(5))).build().call().ok()?;
@@ -60,7 +70,7 @@ impl Client {
             if is_new(&address) {
                 return Ok(address);
             }
-            let _ = self.send(&address, "POST", "/api/stop", &[], vec![]);
+            self.stop(&address);
         }
         let start = Instant::now();
         let log = self.home.path("log.txt");
@@ -260,6 +270,9 @@ fn say(answer: &Value) {
 /// Agents introduce themselves by program names. We store the short name their sessions carry.
 fn name_of(client: &str) -> String {
     let client = client.to_lowercase();
+    if client == "claude-ai" {
+        return "claude-desktop".into();
+    }
     crate::agents::AGENTS.iter().find(|agent| client.contains(agent.id)).map_or(client, |agent| agent.id.into())
 }
 
@@ -493,6 +506,15 @@ fn windows_env(home: &Home) -> Option<Vec<u16>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_is_known_by_what_it_calls_itself() {
+        let known = [("claude-code", "claude"), ("claude-ai", "claude-desktop"), ("codex-mcp-client", "codex")];
+        for (name, id) in known {
+            assert_eq!(name_of(name), id);
+        }
+        assert_eq!(name_of("Another app"), "another app");
+    }
 
     #[test]
     fn a_message_at_the_limit_goes_through_and_a_longer_one_is_named() {

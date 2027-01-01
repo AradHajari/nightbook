@@ -5,6 +5,7 @@ mod json;
 
 use crate::home::{agent_folder, new_beside, user_folder, variable};
 use anyhow::{Context, Result, bail, ensure};
+use regex::Regex;
 use serde_json::json;
 use std::{
     fs,
@@ -13,9 +14,25 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use toml_edit::{Document, Item, Table};
+use toml_edit::{Document, Item, Key, Table};
 
+/// What our entry is called, and what version 0.2 called it.
 const NAME: &str = "vixi-memory";
+const FORMER: &str = "nightbook";
+/// Where a settings file names servers or their tools besides the entry itself: what Claude Code, Gemini CLI and OpenCode
+/// may use or may not.
+const LISTS: [&str; 10] = [
+    "allow",
+    "deny",
+    "ask",
+    "allowedTools",
+    "disabledMcpServers",
+    "enabledMcpServers",
+    "allowed",
+    "excluded",
+    "tools",
+    "permission",
+];
 
 pub struct Agent {
     pub id: &'static str,
@@ -40,8 +57,16 @@ enum Shape {
     Toml,
 }
 
-pub const AGENTS: [Agent; 7] = [
+pub const AGENTS: [Agent; 8] = [
     Agent { id: "claude", name: "Claude Code", sign: "", file: ".claude.json", shape: Shape::Typed, note: None },
+    Agent {
+        id: "claude-desktop",
+        name: "Claude desktop app",
+        sign: "",
+        file: "claude_desktop_config.json",
+        shape: Shape::Servers,
+        note: Some("It can use the memory. Its own conversations are not read."),
+    },
     Agent { id: "codex", name: "Codex", sign: "", file: "config.toml", shape: Shape::Toml, note: None },
     Agent {
         id: "antigravity",
@@ -71,11 +96,12 @@ pub const AGENTS: [Agent; 7] = [
     },
 ];
 
-/// The entry called `vixi-memory` in an agent's settings.
+/// An entry in an agent's settings.
 #[derive(Debug, PartialEq)]
 enum Entry {
     Missing,
-    /// Starts a program called `vixi-memory` with `mcp`. Where that program is, and where the settings say so.
+    /// Starts this program with `mcp`, under its name of now or from before. Where that program is, and where the settings
+    /// say so.
     Ours(String, Range<usize>),
     Foreign,
 }
@@ -102,7 +128,7 @@ impl Agent {
 
     /// Whether Vixi Memory understands its logs.
     pub fn is_readable(&self) -> bool {
-        self.id != "cursor"
+        !["cursor", "claude-desktop"].contains(&self.id)
     }
 
     pub fn is_installed(&self) -> bool {
@@ -110,8 +136,7 @@ impl Agent {
     }
 
     pub fn is_connected(&self) -> bool {
-        let entry = fs::read_to_string(self.path()).map(|text| self.entry(&text));
-        matches!(entry, Ok(Ok(Entry::Ours(..))))
+        fs::read_to_string(self.path()).is_ok_and(|text| self.ours(&text).is_some())
     }
 
     /// Whether our entry is there, but switched off by the person. That stays as it is.
@@ -121,14 +146,15 @@ impl Agent {
 
     fn says_off(&self, text: &str) -> bool {
         let entry = || -> Option<bool> {
+            let name = self.ours(text)?;
             if matches!(self.shape, Shape::Toml) {
-                return Document::parse(text).ok()?.get("mcp_servers")?.get(NAME)?.get("enabled")?.as_bool();
+                return Document::parse(text).ok()?.get("mcp_servers")?.get(name)?.get("enabled")?.as_bool();
             }
             let entry = json::parse(or_empty(text))
                 .ok()?
                 .get(self.key())
                 .ok()??
-                .get(NAME)
+                .get(name)
                 .ok()??
                 .get("enabled")
                 .ok()??
@@ -143,10 +169,15 @@ impl Agent {
         if matches!(self.shape, Shape::OpenCode) { "mcp" } else { "mcpServers" }
     }
 
-    fn entry(&self, text: &str) -> Result<Entry> {
+    /// What our entry is called, if there is one.
+    fn ours(&self, text: &str) -> Option<&'static str> {
+        [NAME, FORMER].into_iter().find(|name| matches!(self.entry(text, name), Ok(Entry::Ours(..))))
+    }
+
+    fn entry(&self, text: &str, name: &str) -> Result<Entry> {
         let (program, arguments) = if matches!(self.shape, Shape::Toml) {
             let all = Document::parse(text).context("It is not valid TOML")?;
-            let Some(entry) = all.get("mcp_servers").and_then(|servers| servers.get(NAME)) else {
+            let Some(entry) = all.get("mcp_servers").and_then(|servers| servers.get(name)) else {
                 return Ok(Entry::Missing);
             };
             let arguments = entry.get("args").and_then(Item::as_array);
@@ -157,7 +188,7 @@ impl Agent {
             let all = json::parse(or_empty(text))?;
             ensure!(all.is_object(), "It is not a JSON object");
             let Some(servers) = all.get(self.key())? else { return Ok(Entry::Missing) };
-            let Some(entry) = servers.get(NAME)? else { return Ok(Entry::Missing) };
+            let Some(entry) = servers.get(name)? else { return Ok(Entry::Missing) };
             let string = |node: &json::Node| serde_json::from_str::<String>(&text[node.span.clone()]).ok();
             let program = |node: &json::Node| Some((string(node)?, node.span.clone()));
             let command = entry.get("command")?;
@@ -169,10 +200,10 @@ impl Agent {
                 (command.and_then(program), arguments.iter().map(string).collect())
             }
         };
-        let name = |program: &str| program.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
+        let called = |program: &str| program.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
         Ok(match program {
             Some((program, span))
-                if matches!(name(&program).as_str(), "vixi-memory" | "vixi-memory.exe")
+                if [NAME, FORMER].contains(&called(&program).trim_end_matches(".exe"))
                     && arguments == [Some("mcp".to_string())] =>
             {
                 Entry::Ours(program, span)
@@ -186,33 +217,79 @@ impl Agent {
         // Two requests at once would both start from the same old file.
         static ONE: Mutex<()> = Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(|error| error.into_inner());
-        self.change(&self.path(), program)
+        let settings = Change::new(&self.path(), |text| self.edit(text, program))?;
+        // Claude Code keeps what its tools may do in a file of its own. That goes first: until the entry has its new name
+        // too, the next try does both again.
+        if self.id == "claude" && program.is_some() && settings.old.as_deref().is_some_and(|old| self.is_former(old)) {
+            let rules = Change::new(&agent_folder(self.id).join("settings.json"), rename_in_lists)?;
+            if rules.old.is_some() {
+                rules.save()?;
+            }
+        }
+        settings.save()
     }
 
-    fn change(&self, path: &Path, program: Option<&Path>) -> Result<()> {
-        let path = follow(path)?;
-        let old = match fs::read_to_string(&path) {
-            Ok(text) => Some(text),
-            Err(error) if error.kind() == ErrorKind::NotFound => None,
-            Err(error) => return Err(error).with_context(|| format!("Cannot read {}", path.display())),
-        };
-        let text = old.as_deref().unwrap_or_default();
-        let is_left = || format!("{} was left as it is", path.display());
-        let new = self.edit(text, program).with_context(is_left)?;
-        if new == text { Ok(()) } else { save(&path, old.as_deref(), &new).with_context(is_left) }
+    fn is_former(&self, text: &str) -> bool {
+        matches!(self.entry(text, FORMER), Ok(Entry::Ours(..)))
     }
 
     fn edit(&self, old: &str, program: Option<&Path>) -> Result<String> {
+        if !self.is_former(old) {
+            return self.edit_entry(old, program);
+        }
+        match (self.entry(old, NAME)?, program) {
+            (Entry::Missing, Some(_)) => self.edit_entry(&self.rename(old)?, program),
+            (Entry::Foreign, None) => self.remove(old, FORMER),
+            (Entry::Foreign, Some(_)) => bail!("It has an entry called {NAME} that is not from this program"),
+            // Both start us, and one is enough.
+            _ => self.edit_entry(&self.remove(old, FORMER)?, program),
+        }
+    }
+
+    /// Our entry from before gets its name of now, and what else the person set about it stays.
+    fn rename(&self, old: &str) -> Result<String> {
+        if !matches!(self.shape, Shape::Toml) {
+            let new = rename_in_lists(old)?;
+            let all = json::parse(&new)?;
+            return json::rename(&new, all.get(self.key())?.context("It has no servers")?, FORMER, NAME);
+        }
+        let all = Document::parse(old).context("It is not valid TOML")?;
+        let servers = all.get("mcp_servers").and_then(Item::as_table_like).context("It has no servers")?;
+        let mut names = vec![];
+        if let Some(table) = servers.get(FORMER).and_then(Item::as_table) {
+            collect(table, &mut names);
+        }
+        let header = Regex::new(&format!(r#"^\[\s*["']?mcp_servers["']?\s*\.\s*(["']?{FORMER}["']?)\s*[.\]]"#))?;
+        let in_header = |table: Range<usize>| {
+            let name = header.captures(&old[table.start..])?.get(1)?.range();
+            Some(table.start + name.start..table.start + name.end)
+        };
+        let mut names: Vec<_> = names.into_iter().filter_map(in_header).collect();
+        // Without a header of its own it is a name like any other.
+        if names.is_empty() {
+            names.extend(servers.key(FORMER).and_then(Key::span));
+        }
+        let new = replace(old, names.into_iter().map(|name| (name, NAME.into())).collect());
+        let is_right = matches!(self.entry(&new, FORMER)?, Entry::Missing);
+        ensure!(is_right && self.ours(&new).is_some(), "It is written in a way that only you can change");
+        Ok(new)
+    }
+
+    fn remove(&self, old: &str, name: &str) -> Result<String> {
+        if matches!(self.shape, Shape::Toml) {
+            return remove_table(old, name);
+        }
+        let all = json::parse(old)?;
+        json::remove(old, all.get(self.key())?.context("It has no servers")?, name)
+    }
+
+    fn edit_entry(&self, old: &str, program: Option<&Path>) -> Result<String> {
         let program = program.map(|program| program.to_string_lossy());
         let is_toml = matches!(self.shape, Shape::Toml);
-        let new = match (self.entry(old)?, program.as_deref()) {
+        let new = match (self.entry(old, NAME)?, program.as_deref()) {
             (Entry::Foreign, _) => bail!("It has an entry called {NAME} that is not from this program"),
             (Entry::Missing, None) => return Ok(old.into()),
-            (Entry::Ours(..), None) if is_toml => remove_table(old)?,
-            (Entry::Ours(..), None) => {
-                let all = json::parse(old)?;
-                json::remove(old, all.get(self.key())?.context("It has no servers")?, NAME)?
-            }
+            (Entry::Ours(..), None) => self.remove(old, NAME)?,
             (Entry::Ours(_, span), Some(program)) => {
                 let program = if is_toml { toml_edit::value(program).to_string() } else { json!(program).to_string() };
                 format!("{}{program}{}", &old[..span.start], &old[span.end..])
@@ -236,7 +313,7 @@ impl Agent {
             }
         };
         // Before anything is written, the result must say what we meant.
-        let is_right = match (self.entry(&new)?, program) {
+        let is_right = match (self.entry(&new, NAME)?, program) {
             (Entry::Ours(now, _), Some(program)) => now == program,
             (Entry::Missing, None) => true,
             _ => false,
@@ -244,6 +321,37 @@ impl Agent {
         ensure!(is_right, "It is written in a way that only you can change");
         Ok(new)
     }
+}
+
+/// What else a settings file says about our server and its tools, under the name of now: what the person allowed, asked to
+/// be asked about, or switched off.
+fn rename_in_lists(text: &str) -> Result<String> {
+    let tools = format!("mcp__{FORMER}");
+    let new = |name: &str| {
+        // `mcp__nightbook__recall` in Claude Code, `nightbook_recall` in OpenCode, or the server alone.
+        let rest = name.strip_prefix(&tools).filter(|rest| rest.is_empty() || rest.starts_with("__"));
+        let is_ours = rest.is_some() || name == FORMER || name.starts_with(&format!("{FORMER}_"));
+        is_ours.then(|| name.replacen(FORMER, NAME, 1))
+    };
+    let all = json::parse(or_empty(text))?;
+    let lists = all.named().into_iter().filter(|(list, _)| LISTS.contains(list));
+    let names = lists.filter_map(|(_, name)| {
+        let new = new(&serde_json::from_str::<String>(&text[name.clone()]).ok()?)?;
+        Some((name, json!(new).to_string()))
+    });
+    Ok(replace(text, names.collect()))
+}
+
+/// Puts something else in some places, and leaves every other byte as it is.
+fn replace(text: &str, mut places: Vec<(Range<usize>, String)>) -> String {
+    places.sort_by_key(|(place, _)| place.start);
+    let (mut new, mut from) = (String::new(), 0);
+    for (place, words) in places {
+        new += &text[from..place.start];
+        new += &words;
+        from = place.end;
+    }
+    new + &text[from..]
 }
 
 /// An empty file stands for settings without entries.
@@ -265,9 +373,9 @@ fn add_table(old: &str, program: &str) -> String {
 }
 
 /// Takes out our table and the tables in it, with the empty line that [`add_table`] put before it.
-fn remove_table(old: &str) -> Result<String> {
+fn remove_table(old: &str, name: &str) -> Result<String> {
     let all = Document::parse(old).context("It is not valid TOML")?;
-    let table = all.get("mcp_servers").and_then(|servers| servers.get(NAME)).and_then(Item::as_table);
+    let table = all.get("mcp_servers").and_then(|servers| servers.get(name)).and_then(Item::as_table);
     let mut spans = Vec::new();
     collect(table.context("It is written in a way that only you can change")?, &mut spans);
     spans.sort_by_key(|span| span.start);
@@ -323,6 +431,37 @@ fn follow(path: &Path) -> Result<PathBuf> {
     Ok(real)
 }
 
+/// A settings file before and after, thought through before anything is written.
+struct Change {
+    path: PathBuf,
+    old: Option<String>,
+    new: String,
+}
+
+impl Change {
+    fn new(path: &Path, edit: impl Fn(&str) -> Result<String>) -> Result<Change> {
+        let path = follow(path)?;
+        let old = match fs::read_to_string(&path) {
+            Ok(text) => Some(text),
+            Err(error) if error.kind() == ErrorKind::NotFound => None,
+            Err(error) => return Err(error).with_context(|| format!("Cannot read {}", path.display())),
+        };
+        let new = edit(old.as_deref().unwrap_or_default()).with_context(|| is_left(&path))?;
+        Ok(Change { path, old, new })
+    }
+
+    fn save(&self) -> Result<()> {
+        if self.old.as_deref().unwrap_or_default() == self.new {
+            return Ok(());
+        }
+        save(&self.path, self.old.as_deref(), &self.new).with_context(|| is_left(&self.path))
+    }
+}
+
+fn is_left(path: &Path) -> String {
+    format!("{} was left as it is", path.display())
+}
+
 /// Replaces the settings, or creates them, unless another program changed them after we read `old`.
 fn save(path: &Path, old: Option<&str>, new: &str) -> Result<()> {
     let folder = path.parent().context("no folder")?;
@@ -364,7 +503,7 @@ mod tests {
     }
 
     fn is_on(agent: &Agent, text: &str) -> bool {
-        matches!(agent.entry(text), Ok(Entry::Ours(..)))
+        matches!(agent.entry(text, NAME), Ok(Entry::Ours(..)))
     }
 
     fn json_agents() -> impl Iterator<Item = &'static Agent> {
@@ -425,6 +564,72 @@ mod tests {
             assert!(is_on(agent, &old), "{old}");
             assert_eq!(on(agent, &old), old.replace(r"C:\\old\\vixi-memory.exe", HERE));
         }
+    }
+
+    /// What the person set on it stays, also in the tables in it. Nothing else has our name only by chance.
+    #[test]
+    fn an_entry_from_before_gets_the_new_name_and_keeps_the_rest() {
+        let old = "# nightbook\n[mcp_servers.nightbook]\ncommand = '/old/nightbook' # mine\nargs = [\"mcp\"]\nenabled = false\n\n\
+                   [mcp_servers.nightbook.tools.recall]\napproval_mode = \"approve\"\n\n[ mcp_servers . \"nightbook\" . env ]\nA = \"nightbook\"\n\n\
+                   [mcp_servers.nightbook-two]\ncommand = \"/old/nightbook\"\n";
+        let new = old.replace("[mcp_servers.nightbook]", "[mcp_servers.vixi-memory]");
+        let new = new.replace("[mcp_servers.nightbook.tools", "[mcp_servers.vixi-memory.tools");
+        let new =
+            new.replace(". \"nightbook\" .", ". vixi-memory .").replace("'/old/nightbook'", "\"/bin/vixi-memory\"");
+        assert_eq!(on(codex(), old), new);
+        assert!(codex().ours(old).is_some() && codex().says_off(old) && codex().says_off(&new));
+        let old = "[mcp_servers]\nnightbook = { command = \"/old/nightbook\", args = [\"mcp\"] }\n";
+        let new = old.replace("nightbook =", "vixi-memory =").replace("/old/nightbook", HERE);
+        assert_eq!(on(codex(), old), new);
+        let split = "[mcp_servers]\nnightbook.command = \"/old/nightbook\"\nnightbook.args = [\"mcp\"]\n";
+        assert!(
+            codex().edit(split, Some(Path::new(HERE))).is_err() && codex().ours(split).is_some(),
+            "it goes on as it is"
+        );
+
+        for agent in json_agents() {
+            let new = on(agent, "{\n  // nightbook\n  \"a\": [\"nightbook\"],\n  \"z\": 1.10\n}");
+            let new = new.replacen("[\"mcp\"]", "[\"mcp\"], \"trust\": true", 1);
+            let old = new.replace("\"vixi-memory\":", "\"nightbook\":").replace(HERE, "/old/nightbook");
+            assert!(agent.ours(&old).is_some() && !is_on(agent, &old), "{old}");
+            assert_eq!(on(agent, &old), new);
+            assert_eq!(agent.ours(&off(agent, &old)), None);
+        }
+    }
+
+    #[test]
+    fn there_is_never_a_second_entry() {
+        for agent in &AGENTS {
+            let now = on(agent, "");
+            let former = now.replace("vixi-memory", "nightbook");
+            let both = if agent.id == "codex" {
+                format!("{former}\n{}", now.replace(HERE, "/elsewhere/vixi-memory"))
+            } else {
+                let all = json::parse(&former).unwrap();
+                let ours = serde_json::from_str::<serde_json::Value>(&now).unwrap()[agent.key()][NAME].clone();
+                json::insert(&former, all.get(agent.key()).unwrap().unwrap(), NAME, &ours).unwrap()
+            };
+            for (program, left) in [(Some(Path::new(HERE)), true), (None, false)] {
+                let new = agent.edit(&both, program).unwrap();
+                assert!(!agent.is_former(&new) && is_on(agent, &new) == left, "{new}");
+            }
+        }
+        // Another program has our new name. Ours goes on under its former one.
+        let both = "[mcp_servers.nightbook]\ncommand = \"/old/nightbook\"\nargs = [\"mcp\"]\n\n[mcp_servers.vixi-memory]\ncommand = \"x\"\n";
+        assert!(codex().edit(both, Some(Path::new(HERE))).unwrap_err().to_string().contains("not from this program"));
+        assert_eq!(off(codex(), both), "\n[mcp_servers.vixi-memory]\ncommand = \"x\"\n");
+    }
+
+    #[test]
+    fn what_was_allowed_and_forbidden_stays_so_and_nothing_is_added() {
+        let old = r#"{"permissions": {"allow": ["mcp__nightbook__recall", "Bash(nightbook status)", "mcp__nightbooks__x"],
+            "deny": ["mcp__nightbook"], "ask": ["mcp__nightbook__*"]}, // mcp__nightbook
+            "mcp": {"excluded": ["nightbook", "other"]}, "tools": {"nightbook_forget": false}, "names": ["nightbook"]}"#;
+        let new = r#"{"permissions": {"allow": ["mcp__vixi-memory__recall", "Bash(nightbook status)", "mcp__nightbooks__x"],
+            "deny": ["mcp__vixi-memory"], "ask": ["mcp__vixi-memory__*"]}, // mcp__nightbook
+            "mcp": {"excluded": ["vixi-memory", "other"]}, "tools": {"vixi-memory_forget": false}, "names": ["nightbook"]}"#;
+        assert_eq!(rename_in_lists(old).unwrap(), new);
+        assert_eq!(rename_in_lists(new).unwrap(), new);
     }
 
     #[test]
@@ -498,20 +703,23 @@ mod tests {
         let (link, real) = (folder.path().join("settings.json"), folder.path().join("dotfiles.json"));
         let agent = Agent::find("cursor").unwrap();
         symlink(&real, &link).unwrap();
-        let error = agent.change(&link, Some(Path::new(HERE))).unwrap_err();
+        let change = |program: Option<&str>| {
+            Change::new(&link, |text| agent.edit(text, program.map(Path::new))).and_then(|change| change.save())
+        };
+        let error = change(Some(HERE)).unwrap_err();
         assert!(error.to_string().contains("link to nothing") && !real.exists());
 
         fs::write(&real, "{}\n").unwrap();
         fs::set_permissions(&real, fs::Permissions::from_mode(0o640)).unwrap();
         let before = fs::metadata(&real).unwrap();
-        agent.change(&link, Some(Path::new(HERE))).unwrap();
+        change(Some(HERE)).unwrap();
         let after = fs::metadata(&real).unwrap();
         assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
         assert!(is_on(agent, &fs::read_to_string(&real).unwrap()));
         assert_eq!((after.mode(), after.uid(), after.gid()), (before.mode(), before.uid(), before.gid()));
 
         fs::set_permissions(&real, fs::Permissions::from_mode(0o444)).unwrap();
-        assert!(agent.change(&link, None).is_err(), "a file that may only be read");
+        assert!(change(None).is_err(), "a file that may only be read");
         assert!(is_on(agent, &fs::read_to_string(&real).unwrap()));
     }
 }

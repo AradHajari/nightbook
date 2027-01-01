@@ -39,7 +39,7 @@ fn program(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_vixi-memory"));
     // An empty user home, so that no real agent's sessions or settings are touched.
     command.env("VIXI_MEMORY_HOME", home).env("HOME", home).env("USERPROFILE", home).current_dir(home);
-    command.env("VIXI_MEMORY_NO_BROWSER", "1");
+    command.env("APPDATA", home).env("LOCALAPPDATA", home).env("VIXI_MEMORY_NO_BROWSER", "1");
     for variable in [
         "CLAUDE_CONFIG_DIR",
         "CODEX_HOME",
@@ -48,6 +48,7 @@ fn program(home: &Path) -> Command {
         "PI_CODING_AGENT_SESSION_DIR",
         "OPENCODE_DB",
         "T3CODE_HOME",
+        "XDG_CONFIG_HOME",
     ] {
         command.env_remove(variable);
     }
@@ -170,6 +171,16 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     assert_eq!(ask(home.path(), "GET", "around", "").1["mayChange"], true);
     let card = agent.call("resources/read", json!({"uri": "ui://vixi-memory/card"}));
     assert!(card["contents"][0]["text"].as_str().unwrap().contains("<html data-call"));
+    // A chat from before the new name shows its cards again when it is opened.
+    for part in ["window", "card", "api/state"] {
+        let [now, then] = ["vixi-memory", "nightbook"].map(|name| {
+            let uri = format!("ui://{name}/{part}");
+            let mut read = agent.call("resources/read", json!({"uri": uri}))["contents"][0].take();
+            assert_eq!(read["uri"].take(), json!(uri));
+            read
+        });
+        assert_eq!(now, then, "{part}");
+    }
     let look = json!({"prefersBorder": false, "permissions": {"clipboardWrite": {}}});
     assert_eq!(card["contents"][0]["_meta"]["ui"], look);
 
@@ -1678,11 +1689,61 @@ fn setup_says_what_it_did_when_nobody_can_answer() {
         assert!(run.status.success(), "{run:?}");
         String::from_utf8(run.stdout).unwrap()
     };
-    assert!(setup(&[]).contains("None of the AI apps that Vixi Memory knows is here: Claude Code, Codex,"));
+    assert!(
+        setup(&[])
+            .contains("None of the AI apps that Vixi Memory knows is here: Claude Code, Claude desktop app, Codex,")
+    );
     std::fs::create_dir(home.path().join(".codex")).unwrap();
     assert_eq!(setup(&[]), "Codex is not connected. To connect every AI app: vixi-memory setup --yes\n");
     assert_eq!(setup(&["--yes"]), "Connected Codex. Restart it to use the memory.\n");
     assert_eq!(setup(&[]), "Codex is connected.\n");
+}
+
+/// An update from version 0.2: the entries are ours under their former name, and the person has set things on them.
+#[test]
+fn setup_renames_what_is_connected_and_changes_nothing_else() {
+    let home = Home::new();
+    // The memory is here already, or its folder would have to be empty.
+    drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
+    let program = json!(env!("CARGO_BIN_EXE_vixi-memory")).to_string();
+    let codex = |name: &str, program: &str| {
+        format!(
+            "# Mine.\nmodel = \"x\"\n\n[mcp_servers.{name}]\ncommand = {program} # the memory\nargs = [\"mcp\"]\n\
+             enabled = false\ntool_timeout_sec = 90\n\n[mcp_servers.{name}.tools.recall]\napproval_mode = \"approve\"\n\n\
+             [mcp_servers.nightbooks]\ncommand = \"other\"\n"
+        )
+    };
+    let claude = |name: &str, program: &str| {
+        format!(
+            "{{\"theme\": \"dark\",\n  \"mcpServers\": {{\"other\": {{\"command\": \"nightbook\"}},\n    \
+             \"{name}\": {{\"type\": \"stdio\", \"command\": {program}, \"args\": [\"mcp\"], \"env\": {{\"A\": \"1\"}} }} }} }}"
+        )
+    };
+    let rules = |name: &str| {
+        format!(
+            "{{\"permissions\": {{\"allow\": [\"Bash(ls)\", \"mcp__{name}__recall\"], \"deny\": [\"mcp__{name}__forget\"]}}}}\n"
+        )
+    };
+    let old = r#""/old/bin/nightbook""#;
+    let files = [
+        (".codex/config.toml", codex("nightbook", old), codex("vixi-memory", &program)),
+        (".claude.json", claude("nightbook", old), claude("vixi-memory", &program)),
+        (".claude/settings.json", rules("nightbook"), rules("vixi-memory")),
+    ];
+    for (name, old, _) in &files {
+        let path = home.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, old).unwrap();
+    }
+    let run = |words: &[&str]| self::program(home.path()).args(words).stdin(Stdio::null()).output().unwrap();
+    // Nobody has to agree again, and the second time there is nothing to do.
+    for _ in 0..2 {
+        let said = String::from_utf8(run(&["setup"]).stdout).unwrap();
+        assert_eq!(said, "Claude Code is connected.\nCodex is connected, but switched off in its own settings.\n");
+        for (name, _, new) in &files {
+            assert_eq!(&std::fs::read_to_string(home.path().join(name)).unwrap(), new, "{name}");
+        }
+    }
 }
 
 /// Whoever does not want an agent connected may not want its conversations here either, and none is read before that.

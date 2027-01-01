@@ -19,7 +19,8 @@ enum Kind {
 
 struct Member {
     key: String,
-    start: usize,
+    /// Where that name is, with its quotes.
+    name: Range<usize>,
     value: Node,
     /// Where the comma after it ends, if it has one.
     comma: Option<usize>,
@@ -51,6 +52,18 @@ impl Node {
         if let Kind::Object(members) = &self.kind { members } else { &[] }
     }
 
+    /// Every string in a list, and every name in an object, each with what that list or object is called.
+    pub fn named(&self) -> Vec<(&str, Range<usize>)> {
+        let mut found = vec![];
+        for Member { key, value, .. } in self.members() {
+            found.extend(value.elements().iter().map(|element| (key.as_str(), element.span.clone())));
+            found.extend(value.members().iter().map(|member| (key.as_str(), member.name.clone())));
+            found.extend(value.named());
+        }
+        found.extend(self.elements().iter().flat_map(Node::named));
+        found
+    }
+
     fn position(&self, key: &str) -> Result<Option<usize>> {
         let mut found = self.members().iter().enumerate().filter(|(_, member)| member.key == key).map(|(n, _)| n);
         let first = found.next();
@@ -80,7 +93,7 @@ pub fn insert(text: &str, object: &Node, key: &str, value: &serde_json::Value) -
         let outside = indent(text, open);
         // One step to the right, as wide as the first one in the file.
         let step = text.lines().skip(1).map(|line| indent(line, 0)).find(|step| !step.is_empty()).unwrap_or("  ");
-        let inside = last.map_or_else(|| format!("{outside}{step}"), |last| indent(text, last.start).to_string());
+        let inside = last.map_or_else(|| format!("{outside}{step}"), |last| indent(text, last.name.start).to_string());
         let mut pretty = Vec::new();
         let format = serde_json::ser::PrettyFormatter::with_indent(step.as_bytes());
         serde::Serialize::serialize(value, &mut serde_json::Serializer::with_formatter(&mut pretty, format))?;
@@ -96,11 +109,18 @@ pub fn insert(text: &str, object: &Node, key: &str, value: &serde_json::Value) -
     Ok(new + &text[place..])
 }
 
+/// Gives a member another name.
+pub fn rename(text: &str, object: &Node, key: &str, new: &str) -> Result<String> {
+    let Some(n) = object.position(key)? else { return Ok(text.into()) };
+    let Range { start, end } = object.members()[n].name;
+    Ok(format!("{}{}{}", &text[..start], serde_json::to_string(new)?, &text[end..]))
+}
+
 /// Takes a member out, with its line.
 pub fn remove(text: &str, object: &Node, key: &str) -> Result<String> {
     let members = object.members();
     let Some(n) = object.position(key)? else { return Ok(text.into()) };
-    let Member { start, value, comma, .. } = &members[n];
+    let Member { name: Range { start, .. }, value, comma, .. } = &members[n];
     let before = n.checked_sub(1).map(|n| &members[n]);
     let gap = before.and_then(|before| before.comma).unwrap_or(object.span.start + 1);
     let end = comma.unwrap_or(value.span.end);
@@ -171,10 +191,11 @@ impl Scan<'_> {
                 let members = self.list(b'}', |scan| {
                     let start = scan.at;
                     let key = serde_json::from_str(scan.plain()).context("It is not valid JSON")?;
+                    let name = start..scan.at;
                     scan.space()?;
                     ensure!(scan.next() == Some(b':'), "It is not valid JSON");
                     scan.at += 1;
-                    Ok(Member { key, start, value: scan.value(depth + 1)?, comma: None })
+                    Ok(Member { key, name, value: scan.value(depth + 1)?, comma: None })
                 })?;
                 Kind::Object(members.into_iter().map(|(member, comma)| Member { comma, ..member }).collect())
             }

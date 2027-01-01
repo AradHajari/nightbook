@@ -207,7 +207,7 @@ pub fn handle(
                 app.change_settings(|settings| settings.read(agent.id, read))?;
                 app.look_now();
             } else {
-                let program = std::env::current_exe()?;
+                let program = crate::home::program()?;
                 agent.connect(yes_or_no(body, "connected")?.then_some(program.as_path()))?;
             }
             app.tell("agents");
@@ -617,7 +617,9 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
             }
         }
     } else {
+        // The person knows what they look for. What only perhaps matters to it is for the apps.
         let answer = recall(&app.store, app.models(), &question)?;
+        let answer: Vec<_> = answer.into_iter().filter(|hit| !hit.far).collect();
         weak = is_weak(&answer);
         let store = lock(&app.store);
         for one in &answer {

@@ -150,17 +150,21 @@ Both searches work in the same way:
 4. **Reading**: a small cross-encoder scores the best 24 passages against the question, again with what was asked.
 5. **The gate**: every passage that is relevant enough is shown, and the best three of those a little below, because a
    rule that was said in passing scores low when somebody asks for it later. If none of those shown is clearly relevant,
-   the answer says that its matches are weak. For notes the bar is higher, because one that is not about the question is
-   worse than none: of those a little below only the ones that are nearly as good as the best. If nothing is left at
-   all, the answer is "Nothing about this in the memory or in past chats", and only then. A question about something
-   else therefore often gets weak matches from past chats, and one about a known subject whose answer was never said
-   nearly always gets something.
+   the answer says that its matches are weak. For notes the bar is higher: of those a little below only the ones that are nearly as
+   good as the best. Then an agent gets the nearest others too, until there are 12, under "Others that may matter here".
+   "Is vegetarian" does not answer "What should I cook tonight?", so a model that looks for answers scores it low, and
+   without it the dinner is wrong. Only the agent can tell which ones matter. The order comes from both, the searches and
+   that model, and while there are few notes or no models yet, the newest fill up. With the bar alone, an app got 2 to 52
+   of 100 notes that matter to an everyday request, now 70 to 96
+   ([measured](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)). The person sees none of the
+   others, neither on a card nor in their own search, and they do not count as used. If there is no note and no chat
+   about it, the answer is "Nothing about this in the memory or in past chats".
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. If past chats were searched and one answers clearly, it has its room
    before the memories that are not enough. The budget is 1,000 tokens unless the agent asks for less or more, from 200
-   to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
-   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
+   to 4,000, and counts every line we add. It is 350, and 300 more for the nearest others, when nobody asked for past chats, and a note
+   may say it already or nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
    words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
    higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:

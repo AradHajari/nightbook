@@ -30,12 +30,15 @@ pub fn set(on: bool) -> Result<()> {
     if crate::home::chosen().is_some() {
         return Ok(());
     }
-    let program = std::env::current_exe()?;
+    let program = crate::home::program()?;
     if cfg!(windows) { windows(on, &program) } else { file(on, &program, &crate::home::user_home()?) }
 }
 
 fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
     let program = program.to_string_lossy();
+    // The one of version 0.2, in the same folder.
+    let former =
+        |path: &Path| path.with_file_name(format!("nightbook.{}", path.extension().unwrap_or_default().display()));
     let (path, text) = if cfg!(target_os = "macos") {
         let program = program.replace('&', "&amp;").replace('<', "&lt;");
         let text = format!(
@@ -61,31 +64,33 @@ fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
             format!("[Desktop Entry]\nType=Application\nName=Vixi Memory\nExec=\"{program}\" daemon\nNoDisplay=true\n");
         (home.join(".config/autostart/vixi-memory.desktop"), text)
     };
-    if on {
-        if std::fs::read_to_string(&path).is_ok_and(|there| there == text) {
-            return Ok(());
-        }
+    if on && std::fs::read_to_string(&path).map_or(true, |there| there != text) {
         std::fs::create_dir_all(path.parent().unwrap_or(home))?;
-        std::fs::write(path, text)?;
-    } else if path.exists() {
-        std::fs::remove_file(path)?;
+        std::fs::write(&path, text)?;
+    }
+    for gone in [Some(former(&path)), (!on).then_some(path)].into_iter().flatten().filter(|path| path.exists()) {
+        std::fs::remove_file(gone)?;
     }
     Ok(())
 }
 
 fn windows(on: bool, program: &Path) -> Result<()> {
-    let mut command = std::process::Command::new("reg");
-    const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let change = |what: &str, name: &str, more: &[&str]| {
+        const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        let mut command = std::process::Command::new("reg");
+        command.args([what, KEY, "/f", "/v", name]).args(more);
+        crate::share::command::run(&mut command, &[], std::time::Duration::from_secs(20))
+    };
     if on {
         // Started by itself, a program without a window of its own would get one.
         let line = format!("conhost.exe --headless \"{}\" daemon", program.display());
-        command.args(["add", KEY, "/f", "/v", "Vixi Memory", "/d", &line]);
+        let done = change("add", "Vixi Memory", &["/d", &line])?;
+        anyhow::ensure!(done.ok, "Windows did not start Vixi Memory at login: {}", done.err);
     } else {
-        command.args(["delete", KEY, "/f", "/v", "Vixi Memory"]);
+        change("delete", "Vixi Memory", &[])?;
     }
-    let done = crate::share::command::run(&mut command, &[], std::time::Duration::from_secs(20))?;
-    anyhow::ensure!(done.ok || !on, "Windows did not start Vixi Memory at login: {}", done.err);
-    Ok(())
+    // The one of version 0.2.
+    change("delete", "Nightbook", &[]).map(drop)
 }
 
 #[cfg(test)]
@@ -115,6 +120,12 @@ mod tests {
             paths.flat_map(|path| if path.is_dir() { files(&path) } else { vec![path] }).collect()
         }
         let home = tempfile::tempdir().unwrap();
+        file(true, Path::new("/old/vixi-memory"), home.path()).unwrap();
+        // As version 0.2 left it.
+        let [path] = &files(home.path())[..] else { panic!("one file") };
+        let former =
+            path.with_file_name(path.file_name().unwrap().to_str().unwrap().replace("vixi-memory", "nightbook"));
+        std::fs::rename(path, &former).unwrap();
         for program in ["/old/vixi-memory", "/new/vixi-memory", "/new/vixi-memory"] {
             file(true, Path::new(program), home.path()).unwrap();
             let [path] = &files(home.path())[..] else { panic!("one file") };
@@ -123,5 +134,8 @@ mod tests {
         file(false, Path::new("/new/vixi-memory"), home.path()).unwrap();
         file(false, Path::new("/new/vixi-memory"), home.path()).unwrap();
         assert!(files(home.path()).is_empty());
+        std::fs::write(&former, "").unwrap();
+        file(false, Path::new("/new/vixi-memory"), home.path()).unwrap();
+        assert!(files(home.path()).is_empty(), "sharing ended before the update");
     }
 }

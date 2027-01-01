@@ -212,13 +212,34 @@ struct Disk {
 
 #[cfg(target_os = "macos")]
 impl Disk {
-    fn new() -> Disk {
+    fn new(system: &str) -> Disk {
         let folder = tempfile::tempdir().unwrap();
         std::fs::create_dir(folder.path().join("disk")).unwrap();
         let disk = Disk { folder };
-        disk.hdiutil(&["create", "-size", "24m", "-fs", "HFS+", "-volname", "vixi-memory-test", "image.dmg"]);
-        disk.hdiutil(&["attach", "-nobrowse", "-mountpoint", "disk", "image.dmg"]);
+        disk.hdiutil(&["create", "-size", "24m", "-fs", system, "-volname", "vixi-memory-test", "image.dmg"]);
+        disk.attach("-readwrite");
         disk
+    }
+
+    fn attach(&self, how: &str) {
+        self.hdiutil(&["attach", how, "-nobrowse", "-mountpoint", "disk", "image.dmg"]);
+    }
+
+    fn detach(&self) {
+        let _ = Command::new("hdiutil").args(["detach", "-force"]).arg(self.path()).output();
+    }
+
+    /// Takes everything that is free, down to the last block. Gives the file that holds it.
+    fn fill(&self) -> PathBuf {
+        let path = self.path().join("filler");
+        let mut filler = std::fs::File::create(&path).unwrap();
+        let mut size = 1 << 20;
+        while size > 0 {
+            if filler.write_all(&vec![7; size]).is_err() {
+                size /= 2;
+            }
+        }
+        path
     }
 
     fn hdiutil(&self, words: &[&str]) {
@@ -234,7 +255,7 @@ impl Disk {
 #[cfg(target_os = "macos")]
 impl Drop for Disk {
     fn drop(&mut self) {
-        let _ = Command::new("hdiutil").args(["detach", "-force"]).arg(self.path()).output();
+        self.detach();
     }
 }
 
@@ -242,7 +263,7 @@ impl Drop for Disk {
 #[ignore]
 #[cfg(target_os = "macos")]
 fn a_full_disk_is_said_and_nothing_is_lost() {
-    let disk = Disk::new();
+    let disk = Disk::new("HFS+");
     let home = disk.path().join("home");
     settings(&home, false);
     let save = |text: &str| {
@@ -251,14 +272,7 @@ fn a_full_disk_is_said_and_nothing_is_lost() {
     };
     assert_eq!(save("Before."), (true, String::new()));
 
-    // Everything that is free, down to the last block.
-    let mut filler = std::fs::File::create(disk.path().join("filler")).unwrap();
-    let mut size = 1 << 20;
-    while size > 0 {
-        if filler.write_all(&vec![7; size]).is_err() {
-            size /= 2;
-        }
-    }
+    let filler = disk.fill();
     let (mut saved, mut refused) = (vec!["Before.".to_string()], 0);
     for n in 0..40 {
         // The file may still have some room inside.
@@ -275,8 +289,7 @@ fn a_full_disk_is_said_and_nothing_is_lost() {
     let status = run(&home, &["status"]);
     assert!(status.status.success(), "reading goes on: {}", String::from_utf8_lossy(&status.stderr));
 
-    drop(filler);
-    std::fs::remove_file(disk.path().join("filler")).unwrap();
+    std::fs::remove_file(filler).unwrap();
     assert_eq!(save("After."), (true, String::new()));
     saved.push("After.".into());
     run(&home, &["stop"]);
@@ -287,4 +300,64 @@ fn a_full_disk_is_said_and_nothing_is_lost() {
     }
     assert_eq!(number(&db, "SELECT count(*) FROM item"), saved.len() as i64);
     println!("a full disk: {refused} notes refused with a plain sentence, {} saved and all there", saved.len());
+}
+
+/// What `tests/former.rs` does not try: the move from version 0.2 on disks that do not help.
+#[test]
+#[ignore]
+#[cfg(target_os = "macos")]
+fn a_memory_from_before_the_new_name_is_safe_on_any_disk() {
+    let (disk, here) = (Disk::new("APFS"), tempfile::tempdir().unwrap());
+    let run = |person: &Path, folder: Option<&Path>, words: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_vixi-memory"));
+        command.env_clear().env("HOME", person).env("VIXI_MEMORY_NO_BROWSER", "1").current_dir(person);
+        command.envs(folder.map(|folder| ("VIXI_MEMORY_HOME", folder))).args(words).output().unwrap()
+    };
+    let one = |person: &Path| {
+        let status = run(person, None, &["status"]);
+        assert!(String::from_utf8_lossy(&status.stdout).contains("1 memory"), "{status:?}");
+        let [old, new] = [".nightbook", ".vixi/memory"].map(|name| person.join(name));
+        let is_whole = |folder: &Path| folder.join("memory.db").exists() && !folder.is_symlink();
+        assert_ne!(is_whole(&old), is_whole(&new), "in one place");
+        assert!(old.join("memory.db").exists(), "where the old program finds it too");
+        is_whole(&new)
+    };
+    let person = |above: &Path| {
+        let (person, old) = (above.join("person"), above.join("person/.nightbook"));
+        settings(&old, false);
+        assert!(run(&person, Some(&old), &["remember", "Before."]).status.success());
+        run(&person, Some(&old), &["stop"]);
+        person
+    };
+
+    let other = person(here.path());
+    std::os::unix::fs::symlink(disk.path(), other.join(".vixi")).unwrap();
+    assert!(!one(&other), "it stays on its disk");
+    assert!(!disk.path().join("memory").is_symlink(), "nothing is left over");
+    run(&other, None, &["stop"]);
+
+    // Here two names cannot change places.
+    let plain = Disk::new("HFS+");
+    let stays = person(&plain.path());
+    assert!(!one(&stays));
+    run(&stays, None, &["stop"]);
+
+    let full = person(&disk.path());
+    let filler = disk.fill();
+    let said = run(&full, None, &["status"]);
+    assert!(!said.status.success() && full.join(".nightbook/memory.db").exists(), "{said:?}");
+    std::fs::remove_file(filler).unwrap();
+    assert!(one(&full));
+    run(&full, None, &["stop"]);
+
+    let fixed = person(&disk.path().join("full"));
+    disk.detach();
+    disk.attach("-readonly");
+    let said = run(&fixed, None, &["status"]);
+    let said = String::from_utf8_lossy(&said.stderr);
+    assert!(said.contains("Vixi Memory cannot write in") && said.contains(".nightbook"), "{said}");
+    disk.detach();
+    disk.attach("-readwrite");
+    assert!(one(&fixed));
+    run(&fixed, None, &["stop"]);
 }
