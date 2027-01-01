@@ -161,7 +161,7 @@ describe("the layout", () => {
       return long(all.map(({ x }) => x)) / long(all.map(({ y }) => y))
     }
     const [wide, high] = [WIDE, HIGH].map((shape) => size(placesOf(tree, shape)))
-    expect(wide / high).toBeCloseTo(WIDE / HIGH)
+    expect(Math.abs(wide / high / (WIDE / HIGH) - 1)).toBeLessThan(0.15)
   })
 
   test("on a large map the sections stand farther from the person", () => {

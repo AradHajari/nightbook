@@ -3,6 +3,7 @@
 // branch of another, so no two branches ever cross. Nothing here is by chance, and the rooms for memories come in steps,
 // so a new memory hardly ever moves the others.
 
+import type { Box } from "./camera"
 import { UNSORTED } from "./colours"
 import { boxAt, isCut, SIDES as BESIDE } from "./labels"
 import type { Topic, Tree } from "./tree"
@@ -17,7 +18,7 @@ type Shape = { discs: Disc[]; spots: [string, Point][] }
 /** A slice around the person: which way its middle is, and how far it goes to each side of that. */
 type Sector = { turn: number; half: number }
 
-const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
+const { PI, abs, atan2, cos, floor, hypot, max, min, sin, sqrt } = Math
 const degrees = (n: number) => (n / 180) * PI
 
 /** Which way the known sections stand, clockwise from the right. */
@@ -40,7 +41,7 @@ const BETWEEN = [154, 334, 206, 26, 251, 289, 71, 109]
 /** How much the map is drawn out to the sides: for a wide window, for one as high as wide, and for a phone. */
 export const WIDE = 1.16
 export const EVEN = 0.72
-export const HIGH = 0.3
+export const HIGH = 0.44
 
 /** The rooms for memories around a topic come in steps, so that one more hardly ever needs a larger one. */
 const STEPS = [
@@ -216,16 +217,22 @@ const sideOfFan = (count: number) => 16 + 9 * sqrt(stepOf(count))
 const FANS = [24, 44, 64, 84].map(degrees)
 const [MOST_FAN, AROUND_FAN] = [84, 30].map(degrees)
 
-/** About so wide is a letter, and so high a name, where all of the map is seen: of a section, and of a topic. */
-const [SECTION, TOPIC] = [
+/**
+ * About so wide is a letter, and so high a name, where all of the map is seen: of a section, of a topic, and of a section
+ * on a phone, where the map is seen from farther away.
+ */
+const [SECTION, TOPIC, FAR_SECTION] = [
   { letter: 12, h: 30, r: 15 },
   { letter: 8.5, h: 22, r: 8 },
+  { letter: 22, h: 50, r: 20 },
 ]
 /** What it is worth that one more name has a side where nothing of another topic is in its way. */
 const NAMED = 60
+/** On a phone it is worth more that the name of a section has room between the others. */
+const ROOMY = 3
 
 /** How many names have no such side, those of the section and of the topics in it. */
-function nameless(section: Topic, ways: Way[], { turn, trunk, wide, others }: Slice) {
+function nameless(section: Topic, ways: Way[], { turn, half, trunk, wide, others }: Slice) {
   const [c, s] = [cos(turn), sin(turn)]
   const [across, down] = [sqrt(wide), 1 / sqrt(wide)]
   const on = ({ x, y }: Point): Point => ({
@@ -245,22 +252,30 @@ function nameless(section: Topic, ways: Way[], { turn, trunk, wide, others }: Sl
     }))
     return { name, at: on(at), discs }
   })
-  const hasSide = (name: string, at: Point, own?: (typeof all)[number]) => {
-    const { letter, h, r } = own ? TOPIC : SECTION
-    return BESIDE.some((side) => {
-      const box = boxAt(side, { ...at, r }, { w: name.length * letter, h })
-      const isUnder = ({ x, y, r }: Disc) =>
-        hypot(max(box.x - x, 0, x - box.x - box.w), max(box.y - y, 0, y - box.y - box.h)) < r
-      if (trunks.some((trunk) => isCut(box, trunk))) return false
-      return all.every(
-        (other) =>
-          other === own ||
-          (!(other.name && isCut(box, { from: hub, to: other.at })) && !other.discs.some(isUnder)),
-      )
-    })
+  const isClear = (box: Box, own?: (typeof all)[number]) => {
+    const isUnder = ({ x, y, r }: Disc) =>
+      hypot(max(box.x - x, 0, x - box.x - box.w), max(box.y - y, 0, y - box.y - box.h)) < r
+    if (trunks.some((trunk) => isCut(box, trunk))) return false
+    return all.every(
+      (other) =>
+        other === own ||
+        (!(other.name && isCut(box, { from: hub, to: other.at })) && !other.discs.some(isUnder)),
+    )
   }
-  const missing = all.filter((one) => one.name && !hasSide(one.name, one.at, one)).length
-  return missing + (hasSide(section.name, hub) ? 0 : 1)
+  const hasSide = ({ letter, h, r }: typeof SECTION, name: string, at: Point, is: (box: Box) => boolean) =>
+    BESIDE.some((side) => is(boxAt(side, { ...at, r }, { w: name.length * letter, h })))
+
+  const missing = all.filter(
+    (one) => one.name && !hasSide(TOPIC, one.name, one.at, (box) => isClear(box, one)),
+  )
+  const own = hasSide(SECTION, section.name, hub, (box) => isClear(box)) ? 0 : 1
+  if (wide >= EVEN) return missing.length + own
+  // A phone has room above and below the map. So sections go out there, until their names fit between the others.
+  const isBetween = (box: Box) => !trunks.slice(1).some((trunk) => isCut(box, trunk))
+  const isInSlice = ({ x, y, w, h }: Box) =>
+    [x, x + w].every((x) => [y, y + h].every((y) => cos(atan2(y / down, x / across) - turn) > cos(half)))
+  const narrow = [isBetween, isInSlice].filter((is) => !hasSide(FAR_SECTION, section.name, hub, is)).length
+  return missing.length + own + ROOMY * narrow
 }
 
 /** Gives everything that grows from a topic its own direction, `spread` to each side at most. */
@@ -414,7 +429,8 @@ function sectionOf(
   others: number[],
 ) {
   let best: Spread & { trunk: number } = { ways: [], cost: Infinity, trunk: 0 }
-  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < 1.5 * TRUNK * scale; trunk *= 1.2) {
+  const farthest = (wide < EVEN ? 3.2 : 1.5) * TRUNK * scale
+  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < farthest; trunk *= 1.2) {
     const slice = { ...sector, trunk, wide, others }
     const keep = (one: Spread | null) => {
       if (one && one.cost + trunk * NEAR < best.cost) best = { ...one, cost: one.cost + trunk * NEAR, trunk }
@@ -424,7 +440,8 @@ function sectionOf(
       for (const most of [236, 180, 130, 90, 60, 36]) {
         const ways = fanWays(section, most)
         const { discs } = ways[0].shape
-        if (discs.every((disc) => isInside(disc, slice))) keep({ ways, cost: reachOf(discs, slice) })
+        if (discs.every((disc) => isInside(disc, slice)))
+          keep({ ways, cost: reachOf(discs, slice) + NAMED * nameless(section, ways, slice) })
       }
   }
   return { ...shapeWith(section, best.ways), trunk: best.trunk }

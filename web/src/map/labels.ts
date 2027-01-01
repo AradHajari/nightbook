@@ -16,6 +16,8 @@ export type Wish = {
   size: Size
   /** It has to be seen: if there is no good place, one over the smallest dots. */
   must?: boolean
+  /** How much is lost without it, where not all have room. */
+  worth?: number
   /** It is only seen where no branch goes through it. */
   clear?: boolean
   /** Somebody searched for it, and the branches that it crosses are faded. */
@@ -51,10 +53,12 @@ const STAYS = 0.7
 /** For each piece of its own branch, or of one that grows from it, that goes through the name. The wide ones cost more. */
 const LINE = 0.35
 /** For each piece of another branch. Only a section may have one, where it has no better place. */
-const ACROSS = 5
+const ACROSS = 15
 /** For each dot under the name: one that grows from the topic itself, and any other. */
-const OWN = 3
+const OWN = 5
 const FOREIGN = 60
+/** That of a section rather takes the room of others than that it costs so much more. */
+const HARM = 8
 /** One piece is so long. */
 export const PIECE = 14
 /** So often those without a place choose anew. */
@@ -157,6 +161,7 @@ export function placeNames(
     const names = new Grid<Box>()
     const placed = new Map<string, Placed>()
     const left = new Set<Wish>()
+    let lost = 0
     for (const wish of order) {
       let choices = known.get(wish)
       if (!choices) known.set(wish, (choices = choicesOf(wish)))
@@ -166,10 +171,13 @@ export function placeNames(
       if (choice) {
         names.add(choice.box, choice.box)
         placed.set(wish.dot.id, choice)
-      } else if (choices.length && !wish.clear) left.add(wish)
+        if (wish.must) lost += choice.cost / HARM
+      } else if (choices.length && !wish.clear) {
+        left.add(wish)
+        lost += wish.must ? 1000 : (wish.worth ?? 1)
+      }
     }
-    const missing = [...left].reduce((sum, { must }) => sum + (must ? 1000 : 1), 0)
-    if (missing < least) [best, least] = [placed, missing]
+    if (lost < least) [best, least] = [placed, lost]
     if (!left.size) break
     // Who would have had room without the others chooses before them next time.
     order = [...left, ...order.filter((wish) => !left.has(wish))]
