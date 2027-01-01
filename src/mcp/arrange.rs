@@ -1,4 +1,4 @@
-//! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 3.
+//! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 4.
 
 use super::Client;
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// So much of a topic or of the map comes at once.
@@ -94,9 +94,16 @@ pub fn add_to_plan(store: &mut Store, chat: &str, agent: &str, change: Wanted) -
 
 /// What the agent proposes waits for the person. Gives the answer and the plan.
 pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> Result<(String, Plan)> {
-    let wish = Wish::deserialize(arguments).context(
+    // A single change is often sent without the list around it.
+    let is_one =
+        arguments.get("changes").is_none() && (arguments.get("from").is_some() || arguments.get("to").is_some());
+    let one = is_one.then(|| json!({"why": arguments["why"], "changes": [arguments]}));
+    let mut wish = Wish::deserialize(one.as_ref().unwrap_or(arguments)).context(
         "Write changes as [{\"from\": [ids], \"to\": [{\"text\", \"title\", \"place\"}]}] and topics as [{\"from\", \"to\"}]",
     )?;
+    for id in wish.changes.iter_mut().flat_map(|change| &mut change.from) {
+        *id = id.trim_matches(['[', ']']).into();
+    }
     let mut store = lock(&app.store);
     let mut others = vec![];
     for id in wish.changes.iter().flat_map(|change| &change.from) {
@@ -136,12 +143,13 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
 
 /// `12 memories become 7 (3 merged, 2 reworded)`.
 pub fn in_short(counts: &Counts) -> String {
-    let Counts { before, after, merged, reworded, moved, split, forgotten, added } = *counts;
+    let Counts { before, after, merged, reworded, moved, renamed, split, forgotten, added } = *counts;
     let parts = [
         (merged, "merged"),
         (split, "split"),
         (reworded, "reworded"),
         (moved, "moved"),
+        (renamed, "renamed"),
         (forgotten, "forgotten"),
         (added, "added"),
     ];

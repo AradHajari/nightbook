@@ -119,6 +119,15 @@ impl Topics {
         found
     }
 
+    /// The topic that a folder is called after with all its names: `harbor-pay` is `Harbor › Pay`. None if it could be two.
+    pub fn of_folder(&self, folder: &str) -> Option<Vec<String>> {
+        let letters = |name: &str| fold(name).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+        let folder = letters(folder);
+        let is_it = |place: &[String]| place.len() > 1 && letters(&place[1..].concat()) == folder;
+        let mut found = self.places.iter().filter(|(key, (_, count))| is_it(key) && *count > 0);
+        found.next().filter(|_| found.next().is_none()).map(|(key, _)| self.spelled(key))
+    }
+
     /// The known sections, and those that somebody made.
     pub fn sections(&self) -> Vec<String> {
         let known = SECTIONS.map(String::from);

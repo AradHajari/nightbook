@@ -96,11 +96,12 @@ everything back after you lose all the others. Tailscale alone keeps no copy, so
 | `recall` | Finds memories. Only if none fits, or with `chats: true`, what was said in past chats |
 | `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
-| `read` | Opens one of them, with your words that it comes from |
+| `rearrange` | Proposes to merge, split, move or rename many at once. Nothing changes before you say yes, and you can go back |
+| `read` | Opens one of them, with your words that it comes from, or a whole topic |
 | `show` | Shows you the map, inside the chat in apps that can, such as T3 Code |
 
 Each chat begins with an outline of your map and the memories that matter most there, in at most 400 tokens. With the
-descriptions of the tools that is about 900. Nothing else is added to your prompts.
+descriptions of the tools that is about 1,200. Nothing else is added to your prompts.
 
 ## What you see
 

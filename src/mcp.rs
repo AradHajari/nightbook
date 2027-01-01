@@ -186,7 +186,7 @@ pub fn tools(cards: bool) -> Value {
             "description": "Change several memories at once, or propose to change one that the user approved. They see it and say yes. Read the topic first. What you leave out stays.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
-                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. Two from: merge. Two to: split. No to: forget. No from: add."},
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. To keep a text or title, leave it out. Two from: merge, and text says all that both said. Two to: split. No to: forget. No from: add."},
                 "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join whole places."},
                 "why": {"type": "string"}
             }}
@@ -267,10 +267,19 @@ fn opening(store: &Store, client: &Client, most: usize, known: &[Id]) -> Result<
     let is_here = |name: &String| {
         here.is_some_and(|here| is_same(here, name)) || folder.as_ref().is_some_and(|folder| is_same(folder, name))
     };
+    // Only if the person knows the names, because an agent can make up one so that its memories are read here.
+    let is_known = |place: &[String]| -> Result<bool> {
+        place[1..].iter().try_fold(true, |all, name| Ok(all && store.has_mark(&name_id(name), Field::Confirmed)?))
+    };
+    let deeper = match folder.as_ref().and_then(|folder| topics.of_folder(folder)) {
+        Some(place) if is_known(&place)? => Some(place),
+        _ => None,
+    };
     // What nobody may miss, then its own topic, then what holds everywhere.
     let group = |view: &NoteView| match view.spot.place.as_slice() {
         place if topics::is_must_know(place) => Some(0),
         [_, topic, ..] if is_here(topic) => Some(1),
+        place if deeper.as_ref().is_some_and(|deeper| is_in(place, deeper)) => Some(1),
         [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 2),
         [] => None,
     };
@@ -1118,6 +1127,23 @@ mod tests {
         let lines: Vec<_> = start.lines().filter(|line| line.starts_with("- ")).collect();
         assert_eq!((lines[0], lines.len()), ("- Is allergic to penicillin.", 4), "{start}");
         assert!(start.contains("Me (must know)"), "{start}");
+    }
+
+    #[test]
+    fn a_folder_can_be_called_after_a_topic_and_the_one_in_it() {
+        let mut store = Store::in_memory().unwrap();
+        let pay = saved("Pays out on Mondays.", "Projects/Harbor/Pay");
+        store.write(vec![mark(&pay, Field::Confirmed), Body::Note(pay)]).unwrap();
+        let is_there = |store: &Store, folder: &str| start(store, folder).contains("- Pays out");
+        assert!(!is_there(&store, "/home/ada/harbor-pay"), "an agent may have made up the name");
+        store.write(topics::know(&["Harbor".into(), "Pay".into()], true)).unwrap();
+        for (folder, is_it) in [("harbor-pay", true), ("Harbor_Pay", true), ("harbor-payments", false), ("pay", false)]
+        {
+            assert_eq!(is_there(&store, &format!("/home/ada/{folder}")), is_it, "{folder}");
+        }
+        // Now two can be meant.
+        store.write(vec![Body::Note(saved("Ships on Friday.", "Work/Harbor Pay"))]).unwrap();
+        assert!(!is_there(&store, "/home/ada/harbor-pay"));
     }
 
     #[test]

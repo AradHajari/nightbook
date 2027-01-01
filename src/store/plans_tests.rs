@@ -420,7 +420,26 @@ fn going_back_takes_back_every_plan_since_and_its_checkpoint_says_what_for() {
         all.iter().map(|one| one.why.as_str()).collect::<Vec<_>>(),
         ["Before a rearrangement", "Before “One tool each”"]
     );
-    store.go_back(all[1].id.as_str(), &[]).unwrap();
+    let after = map(&store);
+    let undo = store.go_back(all[1].id.as_str(), &[]).unwrap().unwrap();
     assert_eq!(map(&store), before);
-    assert!(store.plans().unwrap().iter().all(|plan| plan.state == State::Undone));
+    let states = |store: &Store| store.plans().unwrap().iter().map(|plan| plan.state).collect::<Vec<_>>();
+    assert_eq!(states(&store), [State::Undone, State::Undone]);
+    // Who takes that back has the plans done again.
+    store.go_back(undo.as_str(), &[]).unwrap();
+    assert_eq!((map(&store), states(&store)), (after, vec![State::Applied, State::Applied]));
+}
+
+#[test]
+fn thirty_memories_go_with_one_yes_and_come_back_with_one_undo() {
+    let mut store = Store::in_memory().unwrap();
+    let notes: Vec<Note> = (0..30).map(|n| at(&format!("Harbor has dock {n}"), "Projects/Harbor")).collect();
+    store.write(notes.iter().cloned().map(Body::Note).collect()).unwrap();
+    let ids: Vec<&Id> = notes.iter().map(|note| &note.id).collect();
+    let plan = propose(&mut store, json!({"changes": [{"from": ids, "to": [{"text": "Harbor has docks 0 to 29"}]}]}));
+    assert_eq!((plan.counts.merged, map(&store).len()), (30, 30), "nothing happens before the yes");
+    apply(&mut store, &plan);
+    assert_eq!(map(&store).len(), 1);
+    store.undo_plan(plan.id.as_str()).unwrap();
+    standing(&store, notes);
 }
