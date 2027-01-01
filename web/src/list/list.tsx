@@ -3,9 +3,16 @@ import { inkOf } from "../map/colours"
 import type { Look } from "../map/look"
 import { byStrength, isIn, pathTo, type Node, type Topic, type Tree } from "../map/tree"
 import { needsYou } from "../needs-you"
+import { Icon } from "../parts/icon"
 import { reveal } from "../parts/scroll"
 
-type Props = { tree: Tree; look: Look; onPick: (node: Node | null) => void }
+type Props = {
+  tree: Tree
+  look: Look
+  /** What a search found lies over it. */
+  isCovered: boolean
+  onPick: (node: Node | null) => void
+}
 
 /** With so few everything is open from the beginning. */
 const FEW = 30
@@ -13,7 +20,7 @@ const FEW = 30
 type Row = { node: Node; level: number; nth: number; of: number; isOpen: boolean }
 
 /** The same tree as on the map, in lines below each other. */
-export function ListView({ tree, look, onPick }: Props) {
+export function ListView({ tree, look, isCovered, onPick }: Props) {
   const box = useRef<HTMLUListElement>(null)
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () =>
@@ -66,11 +73,14 @@ export function ListView({ tree, look, onPick }: Props) {
   useEffect(() => {
     if (box.current!.matches(":focus")) stand(here)
   }, [])
-  const press = ({ node, isOpen }: Row) => {
+  const press = ({ node }: Row) => {
     setAt(node.id)
-    if (node.kind === "leaf") return onPick(node)
-    toggle(node, !isOpen)
-    onPick(isOpen ? (node.depth > 1 ? node.up : null) : node)
+    // A topic that gets something does not close under it.
+    if (node.kind === "leaf" || look.moving) return onPick(node)
+    // Pressed once more it closes again.
+    const isChosen = node.id === chosen
+    toggle(node, !isChosen)
+    onPick(!isChosen ? node : node.depth > 1 ? node.up : null)
   }
   const key = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || !here) return
@@ -91,14 +101,24 @@ export function ListView({ tree, look, onPick }: Props) {
     event.stopPropagation()
   }
   return (
-    <ul className="tree" ref={box} role="tree" aria-label="Your memories" tabIndex={-1} onKeyDown={key}>
+    <ul
+      className="tree"
+      ref={box}
+      role="tree"
+      aria-label="Your memories"
+      tabIndex={-1}
+      inert={isCovered}
+      onKeyDown={key}
+    >
       {rows.map((row) => (
         <Line
           key={row.node.id}
           row={row}
           isHere={row === here}
           isChosen={row.node.id === chosen}
+          mayNot={look.moving !== null && !isGoal(row.node, look.moving.goals)}
           onPress={() => press(row)}
+          onToggle={() => row.node.kind === "topic" && toggle(row.node, !row.isOpen)}
         />
       ))}
     </ul>
@@ -108,9 +128,22 @@ export function ListView({ tree, look, onPick }: Props) {
 const rowOf = (box: HTMLElement, id: string | null) =>
   id === null ? null : box.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
 
-type LineProps = { row: Row; isHere: boolean; isChosen: boolean; onPress: () => void }
+/** A memory stands for the topic that it is in. */
+const isGoal = (node: Node, goals: ReadonlySet<string>) =>
+  goals.has(node.kind === "leaf" ? node.up.id : node.id)
 
-function Line({ row: { node, level, nth, of, isOpen }, isHere, isChosen, onPress }: LineProps) {
+type LineProps = {
+  row: Row
+  isHere: boolean
+  isChosen: boolean
+  /** What is being moved cannot go here. */
+  mayNot: boolean
+  onPress: () => void
+  onToggle: () => void
+}
+
+function Line({ row, isHere, isChosen, mayNot, onPress, onToggle }: LineProps) {
+  const { node, level, nth, of, isOpen } = row
   const isTopic = node.kind === "topic"
   const section = isTopic ? node.place[0] : node.note.place[0]
   const needs = !isTopic && needsYou(node.note)
@@ -125,11 +158,26 @@ function Line({ row: { node, level, nth, of, isOpen }, isHere, isChosen, onPress
       aria-setsize={of}
       aria-expanded={isTopic ? isOpen : undefined}
       aria-selected={isChosen}
+      aria-disabled={mayNot || undefined}
       tabIndex={isHere ? 0 : -1}
       style={{ "--level": level - 1, "--ink": inkOf(section) } as React.CSSProperties}
       onClick={onPress}
     >
-      <span className={needs ? "dot ring" : "dot"} />
+      {isTopic ? (
+        <span
+          className="tree-open"
+          data-open={isOpen || undefined}
+          // Only what is in it is seen or not. Nothing else opens.
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggle()
+          }}
+        >
+          <Icon name="open" size={14} />
+        </span>
+      ) : (
+        <span className={needs ? "dot ring" : "dot"} />
+      )}
       <span className="tree-name" dir="auto">
         {isTopic ? node.name : node.note.title}
       </span>

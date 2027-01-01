@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useHost } from "../host/use-host"
 import { Icon } from "../parts/icon"
 import { IconButton } from "../parts/parts"
 import { usePageColour, useTheme } from "../theme"
@@ -18,9 +19,11 @@ type Props = {
   onPick: (node: Node | null) => void
   /** The person went away from what is open. */
   onLeave: () => void
+  onHelp?: () => void
 }
 
-export function MapView({ tree, look, onPick, onLeave }: Props) {
+export function MapView({ tree, look, onPick, onLeave, onHelp }: Props) {
+  const { card } = useHost()
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [map, setMap] = useState<MemoryMap | null>(null)
@@ -144,9 +147,14 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
         </div>
       )}
       <div className="map-tools" data-over>
-        <IconButton icon="plus" label="Closer" onClick={() => map?.zoom(1.5)} size={18} />
-        <IconButton icon="minus" label="Farther" onClick={() => map?.zoom(1 / 1.5)} size={18} />
+        {!card && (
+          <>
+            <IconButton icon="plus" label="Closer" onClick={() => map?.zoom(1.5)} size={18} />
+            <IconButton icon="minus" label="Farther" onClick={() => map?.zoom(1 / 1.5)} size={18} />
+          </>
+        )}
         <IconButton icon="whole" label="Show everything" onClick={() => map?.fit()} size={18} />
+        {!card && onHelp && <IconButton icon="help" label="How to read the map" onClick={onHelp} size={18} />}
       </div>
     </>
   )
@@ -159,7 +167,12 @@ function freeOf(map: HTMLElement): [Box, Box[]] {
   const outer = map.getBoundingClientRect()
   const boxOf = (element: Element): Box => {
     const { x, y, width: w, height: h } = element.getBoundingClientRect()
-    return { x: x - outer.x, y: y - outer.y, w, h }
+    // While a panel comes in it counts where it will stand.
+    const [right = 0, down = 0] = (getComputedStyle(element).translate.match(/-?[\d.]+px/g) ?? []).map(
+      Number.parseFloat,
+    )
+    const [left, top] = [x - right - outer.x, y - down - outer.y].map(Math.round)
+    return { x: left, y: top, w, h }
   }
   const page = map.closest(".frame")!
   const boxes = (which: string) => [...page.querySelectorAll(which)].map(boxOf).filter(({ w, h }) => w && h)

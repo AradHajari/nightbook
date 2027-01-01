@@ -120,7 +120,7 @@ export function placeNames(
   wishes: Wish[],
   { size, dots, branches, covered }: Around,
   last: (id: string) => Side | undefined,
-  tries = 3,
+  tries = 8,
 ): Map<string, Placed> {
   const gridOf = (some: Dot[]) => {
     const grid = new Grid<Dot>()

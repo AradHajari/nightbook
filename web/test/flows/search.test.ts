@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test"
-import { field, open, openTopic, panel, search } from "./open"
+import { find, names } from "./drawn"
+import { ask, field, open, openTopic, panel, search } from "./open"
 import { test } from "./test"
 
 test("Enter opens the best one, and the arrows go through the others", async ({ page }) => {
@@ -17,6 +18,38 @@ test("Enter opens the best one, and the arrows go through the others", async ({ 
   await expect(panel(page)).toContainText(title)
   await expect(page.getByRole("listbox", { name: "Found" })).toBeHidden()
   await expect(field(page)).toHaveValue("charts")
+})
+
+test("before the first word there are the last memories that were saved or used", async ({ page }) => {
+  await open(page, "demo")
+  await ask(page, "POST", "/api/notes", { text: "Sneezes in spring.", place: ["Me", "Health"] })
+  await page.keyboard.press("/")
+  const rows = page.getByRole("listbox", { name: "Last saved or used" }).getByRole("option")
+  await expect(rows).toHaveCount(5)
+  await expect(rows.first()).toContainText("Sneezes in spring")
+  await expect(rows.first()).toContainText("Saved today in Me › Health")
+  // The map stays as it is.
+  expect((await names(page)).map(({ text }) => text)).toContain("Projects")
+  await page.keyboard.press("Enter")
+  await expect(panel(page).getByRole("heading", { name: "Sneezes in spring" })).toBeVisible()
+  await expect(rows).toHaveCount(0)
+})
+
+test("the map goes to what was found, and back again", async ({ page }) => {
+  await open(page, "1000", { started: true })
+  const before = await find(page, "Projects")
+  await search(page, "charts")
+  const found = page.getByRole("option")
+  await expect(found.first()).toBeVisible()
+  const title = (await found.first().locator(".result-title").textContent())!
+  await expect.poll(async () => (await names(page)).some(({ text }) => title.startsWith(text))).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect
+    .poll(async () => {
+      const after = await find(page, "Projects")
+      return Math.hypot(after.x - before.x, after.y - before.y)
+    })
+    .toBeLessThan(2)
 })
 
 test("Escape ends the search, and what was open is there again", async ({ page }) => {

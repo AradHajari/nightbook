@@ -226,6 +226,10 @@ button.chip:hover {
   }
 }
 
+.side .before {
+  margin: -2px 0 12px;
+}
+
 .side + .small {
   padding-top: 2px;
 }
@@ -306,7 +310,7 @@ button.chip:hover {
   color: var(--danger);
 }
 
-.choice {
+.choice-box {
   position: relative;
 }
 
@@ -348,13 +352,32 @@ button.chip:hover {
   }
 }
 
+/* Over the field and over what is there, so that no button moves away from under the hand. */
 .choice-list {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
   display: grid;
-  margin-top: 4px;
+  max-height: 180px;
   padding: 4px;
-  background: var(--page);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 12px;
+  box-shadow: 0 8px 28px light-dark(#171c3817, #0006);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+
+  &[data-stays] {
+    position: static;
+    max-height: none;
+    margin-top: 4px;
+    background: var(--page);
+    box-shadow: none;
+  }
 
   &[hidden] {
     display: none;
@@ -400,6 +423,10 @@ button.chip:hover {
 /* Where there is no room beside the map it lies below. */
 
 @media (max-width: 699px) {
+  .choice-list[data-stays] {
+    max-height: 148px;
+  }
+
   .panel {
     top: auto;
     right: 0;

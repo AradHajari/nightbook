@@ -85,6 +85,35 @@ test("a topic with sixty memories shows all of their titles, whole", async ({ pa
   for (const { title } of inside) for (const word of title.split(/\s+/)) expect(lines).toContain(word)
 })
 
+test("a section stands in rows, its topics with how much is in them", async ({ page }) => {
+  await open(page, "demo")
+  const all = await memories(page)
+  await pressOn(page, "Projects")
+  const topics = new Set(all.filter(({ place }) => place[0] === "Projects").map(({ place }) => place[1]))
+  const texts = await names(page)
+  for (const topic of topics) expect(texts.map(({ text }) => text)).toContain(topic)
+  // Below each other, at one side or both.
+  const lefts = new Set(texts.filter(({ text }) => topics.has(text)).map(({ x, w }) => `${x} ${x + w}`))
+  expect(lefts.size).toBeGreaterThan(1)
+  expect(await said(page)).not.toContain("Opens on the last harbour")
+})
+
+test("what does not fit says how many more are below, and a press goes there", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await open(page, "odd")
+  await openTopic(page, "Projects", "Harbour guide")
+  const more = page.getByRole("button", { name: /^\d+ more below$/ })
+  await expect(more).toBeVisible()
+  const count = async () => Number.parseInt((await more.textContent())!)
+  const before = await count()
+  await more.click()
+  await expect.poll(count).toBeLessThan(before)
+  await expect(async () => {
+    if (await more.count()) await more.click({ timeout: 500 })
+    await expect(more).toHaveCount(0, { timeout: 600 })
+  }).toPass()
+})
+
 test("one steps in with a press, and out with Escape or on the empty map", async ({ page }) => {
   await open(page, "demo")
   const before = await said(page)

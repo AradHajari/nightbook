@@ -15,8 +15,7 @@
   }
 
   > .icon {
-    position: absolute;
-    left: 11px;
+    margin: 0 -29px 0 11px;
     color: var(--quiet);
     pointer-events: none;
   }
@@ -35,6 +34,13 @@
   > input::placeholder {
     color: var(--quiet);
     opacity: 1;
+  }
+
+  /* Half a word says less than the sign for it. */
+  @media (max-width: 359px) {
+    > input::placeholder {
+      color: transparent;
+    }
   }
 
   > .icon-button {
@@ -77,6 +83,32 @@
   [aria-selected="true"] {
     background: var(--soft);
   }
+}
+
+/* Instead of the list, and as wide */
+.results[data-instead] {
+  inset: var(--bar) 0 0;
+  width: auto;
+  max-height: none;
+  padding: 0 max(var(--gap), (100% - 720px) / 2) 64px;
+  background: var(--page);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.search:has(> [data-instead]:not([hidden])) {
+  position: static;
+}
+
+.bar:has([data-instead]:not([hidden])) {
+  bottom: 0;
+  height: auto;
+}
+
+/* In a card of a chat the buttons of the map stay free. */
+[data-card] .results {
+  max-height: calc(100dvh - var(--bar) - 56px);
 }
 
 .result-title {

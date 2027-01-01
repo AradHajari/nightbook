@@ -33,17 +33,25 @@ export const heightOf = (topic: Topic): number => 1 + Math.max(0, ...topic.topic
 
 const MOST = 8
 
-/**
- * Where something can go, for what was written so far. `room` says how many names a place may have, and `here` is where
- * it is now.
- */
-export function placesFor(text: string, tree: Tree, here: string[], room = DEEPEST): Option[] {
+/** What goes somewhere: where it is now, how many names its new place may have, and itself if it is a topic. */
+export type Going = { here: string[]; room: number; topic: Topic | null }
+
+/** Neither where it is already, nor too far down, nor into itself. And nothing is put away as unsorted. */
+export function mayGoTo(place: string[], { here, room, topic }: Going) {
+  const id = topicId(place)
+  const isInside = topic !== null && `${id}/`.startsWith(`${topic.id}/`)
+  return place.length <= room && id !== topicId(here) && !same(place[0], UNSORTED) && !isInside
+}
+
+/** Where something can go, for what was written so far. */
+export function placesFor(text: string, tree: Tree, going: Going): Option[] {
+  const { here } = going
   const words = wordsOf(text)
   const typed = readPlace(text)
   const known = new Map(tree.topics.filter(({ depth }) => depth).map((topic) => [topic.id, topic.place]))
   for (const name of SECTIONS) if (!known.has(topicId([name]))) known.set(topicId([name]), [name])
   const there = [...known]
-    .filter(([id, place]) => place.length <= room && id !== topicId(here) && !same(place[0], UNSORTED))
+    .filter(([, place]) => mayGoTo(place, going))
     .filter(([, place]) => !words.length || matchWords(wayOf(place), words))
     .map(([id, place]) => ({ id, text: wayOf(place), place, isNew: false }))
   // One whose own name was written comes before those that only lie in it.
@@ -52,7 +60,7 @@ export function placesFor(text: string, tree: Tree, here: string[], room = DEEPE
   if (!typed.length || known.has(topicId(typed))) return found
   const add = (place: string[]) => {
     const id = topicId(place)
-    if (place.length > room || known.has(id) || found.some((one) => one.id === id)) return
+    if (!mayGoTo(place, going) || known.has(id) || found.some((one) => one.id === id)) return
     found.push({ id, text: wayOf(place), place, isNew: true })
   }
   if (typed.length === 1 && here[0] && !same(here[0], UNSORTED)) add([here[0], typed[0]])

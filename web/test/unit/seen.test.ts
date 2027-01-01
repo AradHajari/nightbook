@@ -48,9 +48,21 @@ describe("what is bright", () => {
   })
 
   test("where something can be moved to, and the memory that is on its way", () => {
-    const how = seen({ moving: "tide" })
-    expect(["tide", "/taste", "/projects/shop"].map(how)).toEqual([1, 1, 1])
+    const how = seen({ moving: { id: "tide", goals: new Set(["/taste", "/projects/shop"]) } })
+    expect(["/", "tide", "/taste", "/projects/shop"].map(how)).toEqual([1, 1, 1, 1])
     expect(how("mail")).toBeLessThan(0.5)
+    expect(how("/projects/harbour")).toBeLessThan(0.5)
+  })
+
+  test("the memory that is read, and the one that disagrees with it", () => {
+    const tree = treeOf([
+      note("far", "Shop", { conflictsWith: ["near"] }),
+      note("near", "Shop", { conflictsWith: ["far"] }),
+      note("other", "Shop"),
+    ])
+    const how = brightness(tree, { ...AT_REST, open: "/shop", chosen: "far" }, none)
+    expect(["far", "near"].map((id) => how(tree.byId.get(id)!))).toEqual([1, 1])
+    expect(how(tree.byId.get("other")!)).toBeLessThan(1)
   })
 
   test("a topic under the pointer and those that share memories with it", () => {

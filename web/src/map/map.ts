@@ -57,6 +57,12 @@ const GROWN = 1.3
 const LARGE = 900
 /** So much farther away than when it opened, and it closes. */
 const AWAY = 0.7
+/** Somebody types no more for so long, and the map goes to what was found: so near at most, and only if it is nearer. */
+const TYPED = 400
+const FOUND = { closest: 1.5, least: 1.25 }
+
+/** What the camera points at while it shows what a search found. No topic has this name. */
+const FINDS = "?"
 
 export class MemoryMap {
   private tree: Tree | null = null
@@ -86,6 +92,10 @@ export class MemoryMap {
 
   private named = NEAR
 
+  /** What a search found, once nobody types any more. */
+  private found: ReadonlySet<string> | null = null
+  private typing = 0
+
   private rows: Rows | null = null
   private stem = 0
   private below = 0
@@ -113,6 +123,7 @@ export class MemoryMap {
 
   destroy() {
     cancelAnimationFrame(this.asked)
+    clearTimeout(this.typing)
     this.tree = null
   }
 
@@ -175,6 +186,16 @@ export class MemoryMap {
   }
 
   setLook(look: Look) {
+    if (look.lit !== this.look.lit) {
+      clearTimeout(this.typing)
+      if (!look.lit) this.found = null
+      else {
+        this.typing = window.setTimeout(() => {
+          this.found = look.lit
+          this.arrangeSoon()
+        }, TYPED)
+      }
+    }
     this.look = look
     this.hint = null
     if (!this.isByKeys) this.pointed = null
@@ -267,9 +288,10 @@ export class MemoryMap {
   /** Points the camera at what is open, but only when that, or the room for it, is something else than before. */
   private lookAt(now: number, open: Topic | null) {
     const { free, size, rows, home } = this
-    const at = open?.id ?? ""
+    const found = this.aimAtFound()
+    const at = open?.id ?? (found ? FINDS : "")
     const room = JSON.stringify([free, size])
-    const shown = JSON.stringify(rows?.box ?? boxOf([...home.values()]))
+    const shown = JSON.stringify(rows?.box ?? found ?? boxOf([...home.values()]))
     const was = this.aim
     const window = JSON.stringify(size)
     this.aim = { at, room, window, shown }
@@ -279,6 +301,11 @@ export class MemoryMap {
     // Whoever changes the size of the window sees the same all the time.
     const time = isElsewhere || was?.window === window ? GLIDE : 0
     this.areNamesNew ||= isElsewhere || !isSameRoom
+    if (was?.at === "" && at && this.isMoved) this.before = this.aimed
+    if (found && !open) {
+      this.isMoved = false
+      return this.go(found, now, time)
+    }
     if (!open || !rows) {
       const { aimed } = this
       const isKept = this.isMoved || (isSameRoom && this.showsAll(aimed))
@@ -287,11 +314,11 @@ export class MemoryMap {
       this.before = null
       return this.go(back ?? this.whole(), now, time)
     }
-    if (was?.at === "" && this.isMoved) this.before = this.camera
-    this.isMoved = false
+    // Somebody who went down the rows stays there when something changes in them.
+    this.isMoved &&= !isElsewhere && isSameRoom
     const to = this.aimAt(rows, open)
     this.opened = to.k
-    this.go(to, now, time)
+    this.go(this.isMoved ? this.held(this.aimed) : to, now, time)
     this.showChosen()
   }
 
@@ -312,6 +339,16 @@ export class MemoryMap {
     const [right, bottom] = [x + box.w * k, y + box.h * k]
     const isIn = x > free.x && y > free.y && right < free.x + free.w && bottom < free.y + free.h
     return isIn && k > this.whole().k * 0.8
+  }
+
+  /** Where there is room for the names of all that was found, if that is much nearer than the whole map. */
+  private aimAtFound() {
+    const { found, home, free, size } = this
+    const points = [...(found ?? [])].flatMap((id) => home.get(id) ?? [])
+    if (!points.length) return null
+    const edge = { w: min(200, free.w * 0.26), h: min(90, free.h * 0.16) }
+    const to = fit(boxOf(points), free, size, edge, FOUND.closest)
+    return to.k > this.whole().k * FOUND.least ? to : null
   }
 
   private aimAt({ box }: Rows, open: Topic): Camera {
@@ -382,6 +419,7 @@ export class MemoryMap {
   /** To the rows that had no room. */
   showMore() {
     const to = panned(this.aimed, 0, -this.free.h * 0.75)
+    this.isMoved = true
     this.go(this.held(to), performance.now(), GLIDE)
   }
 

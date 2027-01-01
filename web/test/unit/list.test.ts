@@ -20,7 +20,7 @@ test("the list has what is open, topics before memories, and says where each sta
   expect(rows[4]).toMatchObject({ level: 3, nth: 3, of: 3, isOpen: false })
 })
 
-test("those to check come topic by topic, and one yes can settle a whole topic", () => {
+test("those to check come topic by topic, one for all that disagree, and one yes can settle a whole topic", () => {
   const open = { confirmed: false }
   const tree = treeOf([
     note("a", "Projects/Shop", open),
@@ -31,6 +31,6 @@ test("those to check come topic by topic, and one yes can settle a whole topic",
     note("right", "Projects/Shop", { conflictsWith: ["left"] }),
     note("by itself", "Me", { confirmed: false, accepted: true }),
   ])
-  expect(toCheck(tree).map(({ id }) => id)).toEqual(["b", "a", "c", "left", "right"])
+  expect(toCheck(tree).map(({ id }) => id)).toEqual(["b", "a", "c", "left"])
   expect(besides(tree.byId.get("a") as Leaf).map(({ id }) => id)).toEqual(["c"])
 })

@@ -804,7 +804,8 @@ export class World {
   private change(id: string, { text, title, place, about }: Body): Note {
     const note = this.stored(id)
     const next = {
-      title: title === undefined ? note.title : titleOf(String(title)),
+      // Without one it is called by its sentence again.
+      title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
       place: place === undefined ? note.place : this.settled(place as string[]),
       about: about === undefined ? note.about : (about as string[]),
     }

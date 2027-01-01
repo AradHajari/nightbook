@@ -57,6 +57,9 @@ export const api = {
   forgotten: (ask: { before?: number; limit?: number }) =>
     call<{ notes: Note[]; more: boolean }>("GET", `/api/notes${query({ hidden: true, ...ask })}`),
   note: (note: string) => call<NoteStory>("GET", `/api/notes/${id(note)}`),
+  /** What the person writes is approved too. Without a place it is unsorted. */
+  add: (text: string, place: string[]) =>
+    call<Note>("POST", "/api/notes", { text, ...(place.length && { place }) }),
   /** What the person changes they also approve. Another sentence makes another memory, which replaces this one. */
   change: (note: string, change: NoteChange) => call<Note>("PUT", `/api/notes/${id(note)}`, change),
   /** Moves or renames a topic with all in it. If there is one with that name already they become one. */

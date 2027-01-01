@@ -8,8 +8,8 @@ export type Look = {
   lit: ReadonlySet<string> | null
   /** The one of them that Enter would open. */
   best: string | null
-  /** A memory or a topic that is being moved: the next topic that is pressed gets it. */
-  moving: string | null
+  /** A memory or a topic that is being moved: the next topic that is pressed gets it, if it is one of these. */
+  moving: { id: string; goals: ReadonlySet<string> } | null
 }
 
 export const AT_REST: Look = { open: null, chosen: null, lit: null, best: null, moving: null }

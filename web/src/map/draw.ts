@@ -7,7 +7,7 @@ import { boxAt, touch, type Placed } from "./labels"
 import { nameOf } from "./names"
 import { disc, glowOf, hooked, stemmed, tapered, thin, writeName } from "./paint"
 import { isThere, type Scene, type Spot, wordOf } from "./scene"
-import { linkedTo, linkedToLeaf } from "./seen"
+import { linkedTo, linkedToLeaf, pairOf } from "./seen"
 import { TITLE } from "./text"
 import { isIn, type Topic } from "./tree"
 
@@ -29,11 +29,12 @@ export function drawMap(paint: Paint, scene: Scene, hint: Placed | null) {
       (isThere(scene, spot) || spot.tidy < 1),
   )
   // What is bright lies over what is faded.
+  const pair = pairOf(scene.look.chosen, scene.tree)
   for (const isBright of [false, true]) {
     const some = inView.filter((spot) => spot.seen > 0.5 === isBright).reverse()
     drawBranches(paint, scene, isBright)
     drawGlow(paint, scene, some)
-    for (const spot of some) drawDot(paint, scene, spot)
+    for (const spot of some) drawDot(paint, scene, spot, pair)
   }
   drawNames(paint, scene, inView, hint)
 }
@@ -103,17 +104,14 @@ function linesOf({ open, rows, linked, look, pointed, rests, tree, byId }: Scene
     shared,
   })
   const isShown = (topic: Topic) => !rows || rows.below.has(topic.id)
-  const lines =
-    rows && open
-      ? linked
-          .filter(({ topic }) => isShown(topic))
-          .map(({ topic, shared }) => between(open.id, topic, shared))
-      : []
   const about = pointed?.node ?? (look.chosen ? tree.byId.get(look.chosen) : null)
-  if (about?.kind === "leaf") {
-    const topics = linkedToLeaf(about, tree.topics).filter(isShown)
-    lines.push(...topics.map((topic) => between(about.id, topic, 1)))
-  } else if (rests && about?.up && !rows) {
+  const own = about?.kind === "leaf" ? linkedToLeaf(about, tree.topics).filter(isShown) : []
+  const lines = own.map((topic) => between(about!.id, topic, 1))
+  if (rows && open) {
+    // One line to a topic is enough.
+    const others = linked.filter(({ topic }) => isShown(topic) && !own.includes(topic))
+    lines.push(...others.map(({ topic, shared }) => between(open.id, topic, shared)))
+  } else if (rests && about?.kind === "topic" && about.up) {
     lines.push(...linkedTo(about, tree.links).map(({ topic, shared }) => between(about.id, topic, shared)))
   }
   return lines
@@ -150,7 +148,7 @@ function drawGlow(paint: Paint, { ink, look: { chosen } }: Scene, some: Spot[]) 
   paint.globalAlpha = 1
 }
 
-function drawDot(paint: Paint, scene: Scene, spot: Spot) {
+function drawDot(paint: Paint, scene: Scene, spot: Spot, pair: ReadonlySet<string>) {
   const { ink, look, pointed, isByKeys } = scene
   const { node, r, seen, colour, id } = spot
   if (!seen || (!isThere(scene, spot) && spot.tidy > 0.9)) return
@@ -173,7 +171,7 @@ function drawDot(paint: Paint, scene: Scene, spot: Spot) {
     const least = ink.theme === "dark" ? 0.5 : 0.62
     fill(r, mix(ink.ground, colour, least + (1 - least) * node.note.strength))
   }
-  if (node.up && (spot === pointed || id === look.chosen || id === look.best)) {
+  if (node.up && (spot === pointed || pair.has(id) || id === look.best)) {
     disc(paint, spot, r + 4)
     paint.lineWidth = 1.5
     paint.strokeStyle = css(isByKeys && spot === pointed ? ink.text : colour)

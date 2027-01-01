@@ -33,7 +33,7 @@ function sizeFor(node: Node, { open, grown, aimed: { k } }: Scene) {
 }
 
 function colourFor(node: Node, colour: Rgb, { open, rows, ink, look }: Scene): Rgb {
-  if (look.moving === node.id) return ink.text
+  if (look.moving?.id === node.id) return ink.text
   if (node.kind === "topic") return node.depth === 1 || node === open ? colour : mix(colour, ink.text, 0.28)
   const { chosen, lit } = look
   if (node.id === chosen) return mix(ink.ground, ink.text, 0.94)
@@ -43,11 +43,12 @@ function colourFor(node: Node, colour: Rgb, { open, rows, ink, look }: Scene): R
 
 /** `room`: how wide it may be. */
 export function nameOf(scene: Scene, node: Node, room?: number): Name {
-  const { open, byId, pointed } = scene
+  const { open, byId } = scene
   const isTopic = node.kind === "topic"
   const isSection = isTopic && node.depth === 1
   const text = isTopic ? node.name : node.note.title
-  const isCounted = isTopic && node.up && (open ? isIn(node, open) && node !== open : node === pointed?.node)
+  // Only in rows. Under the pointer a wider name would jump away from it.
+  const isCounted = isTopic && open !== null && node !== open && isIn(node, open)
   const size = sizeFor(node, scene)
   const name: Name = {
     lines: [text],

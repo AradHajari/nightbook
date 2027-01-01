@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test"
-import { memories, open, openMemory, panel, search } from "./open"
+import { memories, open, openMemory, panel, search, titled } from "./open"
 import { test } from "./test"
 
 test("the list has the same as the map, and stays as it was chosen", async ({ page }) => {
@@ -16,6 +16,55 @@ test("the list has the same as the map, and stays as it was chosen", async ({ pa
   await expect(tree).toBeVisible()
   await page.getByRole("button", { name: "Show the map" }).click()
   await expect(page.locator(".map")).toBeVisible()
+})
+
+test("its arrows only open and close, and a press on the name opens beside it", async ({ page }) => {
+  await open(page, "demo")
+  await page.getByRole("button", { name: "Show as a list" }).click()
+  const git = page.getByRole("treeitem", { name: /^Git/ })
+  await git.locator(".tree-open").click()
+  await expect(git).toHaveAttribute("aria-expanded", "true")
+  await expect(panel(page)).toHaveCount(0)
+  await git.click()
+  await expect(panel(page).getByRole("heading", { name: "Git" })).toBeVisible()
+  await expect(git).toHaveAttribute("aria-expanded", "true")
+  await git.click()
+  await expect(git).toHaveAttribute("aria-expanded", "false")
+  await expect(panel(page).getByRole("heading", { name: "How I work" })).toBeVisible()
+})
+
+test("a memory is moved by pressing an open topic in it, which stays open", async ({ page }) => {
+  await open(page, "demo")
+  await page.getByRole("button", { name: "Show as a list" }).click()
+  const row = (name: RegExp) => page.getByRole("treeitem", { name })
+  await row(/^Tidemark/)
+    .locator(".tree-open")
+    .click()
+  await openMemory(page, "Uses pnpm in every project")
+  await panel(page).getByRole("button", { name: "Move" }).click()
+  await expect(panel(page).getByPlaceholder("Press a topic in the list, or write one")).toBeVisible()
+  await expect(row(/^Tools/)).toHaveAttribute("aria-disabled", "true")
+  await row(/^Tools/).click({ force: true })
+  await expect(panel(page).getByRole("combobox", { name: "Move to" })).toBeVisible()
+  await row(/^Tidemark/).click()
+  await expect(panel(page).locator(".way")).toHaveText("Projects › Tidemark")
+  await expect(row(/^Tidemark/)).toHaveAttribute("aria-expanded", "true")
+  expect((await titled(page, "Uses pnpm in every project")).place).toEqual(["Projects", "Tidemark"])
+})
+
+test("what a search found takes its place", async ({ page }) => {
+  await open(page, "demo")
+  await page.getByRole("button", { name: "Show as a list" }).click()
+  await search(page, "charts")
+  const results = page.locator(".results")
+  await expect(results.getByRole("option").first()).toBeVisible()
+  const [box, frame] = [(await results.boundingBox())!, (await page.locator(".frame").boundingBox())!]
+  expect(box.width).toBe(frame.width)
+  expect(box.y + box.height).toBe(frame.y + frame.height)
+  await page.keyboard.press("Escape")
+  await expect(results).toBeHidden()
+  await page.getByRole("treeitem", { name: /^Git/ }).click()
+  await expect(panel(page)).toBeVisible()
 })
 
 test("every memory is in it", async ({ page }) => {
