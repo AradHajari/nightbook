@@ -67,6 +67,9 @@ pub struct Report {
     pub ways: Vec<Hint>,
     /// It does not use the way any more on which this lies.
     pub gone: bool,
+    /// Of Nightbook. 0.1 did not say it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 fn known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Hint>, D::Error> {

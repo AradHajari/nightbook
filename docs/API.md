@@ -132,7 +132,8 @@ type Sharing = {
   computers: { id: string; name: string; you: boolean; owner: boolean
                seen: number                                              // last heard of, once a day or more while it is on. It begins
                                                                          // when a computer is added
-               waits: boolean }[]                                        // after a takeover: until the person agrees there
+               waits: boolean                                            // after a takeover: until the person agrees there
+               old: boolean }[]                                          // it had an older version when it last shared
   routes: { id: string; kind: "git" | "tailscale" | "folder" | "s3"; label: string
             ok: number | null                                            // when all last went well there. Null: never yet
             error: { text: string; help: string | null; needs: Needs | null } | null; busy: boolean

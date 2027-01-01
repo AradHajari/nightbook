@@ -264,6 +264,7 @@ impl Vault {
             erased: lock(&self.store).erased()?,
             ways: ways.to_vec(),
             gone: false,
+            version: env!("CARGO_PKG_VERSION").into(),
         };
         let is_here = self.home.size(&self.here(&self.newest()[1])).is_some();
         if report == *said && is_here && !self.reports_anew && now() - said.at < DAY {

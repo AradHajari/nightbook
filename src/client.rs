@@ -146,7 +146,7 @@ impl Client {
     }
 }
 
-fn is_older(version: &str) -> bool {
+pub fn is_older(version: &str) -> bool {
     let numbers = |version: &str| version.split('.').map(|part| part.parse().unwrap_or(0)).collect::<Vec<u32>>();
     numbers(version) < numbers(env!("CARGO_PKG_VERSION"))
 }

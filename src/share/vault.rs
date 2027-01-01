@@ -580,7 +580,7 @@ impl Vault {
     // ---- what the person sees ----
 
     /// The last that we heard from a computer about itself.
-    fn report_of(&self, computer: &Id) -> Option<&Report> {
+    pub(super) fn report_of(&self, computer: &Id) -> Option<&Report> {
         self.state.heard.get(computer)
     }
 
