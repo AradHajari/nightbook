@@ -114,9 +114,10 @@ fn two_choices(old: &Path, new: &Path) -> Trouble {
 /// The memory was moved by hand, or something else is beside the settings, so the folder is not ours to move.
 fn left_behind(old: &Path, new: &Path) -> Trouble {
     let text = format!("The {SETTINGS} of Nightbook is still in {}.", old.display());
+    let make = if new.exists() { "" } else { " (make that folder first)" };
     let help = format!(
-        "If it is right, move it to {}, otherwise delete it. Then start again. Nothing was changed, and no chats were \
-         read.",
+        "If it is right, move it to {}{make}, otherwise delete it. Then start again. Nothing was changed, and no chats \
+         were read.",
         new.display()
     );
     Trouble { text, help: Some(help), needs: None }
@@ -189,7 +190,8 @@ fn holds_choices(folder: &Path) -> Result<bool> {
     match fs::read(folder.join(SETTINGS)).ok().and_then(read) {
         Some(these) if !these.is_empty() => {
             let ours = serde_json::to_value(Settings::default())?;
-            Ok(these.keys().all(|key| ours.get(key).is_some()))
+            // Which chats not to read counts, whatever else somebody has written there.
+            Ok(these.contains_key("unread") || these.keys().all(|key| ours.get(key).is_some()))
         }
         // What is in it does not say whose it is.
         _ => holds_only_ours(folder),
@@ -354,7 +356,8 @@ mod tests {
             if !is_alone {
                 fs::write(old.join("settings.json.bak"), "{}").unwrap();
             }
-            for (settings, expected) in [(r#"{"theme": "dark"}"#, true), (no, false)] {
+            let mixed = r#"{"models": false, "unread": ["claude"], "theme": "dark"}"#;
+            for (settings, expected) in [(r#"{"theme": "dark"}"#, true), (no, false), (mixed, false)] {
                 fs::write(old.join("settings.json"), settings).unwrap();
                 assert_eq!(is_chosen(), expected, "{settings}");
             }
