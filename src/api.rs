@@ -735,21 +735,20 @@ fn save_note(app: &App, body: &Value) -> Result<Value> {
         None => Id::random(),
     };
     let new = Note { id, text, project, agent, made: made.unwrap_or_else(now), ..Note::default() };
-    let saved = store.whole(|store| {
-        // Names that they did not write come from what it replaces, and perhaps from an agent.
-        let names = change.place.clone().filter(|_| new.agent.is_none()).unwrap_or_default();
-        let id = save(store, new, old.as_ref(), change)?;
-        store.write(topics::know(&names, true))?;
-        note(store, Viewer::Person, &find_note(store, id.as_str())?)
-    })?;
+    // Names that they did not write come from what it replaces, and perhaps from an agent.
+    let names = change.place.clone().filter(|_| new.agent.is_none()).unwrap_or_default();
+    // It is read after it is saved: who meets a damaged page while writing can save nothing.
+    let id = save(&mut store, new, old.as_ref(), change, &names)?;
+    let saved = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
     drop(store);
     app.changed();
     Ok(saved)
 }
 
 /// Saves a note. One that corrects an `old` one takes over what the change does not say: its title, its place, what it is
-/// about, and where it came from. What the person writes is confirmed; what an agent wrote waits for them.
-fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change) -> Result<Id> {
+/// about, and where it came from. What the person writes is confirmed, and they know these `names`; what an agent wrote
+/// waits for them.
+fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change, names: &[String]) -> Result<Id> {
     let (id, mut links) = (new.id.clone(), vec![]);
     if let Some(NoteView { note: old, .. }) = old {
         links = store.links_of(&old.id)?;
@@ -768,6 +767,7 @@ fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change
         bodies.push(Body::Mark { target: id.clone(), field: Field::Confirmed, on: true, used: None });
     }
     bodies.push(Body::Note(new));
+    bodies.extend(topics::know(names, true));
     store.write(bodies)?;
     Ok(id)
 }
@@ -816,7 +816,7 @@ fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
             Some(text) => {
                 let project = old.note.project.clone();
                 let new = Note { id: Id::random(), text, project, made: now(), ..Note::default() };
-                let id = save(store, new, Some(&old), change)?;
+                let id = save(store, new, Some(&old), change, &[])?;
                 (id.clone(), vec![(id, Field::Hidden, true)])
             }
             None => {
@@ -938,20 +938,26 @@ fn whole_topic(store: &Store, body: &Value) -> Result<(Moves, Vec<Body>)> {
     if !is_in(&to, &from) {
         to = topics.spelled(&to);
     }
-    // What else is about this topic names it, unless another one is called so too.
-    let name = from.last().zip(to.last()).filter(|(old, new)| old != new && topics.is_only(&from));
+    let all = store.every_note()?;
+    // What else is about this topic names it, unless another one is called so too, also one that nobody sees now.
+    let is_other = |place: &[String], name: &str| {
+        let is_it = |long: usize| long == from.len() && is_in(place, &from);
+        (1..=place.len()).any(|long| is_same(&place[long - 1], name) && !is_it(long))
+    };
+    let is_only = |name: &String| !all.iter().any(|view| is_other(&view.spot.place, name));
+    let name = from.last().zip(to.last()).filter(|(old, new)| old != new && is_only(old));
     let mut moves = vec![];
     // What was forgotten or replaced goes along, so that it does not bring the old topic back.
-    for view in store.every_note()? {
+    for view in &all {
         let mut change = Change::default();
         if is_in(&view.spot.place, &from) {
             let rest = if to.is_empty() { &[] } else { &view.spot.place[from.len()..] };
-            let mut place = [&to[..], rest].concat();
-            if !is_standing(&view) {
-                // Nobody sees it, so it must not be the reason why this cannot be done.
-                place.truncate(topics::DEEP);
+            match topics::checked(&[&to[..], rest].concat()) {
+                Ok(place) => change.place = Some(place),
+                Err(error) if is_standing(view) => return Err(error),
+                // Nobody sees it, so it is not the reason why this cannot be done, and stays where it was.
+                Err(_) => {}
             }
-            change.place = Some(topics::checked(&place)?);
         }
         if let Some((old, new)) = name
             && view.note.about.iter().any(|about| is_same(about, old))
@@ -959,8 +965,7 @@ fn whole_topic(store: &Store, body: &Value) -> Result<(Moves, Vec<Body>)> {
             let about = view.note.about.iter().map(|about| if is_same(about, old) { new } else { about });
             change.about = Some(about.cloned().collect());
         }
-        let note = change.of(&view);
-        moves.push((view, note));
+        moves.push((view.clone(), change.of(view)));
     }
     Ok((moves, topics::know(&to, true)))
 }
@@ -1013,8 +1018,16 @@ pub fn would_erase(store: &Store, id: &str) -> Result<Value> {
     let along = store.along(&targets)?;
     let gone: HashSet<Id> = targets.into_iter().collect();
     let (again, again_with_notes) = (store.count_again(&gone)?, store.count_again(&(&gone | &along.taken))?);
-    // It does not stand for the messages of a conversation, because one that goes on gets new ones all the time.
-    let state = [&gone, &along.taken, &along.alike, &again, &again_with_notes].map(BTreeSet::from_iter);
+    // It stands for the notes as they are now. It does not stand for the messages of a conversation, because one that goes
+    // on gets new ones all the time.
+    let version = |id: &Id| {
+        let found = store.find(id.as_str())?;
+        let version = if let Some(Found::Note(view)) = found { view.changed.word() } else { String::new() };
+        Ok((id.clone(), version))
+    };
+    let state = [&gone, &along.taken, &along.alike, &again, &again_with_notes];
+    let state: Vec<BTreeSet<_>> =
+        state.map(|ids| ids.iter().map(version).collect()).into_iter().collect::<Result<_>>()?;
     Ok(json!({
         "sessions": sessions, "messages": messages, "notes": notes,
         "taken": texts(&along.taken, true)?, "alike": texts(&along.alike, true)?,
@@ -1141,6 +1154,41 @@ mod tests {
             (now.title, now.place) == (note.title.clone(), note.place.clone())
         };
         assert!(is_back(&one) && is_back(&two));
+    }
+
+    #[test]
+    fn what_nobody_sees_is_not_cut_and_counts_when_two_topics_have_one_name() {
+        let (_home, app) = open();
+        let [seen, deep] = [in_place("One", "Work/Fleet"), in_place("Two", "Work/Fleet/Yachts")];
+        let [other, about] = [in_place("Three", "Taste/Fleet"), in_place("Four", "Me")];
+        let about = Note { about: vec!["Fleet".into()], ..about };
+        let hide = |note: &Note| Body::Mark { target: note.id.clone(), field: Field::Hidden, on: true, used: None };
+        let notes = [&seen, &deep, &other, &about].map(|note| Body::Note(note.clone()));
+        lock(&app.store).write(notes.into_iter().chain([hide(&deep), hide(&other)]).collect()).unwrap();
+        let to = json!(["Projects", "Boats", "Ships"]);
+        ask(&app, "POST", "places", json!({"from": ["Work", "Fleet"], "to": to})).unwrap();
+        assert_eq!(stored(&app, &seen).place, ["Projects", "Boats", "Ships"]);
+        assert_eq!(stored(&app, &deep), deep, "There is no room for it");
+        assert_eq!(stored(&app, &about), about, "It may be about the other one, which can come back");
+    }
+
+    #[test]
+    fn what_is_erased_is_what_the_person_read_and_its_title_is_looked_for_too() {
+        let (_home, app) = open();
+        let kept = in_place("The parrot lives in Lyon.", "Work");
+        let gone = Note { title: Some("The parrot lives in Lyon".into()), ..in_place("Clean the cage.", "Me") };
+        let short = Note { title: Some("In Lyon".into()), ..in_place("Buy seeds.", "Me") };
+        lock(&app.store).write([&kept, &gone, &short].map(|note| Body::Note(note.clone())).into()).unwrap();
+        let toll = |note: &Note| would_erase(&lock(&app.store), note.id.as_str()).unwrap();
+        assert_eq!((&toll(&gone)["alike"], &toll(&short)["alike"]), (&json!([kept.text]), &json!([])));
+        // One that stays and one that goes, each changed while the person reads the question.
+        for note in [&kept, &gone] {
+            let state = toll(&gone)["state"].clone();
+            let change = Change { title: Some("Another".into()), ..Change::default() };
+            lock(&app.store).change(vec![(note.id.clone(), change)]).unwrap();
+            ask(&app, "POST", "erase", json!({"id": gone.id, "notes": true, "state": state})).unwrap_err();
+        }
+        ask(&app, "POST", "erase", json!({"id": gone.id, "notes": true, "state": toll(&gone)["state"]})).unwrap();
     }
 
     fn knows(app: &App, name: &str) -> bool {
@@ -1285,15 +1333,21 @@ mod tests {
     }
 
     #[test]
-    fn a_topic_keeps_its_name_when_the_new_one_cannot_be_approved() {
+    fn a_memory_stays_as_it_is_when_any_part_of_the_change_fails() {
         let (home, app) = open();
         let note = in_place("One", "Me/Boat");
         lock(&app.store).write(vec![Body::Note(note.clone())]).unwrap();
         let other = rusqlite::Connection::open(home.path().join("memory.db")).unwrap();
         other.execute_batch("CREATE TRIGGER t BEFORE INSERT ON mark BEGIN SELECT raise(ABORT, 'no'); END").unwrap();
         ask(&app, "POST", "places", json!({"from": ["Me", "Boat"], "to": ["Me", "Elin"]})).unwrap_err();
-        ask(&app, "PUT", &format!("notes/{}", note.id), json!({"place": ["Work"]})).unwrap_err();
+        let edit = || ask(&app, "PUT", &format!("notes/{}", note.id), json!({"place": ["Work"]}));
+        edit().unwrap_err();
         assert_eq!(stored(&app, &note), note);
+        // Nor when only the answer cannot be made.
+        other.execute_batch("DROP TRIGGER t").unwrap();
+        other.execute("INSERT INTO used VALUES(?, 'damaged', 1)", [note.id.as_str()]).unwrap();
+        edit().unwrap_err();
+        assert_eq!((stored(&app, &note), view(&app, &note).confirmed), (note, false));
     }
 
     /// The same as in web/test/unit/words.test.ts.

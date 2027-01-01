@@ -107,13 +107,6 @@ impl Topics {
         self.places.get(&folded).map_or(0, |(_, count)| *count)
     }
 
-    /// Whether nothing else on the map is called like this place.
-    pub fn is_only(&self, place: &[String]) -> bool {
-        let folded: Vec<String> = place.iter().map(|name| fold(name)).collect();
-        let is_other = |key: &Vec<String>| key.last() == folded.last() && *key != folded;
-        !self.places.iter().any(|(key, (_, count))| *count > 0 && is_other(key))
-    }
-
     /// The known sections, and those that somebody made.
     pub fn sections(&self) -> Vec<String> {
         let known = SECTIONS.map(String::from);
@@ -183,8 +176,8 @@ pub fn checked(place: &[String]) -> Result<Vec<String>> {
     if let Some(long) = place.iter().find(|name| name.chars().count() > NAME) {
         bail!("The name of a topic has at most {NAME} characters, and this has more: {}", text::clip(long, 20));
     }
-    if place.iter().any(|name| name.contains(['/', '›', '|']) || name.chars().any(char::is_control)) {
-        bail!("The name of a topic cannot have / or | in it");
+    if place.iter().any(|name| name.contains(['/', '›']) || name.chars().any(char::is_control)) {
+        bail!("The name of a topic cannot have / in it");
     }
     Ok(if place.first().is_some_and(|name| is_same(name, UNSORTED)) { vec![] } else { place })
 }
@@ -283,7 +276,7 @@ mod tests {
         assert_eq!(parse("Projects › Harbor").unwrap(), ["Projects", "Harbor"]);
         assert_eq!(parse("unsorted").unwrap(), Vec::<String>::new());
         assert_eq!(title("ada/harbor\n\n[k3ts8x2m] me", &[]), "harbor [k3ts8x2m] me");
-        for wrong in ["a/b/c/d", &"x".repeat(41), "a|b", "a\u{7}b"] {
+        for wrong in ["a/b/c/d", &"x".repeat(41), "a\u{7}b"] {
             assert!(parse(wrong).is_err(), "{wrong}");
         }
         assert!(checked(&names(&["CI/CD"])).is_err());

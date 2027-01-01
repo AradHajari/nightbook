@@ -283,6 +283,11 @@ describe("something forgotten", () => {
     expect(said(old)).toEqual(["Claude forgot something from a past chat."])
   })
 
+  test("is not forgotten once more", () => {
+    const again = told({ id: "n1" }, text("It is forgotten already."))
+    expect(said(again, around([one({ hidden: true })]))).toEqual(["It was forgotten already."])
+  })
+
   test("only the person forgets what they approved", () => {
     expect(said(refused, around([one()]))).toEqual([
       "An agent could not forget a memory",

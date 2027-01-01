@@ -57,7 +57,7 @@ enum Command {
         #[arg(requires = "id")]
         place: Option<String>,
         title: Option<String>,
-        /// Do that for each line of a file: id | place | title
+        /// Do that for each line of a file: id | place | title. A | in a name is written \|
         #[arg(long, conflicts_with = "id")]
         file: Option<std::path::PathBuf>,
     },
@@ -163,31 +163,32 @@ fn run(command: Command) -> Result<()> {
         }
         Command::Place { id: Some(id), place, title, .. } => {
             let Some(place) = place else { bail!("Say where it belongs: nightbook place {id} \"Section/Topic\"") };
-            sort(&client, vec![sorted(&id, &place, title.as_deref())?])
+            sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?])
         }
         Command::Place { file: Some(file), .. } => {
             let text = std::fs::read_to_string(file)?;
-            let mut all = vec![];
+            let listed = list(&client)?;
+            let (mut all, mut same) = (vec![], 0);
             for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
-                let mut parts = line.splitn(4, '|').map(str::trim);
-                let (id, place, title) = (parts.next(), parts.next().unwrap_or_default(), parts.next());
-                let one = sorted(id.unwrap_or_default(), place, title);
+                // Nobody has said anything about this one yet, also not that the place it is listed with is right.
+                if listed.iter().any(|listed| listed.trim() == line.trim()) {
+                    same += 1;
+                    continue;
+                }
+                let one = read_line(line);
                 all.push(
                     one.map_err(|error| error.context(format!("Line {} has a mistake, and nothing was moved", n + 1)))?,
                 );
             }
-            sort(&client, all)
+            sort(&client, all)?;
+            if same > 0 {
+                let were = if same == 1 { "was" } else { "were" };
+                println!("{} {were} not changed in the list, and stay as they are.", memories(same));
+            }
+            Ok(())
         }
         Command::Place { .. } => {
-            // As the file has it, with the sentence after that.
-            for note in client.ask("GET", "/api/map", None)?["notes"].as_array().into_iter().flatten() {
-                if note["placed"] == false {
-                    let [title, words] =
-                        ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
-                    let title = title.replace('|', "/");
-                    println!("{} | {} | {title} | {words}", short(&note["id"]), place_of(note).join("/"));
-                }
-            }
+            list(&client)?.iter().for_each(|line| println!("{line}"));
             Ok(())
         }
         Command::Import { file } => import(&client, &file),
@@ -277,14 +278,61 @@ fn place_of(note: &Value) -> Vec<&str> {
     note["place"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
 }
 
+/// The memories that nobody has put anywhere yet, one in each line.
+fn list(client: &Client) -> Result<Vec<String>> {
+    let map = client.ask("GET", "/api/map", None)?;
+    let notes = map["notes"].as_array().into_iter().flatten();
+    Ok(notes.filter(|note| note["placed"] == false).map(write_line).collect())
+}
+
+/// A memory with the place and title that it is shown with, as [`read_line`] reads it, and its sentence after that.
+fn write_line(note: &Value) -> String {
+    let [title, words] = ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
+    let place: Vec<String> = place_of(note).iter().map(|name| escaped(name, &['\\', '|', '/', '›'])).collect();
+    format!("{} | {} | {} | {words}", short(&note["id"]), place.join("/"), escaped(&title, &['\\', '|']))
+}
+
+fn read_line(line: &str) -> Result<Value> {
+    let mut parts = pieces(line, &['|']);
+    let [id, place, title] = [(); 3].map(|()| parts.next().unwrap_or_default());
+    sorted(id.trim(), place, unescaped(title))
+}
+
 /// One memory with its place and title, as the background process takes it.
-fn sorted(id: &str, place: &str, title: Option<&str>) -> Result<Value> {
-    let names = topics::parse(place)?;
+fn sorted(id: &str, place: &str, title: String) -> Result<Value> {
+    let names: Vec<String> = pieces(place, &['/', '›']).map(unescaped).collect();
+    let place = topics::checked(&names)?;
     // A line that broke off must not take a memory out of its place.
-    if names.is_empty() && !topics::is_same(place, topics::UNSORTED) {
+    if place.is_empty() && !topics::is_same(&names.concat(), topics::UNSORTED) {
         bail!("It has no place. Write {} if it belongs nowhere", topics::UNSORTED);
     }
-    Ok(json!({"id": id, "place": names, "title": title.filter(|title| !title.is_empty())}))
+    Ok(json!({"id": id, "place": place, "title": Some(title).filter(|title| !title.is_empty())}))
+}
+
+/// With a `\` before each of these signs, so that no piece ends there.
+fn escaped(text: &str, signs: &[char]) -> String {
+    text.chars().flat_map(|c| signs.contains(&c).then_some('\\').into_iter().chain([c])).collect()
+}
+
+/// What stands between these signs, still [`escaped`].
+fn pieces<'a>(text: &'a str, signs: &'a [char]) -> impl Iterator<Item = &'a str> {
+    let mut is_escaped = false;
+    text.split(move |c| {
+        let was_escaped = is_escaped;
+        is_escaped = c == '\\' && !was_escaped;
+        signs.contains(&c) && !was_escaped
+    })
+}
+
+fn unescaped(piece: &str) -> String {
+    let mut chars = piece.trim().chars().peekable();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        // Any other `\` is one, as in a path of Windows.
+        let sign = chars.next_if(|next| c == '\\' && ['\\', '|', '/', '›'].contains(next));
+        out.push(sign.unwrap_or(c));
+    }
+    out
 }
 
 /// Puts memories where they belong. A list can come from an agent, so this approves nothing.
@@ -500,6 +548,26 @@ fn encode(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn what_is_listed_is_read_as_it_is(
+            names in prop::collection::vec("[a-z|\\\\ .›/-]{0,5}[a-z|\\\\]", 1..4),
+            title in "[a-z|\\\\ .›/-]{0,9}[a-z|\\\\]",
+            text in "[a-z|\\\\ ]{0,9}",
+        ) {
+            let names: Vec<String> = names.iter().map(|name| one_line(name)).collect();
+            let line = write_line(&json!({"id": "k3ts8x2m", "place": names, "title": title, "text": text}));
+            match read_line(&line) {
+                Ok(read) => prop_assert_eq!(read, json!({"id": "k3ts8x2m", "place": names, "title": one_line(&title)})),
+                // Agents and people write a place with them, so a name cannot have them.
+                Err(_) => prop_assert!(names.iter().any(|name| name.contains(['/', '›'])), "{}", line),
+            }
+        }
+    }
+
     #[test]
     fn enter_alone_gives_the_answer_in_capitals_and_silence_is_no() {
         for (answer, usual, is_yes) in [

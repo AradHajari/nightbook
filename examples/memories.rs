@@ -5,7 +5,7 @@
 
 use nightbook::{
     model::{Models, READER},
-    recall::{Question, answer},
+    recall::{Asker, Question, answer},
     record::{Body, Id, Note},
     store::{Found, Store},
 };
@@ -52,7 +52,12 @@ fn main() -> anyhow::Result<()> {
         let (mut right, mut others, mut silent, mut chats, mut time) = (0, 0, 0, 0, vec![]);
         for (query, question) in &asked {
             let start = Instant::now();
-            let found = answer(&store, Some(&models), &Question { text: query.clone(), ..Question::default() })?;
+            let found = answer(
+                &store,
+                Some(&models),
+                &Question { text: query.clone(), ..Question::default() },
+                Asker::default,
+            )?;
             time.push(start.elapsed().as_millis());
             let is_it = |found: &Found| matches!(found, Found::Note(view) if view.note.id == Id::of(&[question]));
             let count = found.memories.iter().filter(|hit| is_it(&hit.found)).count();
