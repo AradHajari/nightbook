@@ -118,7 +118,7 @@ const NOTHING: Note = {
   place: [],
   placed: true,
   was: null,
-  changed: 0,
+  changed: "",
   strength: 0,
   about: [],
   project: null,
@@ -208,7 +208,7 @@ type Known = Did & {
 }
 
 function belowOf(note: Note, { tool, known, rival, isNewer, mayChange, undos }: Known): Below | null {
-  const { id, confirmed, accepted } = note
+  const { id, confirmed, accepted, changed } = note
   const undo = undos.get(id)
   const acts = undo ? [undo] : []
   if (note.hidden) return hidden(note, mayChange, undos)
@@ -219,7 +219,7 @@ function belowOf(note: Note, { tool, known, rival, isNewer, mayChange, undos }: 
   if (!confirmed && !accepted) {
     if (!mayChange) return { text: WAITS }
     const answers = [
-      { label: "Approve", marks: mark(id, "confirmed", true) },
+      { label: "Approve", marks: mark(id, "confirmed", true).map((one) => ({ ...one, changed })) },
       { label: "Forget", marks: mark(id, "hidden", true) },
     ]
     return { text: WAITS, acts: answers }

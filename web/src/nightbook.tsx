@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react"
 import { changed, holdChanges } from "./api/changes"
 import { api, asProblem } from "./api/client"
-import type { Mark, Moved, Note, NoteChange, State } from "./api/types"
+import type { Before, Edited, Mark, Note, NoteChange, State } from "./api/types"
 import { useLive } from "./api/use-live"
 import { useHost } from "./host/use-host"
 import { takeKept } from "./kept"
@@ -82,16 +82,13 @@ function useEverything(isOffline: boolean) {
       }
     }
 
-    /** Answers whether all of them are where they were. */
-    const putBack = (before: Moved["before"]) => async () => {
+    const putBack = async (before: Before) => {
       setToast(null)
       try {
         const { left } = await inTurn(() => api.putBack(before))
         if (left) tell(`${memories(left)} changed since then, and stayed`)
-        return !left
       } catch (cause) {
         fail(cause)
-        return false
       }
     }
 
@@ -99,7 +96,7 @@ function useEverything(isOffline: boolean) {
       /** `undone`, here and below: what to do when the person takes it back. */
       approve: (some: Note[], undone?: () => void) =>
         mark(
-          some.map(({ id }) => ({ id, field: "confirmed", on: true })),
+          some.map(({ id, changed }) => ({ id, field: "confirmed", on: true, changed })),
           some.length === 1 ? "Marked as right" : `${memories(some.length)} marked as right`,
           undefined,
           undone,
@@ -112,7 +109,7 @@ function useEverything(isOffline: boolean) {
             .filter((other) => !note.conflictsWith.includes(other.id))
             .map((other) => (other.id === note.id ? { ...other, conflictsWith: [] } : other)),
         )
-        const chosen: Mark = { id: note.id, field: "confirmed", on: true }
+        const chosen: Mark = { id: note.id, field: "confirmed", on: true, changed: note.changed }
         // One that was approved before stays so when the choice is taken back.
         await mark([chosen], "Kept this one", note.confirmed ? [] : [chosen], undone)
       },
@@ -137,23 +134,15 @@ function useEverything(isOffline: boolean) {
 
       /** Answers with the memory as it is now, or throws. */
       async edit(note: Note, next: NoteChange) {
-        const saved = await inTurn(() => api.change(note.id, next))
+        const saved = await inTurn(() => api.change(note, next))
         change((old) => [...old.filter(({ id }) => id !== note.id && id !== saved.id), saved])
         return saved
       },
 
       /** Takes an edit back: the old words count again, or the old title, place and topics. */
-      async takeBack(note: Note, saved: Note) {
-        setToast(null)
-        if (saved.id !== note.id) return mark([{ id: saved.id, field: "hidden", on: true }], null)
-        const { title, place, about } = note
-        change((old) => old.map((one) => (one.id === note.id ? note : one)))
-        const back = async () => {
-          await api.change(note.id, { title, place, about })
-          // The edit approved it.
-          if (!note.confirmed) await api.mark([{ id: note.id, field: "confirmed", on: false }])
-        }
-        await inTurn(back).catch(fail)
+      takeBack(note: Note, { id, before }: Edited) {
+        change((old) => [...old.filter((one) => one.id !== id), note])
+        return putBack(before)
       },
 
       /** Gives a topic with all in it another name or place. */
@@ -165,18 +154,14 @@ function useEverything(isOffline: boolean) {
             isIn(note) ? { ...note, place: [...to, ...note.place.slice(from.length)] } : note,
           ),
         )
-        tell(`${said}, with ${memories(moved)}`, putBack(before))
+        tell(`${said}, with ${memories(moved)}`, () => void putBack(before))
       },
 
       async moveNote(note: Note, place: string[]) {
         change((old) => old.map((one) => (one.id === note.id ? { ...one, place, placed: true } : one)))
         try {
-          const { id, changed } = await inTurn(() => api.change(note.id, { place }))
-          const back = putBack([{ id, place: note.placed ? note.place : [], changed }])
-          tell(`Moved to ${wayOf(place)}`, async () => {
-            // The move approved it.
-            if ((await back()) && !note.confirmed) await mark([{ id, field: "confirmed", on: false }], null)
-          })
+          const { before } = await inTurn(() => api.moveNote(note.id, place))
+          tell(`Moved to ${wayOf(place)}`, () => void putBack(before))
         } catch (cause) {
           fail(cause)
         }

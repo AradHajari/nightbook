@@ -189,11 +189,13 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
-/// Whether a name is in a text, in any form of its words: "Testing" in "Run the tests first".
+/// Whether a name stands in a text, letter for letter and sign for sign. Only capitals and the kind of spaces may differ.
 pub fn names(text: &str, name: &str) -> bool {
-    let stems = |text: &str| words(&text.to_lowercase()).map(|word| stem(word).to_string()).collect::<Vec<_>>();
-    let (text, name) = (stems(text), stems(name));
-    !name.is_empty() && text.windows(name.len()).any(|some| some == name)
+    let [text, name] = [text, name].map(|text| one_line(text).to_lowercase());
+    let is_edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && !is_accent(c));
+    let is_whole =
+        |at: usize| is_edge(text[..at].chars().next_back()) && is_edge(text[at + name.len()..].chars().next());
+    !name.is_empty() && text.match_indices(&name).any(|(at, _)| is_whole(at))
 }
 
 /// Whether these are the same words, whatever stands between them.
@@ -496,6 +498,17 @@ mod tests {
         let long: String = (0..150).map(|n| format!("p{n} ")).collect();
         let terms = terms(&(long + "otter"));
         assert_eq!((terms.len(), terms.last().unwrap().as_str()), (100, "otter"));
+    }
+
+    #[test]
+    fn a_name_is_in_a_text_only_as_it_is_written_there() {
+        let text = "The old script, pnpm-lock, deleted\nbackups by mistake. Push to main? Never!";
+        for name in ["script", "PNPM-lock", "deleted backups", "push to main", "Never!"] {
+            assert!(names(text, name), "{name}");
+        }
+        for name in ["", "delete backups", "deleted backup", "backups!", "by-mistake", "scripts", "old pnpm"] {
+            assert!(!names(text, name), "{name}");
+        }
     }
 
     #[test]

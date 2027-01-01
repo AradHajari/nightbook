@@ -45,6 +45,7 @@ test("it is edited, saved once, and taken back", async ({ page }) => {
   await expect(sentence).toHaveValue("Uses pnpm 11 in every project, and never npm.")
 
   const saved = changes(page, /\/api\/notes\//)
+  const { changed } = await titled(page, "Uses pnpm in every project")
   await sentence.evaluate((element) => {
     for (let i = 0; i < 2; i++) {
       element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }))
@@ -53,7 +54,7 @@ test("it is edited, saved once, and taken back", async ({ page }) => {
   await expect(panel(page).getByRole("heading", { name: "Uses pnpm 11 everywhere" })).toBeVisible()
   await expect(panel(page).getByText(/^Replaced/)).toBeVisible()
   expect(saved).toEqual([
-    { title: "Uses pnpm 11 everywhere", text: "Uses pnpm 11 in every project, and never npm." },
+    { title: "Uses pnpm 11 everywhere", text: "Uses pnpm 11 in every project, and never npm.", changed },
   ])
   await undo(page)
   await expect(panel(page).getByRole("heading", { name: "Uses pnpm in every project" })).toBeVisible()
@@ -98,6 +99,21 @@ test("without a title it is called by its sentence again", async ({ page }) => {
   await expect(panel(page).getByRole("heading", { name: (await now()).title })).toBeVisible()
   await undo(page)
   await expect.poll(async () => (await now()).title).toBe(title)
+})
+
+test("an edit is not taken back once somebody has changed the memory again", async ({ page }) => {
+  await open(page, "demo")
+  const { id, title } = await titled(page, "Secrets live in 1Password")
+  await openMemory(page, title)
+  await page.keyboard.press("e")
+  await panel(page).getByRole("textbox", { name: "Title" }).fill("Keeps secrets in 1Password")
+  await panel(page).getByRole("button", { name: "Save" }).click()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible()
+  await ask(page, "POST", "/api/places", { agent: "nightbook", notes: [{ id, place: ["Work"] }] })
+  await undo(page)
+  await expect(page.getByText("1 memory changed since then, and stayed")).toBeVisible()
+  await expect(panel(page).getByRole("heading", { name: "Keeps secrets in 1Password" })).toBeVisible()
+  await expect(panel(page).locator(".way")).toHaveText("Work")
 })
 
 test("it is also about topics that are there, and about nothing else", async ({ page }) => {
@@ -159,7 +175,7 @@ test("a topic that is pressed while one writes is its place, and what was writte
   await expect(place).toHaveValue("Taste › Cooking")
 })
 
-test("one that nobody approved can be moved, and is not approved when that is taken back", async ({
+test("one that nobody approved can be moved and taken back, and is not approved by that", async ({
   page,
 }) => {
   await open(page, "demo")
@@ -170,9 +186,10 @@ test("one that nobody approved can be moved, and is not approved when that is ta
   await pressOn(page, "Health")
   const now = async () => (await memories(page)).find(({ id }) => id === one.id)!
   await expect.poll(async () => (await now()).place).toEqual(["Me", "Health"])
+  expect((await now()).confirmed).toBe(false)
   await undo(page)
   await expect.poll(async () => (await now()).place).toEqual(one.place)
-  await expect.poll(async () => (await now()).confirmed).toBe(false)
+  expect((await now()).confirmed).toBe(false)
 })
 
 test("it is moved by pressing a topic on the map", async ({ page }) => {

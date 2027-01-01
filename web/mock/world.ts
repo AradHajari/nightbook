@@ -6,6 +6,8 @@ import type {
   Activity,
   Agent,
   Around,
+  Before,
+  Edited,
   Bucket,
   Former,
   Hit,
@@ -447,7 +449,7 @@ export class World {
         place: note.place ?? guessed(note.project),
         placed: note.place !== null,
         was: note.was ?? null,
-        changed: note.changed ?? 0,
+        changed: note.changed ?? "0",
         strength: strengthOf(note),
         // One that was approved and still stands is no past.
         replaces: note.replaces.flatMap((id) => {
@@ -568,7 +570,7 @@ export class World {
         title: asks.title ?? note.title,
         place: place ?? note.place,
         about: asks.about ?? note.about,
-        changed: ++this.version,
+        changed: this.nextVersion(),
       })
       did.tool = "move"
       did.notes = [this.named(note.id)]
@@ -803,8 +805,17 @@ export class World {
     return note
   }
 
+  private nextVersion() {
+    return String(++this.version)
+  }
+
+  /** How a memory is, to go back to after it was `changed`. */
+  private before({ id, title, place, about, was }: StoredNote, changed: string) {
+    return { id, title: title ?? "", place: place ?? [], about, was: was ?? [], changed }
+  }
+
   /** Changes what the person says, and so approves it. Another sentence is another memory in its place. */
-  private change(id: string, { text, title, place, about }: Body): Note {
+  private change(id: string, { text, title, place, about }: Body): Edited {
     const note = this.stored(id)
     const next = {
       // Without one it is called by its sentence again.
@@ -813,11 +824,16 @@ export class World {
       about: about === undefined ? note.about : (about as string[]),
     }
     if (text !== undefined && String(text).trim() !== note.text) {
-      return this.save({ ...next, text, project: note.project, replaces: id })
+      const saved = this.save({ ...next, text, project: note.project, replaces: id })
+      const before = this.before(this.stored(saved.id), saved.changed)
+      return { ...saved, before: [{ ...before, marks: [[saved.id, "hidden", true]] }] }
     }
-    Object.assign(note, next, { changed: ++this.version })
-    this.mark([{ id, field: "confirmed", on: true }])
-    return this.findNote(id)
+    const before = this.before(note, this.nextVersion())
+    const marks: Before[number]["marks"] = note.confirmed ? [] : [[id, "confirmed", false]]
+    Object.assign(note, next, { changed: before.changed })
+    for (const other of this.mark([{ id, field: "confirmed", on: true }]).hid)
+      marks.push([other, "hidden", false])
+    return { ...this.findNote(id), before: [{ ...before, marks }] }
   }
 
   /** One to three names, each spelled as it is there already. */
@@ -838,20 +854,27 @@ export class World {
     return settled
   }
 
-  /** A topic goes somewhere else with all in it, or each of these is again as it was. */
+  /** A topic goes somewhere else with all in it, one memory does, or each of these is again as it was. */
   private movePlaces({ from, to, notes }: Body): Moved {
     const goes = new Map<string, Partial<StoredNote>>()
-    const back = (notes ?? []) as Moved["before"]
-    for (const { id, changed, title, place, about } of back) {
-      const note = this.memory.notes.find((one) => one.id === id)
-      if (!note || (note.changed ?? 0) !== changed) continue
+    const list = (notes ?? []) as (Before[number] | { id: string; place: string[]; changed?: undefined })[]
+    for (const one of list) {
+      if (one.changed === undefined) {
+        goes.set(this.stored(one.id).id, { place: this.settled(one.place) })
+        continue
+      }
+      const { id, changed, title, place, about, was, marks = [] } = one
+      const note = this.memory.notes.find((other) => other.id === id)
+      if (!note || (note.changed ?? "0") !== changed) continue
+      for (const [id, field, on] of marks) this.markOne(id, field, on)
       goes.set(id, {
-        title: title === undefined ? note.title : title || null,
+        title: title || null,
         place: place.length ? place : null,
-        about: about ?? note.about,
+        about,
+        was: was.length ? was : undefined,
       })
     }
-    const left = back.length - goes.size
+    const left = list.length - goes.size
     if (!notes) {
       const old = (from as string[]).map((name) => name.toLowerCase())
       const next = this.settled(to as string[])
@@ -864,10 +887,9 @@ export class World {
     }
     const before = [...goes].map(([id, next]) => {
       const note = this.stored(id)
-      const { title, place, about } = note
-      const changed = ++this.version
-      Object.assign(note, next, { changed })
-      return { id, title: title ?? "", place: place ?? [], about, changed }
+      const before = this.before(note, this.nextVersion())
+      Object.assign(note, next, { changed: before.changed })
+      return before
     })
     this.tell("memory")
     return { moved: this.live().filter(({ id }) => goes.has(id)).length, left, before }

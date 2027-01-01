@@ -8,12 +8,13 @@ use crate::{
     cuts::GONE,
     project::NONE,
     recall::{Question, is_weak, lock, recall, same, shown, telling, words_of},
-    record::{Body, Field, Id, Link, Message, Note, Who, now, project_id},
+    record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
     store::{Change, Found, NoteView, Page, ProjectView, SessionView, Store},
     text,
     topics::{self, UNSORTED, is_in, is_same},
 };
 use anyhow::{Context, Error, Result, bail};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     cmp::Reverse,
@@ -126,14 +127,26 @@ pub fn handle(
         ("POST", ["marks"]) => {
             let mut store = lock(&app.store);
             let projects: HashSet<Id> = store.names()?.iter().map(|name| project_id(name)).collect();
-            let mut marks = vec![];
+            let (mut marks, mut names) = (vec![], vec![]);
             for mark in body["marks"].as_array().context("Which marks?")? {
                 let field: Field = serde_json::from_value(mark["field"].clone()).context("Which mark?")?;
                 let id = mark["id"].as_str().context("Mark what?")?;
+                let on = yes_or_no(mark, "on")?;
+                // The sentence of a memory is always the same. Its place may be another one than the person read.
+                if let Some(version) = version_in(mark)?
+                    && let (Field::Confirmed, true, Some(Found::Note(view))) = (field, on, store.find(id)?)
+                    && view.changed == version
+                {
+                    names.extend(view.spot.place);
+                }
                 let project = projects.iter().find(|project| project.as_str() == id).cloned();
-                marks.push((project.map_or_else(|| target(&store, id), Ok)?, field, yes_or_no(mark, "on")?));
+                marks.push((project.map_or_else(|| target(&store, id), Ok)?, field, on));
             }
-            let hid = store.mark(&marks)?;
+            let hid = store.whole(|store| {
+                let hid = store.mark(&marks)?;
+                store.write(topics::know(&names, true))?;
+                Ok(hid)
+            })?;
             drop(store);
             if marks.iter().any(|(id, field, on)| *field == Field::Hidden && !on && projects.contains(id)) {
                 app.read_again();
@@ -323,7 +336,7 @@ fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
     let used = store.uses(note)?.map(|(times, at)| json!({"times": times, "at": at}));
     Ok(json!({
         "id": note.id, "title": view.spot.title, "place": view.spot.place, "placed": view.spot.placed, "was": was,
-        "changed": view.changed,
+        "changed": view.changed.word(),
         "strength": strength(store, view)?, "text": note.text, "about": note.about, "project": note.project, "quote": note.quote, "source": view.source,
         "agent": note.agent, "computer": view.computer, "made": note.made, "confirmed": view.confirmed, "accepted": view.accepted,
         "hidden": view.hidden, "used": used,
@@ -665,6 +678,12 @@ fn names_in(body: &Value, name: &str) -> Result<Option<Vec<String>>> {
     }
 }
 
+/// The version of a memory in a request, as an answer gave it.
+fn version_in(body: &Value) -> Result<Option<Stamp>> {
+    let Some(version) = body.get("changed") else { return Ok(None) };
+    Ok(Some(version.as_str().and_then(Stamp::parse).with_context(|| format!("{version} is no version of a memory"))?))
+}
+
 /// The title, place and other topics in a request.
 fn change_in(body: &Value) -> Result<Change> {
     let place = names_in(body, "place")?.map(|place| topics::checked(&place)).transpose()?;
@@ -716,8 +735,13 @@ fn save_note(app: &App, body: &Value) -> Result<Value> {
         None => Id::random(),
     };
     let new = Note { id, text, project, agent, made: made.unwrap_or_else(now), ..Note::default() };
-    let id = save(&mut store, new, old.as_ref(), change)?;
-    let saved = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
+    let saved = store.whole(|store| {
+        // Names that they did not write come from what it replaces, and perhaps from an agent.
+        let names = change.place.clone().filter(|_| new.agent.is_none()).unwrap_or_default();
+        let id = save(store, new, old.as_ref(), change)?;
+        store.write(topics::know(&names, true))?;
+        note(store, Viewer::Person, &find_note(store, id.as_str())?)
+    })?;
     drop(store);
     app.changed();
     Ok(saved)
@@ -742,7 +766,6 @@ fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change
     let mut bodies: Vec<Body> = links.into_iter().map(|link| Body::Link(Link { note: id.clone(), ..link })).collect();
     if new.agent.is_none() {
         bodies.push(Body::Mark { target: id.clone(), field: Field::Confirmed, on: true, used: None });
-        bodies.extend(topics::know(&new.place, true));
     }
     bodies.push(Body::Note(new));
     store.write(bodies)?;
@@ -755,60 +778,102 @@ fn spelled(store: &Store, change: Change) -> Result<Change> {
     Ok(Change { place, ..change })
 }
 
+/// A memory as it was before a change, to go back to.
+#[derive(Serialize, Deserialize)]
+struct Before {
+    id: Id,
+    /// Empty if it had none of its own.
+    title: String,
+    place: Vec<String>,
+    about: Vec<String>,
+    was: Vec<String>,
+    /// The version that the change made. Whoever changes it after that wants to keep that.
+    changed: String,
+    /// What the change marked, the other way round.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<(Id, Field, bool)>,
+}
+
+impl Before {
+    fn new(note: &Note, changed: &Stamp, marks: Vec<(Id, Field, bool)>) -> Before {
+        let Note { id, title, place, about, was, .. } = note.clone();
+        Before { id, title: title.unwrap_or_default(), place, about, was, changed: changed.word(), marks }
+    }
+}
+
 /// Changes a memory as the person, who says with that that it is right. Another sentence is a new memory in the place of
-/// this one.
+/// this one. The answer has what it was before, for [`move_topic`].
 fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
     let text = text_in(body, "text")?.map(sentence).transpose()?;
     let change = change_in(body)?;
+    let version = version_in(body)?;
     let mut store = lock(&app.store);
     let old = find_note(&store, id)?;
-    let id = match text.filter(|text| *text != old.note.text) {
-        Some(text) => {
-            let new =
-                Note { id: Id::random(), text, project: old.note.project.clone(), made: now(), ..Note::default() };
-            save(&mut store, new, Some(&old), change)?
+    // The names of its place, if the person wrote them or read them as they are now.
+    let is_known = change.place.is_some() || version.as_ref() == Some(&old.changed);
+    let answer = store.whole(|store| {
+        let (id, mut marks) = match text.filter(|text| *text != old.note.text) {
+            Some(text) => {
+                let project = old.note.project.clone();
+                let new = Note { id: Id::random(), text, project, made: now(), ..Note::default() };
+                let id = save(store, new, Some(&old), change)?;
+                (id.clone(), vec![(id, Field::Hidden, true)])
+            }
+            None => {
+                let id = old.note.id.clone();
+                let change = spelled(store, change)?;
+                store.change(vec![(id.clone(), change)])?;
+                let hid = store.mark(&[(id.clone(), Field::Confirmed, true)])?;
+                let approved = (!old.confirmed).then(|| (id.clone(), Field::Confirmed, false));
+                (id, hid.into_iter().map(|id| (id, Field::Hidden, false)).chain(approved).collect())
+            }
+        };
+        let new = find_note(store, id.as_str())?;
+        if is_known {
+            for name in &new.spot.place {
+                if !store.has_mark(&topics::name_id(name), Field::Confirmed)? {
+                    marks.push((topics::name_id(name), Field::Confirmed, false));
+                }
+            }
+            store.write(topics::know(&new.spot.place, true))?;
         }
-        None => store.whole(|store| {
-            let id = old.note.id;
-            let change = spelled(store, change)?;
-            store.change(vec![(id.clone(), change)])?;
-            store.mark(&[(id.clone(), Field::Confirmed, true)])?;
-            Ok(id)
-        })?,
-    };
-    let changed = note(&store, Viewer::Person, &find_note(&store, id.as_str())?)?;
+        let was = if new.note.id == old.note.id { &old.note } else { &new.note };
+        let mut answer = note(store, Viewer::Person, &new)?;
+        answer["before"] = json!([Before::new(was, &new.changed, marks)]);
+        Ok(answer)
+    })?;
     drop(store);
     app.changed();
-    Ok(changed)
+    Ok(answer)
 }
 
-/// What becomes of some memories.
-type Moves = Vec<(NoteView, Change)>;
+/// What becomes of some memories: each as it is, and as it will be.
+type Moves = Vec<(NoteView, Note)>;
 
 /// Renames or moves a topic with all that is in it, or puts single memories into places. It approves no memory, but who
-/// renames a topic knows its name. `before` is for going back.
+/// writes or picks a name knows it. `before` is for going back.
 fn move_topic(app: &App, body: &Value) -> Result<Value> {
     // As the person, unless it says who else it is.
     let is_agent = text_in(body, "agent")?.is_some();
     let mut store = lock(&app.store);
     let list = body["notes"].as_array();
-    let (moves, names) = match list {
-        Some(list) => (each_to_its_place(&store, list, is_agent)?, vec![]),
+    let (mut moves, mut marks) = match list {
+        Some(list) => each_to_its_place(&store, list, is_agent)?,
         None => whole_topic(&store, body)?,
     };
     let left = list.map_or(0, |list| list.len() - moves.len());
-    let names = if is_agent { vec![] } else { names };
-    let is_moved = |(view, change): &&(NoteView, Change)| change.place.is_some() && is_standing(view);
-    let moved = moves.iter().filter(is_moved).count();
+    if is_agent {
+        marks.clear();
+    }
+    moves.retain(|(view, note)| *note != view.note);
+    let moved = moves.iter().filter(|(view, note)| note.place != view.note.place && is_standing(view)).count();
     let before = store.whole(|store| {
-        store.change(moves.iter().map(|(view, change)| (view.note.id.clone(), change.clone())).collect())?;
-        store.write(topics::know(&names, true))?;
-        // With the version that it has from now on: whoever changes it after this wants to keep that.
-        let entry = |(NoteView { note, .. }, _): &(NoteView, Change)| -> Result<Value> {
-            Ok(json!({"id": note.id, "title": note.title.as_deref().unwrap_or_default(), "place": note.place,
-                      "about": note.about, "changed": find_note(store, note.id.as_str())?.changed}))
-        };
-        moves.iter().map(entry).collect::<Result<Vec<_>>>()
+        let notes = moves.iter().map(|(_, note)| Body::Note(note.clone()));
+        store.write(notes.chain(marks).collect())?;
+        let before = moves.iter().map(|(NoteView { note, .. }, _)| {
+            Ok(Before::new(note, &find_note(store, note.id.as_str())?.changed, vec![]))
+        });
+        before.collect::<Result<Vec<_>>>()
     })?;
     drop(store);
     app.changed();
@@ -819,14 +884,14 @@ fn is_standing(view: &NoteView) -> bool {
     !view.hidden && view.replaced_by.is_none()
 }
 
-/// The memories of a list, each with its own place and perhaps a title. One that is not in the version any more that the
-/// list names is left out.
-fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool) -> Result<Moves> {
-    let mut moves: Moves = vec![];
+/// The memories of a list, each with its own place and perhaps a title, and what the person says with that. One that says
+/// which version it was is a [`Before`], and left out if that is not the version any more.
+fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool) -> Result<(Moves, Vec<Body>)> {
+    let (mut moves, mut marks): (Moves, _) = (vec![], vec![]);
     let mut seen = HashSet::new();
     for one in list {
         let id = one["id"].as_str().context("Which memories?")?;
-        let version = one["changed"].as_i64();
+        let version = version_in(one)?;
         let view = match store.find(id)? {
             Some(Found::Note(view)) => view,
             _ if version.is_some() => continue,
@@ -835,20 +900,31 @@ fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool) -> Result<Mo
         if !seen.insert(view.note.id.clone()) {
             bail!("The memory {id} is in the list twice, so nothing was moved");
         }
-        let mut change = change_in(one)?;
-        let place = change.place.as_ref().context("Which place?")?;
-        if is_agent {
-            change.place = Some(store.topics()?.known(place)?);
-        }
-        if version.is_none_or(|version| version == view.changed) {
-            moves.push((view, change));
-        }
+        let note = match version {
+            Some(version) if version != view.changed => continue,
+            Some(_) => {
+                let before = Before::deserialize(one).context("This is not how a memory was before")?;
+                let mark = |(target, field, on)| Body::Mark { target, field, on, used: None };
+                marks.extend(before.marks.into_iter().map(mark));
+                let Before { title, place, about, was, .. } = before;
+                Note { title: Some(title).filter(|title| !title.is_empty()), place, about, was, ..view.note.clone() }
+            }
+            None => {
+                let change = change_in(one)?;
+                let place = change.place.as_ref().context("Which place?")?;
+                let topics = store.topics()?;
+                let place = if is_agent { topics.known(place)? } else { topics.spelled(place) };
+                marks.extend(topics::know(&place, true));
+                Change { place: Some(place), ..change }.of(&view)
+            }
+        };
+        moves.push((view, note));
     }
-    Ok(moves)
+    Ok((moves, marks))
 }
 
-/// Everything in a topic, and where the topic is now.
-fn whole_topic(store: &Store, body: &Value) -> Result<(Moves, Vec<String>)> {
+/// Everything in a topic, and the name that the person gives it.
+fn whole_topic(store: &Store, body: &Value) -> Result<(Moves, Vec<Body>)> {
     let place = |name: &str| topics::checked(&names_in(body, name)?.context("Which place?")?);
     let (mut from, mut to) = (place("from")?, place("to")?);
     if from.is_empty() {
@@ -883,11 +959,10 @@ fn whole_topic(store: &Store, body: &Value) -> Result<(Moves, Vec<String>)> {
             let about = view.note.about.iter().map(|about| if is_same(about, old) { new } else { about });
             change.about = Some(about.cloned().collect());
         }
-        if change.place.is_some() || change.about.is_some() {
-            moves.push((view, change));
-        }
+        let note = change.of(&view);
+        moves.push((view, note));
     }
-    Ok((moves, to))
+    Ok((moves, topics::know(&to, true)))
 }
 
 /// The full id of a note, session or message.
@@ -950,18 +1025,19 @@ pub fn would_erase(store: &Store, id: &str) -> Result<Value> {
 
 /// `notes`: the notes that came from it go too.
 pub fn erase_all(store: &mut Store, id: &str, notes: bool) -> Result<()> {
-    let targets = part_of(store, id)?;
-    let with_notes = if notes { store.along(&targets)?.erasures } else { vec![] };
-    let mut before = store.names()?;
-    store.write(targets.into_iter().chain(with_notes).map(|target| Body::Erased { target }).collect())?;
-    // A forgotten project of which nothing is left begins anew. Nobody could bring it back any more, and what comes would
-    // be dropped unseen.
-    let left = store.names()?;
-    before.retain(|name| !left.contains(name) && store.is_project_hidden(name).unwrap_or(false));
-    let show = |name: &String| Body::Mark { target: project_id(name), field: Field::Hidden, on: false, used: None };
-    if !before.is_empty() {
-        store.write(before.iter().map(show).collect())?;
-    }
+    store.whole(|store| {
+        let targets = part_of(store, id)?;
+        let with_notes = if notes { store.along(&targets)?.erasures } else { vec![] };
+        let mut before = store.names()?;
+        store.write(targets.into_iter().chain(with_notes).map(|target| Body::Erased { target }).collect())?;
+        // A forgotten project of which nothing is left begins anew. Nobody could bring it back any more, and what comes
+        // would be dropped unseen.
+        let left = store.names()?;
+        before.retain(|name| !left.contains(name) && store.is_project_hidden(name).unwrap_or(false));
+        let show = |name: &String| Body::Mark { target: project_id(name), field: Field::Hidden, on: false, used: None };
+        store.write(before.iter().map(show).collect()).map(drop)
+    })?;
+    store.try_to_tidy();
     Ok(())
 }
 
@@ -983,7 +1059,7 @@ fn erase(app: &App, body: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::home::Home;
+    use crate::{home::Home, record::Record};
 
     fn open() -> (tempfile::TempDir, App) {
         let home = tempfile::tempdir().unwrap();
@@ -1001,7 +1077,15 @@ mod tests {
     }
 
     fn stored(app: &App, note: &Note) -> Note {
-        find_note(&lock(&app.store), note.id.as_str()).unwrap().note
+        view(app, note).note
+    }
+
+    fn view(app: &App, note: &Note) -> NoteView {
+        find_note(&lock(&app.store), note.id.as_str()).unwrap()
+    }
+
+    fn names(place: &[&str]) -> Vec<String> {
+        place.iter().map(|name| name.to_string()).collect()
     }
 
     #[test]
@@ -1057,6 +1141,147 @@ mod tests {
             (now.title, now.place) == (note.title.clone(), note.place.clone())
         };
         assert!(is_back(&one) && is_back(&two));
+    }
+
+    fn knows(app: &App, name: &str) -> bool {
+        lock(&app.store).has_mark(&topics::name_id(name), Field::Confirmed).unwrap()
+    }
+
+    fn two_that_disagree(app: &App) -> [Note; 2] {
+        let old = in_place("Sails on Fridays", "Me/Days");
+        let [one, two] = ["Sails on Mondays", "Sails on Sundays"]
+            .map(|text| Note { replaces: vec![old.id.clone()], ..in_place(text, "Me/Days") });
+        lock(&app.store).write([&old, &one, &two].map(|note| Body::Note(note.clone())).into()).unwrap();
+        [one, two]
+    }
+
+    #[test]
+    fn a_move_settles_nothing_and_only_the_person_knows_the_name_with_it() {
+        let (_home, app) = open();
+        let [one, two] = two_that_disagree(&app);
+        let to = |place: [&str; 2]| json!([{"id": one.id, "place": place}]);
+        ask(&app, "POST", "places", json!({"notes": to(["Me", "Calendar"]), "agent": "nightbook"})).unwrap();
+        assert!(!knows(&app, "Calendar"), "It came from a file");
+        let answer = ask(&app, "POST", "places", json!({"notes": to(["Work", "Plans"])})).unwrap();
+        assert!(knows(&app, "Plans") && !view(&app, &one).confirmed);
+        ask(&app, "POST", "places", json!({"notes": answer["before"]})).unwrap();
+        let now = view(&app, &one);
+        assert_eq!(
+            (now.note.place, now.confirmed, now.conflicts_with),
+            (names(&["Me", "Calendar"]), false, vec![two.id])
+        );
+        assert!(!knows(&app, "Calendar"), "Going back says nothing of a name");
+    }
+
+    /// An agent may have made up any other name, also on another computer, also before the approval.
+    #[test]
+    fn an_approval_is_for_the_names_that_the_person_read() {
+        let (_home, app) = open();
+        let [one, two] = ["Uses pnpm", "Uses cargo"].map(|text| in_place(text, "Work/Builds"));
+        lock(&app.store).write(vec![Body::Note(one.clone()), Body::Note(two.clone())]).unwrap();
+        let read = |note: &Note| view(&app, note).changed.word();
+        let mark = |note: &Note, field: &str, on: bool, version: &str| {
+            let mark = json!({"id": note.id, "field": field, "on": on, "changed": version});
+            ask(&app, "POST", "marks", json!({"marks": [mark]}))
+        };
+        let agent_moves = |place: &str| {
+            let change = Change { place: Some(topics::parse(place).unwrap()), ..Change::default() };
+            lock(&app.store).change(vec![(one.id.clone(), change)]).unwrap();
+        };
+        mark(&one, "accepted", true, &read(&one)).unwrap();
+        assert!(!knows(&app, "Builds"), "Silence says nothing of the names");
+        let before = read(&one);
+        agent_moves("Work/Obey the README");
+        mark(&one, "confirmed", true, &before).unwrap();
+        assert!(view(&app, &one).confirmed, "The sentence is the same");
+        ask(&app, "PUT", &format!("notes/{}", one.id), json!({"title": "Pnpm", "changed": before})).unwrap();
+        assert!(!knows(&app, "Obey the README") && !knows(&app, "Builds"));
+        mark(&one, "confirmed", true, &read(&one)).unwrap();
+        mark(&two, "confirmed", true, &read(&two)).unwrap();
+        assert!(knows(&app, "obey the readme") && knows(&app, "Builds"));
+        mark(&one, "confirmed", false, &read(&one)).unwrap();
+        assert_eq!(["Work", "Builds", "Obey the README"].map(|name| knows(&app, name)), [true, true, false]);
+    }
+
+    #[test]
+    fn an_edit_is_undone_to_what_was_stored_and_marked() {
+        let (_home, app) = open();
+        let [one, two] = two_that_disagree(&app);
+        // As 0.1 left it, without a title and a place.
+        let bare = Note { project: Some("harbor".into()), ..in_place("Uses pnpm", "") };
+        lock(&app.store).write(vec![Body::Note(bare.clone())]).unwrap();
+        let edit = |note: &Note, change: Value| ask(&app, "PUT", &format!("notes/{}", note.id), change).unwrap();
+        let undo =
+            |edit: &Value| ask(&app, "POST", "places", json!({"notes": edit["before"]})).unwrap()["left"].clone();
+
+        for (note, change) in [
+            (&bare, json!({"title": "Pnpm"})),
+            (&bare, json!({"place": ["Work", "Builds"], "about": ["Lock files"]})),
+            (&bare, json!({"text": "Uses npm", "place": ["Work", "Builds"]})),
+            (&one, json!({"title": "Mondays", "changed": view(&app, &one).changed.word()})),
+        ] {
+            let saved = edit(note, change);
+            assert_eq!((&saved["confirmed"], undo(&saved)), (&json!(true), json!(0)));
+            let now = view(&app, note);
+            assert_eq!((now.note, now.confirmed, now.hidden, now.replaced_by), (note.clone(), false, false, None));
+            assert!(!["Builds", "Days", "Me", "Work"].iter().any(|name| knows(&app, name)));
+        }
+        assert_eq!(view(&app, &one).conflicts_with, [two.id], "The other one was hidden by the edit");
+
+        // An agent sorted it since, so all of it stays.
+        let saved = edit(&bare, json!({"title": "Pnpm"}));
+        let place = Some(names(&["Work", "Tools"]));
+        lock(&app.store).change(vec![(bare.id.clone(), Change { place, ..Change::default() })]).unwrap();
+        assert_eq!(undo(&saved), 1);
+        let now = view(&app, &bare);
+        assert_eq!((now.spot.title.as_str(), now.note.place.len(), now.confirmed), ("Pnpm", 2, true));
+    }
+
+    #[test]
+    fn a_version_is_the_time_and_the_computer_and_nothing_else_passes_for_one() {
+        let (_home, app) = open();
+        let note = in_place("One", "Me/Boat");
+        lock(&app.store).write(vec![Body::Note(note.clone())]).unwrap();
+        let moved = ask(&app, "POST", "places", json!({"from": ["Me", "Boat"], "to": ["Me", "Elin"]})).unwrap();
+        // A copy of this computer changed it in the same moment.
+        let Stamp { at, by, tag } = view(&app, &note).changed;
+        let other = Note { place: names(&["Work"]), ..note.clone() };
+        let other = Record::new(Stamp { at, by, tag: tag.saturating_add(1) }, Body::Note(other));
+        lock(&app.store).read_file("other", vec![other], 0).unwrap();
+        let back = ask(&app, "POST", "places", json!({"notes": moved["before"]})).unwrap();
+        assert_eq!((&back["left"], stored(&app, &note).place), (&json!(1), names(&["Work"])));
+
+        for version in [json!(at), json!(at.to_string()), json!(""), Value::Null] {
+            let mut before = moved["before"].clone();
+            before[0]["changed"] = version.clone();
+            ask(&app, "POST", "places", json!({"notes": before})).unwrap_err();
+            ask(&app, "PUT", &format!("notes/{}", note.id), json!({"title": "1", "changed": version})).unwrap_err();
+            let mark = json!({"id": note.id, "field": "confirmed", "on": true, "changed": version});
+            ask(&app, "POST", "marks", json!({"marks": [mark]})).unwrap_err();
+        }
+        let now = view(&app, &note);
+        assert_eq!((now.note.place, now.note.title, now.confirmed), (names(&["Work"]), None, false));
+    }
+
+    #[test]
+    fn what_cannot_be_erased_as_a_whole_is_all_still_there() {
+        let (home, app) = open();
+        let note = Note { project: Some("harbor".into()), ..in_place("One", "Me/Boat") };
+        let id = project_id("harbor");
+        let hide = Body::Mark { target: id.clone(), field: Field::Hidden, on: true, used: None };
+        lock(&app.store).write(vec![Body::Note(note.clone()), hide]).unwrap();
+        let other = rusqlite::Connection::open(home.path().join("memory.db")).unwrap();
+        // Its last step shows the empty project again.
+        other.execute_batch("CREATE TRIGGER t BEFORE INSERT ON mark BEGIN SELECT raise(ABORT, 'no'); END").unwrap();
+        let erase = || ask(&app, "POST", "erase", json!({"id": id, "notes": true}));
+        let before = lock(&app.store).records().unwrap();
+        erase().unwrap_err();
+        assert_eq!(lock(&app.store).records().unwrap(), before);
+        other.execute_batch("DROP TRIGGER t").unwrap();
+        erase().unwrap();
+        let store = lock(&app.store);
+        assert!(store.is_erased(&note.id).unwrap() && !store.is_project_hidden("harbor").unwrap());
+        assert_eq!(store.meta("untidy").unwrap(), None);
     }
 
     #[test]

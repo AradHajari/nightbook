@@ -359,6 +359,20 @@ pub struct Stamp {
     pub tag: u32,
 }
 
+impl Stamp {
+    /// Its three parts as [`Stamp::word`] writes them.
+    pub fn parse(word: &str) -> Option<Stamp> {
+        let mut parts = word.splitn(3, '-');
+        let (at, by, tag) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(Stamp { at: at.parse().ok()?, by: Id::parse(by)?, tag: tag.parse().ok()? })
+    }
+
+    /// As one word, for those who only compare it.
+    pub fn word(&self) -> String {
+        format!("{}-{}-{}", self.at, self.by, self.tag)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     #[serde(flatten)]

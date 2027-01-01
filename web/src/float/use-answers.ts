@@ -20,11 +20,11 @@ export function useAnswers() {
     return done
   }
 
-  const decide = (id: string, field: "confirmed" | "hidden") => {
+  const decide = ({ id, changed }: Note, field: "confirmed" | "hidden") => {
     say(id, field === "confirmed" ? "approved" : "forgotten")
     return next(async () => {
       try {
-        const marks: Mark[] = [{ id, field, on: true }]
+        const marks: Mark[] = [{ id, field, on: true, changed }]
         const { hid } = await api.mark(marks)
         back.current.set(id, backFrom(marks, hid))
       } catch {

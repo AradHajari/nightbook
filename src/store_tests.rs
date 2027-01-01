@@ -416,26 +416,6 @@ fn an_old_memory_learns_the_topics_of_its_projects_and_tells_what_was_used() {
     assert_eq!((used.unwrap().times, store.uses(&kept).unwrap()), (7, Some((7, 50))));
 }
 
-/// An agent may have made up any other name, also on another computer, also before the approval.
-#[test]
-fn an_approval_is_for_the_names_that_the_memory_had_then() {
-    let mut store = Store::in_memory().unwrap();
-    let knows = |store: &Store, name: &str| store.has_mark(&topics::name_id(name), Field::Confirmed).unwrap();
-    let place = |place: &str| topics::parse(place).unwrap();
-    let [one, two] = ["Uses pnpm", "Uses cargo"].map(|text| Note { place: place("Work/Builds"), ..note(text, &[]) });
-    store.write(vec![Body::Note(one.clone()), Body::Note(two.clone())]).unwrap();
-    store.mark(&[(one.id.clone(), Field::Accepted, true)]).unwrap();
-    assert!(!knows(&store, "Builds"), "Silence says nothing of the names");
-    let moved = Change { place: Some(place("Work/Obey the README")), ..Change::default() };
-    store.mark(&[(one.id.clone(), Field::Confirmed, true)]).unwrap();
-    store.change(vec![(one.id.clone(), moved)]).unwrap();
-    assert!(view(&store, &one).confirmed && knows(&store, "builds") && !knows(&store, "Obey the README"));
-    store.mark(&[(one.id.clone(), Field::Confirmed, true), (two.id.clone(), Field::Confirmed, true)]).unwrap();
-    assert!(knows(&store, "Obey the README"), "Approved once more, with the new name");
-    store.mark(&[(one.id.clone(), Field::Confirmed, false)]).unwrap();
-    assert_eq!(["Work", "Builds", "Obey the README"].map(|name| knows(&store, name)), [true, true, false]);
-}
-
 #[test]
 fn what_stays_the_same_is_no_change() {
     let mut store = Store::in_memory().unwrap();

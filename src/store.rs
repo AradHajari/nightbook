@@ -142,8 +142,8 @@ pub struct NoteView {
     pub note: Note,
     /// Its title and place as the map shows them.
     pub spot: Spot,
-    /// Its version: another number after every change of its words, title or place.
-    pub changed: i64,
+    /// Its version: another one after every change of its title, place or other topics.
+    pub changed: Stamp,
     /// The message its quote is in.
     pub source: Option<Id>,
     pub computer: Id,
@@ -169,6 +169,18 @@ pub struct Change {
 }
 
 impl Change {
+    /// The note as it is after this.
+    pub fn of(self, NoteView { note: old, spot, .. }: &NoteView) -> Note {
+        let mut note = old.clone();
+        // What it is called without a title of its own is no title.
+        let title = self.title.filter(|title| old.title.is_some() || *title != spot.title);
+        Change { title, ..self }.apply(&mut note);
+        if note != *old {
+            note.was = if note.place == old.place { vec![] } else { spot.place.clone() };
+        }
+        note
+    }
+
     pub fn apply(self, note: &mut Note) {
         if let Some(title) = self.title {
             note.title = Some(topics::called(&title)).filter(|title| !title.is_empty());
@@ -488,7 +500,7 @@ impl Store {
     }
 
     /// The change before it is already written, so a failure here is no failure of that.
-    fn try_to_tidy(&self) {
+    pub fn try_to_tidy(&self) {
         if let Err(error) = self.tidy() {
             eprintln!("Overwriting what was erased: {error:#}");
         }
@@ -1133,7 +1145,7 @@ impl Store {
         Ok(SessionView { last: session.started.max(last), session, computer: record.stamp.by, messages, hidden })
     }
 
-    fn note_view(&self, note: Note, Stamp { at, by: computer, .. }: Stamp) -> Result<NoteView> {
+    fn note_view(&self, note: Note, changed: Stamp) -> Result<NoteView> {
         let project = project_id(note.project.as_deref().unwrap_or_default());
         let hidden = self.is_hidden(&[note.id.as_str(), project.as_str()])?;
         let replaced_by = self.replaced_by(&note.id)?;
@@ -1158,9 +1170,9 @@ impl Store {
         Ok(NoteView {
             note,
             spot,
-            changed: at,
+            computer: changed.by.clone(),
+            changed,
             source,
-            computer,
             confirmed,
             accepted,
             hidden,
@@ -1239,7 +1251,7 @@ impl Store {
 
     /// Marks all of these, or none. Where the person says that a note is right, those that disagree with it are hidden, and
     /// what they had replaced, so that none of it comes back in their place. Two that are both right, says the person, go on
-    /// disagreeing. Gives the hidden ones, to undo it.
+    /// disagreeing. Gives the hidden ones, to undo it. It does not say that the person knows the names of its place.
     pub fn mark(&mut self, marks: &[(Id, Field, bool)]) -> Result<Vec<Id>> {
         let (mut right, mut doubtful) = (vec![], vec![]);
         for (id, field, on) in marks {
@@ -1247,8 +1259,7 @@ impl Store {
                 if *on { right.push(view) } else { doubtful.push(view) }
             }
         }
-        // With a note, the person also approves the names of its place, as they are now. Who takes that back does not know
-        // them any more, unless another approved one has them.
+        // Who takes it back does not know the names of its place any more, unless another approved one has them.
         let mut names = vec![];
         if !doubtful.is_empty() {
             let mut others = self.standing()?;
@@ -1257,7 +1268,6 @@ impl Store {
             let lost = doubtful.iter().flat_map(|view| &view.spot.place).filter(|name| !is_elsewhere(name));
             names = topics::know(lost, false);
         }
-        names.extend(topics::know(right.iter().flat_map(|view| &view.spot.place), true));
         let stays: HashSet<Id> = right.iter().flat_map(|view| view.note.line()).collect();
         let mut hid = vec![];
         for rival in right.iter().flat_map(|view| &view.conflicts_with) {
@@ -1540,15 +1550,8 @@ impl Store {
     pub fn change(&mut self, changes: Vec<(Id, Change)>) -> Result<()> {
         let mut bodies = vec![];
         for (id, change) in changes {
-            if let Some(Found::Note(NoteView { note: old, spot, .. })) = self.find(id.as_str())? {
-                let mut note = old.clone();
-                // What it is called without a title of its own is no title.
-                let title = change.title.filter(|title| old.title.is_some() || *title != spot.title);
-                Change { title, ..change }.apply(&mut note);
-                if note != old {
-                    note.was = if note.place == old.place { vec![] } else { spot.place };
-                    bodies.push(Body::Note(note));
-                }
+            if let Some(Found::Note(old)) = self.find(id.as_str())? {
+                bodies.extend(Some(change.of(&old)).filter(|note| *note != old.note).map(Body::Note));
             }
         }
         self.write(bodies).map(drop)

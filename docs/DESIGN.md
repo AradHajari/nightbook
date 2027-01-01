@@ -58,8 +58,11 @@ later time. It also says where the note was before, for the card in the chat tha
 approved note too, because the person asks for it in a chat ("put that under Harbor").
 
 Who renames a topic takes along everything in it, also what is hidden or was replaced, so that the old name does not
-come back with it, and the notes that are about this topic if no other has the same name. Going back brings all of that
-back as it was, except for the notes that were changed since.
+come back with it, and the notes that are about this topic if no other has the same name.
+
+**Going back** from a new name, a move or an edit brings back what was stored, also that there was no title or place, and
+what was marked. A note that was changed since stays as it is, and the person is told. Every record has a stamp, its time
+and its computer, and the whole stamp is the version: two computers can write in the same millisecond.
 
 **Strength** says how large and bright a note is on the map, from 0 to 1. It is computed when somebody looks:
 
@@ -214,10 +217,11 @@ this text, it does not repeat what it found.
 person confirmed it has the sentence, which no agent can change. One that was accepted is there with the whole sentence
 that the person typed, not with the agent's words, and not at all if that message was not found, is hidden or turned out
 to be from a program. Titles are never in it, because an agent can change them. A topic is named only if it holds
-something the person confirmed or typed, and if they know the name: they wrote it, or approved a memory that has it, or
-said the word themselves, or a project is called so. That is a mark on the name itself. So when an agent moves an approved
-memory, the new name has none, and who renames a section says nothing about the topics in it. What these rules leave out
-is still on the map and can be found.
+something the person confirmed or typed, and if they know the name: they wrote or picked it, or it was there when they
+approved a memory, or it stands in their own sentence letter for letter, or a project is called so. That is a mark on the
+name itself. So when an agent moves an approved memory, the new name has none, and who renames a section says nothing about
+the topics in it. Nor does an approval if an agent moved the memory while the person read it: the sentence is approved,
+and the name is not. What these rules leave out is still on the map and can be found.
 
 For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. `read`
 returns up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little
