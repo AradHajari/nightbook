@@ -148,7 +148,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
 
     // The card in a chat is told what was touched, and the person's window sees all of it.
     let result =
-        agent.call("tools/call", json!({"name": "recall", "arguments": {"query": "how are packages installed"}}));
+        agent.call("tools/call", json!({"name": "recall", "arguments": {"query": "installs packages with pnpm"}}));
     let did = &result["_meta"]["nightbook/activity"];
     assert_eq!((&did["tool"], did["notes"].as_array().unwrap().len()), (&json!("recall"), 2), "{did}");
     // It reads the words of these, and what lies around them, in one go.
@@ -295,7 +295,7 @@ fn a_card_shows_a_memory_among_the_strongest_of_its_topic() {
     let around = ask(home.path(), "GET", &format!("around?ids={sails}&near=1"), "").1;
     assert_eq!((titles(&around).len(), &around["others"]), (1, &json!(2)), "{around}");
     // What was used is the largest.
-    let ask_for_mast = json!({"name": "recall", "arguments": {"query": "how long is the mast"}});
+    let ask_for_mast = json!({"name": "recall", "arguments": {"query": "is the mast nine metres"}});
     let did = agent.call("tools/call", ask_for_mast)["_meta"]["nightbook/activity"].clone();
     assert!(did["notes"][0].as_str().unwrap().starts_with(&mast), "{did}");
     let around = read(&mut agent, &format!("around?ids={sails}"));

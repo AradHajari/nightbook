@@ -107,15 +107,19 @@ the original always wins over a copy.
 
 ## 3. Recall
 
-**Memories first.** A question is answered from the notes. Past chats are searched too when no note is clearly about it, or
-when the agent asks for that. The answer says which part is which, and if past chats were not searched, that they can be.
+**Memories first.** A question is answered from the notes. Past chats are searched too when no note is enough, or when the
+agent asks for that. A note is enough if the model that reads it finds it relevant. Without the models it has to answer
+clearly, because one that only shares a word with the question hid what was said in past chats
+([measured](../bench/retrieval/RESULTS.md#9-when-past-chats-are-searched-too)). The answer says which part is which, and
+if past chats were not searched, that they can be.
 
-**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question
-back. Claude Code tells the programs that it starts which session it is, Codex and OpenCode say it with each call, and
-T3 Code tells its thread, which its database translates. If a newer chat of that agent about the same project has begun
-meanwhile, the name may be an old one (Claude keeps the program when the person clears the chat), and nothing is left
-out. Then, and with every other agent, only a passage that says the question itself and is not older than six hours is
-left out. What a helper asks is its own chat, so it still finds what the person said in the one that sent it.
+**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question back.
+Codex and OpenCode say with each call which session it is. Claude Code tells it to the programs that it starts, and T3
+Code tells its thread, which its database translates. If a newer chat of that agent about the same project has begun
+meanwhile, what such a program was told may be an old one (Claude keeps the program when the person clears the chat), and
+nothing is left out. Then, and with every other agent, only a passage that says the question itself and is not older than
+six hours is left out. What a helper asks is its own chat, so it still finds what the person said in the one that sent it.
+The other way around, what an agent wrote to its helpers is left out of their chats too.
 
 **Nothing twice.** What was said in the same words in several chats, a brief for four helpers or a pasted message, is
 shown once: where the person typed it, or else the oldest.
@@ -139,8 +143,8 @@ Both searches work in the same way:
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. The budget is 1,000 tokens unless the agent asks for less or more, from
-   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats and nothing in them is clearly
-   about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
+   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
+   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
    the 376 answers of [the comparison](../bench/compare/README.md) the real number was higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
    Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts

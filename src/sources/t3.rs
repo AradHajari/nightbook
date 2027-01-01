@@ -100,14 +100,21 @@ impl Threads {
     }
 }
 
-/// The agent's own id of the session that it runs in a thread now.
-pub fn session_of(databases: &[PathBuf], agent: &str, thread: &str) -> Option<String> {
+/// The agent's own id of the session that it runs in a thread now. Fails if T3 is writing just then.
+pub fn session_of(databases: &[PathBuf], agent: &str, thread: &str) -> Result<Option<String>> {
     let driver = if agent == "claude" { CLAUDE } else { agent };
     let sql = "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId')
                FROM orchestration_v2_projection_provider_threads
                WHERE thread_id = ?1 AND driver = ?2 AND json_valid(payload_json) ORDER BY updated_at DESC LIMIT 1";
-    let ask = |path: &PathBuf| open(path).ok()?.query_row(sql, [thread, driver], |row| row.get(0)).ok();
-    databases.iter().find_map(ask)
+    for database in databases.iter().filter_map(|path| open(path).ok()) {
+        match database.query_row(sql, [thread, driver], |row| row.get(0)) {
+            Ok(native @ Some(_)) => return Ok(native),
+            Err(error) if is_busy(&error) => return Err(error.into()),
+            // It does not know the thread, or has other tables in this version.
+            _ => {}
+        }
+    }
+    Ok(None)
 }
 
 /// Whether a text is this prompt. T3 lists attachments after a prompt. When it moves a thread to another agent, it

@@ -202,6 +202,7 @@ pub fn is_same(one: &str, other: &str) -> bool {
 }
 
 /// A text for `says`, for many quotes.
+#[derive(PartialEq)]
 pub struct Said(String);
 
 /// A quote for `says`, for many texts.
@@ -218,7 +219,9 @@ impl Said {
             [one, other].iter().any(|c| c.is_none_or(|c| c == ' ' || c >= '\u{e00}'))
         };
         let mut rest = self.0.as_str();
+        // The second look is slow, and most texts do not get there.
         !parts.is_empty()
+            && parts.iter().all(|part| rest.contains(part.as_str()))
             && parts.iter().enumerate().all(|(n, part)| {
                 // "Go, go" is in "Chicago. Go, go", but not where its letters are first.
                 let end = rest.char_indices().map(|(at, _)| at).find_map(|at| {
