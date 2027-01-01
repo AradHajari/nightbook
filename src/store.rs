@@ -1060,6 +1060,14 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether no app may miss this note, see [`topics::MUST_KNOW`]. A hidden one is none of these.
+    pub fn is_must_know(&self, item: i64) -> Result<bool> {
+        let sql = "SELECT 1 FROM item WHERE n=?1 AND EXISTS(SELECT 1 FROM passage WHERE item=?1)
+                   AND lower(json_extract(note, '$.place[0]'))=lower(?2) AND lower(json_extract(note, '$.place[1]'))=lower(?3)";
+        let [section, topic] = topics::MUST_KNOW;
+        Ok(self.db.prepare_cached(sql)?.exists(params![item, section, topic])?)
+    }
+
     /// The messages of a session.
     pub fn items_in(&self, session: &Id) -> Result<HashSet<i64>> {
         Ok(self.items("session=?", session.as_str())?.into_iter().collect())

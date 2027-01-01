@@ -130,8 +130,10 @@ pub fn too_long(id: Value) -> Value {
 /// With `cards`, an app that can show windows in a chat puts a small one at each call that used the memory.
 pub fn tools(cards: bool) -> Value {
     let place = format!(
-        "\"Section/Topic\" or \"Section/Topic/Subtopic\": a topic that exists if one fits. Sections: {}.",
-        SECTIONS.join(", ")
+        "\"Section/Topic\" or \"Section/Topic/Subtopic\": a topic that exists if one fits. Sections: {}. \
+         {} is for what no AI may ever miss, such as an allergy.",
+        SECTIONS.join(", "),
+        topics::MUST_KNOW.join("/")
     );
     let mut tools = json!([
         {
@@ -264,11 +266,12 @@ fn opening(store: &Store, client: &Client, most: usize, known: &[Id]) -> Result<
         Some(place) if is_known(&place)? => Some(place),
         _ => None,
     };
-    // Its own topic first, then what holds everywhere.
+    // What nobody may miss, then its own topic, then what holds everywhere.
     let group = |view: &NoteView| match view.spot.place.as_slice() {
-        [_, topic, ..] if is_here(topic) => Some(0),
-        place if deeper.as_ref().is_some_and(|deeper| is_in(place, deeper)) => Some(0),
-        [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 1),
+        place if topics::is_must_know(place) => Some(0),
+        [_, topic, ..] if is_here(topic) => Some(1),
+        place if deeper.as_ref().is_some_and(|deeper| is_in(place, deeper)) => Some(1),
+        [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 2),
         [] => None,
     };
     let new = all.iter().filter(|(_, view, _)| !known.contains(&view.note.id));
@@ -311,7 +314,7 @@ fn outline(store: &Store, all: &[(f64, NoteView, Option<String>)], topics: &Topi
         let (sum, inside) = found.entry(section).or_default();
         *sum += large;
         if let Some(topic) = rest.first()
-            && is_known(topic)?
+            && (topics::is_must_know(&view.spot.place) || is_known(topic)?)
         {
             *inside.entry(topic).or_default() += large;
         }
@@ -385,7 +388,8 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
     let chat = arrange::chat_of(client, &call["_meta"]);
     match call["name"].as_str().unwrap_or_default() {
         "recall" => {
-            let query = text("query").context("Say what to look for in query")?;
+            // Some models call it without a word, and do not ask again. Then they get what nobody may miss, and the newest.
+            let query = text("query").unwrap_or_default();
             let budget = arguments["budget"].as_f64().map_or(recall::BUDGET, |budget| budget as usize);
             let budget = budget.clamp(recall::LEAST, recall::MOST);
             if let Some(list) = unsorted(&lock(&app.store), query)? {
@@ -405,7 +409,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             };
             let chats = arguments["chats"] == true;
             let question = Question { text: query.into(), project, since, chats, ..Question::default() };
-            let answer = answer(&app.store, app.models(), &question, asker)?;
+            let answer = answer(&app.store, app.models().filter(|_| !query.is_empty()), &question, asker)?;
             // Claude Code shows the text we send when it connects. Others may not, so their first answer carries it.
             let first = client.first && client.agent != "claude";
             let most = if first { OPENING.min(budget / 3) } else { 0 };
@@ -413,10 +417,18 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let opening = if first { begin(app, client, most, &known) } else { String::new() };
             // Nobody asked for past chats. If a memory may say it already, or nothing in them clearly does, the best of them
             // is enough.
-            let may_be_enough = |said: &Vec<_>| !answer.memories.is_empty() || recall::is_weak(said);
+            let far = answer.memories.iter().filter(|hit| hit.far).count();
+            let may_be_enough = |said: &Vec<_>| answer.memories.len() > far || recall::is_weak(said);
             let is_extra = !chats && answer.chats.as_ref().is_some_and(may_be_enough);
-            let budget = if is_extra && arguments["budget"].is_null() { GUESS + most } else { budget };
-            let (text, shown) = recall::render(&answer, budget, &opening);
+            let budget = if is_extra && arguments["budget"].is_null() {
+                GUESS + most + if far > 0 { recall::NEAREST } else { 0 }
+            } else {
+                budget
+            };
+            let (mut text, shown) = recall::render(&answer, budget, &opening);
+            if query.is_empty() {
+                text += "\n\nThere was no query. Ask again with the user's words.";
+            }
             // The person sees what was about it, and only what clearly answers counts as used.
             let notes = shown.iter().filter(|hit| hit.enough).filter_map(|hit| memory(hit)).map(Named::from);
             let did = Activity { notes: notes.collect(), ..did("recall") };
@@ -1047,6 +1059,15 @@ mod tests {
             let expected = [places[4], places[2], places[1]].map(|place| format!("- Says something of {place}."));
             assert_eq!(lines, expected);
         }
+        // What nobody may miss comes before all that.
+        let must = saved("Is allergic to penicillin.", "me/must know/Health");
+        store.write(vec![Body::Note(must.clone())]).unwrap();
+        assert!(!start(&store, "/home/ada/harbor").contains("penicillin"), "an agent may have made it up");
+        store.write(vec![mark(&must, Field::Confirmed)]).unwrap();
+        let start = start(&store, "/home/ada/harbor");
+        let lines: Vec<_> = start.lines().filter(|line| line.starts_with("- ")).collect();
+        assert_eq!((lines[0], lines.len()), ("- Is allergic to penicillin.", 4), "{start}");
+        assert!(start.contains("Me (must know)"), "{start}");
     }
 
     #[test]
@@ -1283,9 +1304,18 @@ mod tests {
         assert_eq!(lock(&agent.app.store).uses(&whole).unwrap().unwrap().0, 1);
         // Its title and its topic are found too, and a section says too little.
         assert!(agent.call("recall", json!({"query": "harbor"})).0.contains(&id));
-        assert!(!agent.call("recall", json!({"query": "projects"})).0.contains(&id));
-        let (text, did) = agent.call("recall", json!({"query": "kubernetes ingress"}));
-        assert_eq!((text.as_str(), &did["notes"]), ("Nothing about this in the memory or in past chats.", &json!([])));
+        let far = format!(
+            "Others that may matter here:\n[{id}] Projects › Harbor: Harbor is deployed on Fridays. (unconfirmed)"
+        );
+        for query in ["projects", "kubernetes ingress"] {
+            let (text, did) = agent.call("recall", json!({"query": query}));
+            assert!(text.contains(&far) && did["notes"] == json!([]), "{text} {did}");
+        }
+        for nothing in [json!({}), json!({"query": " "}), json!({"query": null})] {
+            let text = agent.call("recall", nothing).0;
+            assert!(text.contains(&far) && text.ends_with("Ask again with the user's words."), "{text}");
+        }
+        assert_eq!(lock(&agent.app.store).uses(&whole).unwrap().unwrap().0, 2);
         let keys = did.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();
         assert_eq!(keys, ["id", "at", "tool", "agent", "notes"]);
 
@@ -1381,8 +1411,7 @@ mod tests {
         db.execute("UPDATE item SET note='{}' WHERE id=?", [agent.view(&bad).note.id.as_str()]).unwrap();
         for query in ["mast", "painted"] {
             let (text, did) = agent.call("recall", json!({"query": query, "project": null}));
-            assert_eq!(text.contains(&good), query == "mast", "{text}");
-            assert!(!did.is_null(), "{text}");
+            assert!(text.contains(&good) && !text.contains(&bad) && !did.is_null(), "{text}");
         }
         // The next chat starts without its opening.
         assert_eq!(agent.ask("initialize", json!({}))["instructions"], USE);

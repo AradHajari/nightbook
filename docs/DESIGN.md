@@ -1,22 +1,24 @@
 # Design
 
-Nightbook is one memory for all of a person's coding agents, on all of their computers. This file says what it
-does, how, and why. The code follows it; a change to one changes the other in the same commit.
+Vixi Memory is an open-source memory, shared across a person's AI providers and devices: one map of what their AI knows
+about them. This file says what it does, how, and why. The code follows it; a change to one changes the other in the
+same commit. An *agent* is the AI in an app that is connected, such as Claude Code, Codex or Gemini CLI, also when T3
+Code runs them. The devices are computers with macOS, Linux or Windows.
 
 ## 1. What is remembered
 
-**Memories.** One sentence an agent saves because it will matter later: "Uses pnpm in every project". It has a title of a few
-words and a place on the map, says what else it is about, and quotes the words it came from. If that quote is
-found in something the person typed, it is linked to that message and shows it. That proves where the words came from,
-not that the agent understood them, so a memory is *confirmed* only when the person wrote it or approved it. Until then
-it says "unconfirmed" wherever it appears. In the code and in the rest of this file it is a `Note`, or a note.
+**Memories.** One sentence an agent saves because it will matter later: "Is vegetarian". It has a title of a few words
+and a place on the map, says what else it is about, and quotes the words it came from. If that quote is found in
+something the person typed, it is linked to that message and shows it. That proves where the words came from, not that
+the agent understood them, so a memory is *confirmed* only when the person wrote it or approved it. Until then it says
+"unconfirmed" wherever it appears. In the code and in the rest of this file it is a `Note`, or a note.
 
-**Past chats.** The words of every past session, as they were written: what the person typed and what the agent
-answered. They are where agents look when nothing was saved, and the person sees them only in the settings.
-Nothing is summarised and no language model runs when something is stored. (When an agent saves a note, the
-small search model looks for notes that say the same.) Reasoning, tool calls and
-tool output are left out. They are most of the bytes and hold few of the answers; [the paper](PAPER.md)
-measures what that costs. The agent's own log stays where it is.
+**Past chats.** The words of every past session in the apps whose logs we can read, as they were written: what the
+person typed and what the agent answered. They are where agents look when nothing was saved, and the person sees them
+only in the settings. Nothing is summarised and no language model runs when something is stored. (When an agent saves a
+note, the small search model looks for notes that say the same.) Reasoning, tool calls and tool output are left out.
+They are most of the bytes and hold few of the answers; [the paper](PAPER.md) measures what that costs. The agent's own
+log stays where it is.
 
 With automatic approval, which is off until the person turns it on, a new note is shown in a small window for some seconds
 and then *accepted* if they said nothing. Without that window nothing is accepted, so where there is none, on Linux, there
@@ -26,7 +28,7 @@ newer can still replace it, and it never settles a disagreement between two note
 
 **When a fact changes**, the new note names the one it replaces, and all that one had replaced, so that nothing older
 comes back when a note in between is erased. The sentence of a note is never edited. Recall returns the newest and
-mentions the one before ("before: Uses npm"). The new one keeps the title and the place of the old one, unless it says
+mentions the one before ("before: Eats fish"). The new one keeps the title and the place of the old one, unless it says
 others. If two computers replace the same note, or an agent disagrees with a confirmed one, both stay and are marked as
 a conflict until the person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
 both came from the same older one: two that were merged and come back were never one. Session text is never edited, only
@@ -49,6 +51,11 @@ There is no record for a topic. It is there while something is in it, so nothing
 same without its capitals, and is written as the oldest note in it has it. Seven sections are there from the start: Me,
 How I work, Taste, People, Work, Projects, Devices & tools. Only the person can add one, so that agents do not scatter
 the memory over names of their own.
+
+One topic has a meaning of its own: `Me › Must know`, for what no AI may ever miss, such as an allergy. What is in it is
+part of every answer, up to eight of them, and comes first in the text that each chat begins with. No search finds "is
+allergic to shellfish" every time somebody asks for a place with Thai food, and here once is enough to do harm. A rule
+that recognises such sentences by itself was tried and is not built: it missed insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
 there are if it made a new one, and moves the note by its id if one of them fits. A note that has no place, from 0.1 or
@@ -186,20 +193,26 @@ Both searches work in the same way:
    note together with its title, its topics and what it is about. No approximate index: 100,000 passages are 38 MB and a
    scan takes milliseconds.
 3. **Fusion** by reciprocal rank (k = 60).
-4. **Reading**: a small cross-encoder scores the best 24 passages against the question, again with what was asked.
+4. **Reading**: a small cross-encoder scores the best 24 passages against the question, again with what was asked. Of the
+   memories these are the 24 nearest in meaning, because "What should I do tonight?" shares its words with many, and the
+   best 8 others.
 5. **The gate**: every passage that is relevant enough is shown, and the best three of those a little below, because a
    rule that was said in passing scores low when somebody asks for it later. If none of those shown is clearly relevant,
-   the answer says that its matches are weak. For notes the bar is higher, because one that is not about the question is
-   worse than none: of those a little below only the ones that are nearly as good as the best. If nothing is left at
-   all, the answer is "Nothing about this in the memory or in past chats", and only then. A question about something
-   else therefore often gets weak matches from past chats, and one about a known subject whose answer was never said
-   nearly always gets something.
+   the answer says that its matches are weak. For notes the bar is higher: of those a little below only the ones that are nearly as
+   good as the best. Then an agent gets the nearest others too, until there are 16, under "Others that may matter here".
+   "Is vegetarian" does not answer "What should I cook tonight?", so a model that looks for answers scores it low, and
+   without it the dinner is wrong. Only the agent can tell which ones matter. The order comes from both, the searches and
+   that model, and while there are few notes or no models yet, the newest fill up. With the bar alone, an app got 2 to 53
+   of 100 notes that matter to an everyday request, now 77 to 97
+   ([measured](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)). The person sees none of the
+   others, neither on a card nor in their own search, and they do not count as used. If there is no note and no chat
+   about it, the answer is "Nothing about this in the memory or in past chats".
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. If past chats were searched and one answers clearly, it has its room
    before the memories that are not enough. The budget is 1,000 tokens unless the agent asks for less or more, from 200
-   to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
-   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
+   to 4,000, and counts every line we add. It is 350, and 400 more for the nearest others, when nobody asked for past chats, and a note
+   may say it already or nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
    words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
    higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
@@ -264,9 +277,10 @@ the floating window goes with an erasure.
 Memory is pulled: nothing is added to a prompt. The one exception is the short text a server gives when an agent connects,
 at most about 400 tokens. After what the memory is for comes the outline of the map, at most 120 tokens, the strongest
 topics first, so that the agent knows what there is to ask for: `Map: Projects (Harbor, Kettle) · How I work (Testing) ·
-Me`. Then come the memories that matter most here: those in the topic that is called like the folder or project the agent
-runs in, or after which that is called with all its names (`harbor-pay` for `Harbor › Pay`, if only one topic can be
-meant and the person knows these names), then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
+Me`. Then come the memories that matter most here: those in *Me › Must know*, those in the topic that is called like the folder
+or project the agent runs in, or after which that is called with all its names (`harbor-pay` for `Harbor › Pay`, if only one
+topic can be meant and the person knows these names), then those in *How I work* and *Me*, and what is not sorted, the
+strongest first. When the first `recall` carries
 this text, it does not repeat what it found.
 
 **This text is read without anyone asking for it, so an agent must not be able to write into it.** Of a memory that the
@@ -290,7 +304,7 @@ computer. Every connected agent can read the whole memory: projects sort it, the
 
 ## 5. Processes
 
-One background process per person holds the database, the models, the window and sharing. `nightbook mcp`, which
+One background process per person holds the database, the models, the window and sharing. `vixi-memory mcp`, which
 each agent starts, is a pipe to it and starts it when needed. They talk over HTTP on 127.0.0.1 with a random
 token, new at every start and kept in a file only the person can read, and the port is another one each time. Before the
 pipe sends the token, the process has to prove that it knows it, because after a crash another program could have taken
@@ -299,21 +313,26 @@ minutes, unless a window is open or sharing is on; then it starts at login. Five
 models leave memory. macOS and Linux keep much of what a program has freed, so it asks for that back: on Linux with
 `malloc_trim`, and on macOS with a setting that is only read when a program starts, for which it starts itself once more.
 
-If the person turned the floating window on, the background process starts `nightbook float` when an agent saved or
+If the person turned the floating window on, the background process starts `vixi-memory float` when an agent saved or
 found something, and there is never more than one. That process has the system's web view, about 100 MB, so it leaves
 three minutes after the last card. It reads its ticket from a pipe and ends when the pipe does. If it breaks, the
 memory does not notice, and the next call starts another one.
 
 It reads the agents' own session files as they grow, and T3 Code's database to tell what a person typed from what
 another agent sent. No hooks are installed. Some agents delete old sessions (Claude Code after 30 days); what
-Nightbook has read stays.
+Vixi Memory has read stays.
 
 Other programs' files are theirs. A log is read on from where we stopped, if what comes just before that place is still
-the same, and otherwise from its start. A database is opened for reading only, never blocks its program, and gets no
-new file beside it. If one cannot be read now, it is tried again later. An agent's settings are changed only
-when the person connects or disconnects it, and only our own entry in them: every other byte stays. An entry called
-`nightbook` that starts something else is left alone, and so is a file that we do not understand or that changed
-meanwhile.
+the same, and otherwise from its start. A database is opened for reading only, never blocks its program, and gets no new
+file beside it. If one cannot be read now, it is tried again later. An agent's settings are changed only when the person
+connects or disconnects it, or when our entry from version 0.2 gets its new name, and only our own entry in them, with
+what they say about it: every other byte stays. An entry called `vixi-memory` that starts something else is left alone,
+and so is a file that we do not understand or that changed meanwhile.
+
+**The name before.** Until version 0.2 the program was called Nightbook and kept the memory in `~/.nightbook`. The first
+start of a later one brings that folder to `~/.vixi/memory` in one step and leaves a link, because chats that are still
+open run the old program and must not begin a second memory. Windows has no such step, so there the memory stays where it
+is. Our entry in an AI app's settings gets the new name, and what the person had set on it stays.
 
 **When something breaks**, the memory stays whole and says so:
 
@@ -325,8 +344,8 @@ meanwhile.
 - If the process ends while an agent asks, for an update or because it was told to, the next one gets the question.
 - When the computer wakes up, all of this looks for new work at once.
 
-If a page of `memory.db` is damaged, the window and `nightbook status` say so, and what is on other pages can still be read.
-`nightbook repair`, or the button in the window, makes a new file from them and keeps the damaged one beside it. A test
+If a page of `memory.db` is damaged, the window and `vixi-memory status` say so, and what is on other pages can still be read.
+`vixi-memory repair`, or the button in the window, makes a new file from them and keeps the damaged one beside it. A test
 damages each page of a memory in turn: most take a few messages, and only the first page of a table takes all of it. What is lost here comes
 back from the agents' logs, or from another computer. If the list of what was erased is not whole, nothing from before the last look
 at the logs is taken from them again, then or later, because something that was erased could come back that way. What was said
@@ -378,7 +397,7 @@ plainly.
   Known kinds of keys always go. Other passwords are recognised by how they are written, so some will be missed.
 - The window accepts only its own origin and 127.0.0.1. It is opened with a ticket that works once. Agents' tools
   cannot erase, confirm, share or change settings.
-- The folder with the memory can be opened only by the person. `NIGHTBOOK_HOME` can name another one, but not one that
+- The folder with the memory can be opened only by the person. `VIXI_MEMORY_HOME` can name another one, but not one that
   holds something else, because its permissions would change.
 - A program running as you can read your files, including this database. That is outside what we protect.
 
@@ -445,7 +464,7 @@ at a time to read. A click on its title opens the big window there. It is off un
 view that is always there.
 
 - **It stands in the app in which the agent works**, at the bottom right above the box in which the person types.
-  `nightbook mcp` says which process it is, and the first of its parents with windows of its own is the app. An agent
+  `vixi-memory mcp` says which process it is, and the first of its parents with windows of its own is the app. An agent
   in the background has none, so then it is the window in front. The card moves with that window, leaves when it is
   closed or minimised, and is narrower in a narrow one. The person can drag it to another corner. If the window is
   covered or too small, the card stands in the corner of the screen.

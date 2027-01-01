@@ -1,0 +1,11 @@
+{
+ "tool": "vixi-memory",
+ "version": "0.1.0",
+ "set": "swe-chat-pt",
+ "questions": 36,
+ "repeats": [
+  {"ms_median": 122.9, "ms_p95": 161.9, "started_mb": 31, "answering_mb": 949, "idle_mb": 941, "load_before": 4.0, "load_after": 3.6, "cpu_percent_of_mac": 10.3},
+  {"ms_median": 119.1, "ms_p95": 160.9, "started_mb": 31, "answering_mb": 946, "idle_mb": 941, "load_before": 3.4, "load_after": 3.3, "cpu_percent_of_mac": 8.1},
+  {"ms_median": 120.9, "ms_p95": 159.9, "started_mb": 31, "answering_mb": 941, "idle_mb": 941, "load_before": 3.1, "load_after": 3.0, "cpu_percent_of_mac": 8.0}
+ ]
+}

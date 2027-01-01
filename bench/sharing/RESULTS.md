@@ -70,7 +70,7 @@ because the program does several things at once.
 | A computer between two others shows only its own list of members, not the rival one | 9 | 1 | 4 |
 | A computer that is added again stays in the list as what it was before, too | 9 | 1 | 13 |
 | A folder from an old backup brings an old key back | 8 | 0 | 21 |
-| Deletes what a newer version of Nightbook wrote | 8 | 2 | 2 |
+| Deletes what a newer version of Vixi Memory wrote | 8 | 2 | 2 |
 | Clears the old folder of a computer that came back under a new name before all of it was read | 7 | 1 | 1 |
 | Says that a computer was removed, when somebody had taken over | 7 | 2 | 7 |
 | The time of a goodbye comes from the clock alone | 7 | 3 | 1 |

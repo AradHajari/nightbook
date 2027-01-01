@@ -20,7 +20,7 @@ TOOLS = Path(os.environ.get("COMPARE_TOOLS", ROOT / "tools"))
 REAL = Path.home()
 # Every tool is told not to send usage data, in each way that is in common use, besides its own switch.
 QUIET = {"DO_NOT_TRACK": "1", "HF_HUB_DISABLE_TELEMETRY": "1", "ANONYMIZED_TELEMETRY": "False", "NO_UPDATE_NOTIFIER": "1",
-         "NIGHTBOOK_NO_BROWSER": "1"}
+         "NIGHTBOOK_NO_BROWSER": "1", "VIXI_MEMORY_NO_BROWSER": "1"}
 _tokens = tiktoken.get_encoding("o200k_base")
 
 

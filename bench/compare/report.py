@@ -7,9 +7,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 SETS = ["funes-memory", "sharegpt-en", "swe-chat-pt"]
-MAIN = ["nightbook", "funes", "funes-text", "mempalace", "agentmemory", "agentmemory-smart", "ai-memory", "longhand",
+MAIN = ["vixi-memory", "funes", "funes-text", "mempalace", "agentmemory", "agentmemory-smart", "ai-memory", "longhand",
         "longhand-search", "rg-best", "rg-newest"]  # default settings; tools with two searches are asked both ways
-OTHERS = ["nightbook-4000", "nightbook-before", "mempalace-gemma", "agentmemory-local", "ai-memory-e5"]
+OTHERS = ["vixi-memory-4000", "vixi-memory-before", "mempalace-gemma", "agentmemory-local", "ai-memory-e5"]
 RESAMPLES = 10_000
 
 
@@ -36,7 +36,7 @@ def values(tool, name, field):
 
 
 def interval(ours, theirs, seed=1):
-    """Nightbook minus the other tool, in points: sessions are drawn again with all of their questions."""
+    """Vixi Memory minus the other tool, in points: sessions are drawn again with all of their questions."""
     sessions = sorted({session for session, _ in ours.values()})
     place = {session: at for at, session in enumerate(sessions)}
     sums, counts = np.zeros(len(sessions)), np.zeros(len(sessions))
@@ -55,7 +55,7 @@ def share(found):
 
 def asked(name, usable=False):
     """How many questions a number is over: all that were asked, or those whose evidence can be checked."""
-    questions = load("nightbook", name, "ask")["questions"]
+    questions = load("vixi-memory", name, "ask")["questions"]
     return sum(r["usable"] for r in questions) if usable else len(questions)
 
 
@@ -67,7 +67,7 @@ def table(head, rows):
 
 def evidence(tools, name, fields, heads):
     names, rows = titles(), []
-    ours = {field: values("nightbook", name, field) for field in fields}
+    ours = {field: values("vixi-memory", name, field) for field in fields}
     for tool in tools:
         row = [names.get(tool, tool)]
         for field in fields:
@@ -75,7 +75,7 @@ def evidence(tools, name, fields, heads):
             if not found:
                 break
             cell = share(found)
-            if tool != "nightbook" and ours[field]:
+            if tool != "vixi-memory" and ours[field]:
                 middle, low, high = interval(ours[field], found)
                 verdict = "" if low <= 0 <= high else (" ▲" if low > 0 else " ▼")
                 cell += f" ({middle:+.0f}: {low:+.0f} to {high:+.0f}){verdict}"
@@ -263,11 +263,11 @@ def main():
     for tools, title in ((MAIN, "Main"), (OTHERS, "Other settings")):
         for name in SETS:
             print(f"\n### {title}: {name}\n\nFor the same tokens: one default call, its answer cut after the last whole hit that "
-                  "fits. In brackets: Nightbook minus this tool, in points, with the 95% interval. ▲ Nightbook found more, "
+                  "fits. In brackets: Vixi Memory minus this tool, in points, with the 95% interval. ▲ Vixi Memory found more, "
                   "▼ it found less, no mark: no clear difference.")
             evidence(tools, name, [f"whole:{b}" for b in budgets], [f"Up to {b}" for b in budgets])
-            print("\nOne default call, cut at the exact token, also in the middle of a hit. In brackets: Nightbook minus this tool, in points, "
-                  "with the 95% interval. ▲ Nightbook found more, ▼ it found less, no mark: no clear difference.")
+            print("\nOne default call, cut at the exact token, also in the middle of a hit. In brackets: Vixi Memory minus this tool, in points, "
+                  "with the 95% interval. ▲ Vixi Memory found more, ▼ it found less, no mark: no clear difference.")
             evidence(tools, name, ["found", *(f"within:{b}" for b in budgets)], ["Whole answer", *(f"First {b}" for b in budgets)])
             print("\nSearch, then open hits in their order until 4,000 tokens are read:")
             evidence(tools, name, [f"open_within:{b}" for b in budgets], [f"First {b}" for b in budgets])

@@ -1,25 +1,34 @@
-# Nightbook
+# Vixi Memory
 
-**One map of what your coding agents know about you, shared by all of them, on all your computers.** Tell Claude Code
-once that you use pnpm, and Codex knows it too, also on your other machine.
+**Open-source memory, shared across your AI providers and devices.** Tell Claude something once, and Codex and Gemini know
+it too, also on your other computer.
+
+> You tell Claude: *I'm vegetarian. Remember that.*<br>
+> You ask Codex, on another computer: *What should I cook tonight?*
+
+It works with **Claude Code, Claude's desktop app, Codex, Gemini CLI, Cursor, T3 Code** and [others](#quick-start), on **macOS,
+Windows and Linux**. In T3 Code, the AI apps that it runs share the memory, and the map shows right in the chat. Free, and without
+an account.
 
 ![One map: you in the middle, sections, topics, and a memory at each tip](docs/pictures/map.png)
 
-You are in the middle. From there grow sections such as *Projects*, *How I work* and *Taste*, then topics, and at the
-tips your memories: each a few words, and the sentence behind them. What is used shines, what is not fades, and nothing
-is deleted for that. Press a topic to read what is in it, and edit, move or forget anything.
+This is the map of what your AI knows about you. From you in the middle grow sections such as *Me*, *Taste* and *Projects*, then
+topics, and at the tips the memories: each a few words, and the sentence behind them. What is used shines, and what is not fades.
 
-- **Only what was saved.** An agent saves one sentence at a time, and puts it where it belongs on the map. You never have to
-  look through old chats.
-- **You decide what is true.** What an agent saved has a hollow dot until you say yes, and an agent cannot hide or replace
-  what you approved.
-- **Few tokens.** An answer from your memories takes about 300 tokens and a third of a second (the median of 18 questions to
-  a real map of 139 memories). Each chat begins with the outline of your map and the memories that matter most there, in at
-  most 400 tokens.
-- **Old chats are the second choice.** If nothing is saved about a question, the agent can still find what was said in your
-  past sessions, word for word. You do not see those, except in the settings, where you can erase them.
-- **Private.** One program, no account, no server, no API key. Your computers share the map end-to-end encrypted, over a private
-  GitHub repository, Tailscale, a cloud folder, S3, or several at once.
+- **Open source.** One program under the MIT license. No server, no API key.
+- **Shared across your AI providers.** The apps of Anthropic, OpenAI, Google and others use the same memory.
+- **Shared across your devices.** Over GitHub, Tailscale, a cloud folder, S3, or several at once.
+- **You see all of it, and you decide what is true.** Read, edit, move or forget anything. What an AI saved has a hollow dot
+  until you say yes, and it cannot hide or replace what you approved.
+- **Private.** It is on your own computers, and end-to-end encrypted between them. What an AI app looks up goes to its
+  provider, like the rest of your chat.
+- **It finds what matters, also if you don't name it.** Ask "What should I cook tonight?", and your AI learns that you are
+  vegetarian. In a test with two made-up people it got 91 to 97% of the memories that mattered
+  ([how](bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)).
+- **Few tokens.** An answer takes about 450 tokens and a third of a second.
+
+If nothing is saved about a question, your AI can still search your past chats. Those are not on the map, but in the settings,
+where you can erase them.
 
 ## In a minute and a half
 
@@ -30,46 +39,44 @@ is deleted for that. Press a topic to read what is in it, and edit, move or forg
 
 ## Quick start
 
-macOS (Apple silicon, not Intel) and Linux (Ubuntu 24.04, Debian 13, Fedora 40 or newer):
+macOS (Apple silicon, not Intel) and Linux (Ubuntu 24.04, Debian 13, Fedora 40 or newer), in a terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AradHajari/nightbook/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/AradHajari/vixi-memory/main/install.sh | sh
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/AradHajari/nightbook/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/AradHajari/vixi-memory/main/install.ps1 | iex
 ```
 
-This downloads one program, checks it, and runs `nightbook setup`: it asks which of your agents to connect and, on macOS and
-Windows, whether you want the small window described below. Then it opens the window. Restart those agents. To update, run
-the same line again.
+This downloads one program, checks it, and asks which of your AI apps to connect and, on macOS and Windows, whether you want the
+small window described below. Then it opens the map. Restart those apps. To update, run the same line again.
 
-To see that it works, tell one agent "I use pnpm in every project. Remember that.", and ask another one which package manager you
-like. `nightbook open` shows it on the map.
+To see that it works, tell one app "I'm vegetarian. Remember that.", and ask another one "What should I cook tonight?"
 
-An agent can install it for you too: the same line, and then `nightbook setup --yes`, which connects every agent it finds
-without asking. An agent you connect can search the whole memory, and its past sessions are read, so that they can be searched
-too. For one that you do not connect, the setup asks.
-
-The first minutes, search works by words only. In the background Nightbook downloads two small models (325 MB) and
-reads your sessions, after which it also understands meaning.
-
-| Agent | Past sessions | Memory tools |
+| AI app | Shares the memory | Its past chats can be searched |
 | --- | :-: | :-: |
-| Claude Code, Codex, Antigravity, Pi, OpenCode, Gemini CLI | ✓ | ✓ |
-| T3 Code | ✓ from the agents it runs | ✓ from the agents it runs |
-| Cursor | – | ✓ |
-| Any other MCP client | – | `nightbook mcp` |
+| Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Pi | ✓ | ✓ |
+| Claude's desktop app, Cursor | ✓ | – |
+| T3 Code | ✓ through the apps it runs | ✓ through the apps it runs |
+| Any other app that can start an MCP server | `vixi-memory mcp` | – |
 
-## Two computers
+An app you connect can search the whole memory, and its past chats are read. For one that you do not connect, the setup asks. Your
+AI can also install it for you: the same line, and then `vixi-memory setup --yes`, which connects every app it finds. Antigravity
+inside T3 Code needs an entry of its own, in T3 Code under **Settings → Tools**.
+
+At first, search works by words only. It also understands meaning once two small models (325 MB) are downloaded and your past
+chats are read.
+
+## Two devices
 
 1. On the first, open **Settings → Computers** and pick a way to share.
-2. Install Nightbook on the second, choose **I have a code**, and paste the one that the first shows.
+2. Install Vixi Memory on the second, choose **I have a code**, and paste the one that the first shows.
 3. Both show the same three numbers. Say so on both.
 
-That is all, and it works in the terminal too: `nightbook share` on the first and `nightbook join <code>` on the second. A bucket is added in the window.
+In the terminal it is `vixi-memory share` on the first and `vixi-memory join <code>` on the second. A bucket is added in the window.
 
 | Way | Needs | Good for |
 | --- | --- | --- |
@@ -78,50 +85,52 @@ That is all, and it works in the terminal too: `nightbook share` on the first an
 | A folder | iCloud Drive, Dropbox, OneDrive, Syncthing, a disk | People who already have one |
 | S3 | A bucket and a key | Your own storage |
 
-While you work, a note is on the other computer within about a minute over GitHub, and within about 20 seconds over Tailscale
+While you work, a memory is on the other computer within about a minute over GitHub, and within about 20 seconds over Tailscale
 ([measured](bench/sharing/RESULTS.md#between-two-real-computers)).
 
-Turn on several, and each covers for the others. Write down the 24 recovery words once: with them a new computer brings
-everything back after you lose all the others, from GitHub, a folder or a bucket. Tailscale alone keeps no copy, so there one of your computers
-has to be left.
+Write down the 24 recovery words once: with them a new computer brings
+everything back after you lose all the others. Tailscale alone keeps no copy, so there one of your computers has to be left.
 
-## What agents get
+## What your AI gets
 
 | Tool | What it does |
 | --- | --- |
-| `recall` | Finds memories. Only if none fits, or with `chats: true`, what was said in past chats |
+| `recall` | Finds memories that answer, and the nearest others. Only if none fits, or with `chats: true`, what was said in past chats |
 | `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
 | `rearrange` | Proposes to merge, split, move or rename many at once. Nothing changes before you say yes, and you can go back |
 | `read` | Opens one of them, with your words that it comes from, or a whole topic |
 | `show` | Shows you the map, inside the chat in apps that can, such as T3 Code |
 
-Their descriptions and the start of each chat cost about 1,100 tokens together. Nothing else is added to your prompts.
+Each chat begins with an outline of your map and the memories that matter most there, in at most 400 tokens. With the
+descriptions of the tools that is about 1,100. Nothing else is added to your prompts.
+
+What no AI may ever miss, such as an allergy, belongs in *Me › Must know*: that is part of every answer.
 
 ## What you see
 
-- **The map**, with `nightbook open`. Zoom in and the memories say what they are called. There is a list of the same, too.
-- **In the chat.** Apps that can show windows in a chat, such as T3 Code and Vixi, show a small branch of the map where an
-  agent used or saved a memory. If nothing is saved about it, it is one line.
+- **The map**, with `vixi-memory open`. Zoom in and the memories say what they are called. There is a list, too.
+- **In the chat.** Apps that can show windows in a chat, such as T3 Code and Vixi, show a small branch of the map where your
+  AI used or saved a memory.
 
   ![A card in a chat: the memories that were used, at their place on the map](docs/pictures/card.png)
 
-- **On your screen** (macOS and Windows, off until you turn it on). For a few seconds, a small window in the bottom
-  corner of the app your agent works in shows what it saved or used. Approve or forget it there, or go back and forth with
-  the arrows. It never takes the focus, and its menu can keep it out of screenshots and shared screens.
-- **Automatic approval** (off until you turn it on). Say nothing while that window shows a new memory, and it is approved. An
-  agent that hears something newer can still correct such a memory, unlike one you approved yourself.
+- **On your screen** (macOS and Windows). For a few seconds, a small window in the bottom corner of the app your AI works in
+  shows what it saved or used. Approve or forget it there. It never takes the focus, and its menu can keep it out of
+  screenshots and shared screens.
+- **Automatic approval.** Say nothing while that window shows a new memory, and it is approved. An AI that hears something
+  newer can still correct such a memory, unlike one you approved yourself.
 
-The last three are under **Settings**.
+The last two are off until you turn them on under **Settings**.
 
 ## Benchmark
 
-How good is the second choice, the search in past chats? 235 questions about long coding sessions, the same sessions for
-every tool, one call to its search (for Nightbook with `chats: true`). Does the answer hold the evidence?
+How good is the search in past chats, for when nothing was saved? 235 questions about long coding sessions, the same sessions for
+every tool, one call to its search (for Vixi Memory with `chats: true`). Does the answer hold the evidence?
 
 | | In its first 1,000 tokens | In the whole answer | Tokens of the whole answer |
 |---|--:|--:|--:|
-| **Nightbook** | **61%** | 61%, or 77% when asked for 4,000 | 966, or 3,255 |
+| **Vixi Memory** | **61%** | 61%, or 77% when asked for 4,000 | 966, or 3,255 |
 | Funes, as is and asked for text only | 54%, 56% | 80%, **81%** | 5,336, 5,654 |
 | MemPalace | 22% | 34% | 2,705 |
 | Longhand | 22% | 31% | 3,285 |
@@ -129,29 +138,34 @@ every tool, one call to its search (for Nightbook with `chats: true`). Does the 
 | ripgrep, without a memory | 10% | 17% | 4,000 |
 | ai-memory, which answers with pages to open | 0% | 0% | 1,952 |
 
-Funes finds more when an agent reads a long answer, Nightbook when it reads a short one, though against Funes with text
-only that difference is not clear. On short chats most tools are close together. We tuned Nightbook's search on
+Funes finds more when an AI reads a long answer, Vixi Memory when it reads a short one, though against Funes with text
+only that difference is not clear. On short chats most tools are close together. We tuned the search of Vixi Memory on
 these public questions and did not tune the others, so read this with care. [The comparison](bench/compare/README.md) has two more
-sets, where Nightbook loses, and how everything was measured.
+sets, where Vixi Memory loses, and how everything was measured.
 
 ## Good to know
 
-- **Forget** hides and can be undone. **Erase** deletes the text on all your computers, and only you can do it. Before it does,
-  you see which memories go along, and which still have some of the same words. A shared place that none of your computers uses any
-  more keeps what lies there, encrypted: delete that by hand.
-- **What only a tool printed is not in it.** In [our study](docs/PAPER.md#5-is-what-was-said-enough) on 1,143 questions about 59
-  public projects, an index of the conversation answered 37%, and one of the whole log, 16 times as large, 38%, or 39% when
-  tool output got at most half of the room. The study was too small to say that nothing is lost. Where only a tool had printed
-  the answer, it was 15% against 29%. An agent that may read files can still look into its own logs.
+- **Not on websites and phones.** It works with apps that can start a program on your computer (MCP). The ChatGPT, Claude and
+  Gemini websites and phone apps cannot, so your devices are computers today.
+- **Forget** hides and can be undone. **Erase** deletes the text on all your computers, and only you can do it. Before that,
+  you see which memories go along. A shared place that none of your computers uses any more keeps what lies there, encrypted:
+  delete that by hand.
+- **What only a tool printed is not in it.** In [our study](docs/PAPER.md#5-is-what-was-said-enough) on 1,143 questions about the
+  coding sessions of 59 public projects, an index of the conversation answered 37%, and one of the whole log, 16 times as large,
+  38%, or 39% when tool output got at most half of the room. The study was too small to say that nothing is lost. Where only a tool
+  had printed the answer, it was 15% against 29%. An AI that may read files can still look into its own logs.
 - **It cannot know what was never said.** A question about a known subject with an answer that was never given can still
-  bring back passages. They are quotes, so the agent can see that they do not answer it.
+  bring back passages. They are quotes, so your AI can see that.
 - **What is new is found by its words at once, and by its meaning within a minute or so.**
-- **It needs 20 to 40 MB of memory at rest** on a Mac, as Activity Monitor counts it, and 50 to 120 on Linux. While the search models work and for five minutes
-  after, that is about 500 MB on a Mac and 850 on Linux, and 1.1 GB for a moment while they load. A question then typically takes
-  under half a second on a MacBook Air, and the first one a little over a second. [What it costs to run](docs/PAPER.md#8-what-it-costs-to-run)
-- **A damaged memory file** is repaired with `nightbook repair`, which saves everything that can still be read.
-- **Uninstall** with `nightbook uninstall`. Your memory stays in `~/.nightbook` until you delete that folder.
-- The whole command line: `nightbook --help`.
+- **It needs 20 to 40 MB of memory at rest** on a Mac, as Activity Monitor counts it, and 50 to 120 on Linux. While the search
+  models work and for five minutes after, that is about 500 MB on a Mac and 850 on Linux, and 1.1 GB for a moment while they load. A
+  question then typically takes under half a second on a MacBook Air, and the first one a little over a second.
+  [What it costs to run](docs/PAPER.md#8-what-it-costs-to-run)
+- **A damaged memory file** is repaired with `vixi-memory repair`, which saves everything that can still be read.
+- **Uninstall** with `vixi-memory uninstall`. Your memory stays in `~/.vixi/memory` until you delete that folder.
+- **Until 0.2 it was called Nightbook.** Updating takes everything over. On Windows such a memory stays in its folder,
+  `~/.nightbook`.
+- The whole command line: `vixi-memory --help`.
 
 ## How it works
 

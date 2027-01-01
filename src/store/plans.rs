@@ -317,8 +317,10 @@ impl Store {
         let topics = self.topics()?;
         let seen: Vec<Seen> = views.iter().map(Seen::from).collect();
         let versions = views.iter().map(|view| (view.note.id.clone(), view.version())).collect();
-        // Its topic, and what it is about, may get another name with the same yes.
-        let first = views.first().map(|view| moved.get(&view.note.id).map_or(&view.note, |note| *note));
+        // What several have in common gives the first one, or the one that nobody may miss. Its topic, and what it is about,
+        // may get another name with the same yes.
+        let first = views.iter().find(|view| topics::is_must_know(&view.spot.place)).or(views.first());
+        let first = first.map(|view| (view, moved.get(&view.note.id).map_or(&view.note, |note| *note)));
         let (mut notes, mut after) = (vec![], vec![]);
         for (part, text) in to.iter().zip(texts) {
             let place =
@@ -329,7 +331,7 @@ impl Store {
                 bail!("Say in place where the new memory belongs: {}", text.unwrap_or_default());
             }
             let change = Change { title: part.title.clone(), place, about: part.about.clone(), ..Change::default() };
-            let note = match (kind, views.first().zip(first)) {
+            let note = match (kind, first) {
                 (Kind::Move, Some((view, first))) => change.of(&NoteView { note: first.clone(), ..view.clone() }),
                 (_, first) => {
                     let mut note = Note { id: Id::random(), agent: Some(agent.into()), ..Note::default() };
@@ -353,7 +355,7 @@ impl Store {
             after.push(After { title, place, text: note.text.clone(), about: note.about.clone() });
             notes.push(note);
         }
-        if kind == Kind::Move && first == notes.first() {
+        if kind == Kind::Move && first.map(|(_, note)| note) == notes.first() {
             return Ok(None);
         }
         let mut group = Group { after, ..Group::new(kind, seen) };
