@@ -9,6 +9,7 @@ use crate::{
     project::NONE,
     recall::{Question, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
+    share::{Needs, Trouble},
     store::{Change, Found, NoteView, Page, ProjectView, SessionView, Store},
     text,
     topics::{self, UNSORTED, is_in, is_same},
@@ -43,24 +44,19 @@ impl std::fmt::Display for Missing {
 
 impl std::error::Error for Missing {}
 
-/// What should change is not any more as the person read it.
-#[derive(Debug)]
-struct Stale;
-
-impl std::fmt::Display for Stale {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str("This memory was changed since you read it, so nothing was saved")
-    }
+/// What should change is not any more as the person read it. An app that shows the window in a frame passes on what it
+/// `needs`, and not the status.
+fn stale() -> Error {
+    let text = "This memory was changed since you read it, so nothing was saved".to_owned();
+    Trouble { text, help: None, needs: Some(Needs::Reading) }.into()
 }
-
-impl std::error::Error for Stale {}
 
 /// The status that says whose fault an error is: nothing is there, something else is there by now, Nightbook could not
 /// read or write, or the question was wrong.
 pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
-    } else if error.is::<Stale>() {
+    } else if error.downcast_ref::<Trouble>().is_some_and(|trouble| trouble.needs == Some(Needs::Reading)) {
         409
     } else if app::is_ours(error) {
         500
@@ -838,7 +834,7 @@ fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
     let old = find_note(&store, id)?;
     // One that another has replaced since keeps its version, and nobody sees it any more.
     if version.as_ref().is_some_and(|version| *version != old.changed || old.replaced_by.is_some()) {
-        bail!(Stale);
+        return Err(stale());
     }
     // The names of its place, if the person wrote them or read them as they are now.
     let is_known = change.place.is_some() || version.is_some();
@@ -1360,7 +1356,8 @@ mod tests {
         edit(json!({"title": "New", "changed": read})).unwrap();
         let before = lock(&app.store).records().unwrap();
         for change in [json!({"title": "Old", "changed": read}), json!({"text": "Two", "changed": read})] {
-            assert_eq!(status(&edit(change).unwrap_err()), 409);
+            let error = edit(change).unwrap_err();
+            assert_eq!((status(&error), Trouble::of(&error).needs), (409, Some(Needs::Reading)));
         }
         assert_eq!(lock(&app.store).records().unwrap(), before);
         edit(json!({"title": "Old"})).unwrap();

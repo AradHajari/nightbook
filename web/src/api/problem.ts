@@ -1,8 +1,8 @@
 /**
- * What the person has to add before trying again: where a shared folder is, the key of a bucket, the right words, or a yes
- * to going on without what cannot be read.
+ * What is missing before trying again: where a shared folder is, the key of a bucket, the right words, a yes to going on
+ * without what cannot be read, or reading the memory again, because it was changed since.
  */
-export type Needs = "folder" | "key" | "words" | "anyway"
+export type Needs = "folder" | "key" | "words" | "anyway" | "reading"
 
 /** What the program answers when it could not do something. */
 export type Refused = { error?: string; help?: string | null; needs?: Needs | null }
@@ -34,9 +34,9 @@ export class Problem extends Error {
     return this.status === 404
   }
 
-  /** Somebody else changed it since it was read. */
+  /** Somebody else changed it since it was read. In another app only `needs` says so, and not the status. */
   get conflict() {
-    return this.status === 409
+    return this.status === 409 || this.needs === "reading"
   }
 
   /** It cannot be reached, or `late`: it says nothing. */

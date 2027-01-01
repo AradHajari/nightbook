@@ -15,8 +15,9 @@ there is only `state`, `map`, `notes`, `search` and `around`, all without past c
 - Bodies are JSON. Times are milliseconds since 1970. An error is `{"error": "One plain sentence.", "help": "What to do,
   or null"}` with a status: 404 where there is no such thing, or no longer, 409 where it was changed since it was read,
   500 where Nightbook could not read or write its own files, and otherwise 400. True and false must be said: a missing
-  `on` is an error, not a guess. Sharing adds `needs`: `"folder"`, `"key"` or `"words"` when the person has to add or
-  correct that, and otherwise null.
+  `on` is an error, not a guess. `needs` is null, or says what is missing. With the 409 it is `"reading"`, for apps that
+  pass on the error and not its status. In sharing it is `"folder"`, `"key"` or `"words"` when the person has to add or
+  correct that.
 
 ## Shapes
 

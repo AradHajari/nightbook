@@ -105,6 +105,27 @@ test("an app that may change the memory has all buttons", async ({ page }) => {
   await expect(card.getByRole("heading", { name: "Look" })).toHaveCount(0)
 })
 
+test("an edit keeps what was typed if the memory was changed meanwhile, though no app tells the status", async ({
+  page,
+}) => {
+  const card = await openChat(page, "write&page")
+  await openMemory(card, "Uses pnpm in every project")
+  await page.keyboard.press("e")
+  const panel = card.locator(".panel")
+  const title = panel.getByRole("textbox", { name: "Title" })
+  await title.fill("Uses pnpm 11 everywhere")
+  await page.evaluate(async () => {
+    const { notes } = await window.ask("GET", "/api/map")
+    const { id } = notes.find((note: { title: string }) => note.title === "Uses pnpm in every project")
+    await window.ask("PUT", `/api/notes/${id}`, { title: "Uses pnpm and mise" })
+  })
+  await panel.getByRole("button", { name: "Save" }).click()
+  await expect(panel.getByRole("alert")).toContainText("This memory was changed meanwhile.")
+  await expect(title).toHaveValue("Uses pnpm 11 everywhere")
+  await panel.getByRole("button", { name: "Save" }).click()
+  await expect(panel.getByRole("heading", { name: "Uses pnpm 11 everywhere" })).toBeVisible()
+})
+
 test("a computer can be added from inside another app", async ({ page }) => {
   const card = await openChat(page, "write&page")
   await card.getByRole("button", { name: "Settings" }).click()
