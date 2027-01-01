@@ -107,6 +107,15 @@ impl Topics {
         self.places.get(&folded).map_or(0, |(_, count)| *count)
     }
 
+    /// Every topic with this name, wherever it is.
+    pub fn called(&self, name: &str) -> Vec<Vec<String>> {
+        let name = fold(name);
+        let found = self.places.iter().filter(|(key, (_, count))| key.last() == Some(&name) && *count > 0);
+        let mut found: Vec<_> = found.map(|(key, _)| self.spelled(key)).collect();
+        found.sort();
+        found
+    }
+
     /// The known sections, and those that somebody made.
     pub fn sections(&self) -> Vec<String> {
         let known = SECTIONS.map(String::from);

@@ -21,7 +21,7 @@ fn harbor() -> (Store, [Note; 4]) {
 }
 
 fn draft(store: &Store, wish: serde_json::Value) -> Result<Vec<Step>> {
-    store.draft(&serde_json::from_value(wish)?, "codex", |_| Ok(()))
+    store.draft(&serde_json::from_value(wish)?, "codex")
 }
 
 fn propose(store: &mut Store, wish: serde_json::Value) -> Plan {
@@ -35,7 +35,9 @@ fn apply(store: &mut Store, plan: &Plan) -> Plan {
 }
 
 /// What is there, where, and who agreed.
-fn map(store: &Store) -> Vec<(String, Vec<String>, String, Vec<String>, bool, usize)> {
+type Known = (String, Vec<String>, String, Vec<String>, bool, usize);
+
+fn map(store: &Store) -> Vec<Known> {
     let all = store.standing().unwrap().into_iter().map(|view| {
         let NoteView { note, spot, confirmed, conflicts_with, .. } = view;
         (note.text, spot.place, spot.title, note.about, confirmed, conflicts_with.len())
@@ -288,6 +290,7 @@ fn nothing_that_is_erased_stays_in_a_plan_or_a_checkpoint() {
         let (plan, _) = store.propose("chat", "codex", Some("The zeppelin matters"), steps, false).unwrap();
         let mut gone = vec![secret.id.clone()];
         if is_done {
+            assert!(plan.why.is_some());
             let done = apply(&mut store, &plan);
             gone.extend(made(&store, &done).into_iter().map(|note| note.id));
         }
@@ -299,6 +302,7 @@ fn nothing_that_is_erased_stays_in_a_plan_or_a_checkpoint() {
         assert!(!serde_json::to_string(&store.map().unwrap().notes()).unwrap().contains("eppelin"));
         standing(&store, vec![tea]);
         for point in store.checkpoints().unwrap() {
+            assert!(!point.why.contains("eppelin"), "{}", point.why);
             let way = serde_json::to_string(&store.look_back(point.id.as_str()).unwrap()).unwrap();
             assert!(!way.contains("eppelin"), "{way}");
         }
@@ -396,7 +400,27 @@ fn one_change_keeps_no_checkpoint_and_several_do() {
     store.keeping("Two", |store| store.mark(&[hide(&pnpm), hide(&node)]).map(drop)).unwrap();
     assert_eq!(store.checkpoints().unwrap()[0].why, "Two");
     for _ in 0..60 {
-        store.keep("Again", &store.map().unwrap()).unwrap();
+        store.keep("Again", None, &store.map().unwrap()).unwrap();
     }
     assert_eq!(store.checkpoints().unwrap().len(), 50);
+}
+
+#[test]
+fn going_back_takes_back_every_plan_since_and_its_checkpoint_says_what_for() {
+    let (mut store, notes) = harbor();
+    let before = map(&store);
+    for (n, why) in [(0, Some("One tool each")), (3, None)] {
+        let wish = json!({"changes": [{"from": [notes[n].id], "to": []}]});
+        let steps = draft(&store, wish).unwrap();
+        let plan = store.propose("chat", "codex", why, steps, false).unwrap().0;
+        apply(&mut store, &plan);
+    }
+    let all = store.checkpoints().unwrap();
+    assert_eq!(
+        all.iter().map(|one| one.why.as_str()).collect::<Vec<_>>(),
+        ["Before a rearrangement", "Before “One tool each”"]
+    );
+    store.go_back(all[1].id.as_str(), &[]).unwrap();
+    assert_eq!(map(&store), before);
+    assert!(store.plans().unwrap().iter().all(|plan| plan.state == State::Undone));
 }
