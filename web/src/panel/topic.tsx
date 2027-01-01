@@ -8,7 +8,7 @@ import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Words } from "../parts/parts"
 import { go } from "../route"
 import { count } from "../words"
-import { LONGEST_NAME, MOST_KNOWN, MUST_KNOW } from "./place"
+import { isInMustKnow, LONGEST_NAME, MOST_KNOWN } from "./place"
 
 const ASK = "Sort my unsorted memories"
 
@@ -23,7 +23,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
   const { canChange } = useHost()
   const [isNaming, setNaming] = useState(false)
   const isUnsorted = topic.id === topicId([UNSORTED])
-  const isMustKnow = topic.id === topicId(MUST_KNOW)
+  const isMustKnow = isInMustKnow(topic.place)
   // All AI apps know these by their names.
   const isKnown = isMustKnow || SECTIONS.some((name) => topic.id === topicId([name]))
   const inner = topic.topics.length
@@ -37,8 +37,8 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
       </p>
       {isMustKnow && (
         <p>
-          Once you approve them, your AI apps get these with every answer.
-          {topic.count > MOST_KNOWN && ` Only ${MOST_KNOWN} fit: the approved ones first, then the newest.`}
+          Your AI apps get these with every answer. What an AI wrote comes only after you approve it, or in
+          your own words. Only {MOST_KNOWN} come: the approved ones first, then the newest.
         </p>
       )}
       {isUnsorted ? (

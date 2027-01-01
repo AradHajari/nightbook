@@ -277,16 +277,7 @@ impl Store {
             ),
         }
         db.execute_batch(HELPERS)?;
-        let mut store = Store {
-            db,
-            me: Id::default(),
-            vectors: None,
-            heard: true,
-            news: false,
-            revision: now(),
-            topics: Default::default(),
-            uncounted: vec![],
-        };
+        let mut store = Store::of(db);
         store.me = match store.meta("computer")?.and_then(|id| Id::parse(&id)) {
             Some(id) => id,
             None => store.set_me(Id::random())?,
@@ -302,6 +293,24 @@ impl Store {
         }
         store.try_to_tidy();
         Ok(store)
+    }
+
+    fn of(db: Connection) -> Store {
+        Store {
+            db,
+            me: Id::default(),
+            vectors: None,
+            heard: true,
+            news: false,
+            revision: now(),
+            topics: Default::default(),
+            uncounted: vec![],
+        }
+    }
+
+    /// How many memories a database has that is only looked at: nothing in it is caught up or tidied.
+    pub fn count_in(db: Connection) -> Result<usize> {
+        Ok(Store::of(db).standing()?.len())
     }
 
     /// Once, for a memory from before 0.2: a note is found by the name of its project too, and the others hear how often

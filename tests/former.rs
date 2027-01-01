@@ -423,6 +423,56 @@ fn what_the_folder_links_to_is_still_found() {
     }
 }
 
+/// However the folders are linked, chats that the person left out are not read.
+#[test]
+fn chats_that_were_left_out_stay_out() {
+    let chat = r#"{"type":"user","uuid":"u1","timestamp":"2026-03-01T10:00:00.000Z","cwd":"/work/aster","sessionId":"11111111-1111-4111-8111-111111111111","entrypoint":"cli","origin":{"kind":"human"},"message":{"role":"user","content":"The blue heron lives here."}}"#;
+    let no = r#"{"models": false, "unread": ["claude"]}"#;
+    let person = || {
+        let person = Person::with_former();
+        person.former().arg("stop").output().unwrap();
+        fs::File::open(person.old().join("lock")).unwrap().lock().unwrap();
+        let chats = person.path(".claude/projects/-work-aster");
+        fs::create_dir_all(&chats).unwrap();
+        fs::write(chats.join("11111111-1111-4111-8111-111111111111.jsonl"), format!("{chat}\n")).unwrap();
+        fs::create_dir(person.path(".vixi")).unwrap();
+        person
+    };
+    let is_left_out = |person: &Person| {
+        for _ in 0..2 {
+            let status = person.says(&["status"]);
+            assert!(status.contains("0 past chats in 0 projects, 1 memory."), "{status}");
+            assert!(status.contains("0 chats read, new ones are not"), "{status}");
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    };
+
+    // A link that goes over another one, and would find another file from the new place.
+    let one = person();
+    fs::write(one.path("choices.json"), no).unwrap();
+    fs::write(one.path(".vixi/choices.json"), r#"{"models": false}"#).unwrap();
+    fs::remove_file(one.old().join("settings.json")).unwrap();
+    symlink(".", one.old().join("current")).unwrap();
+    symlink("current/../choices.json", one.old().join("settings.json")).unwrap();
+    is_left_out(&one);
+
+    // The new folder has only a link to the memory, and nothing in it says no.
+    let two = person();
+    fs::write(two.old().join("settings.json"), no).unwrap();
+    fs::create_dir(two.new_place()).unwrap();
+    symlink(two.old().join("memory.db"), two.new_place().join("memory.db")).unwrap();
+    for settings in [None, Some(r#"{"models": false}"#)] {
+        if let Some(settings) = settings {
+            fs::write(two.new_place().join("settings.json"), settings).unwrap();
+        }
+        let error = two.refuses(&["status"]);
+        assert!(error.contains("have the same memory, but not the same settings."), "{error}");
+        assert!(error.contains("no chats were read."), "{error}");
+    }
+    fs::copy(two.old().join("settings.json"), two.new_place().join("settings.json")).unwrap();
+    is_left_out(&two);
+}
+
 /// The old program can go on after `uninstall` and begin anew in the old folder.
 #[test]
 fn two_memories_are_never_chosen_from_in_silence() {

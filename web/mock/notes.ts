@@ -1033,7 +1033,7 @@ const PLAIN: [
     1,
   ],
   [
-    "Me/Health",
+    "Me/Must know",
     "Allergic to nuts",
     "Mara is allergic to nuts; recipes need another idea.",
     "Cooking",
