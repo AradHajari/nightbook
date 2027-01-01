@@ -10,7 +10,8 @@ const web = join(import.meta.dirname, "../web")
 const pictures = join(import.meta.dirname, "../docs/pictures")
 const { chromium } = createRequire(join(web, "package.json"))("@playwright/test")
 
-const QUESTION = "Release Tidemark"
+/** What to cook tonight, in the words that the made-up program needs: it only finds what has two of them. */
+const QUESTION = "Mara is vegetarian, allergic"
 const port = process.env.PORT ?? "4207"
 const address = `http://127.0.0.1:${port}`
 const env = { ...process.env, PORT: port, VIXI_MEMORY_CLOCK: "2026-06-17T15:00" }

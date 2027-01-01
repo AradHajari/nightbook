@@ -54,6 +54,6 @@ What is not as it was, or not in the pictures:
   map, the panel of a topic and the messages are left out, and so is what the panel of a memory says about the one before
   it. That panel slides away before it is closed.
 - On a computer without a memory, the first ones stand there at once. Here they grow.
-- At the end only the half of each window with the map in it is to be seen, so that its names can be read.
+- In step 6 only the half of each window with the map in it is to be seen, so that its names can be read.
 
 macOS only, because of the terminal's sandbox and the way Claude Code finds its sign-in.

@@ -94,7 +94,7 @@ if do == "start":
         # No window on anybody's screen, and no download.
         settings.write_text(json.dumps({"models": False, "cards": True, "floating": False, "floatingAfter": 0, "autoApprove": False, "window": {}}))
     empty = person()
-    moved = {"HOME": str(empty), "USERPROFILE": str(empty), "VIXI_MEMORY_HOME": str(home)}
+    moved = {"HOME": str(empty), "USERPROFILE": str(empty), "VIXI_MEMORY_HOME": str(home), "NIGHTBOOK_HOME": str(home)}
     own = {name: value for name, value in os.environ.items() if name in KEPT or name.startswith("LC_")} | moved
     log = open(folder / "process.txt", "ab")
     quiet = {"creationflags": 0x08000000 | 0x00000200} if os.name == "nt" else {"start_new_session": True}

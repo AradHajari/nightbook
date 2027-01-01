@@ -86,6 +86,7 @@ function makeGif() {
     [12, 900, 128, 4],
     [10, 900, 128, 4],
     [8, 800, 128, 5],
+    [8, 800, 96, 5],
     [6, 720, 96, 5],
   ]) {
     const small = `fps=${rate},scale=${width}:-1:flags=lanczos+accurate_rnd+full_chroma_int`
