@@ -794,7 +794,7 @@ export class World {
       place: body.place ? this.settled(body.place as string[]) : (old?.place ?? null),
       about: (body.about ?? old?.about ?? []) as string[],
       project: (body.project ?? null) as string | null,
-      quote: old?.quote ?? null,
+      quote: body.quote ? String(body.quote) : (old?.quote ?? null),
       source: old?.source ?? null,
       agent: body.agent ? String(body.agent) : null,
       computer: this.computer.id,
