@@ -17,6 +17,8 @@ export function CallRoot({ again }: { again: () => void }) {
     go(route)
     return askFor("fullscreen")
   }
-  if (read && (read.plan || read.tool === "rearrange")) return <PlanCard call={read} onOpen={open} />
+  // What was saved is shown as such, also if the one that it takes the place of waits in a plan.
+  const isPlan = read && (read.tool === "rearrange" || (read.plan && read.tool !== "remember"))
+  if (isPlan) return <PlanCard call={read} onOpen={open} />
   return <CallCard told={call!} call={read} onOpen={open} />
 }

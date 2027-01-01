@@ -598,10 +598,10 @@ test("a small chat says where the person can say yes", async ({ page }) => {
   await expect(card(page).getByRole("button")).toHaveCount(0)
 })
 
-test("not now makes a plan small, and it can be shown again", async ({ page }) => {
+test("later makes a plan small, and it can be shown again", async ({ page }) => {
   await openCalls(page, "write")
   await call(page, "rearrange", PLAN)
-  await act(page, "Not now").click()
+  await act(page, "Later").click()
   await expect(card(page)).toContainText("It waits in Vixi Memory.")
   await expect.poll(() => height(page)).toBeLessThan(90)
   await expect(act(page, "Show")).toBeFocused()

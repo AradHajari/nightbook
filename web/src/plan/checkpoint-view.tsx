@@ -118,7 +118,12 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
       }
     >
       {since.length > 0 && (
-        <Rest name="saved since then" lead="They stay. Turn off what should go.">
+        <Rest
+          name="saved since then"
+          lead={
+            since.length === 1 ? "It stays, unless you turn it off." : "They stay. Turn off what should go."
+          }
+        >
           {since.map((group) => {
             const [one] = group.before
             const isOn = !without.has(one.id)
@@ -147,9 +152,12 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
           <What group={group} />
         </Line>
       ))}
-      <Moves name="Moves back" groups={moves} onNear={setNear} />
+      <Moves isBack groups={moves} onNear={setNear} />
       {back.stays.length > 0 && (
-        <Rest name="corrected by you since then" lead="They stay as you wrote them.">
+        <Rest
+          name="corrected by you since then"
+          lead={back.stays.length === 1 ? "It stays as you wrote it." : "They stay as you wrote them."}
+        >
           {back.stays.map((one) => (
             <Inner key={one.id}>
               <Memory of={one} place={one.place} />

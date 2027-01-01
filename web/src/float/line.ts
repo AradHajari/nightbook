@@ -37,13 +37,13 @@ export class Line {
   private readonly results = new Map<string, number>()
 
   add(activity: Activity, now: number): Change {
-    const kind = activity.plan ? "plan" : KIND[activity.tool]
-    if (kind === "plan") {
-      // It was added to a plan that the person knows.
-      if (activity.tool !== "rearrange" && activity.plan!.groups.length > 1) return null
-      this.plans.push(activity)
-      return this.isBusy ? null : "next"
-    }
+    const { tool, plan } = activity
+    const kind = KIND[tool]
+    // One that was only added to a plan is not news.
+    const isNew = plan && (tool === "rearrange" || plan.groups.length === 1)
+    if (isNew) this.plans.push(activity)
+    // What was saved is shown as such, and then the plan with the one that it takes the place of.
+    if (plan && kind !== "saved") return isNew && !this.isBusy ? "next" : null
     if (!activity.notes.length) return null
     if (kind === "saved" || kind === "forgotten") {
       const isShown = this.current?.kind === kind

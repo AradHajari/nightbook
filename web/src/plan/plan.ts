@@ -113,7 +113,6 @@ const isSame = (a: Pick<Seen, "title" | "text" | "place">, b: Pick<Seen, "title"
 /** One that the map does not have: it is gone by now, or not there yet. */
 export const noteOf = (one: Omit<Seen, "id" | "state">, id: string, more: Partial<Note> = {}): Note => ({
   ...one,
-  id,
   placed: true,
   was: null,
   changed: "",
@@ -132,6 +131,7 @@ export const noteOf = (one: Omit<Seen, "id" | "state">, id: string, more: Partia
   replacedBy: null,
   conflictsWith: [],
   ...more,
+  id,
 })
 
 const noteOfSeen = ({ state, ...one }: Seen) =>

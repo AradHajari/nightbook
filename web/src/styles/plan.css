@@ -83,6 +83,11 @@
   scrollbar-color: var(--line) transparent;
 }
 
+/* The buttons are never covered. */
+:root:has(.compare) .toaster {
+  bottom: 92px;
+}
+
 .compare-foot {
   grid-area: foot;
   display: grid;

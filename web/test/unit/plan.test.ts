@@ -119,6 +119,13 @@ describe("the two maps", () => {
     ])
   })
 
+  test("mark what is there, also one that comes back with the id it had", () => {
+    const back = group(3, "add", { after: [seen("z", "Projects/Port")] })
+    const all = [...groups, back]
+    for (const { tree, changes } of sidesOf({ state: "waiting", groups: all }, notes)(all))
+      for (const id of changes.keys()) expect(tree.byId.has(id), id).toBe(true)
+  })
+
   test("leave everything where it is that does not change", () => {
     for (const chosen of [groups, [rename], []]) {
       const [before, after] = sides(chosen)

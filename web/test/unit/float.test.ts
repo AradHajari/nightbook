@@ -27,7 +27,12 @@ beforeEach(() => {
 })
 
 describe("a plan", () => {
-  const plan = () => did({ tool: "rearrange" })
+  const changes = (many: number, more: Partial<Activity> = {}) =>
+    did({
+      ...{ tool: "move", notes: [named("a")] },
+      ...{ plan: { groups: Array(many).fill({}) } as unknown as Plan, ...more },
+    })
+  const plan = () => changes(3, { tool: "rearrange", notes: [] })
 
   test("is shown by itself, and comes only once", () => {
     const one = plan()
@@ -49,11 +54,18 @@ describe("a plan", () => {
   })
 
   test("that single changes became comes with the first of them, and not with each", () => {
-    const changes = (many: number) =>
-      did({ tool: "move", notes: [named("a")], plan: { groups: Array(many).fill({}) } as unknown as Plan })
     expect(line.add(changes(1), 0)).toBe("next")
     expect(line.next()?.kind).toBe("plan")
     expect(line.add(changes(2), 0)).toBe(null)
+    expect(line.next()).toBe(null)
+  })
+
+  test("comes after the memory that was saved with it", () => {
+    line.add(changes(1, { tool: "remember" }), 0)
+    expect(line.next()?.kind).toBe("saved")
+    expect(line.next()?.kind).toBe("plan")
+    line.add(changes(2, { tool: "remember", notes: [named("b")] }), 0)
+    expect(line.next()?.kind).toBe("saved")
     expect(line.next()).toBe(null)
   })
 

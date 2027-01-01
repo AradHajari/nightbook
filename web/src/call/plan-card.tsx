@@ -158,7 +158,7 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
                 setLater(true)
               }}
             >
-              Not now
+              Later
             </button>
           )}
           {waits && !mayChange && !canGrow && (

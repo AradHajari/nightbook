@@ -157,6 +157,20 @@ test("simple moves are one line that opens", async ({ page }) => {
   await expect(sum(page)).not.toContainText("moved")
 })
 
+test("what only gets another name does not go anywhere", async ({ page }) => {
+  await open(page, "demo")
+  const changes = []
+  for (const name of ["Vegetarian", "Config is TOML", "Coffee without milk"])
+    changes.push({ from: [(await titled(page, name)).id], to: [{ title: `${name}, always` }] })
+  await rearrange(page, { changes })
+  await openPlan(page)
+  await expect(page.locator(".change-top strong")).toHaveText("Rename")
+  await expect(page.locator(".fold")).toHaveText("3 memories with another name")
+  await page.locator(".fold").click()
+  await expect(page.locator(".inner").first()).toContainText("Vegetarian, always")
+  await expect(page.locator(".inner .from-to")).toHaveCount(0)
+})
+
 test("a refused plan changes nothing", async ({ page }) => {
   await open(page, "plan")
   const before = await memories(page)
@@ -327,6 +341,18 @@ test("what was saved after a checkpoint stays, unless the person says something 
   expect(all).not.toContain("Summaries before code")
   expect(all).toContain("Opens on the last harbour")
   expect(await placeOf(page, "One number on the watch")).toBe("Projects/Watch app")
+})
+
+test("what is said at the bottom covers no button", async ({ page }) => {
+  await open(page, "demo")
+  await openCheckpoint(page)
+  await button(page, "Go back to this").click()
+  await expect(page.locator(".toast")).toBeVisible()
+  await openCheckpoint(page)
+  const [toast, foot] = [page.locator(".toast"), page.locator(".compare-foot")]
+  await expect(toast).toBeVisible()
+  const { y, height } = (await toast.boundingBox())!
+  expect(y + height).toBeLessThanOrEqual((await foot.boundingBox())!.y)
 })
 
 test("a checkpoint can be left as it is", async ({ page }) => {

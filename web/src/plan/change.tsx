@@ -7,7 +7,7 @@ import { Icon } from "../parts/icon"
 import { count, isOwnTitle, unmarked } from "../words"
 import { differing, type Piece } from "./words"
 
-export const NAMES: Record<Group["kind"], string> = {
+const NAMES: Record<Group["kind"], string> = {
   topic: "Rename",
   merge: "Merge",
   reword: "Reword",
@@ -16,6 +16,12 @@ export const NAMES: Record<Group["kind"], string> = {
   forget: "Let go",
   add: "New",
 }
+
+const isMoved = ({ before: [old], after: [next] }: Group) => topicId(old.place) !== topicId(next.place)
+
+/** The word for what it does. One that only has another name does not move. */
+export const wordFor = (group: Group) =>
+  NAMES[group.kind === "move" && !isMoved(group) ? "topic" : group.kind]
 
 type LineProps = {
   /** What a press on its dot on the map leads to. */
@@ -143,7 +149,7 @@ export function What({ group, placeOf = (place) => place }: WhatProps) {
       <>
         <Memory of={{ ...old, text: old.title }} />
         {old.title !== next.title && <Memory of={{ ...next, text: next.title }} />}
-        {topicId(old.place) !== topicId(next.place) && <Ways from={old.place} to={next.place} />}
+        {isMoved(group) && <Ways from={old.place} to={next.place} />}
         {String(old.about) !== String(next.about) && (
           <small>{next.about.length ? `Also about ${next.about.join(", ")}` : "About no other topic"}</small>
         )}
@@ -195,21 +201,25 @@ const NAMED = 3
 
 type MovesProps = {
   groups: Group[]
-  name?: string
+  /** They go where they were before. */
+  isBack?: boolean
   isOn?: (group: Group) => boolean
   controlOf?: (groups: Group[], label?: string) => ReactNode
   onNear: (groups: Group[] | null) => void
 }
 
-/** What only goes to another place. */
-export function Moves({ groups, name, isOn = () => true, controlOf, onNear }: MovesProps) {
+/** What only goes to another place, or has another name there. */
+export function Moves({ groups, isBack, isOn = () => true, controlOf, onNear }: MovesProps) {
   const [isOpen, setOpen] = useState(false)
-  const about = { kind: "move", name } as const
+  const aboutOf = (group: Group) => {
+    const name = isBack ? (isMoved(group) ? "Moves back" : "Renamed back") : wordFor(group)
+    return { kind: "move", name } as const
+  }
   if (groups.length <= FEW)
     return groups.map((group) => (
       <Line
         key={group.n}
-        {...about}
+        {...aboutOf(group)}
         n={group.n}
         isOff={!isOn(group)}
         control={controlOf?.([group])}
@@ -218,21 +228,24 @@ export function Moves({ groups, name, isOn = () => true, controlOf, onNear }: Mo
         <What group={group} />
       </Line>
     ))
-  const places = [...new Map(groups.map(({ after: [{ place }] }) => [topicId(place), place])).values()]
+  const moved = groups.filter(isMoved)
+  const places = [...new Map(moved.map(({ after: [{ place }] }) => [topicId(place), place])).values()]
+  const renamed = groups.length - moved.length
   return (
     <Line
-      {...about}
+      {...aboutOf(moved[0] ?? groups[0])}
       isOff={!groups.some(isOn)}
       control={controlOf?.(groups, "All moves")}
       onNear={(is) => onNear(is ? groups : null)}
     >
       <button className="fold" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
         <span className="fold-said">
-          {count(groups.length, "memory", "memories")} to
+          {moved.length > 0 && `${count(moved.length, "memory", "memories")} to`}
           {places.slice(0, NAMED).map((place) => (
             <Place key={topicId(place)} of={place} />
           ))}
           {places.length > NAMED && ` and ${places.length - NAMED} more`}
+          {renamed > 0 && <span>{count(renamed, "memory", "memories")} with another name</span>}
         </span>
         <Icon name="open" size={16} />
       </button>
