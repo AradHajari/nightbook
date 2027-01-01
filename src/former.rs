@@ -5,15 +5,16 @@
 
 use crate::{
     client::{Client, is_older},
-    home::{DATABASE, Home, leads_somewhere, variable},
+    home::{DATABASE, Home, SETTINGS, is_missing, is_ours, leads_somewhere, variable},
     share::Trouble,
+    store::Store,
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags};
 use std::{
     fs::{self, File, TryLockError},
     io::{self, ErrorKind},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -28,19 +29,17 @@ fn folders(home: &Path) -> [PathBuf; 2] {
 pub fn settle(home: &Path) -> Result<PathBuf> {
     let [old, new] = folders(home);
     match (holds_memory(&old)?, holds_memory(&new)?) {
+        (true, true) if is_same(&old, &new)? => Ok(new),
         (true, true) if !is_same(&old.join(DATABASE), &new.join(DATABASE))? => bail!(two_memories(&old, &new)),
+        (true, true) if chooses_else(&old, &new)? => bail!(two_choices(&old, &new)),
         (_, true) => Ok(new),
-        // Windows has no such step, and the old program would hold files in the folder.
-        (true, false) => {
-            if cfg!(unix) {
-                bring(old, new)
-            } else {
-                Ok(old)
-            }
+        (was_used, false) if was_used || !is_link(&old, &new) && holds_choices(&old)? => {
+            // Windows has no such step, and the old program would hold files in the folder.
+            if cfg!(unix) { bring(old, new) } else { Ok(old) }
         }
-        (false, false) => {
+        _ => {
             for folder in [&old, &new] {
-                if fs::read_link(folder).is_ok_and(|target| target == new) {
+                if is_link(folder, &new) {
                     continue;
                 }
                 for link in [folder, &folder.join(DATABASE)] {
@@ -77,22 +76,45 @@ fn two_memories(old: &Path, new: &Path) -> Trouble {
     Trouble { text: format!("There are two memories: {one} and {two}."), help: Some(help.into()), needs: None }
 }
 
-fn count(notes: i64) -> String {
+/// One memory under both names, but the settings of the old folder are not those of the new one. They may say which chats
+/// not to read, so neither is taken in silence. An old folder without any says nothing.
+fn chooses_else(old: &Path, new: &Path) -> Result<bool> {
+    let [old, new] = [old, new].map(|folder| match fs::read(folder.join(SETTINGS)) {
+        Err(error) if error.kind() == ErrorKind::NotFound && !folder.join(SETTINGS).is_symlink() => Ok(None),
+        bytes => bytes.map(Some),
+    });
+    // What cannot be read is not known to be the same.
+    Ok(match (old, new) {
+        (Ok(None), _) => false,
+        (Ok(old), Ok(new)) => old != new,
+        _ => true,
+    })
+}
+
+fn two_choices(old: &Path, new: &Path) -> Trouble {
+    let [one, two] = [old, new].map(|folder| folder.display().to_string());
+    let text = format!("{one} and {two} have the same memory, but not the same settings.");
+    let help = format!(
+        "Copy the {SETTINGS} that is right into the other folder too, then start again. Nothing was changed, and no \
+         chats were read."
+    );
+    Trouble { text, help: Some(help), needs: None }
+}
+
+fn count(notes: usize) -> String {
     if notes == 1 { "1 memory".into() } else { format!("{notes} memories") }
 }
 
-/// How many memories a database has that were not replaced or forgotten. Looking must not leave anything beside it, and
+/// How many memories a database has, as `status` counts them. Looking must not leave anything beside it, and
 /// where no process has it open, only `immutable` promises that.
-fn notes_in(database: &Path) -> Result<i64> {
+fn notes_in(database: &Path) -> Result<usize> {
     let path =
         database.to_string_lossy().replace('\\', "/").replace('%', "%25").replace('?', "%3f").replace('#', "%23");
     let is_open = database.with_extension("db-wal").exists();
     let how = if is_open { "mode=ro" } else { "immutable=1" };
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
     let all = Connection::open_with_flags(format!("file:///{}?{how}", path.trim_start_matches('/')), flags)?;
-    let sql = "SELECT count(*) FROM item WHERE note IS NOT NULL AND id NOT IN (SELECT old FROM replaces)
-               AND n IN (SELECT item FROM passage)";
-    Ok(all.query_row(sql, [], |row| row.get(0))?)
+    Store::count_in(all)
 }
 
 fn changed(folder: &Path) -> String {
@@ -105,7 +127,11 @@ fn changed(folder: &Path) -> String {
 /// Whether the old folder is the link that [`settle`] left.
 pub fn is_moved(home: &Path) -> bool {
     let [old, new] = folders(home);
-    fs::read_link(old).is_ok_and(|target| target == new)
+    is_link(&old, &new)
+}
+
+fn is_link(link: &Path, to: &Path) -> bool {
+    fs::read_link(link).is_ok_and(|target| target == to)
 }
 
 /// Takes that link away again.
@@ -126,15 +152,29 @@ pub fn program_folder() -> Option<PathBuf> {
 fn holds_memory(folder: &Path) -> Result<bool> {
     match fs::metadata(folder.join(DATABASE)) {
         Ok(_) => Ok(true),
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Ok(false),
+        Err(error) if is_missing(&error) => Ok(false),
         Err(_) if is_placeholder(folder) => Ok(false),
         Err(error) => Err(error).with_context(|| format!("Cannot look into {}", folder.display())),
     }
 }
 
+/// Whether it has settings without a memory. They can say which chats not to read before there is one.
+fn holds_choices(folder: &Path) -> Result<bool> {
+    if fs::symlink_metadata(folder.join(SETTINGS)).is_err() {
+        return Ok(false);
+    }
+    // Another program may be called Nightbook too.
+    for entry in fs::read_dir(folder)? {
+        if !is_ours(&entry?.file_name().to_string_lossy()) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// A link to itself, for the moment before the two change places. A start that was killed then leaves it.
 fn is_placeholder(folder: &Path) -> bool {
-    fs::read_link(folder).is_ok_and(|target| target == folder)
+    is_link(folder, folder)
 }
 
 /// Whoever holds the lock in the folder has it alone: no process works in it, and no other start brings it somewhere.
@@ -163,10 +203,16 @@ fn bring(old: PathBuf, new: PathBuf) -> Result<PathBuf> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    Ok(if holds_memory(&new)? || change_places(&old, &new).is_ok() { new } else { old })
+    let is_there = holds_memory(&new)? || is_link(&old, &new);
+    Ok(if is_there || change_places(&old, &new).is_ok() { new } else { old })
 }
 
 fn change_places(old: &Path, new: &Path) -> io::Result<()> {
+    // From the new place it could lead to something else, such as settings that do not say which chats to leave out. Where
+    // a link ends can hang on any other one on its way, so a folder with one in it stays.
+    if has_link(old)? {
+        return Err(ErrorKind::Unsupported.into());
+    }
     let above = new.parent().unwrap_or(new);
     fs::create_dir_all(above)?;
     if is_placeholder(new) {
@@ -178,10 +224,6 @@ fn change_places(old: &Path, new: &Path) -> io::Result<()> {
     if old.is_symlink() {
         return link(&old.canonicalize()?, new);
     }
-    // What it leads to would be something else, or nothing, from the new place.
-    if leads_out(old, 0)? {
-        return Err(ErrorKind::Unsupported.into());
-    }
     link(new, new)?;
     swap(old, new).inspect_err(|_| drop(fs::remove_file(new)))?;
     for folder in [above, old.parent().unwrap_or(old)] {
@@ -190,25 +232,11 @@ fn change_places(old: &Path, new: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether a link in the folder, so many folders deep, finds its target by the place where the memory is.
-fn leads_out(folder: &Path, depth: i32) -> io::Result<bool> {
+fn has_link(folder: &Path) -> io::Result<bool> {
     for entry in fs::read_dir(folder)? {
-        let (path, kind) = {
-            let entry = entry?;
-            (entry.path(), entry.file_type()?)
-        };
-        let is_out = if kind.is_symlink() {
-            let target = fs::read_link(&path)?;
-            let mut deep = depth;
-            !target.is_absolute()
-                && target.components().any(|part| {
-                    deep += if part == Component::ParentDir { -1 } else { i32::from(part != Component::CurDir) };
-                    deep < 0
-                })
-        } else {
-            kind.is_dir() && leads_out(&path, depth + 1)?
-        };
-        if is_out {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_symlink() || kind.is_dir() && has_link(&entry.path())? {
             return Ok(true);
         }
     }
@@ -258,10 +286,12 @@ mod tests {
         assert_eq!(settle(home.path()).unwrap(), new, "nothing is there yet");
         fs::create_dir(&old).unwrap();
         fs::write(old.join("settings.json"), "{}").unwrap();
-        assert_eq!(settle(home.path()).unwrap(), new, "a folder without a memory");
-        fs::write(old.join(DATABASE), "").unwrap();
         // On Windows it stays where it is.
         let expected = if cfg!(windows) { &old } else { &new };
+        for _ in 0..2 {
+            assert_eq!(&settle(home.path()).unwrap(), expected, "only settings, that may say no to something");
+        }
+        fs::write(old.join(DATABASE), "").unwrap();
         for _ in 0..2 {
             assert_eq!(&settle(home.path()).unwrap(), expected);
         }
@@ -276,5 +306,135 @@ mod tests {
         assert!(error.starts_with("There are two memories: ") && error.contains("changed last on 20"), "{error}");
         fs::remove_dir_all(&old).unwrap();
         assert_eq!(settle(home.path()).unwrap(), new);
+    }
+
+    #[test]
+    fn settings_of_another_program_are_not_ours() {
+        let home = tempfile::tempdir().unwrap();
+        let [old, new] = folders(home.path());
+        fs::create_dir(&old).unwrap();
+        for name in [SETTINGS, "chapters"] {
+            fs::write(old.join(name), "{}").unwrap();
+        }
+        assert_eq!(settle(home.path()).unwrap(), new);
+        assert!(!old.is_symlink());
+    }
+
+    /// One that was replaced counts again when what replaced it is forgotten, as in `status`.
+    #[test]
+    fn the_memories_are_counted_as_everywhere() {
+        use crate::record::{Body, Field, Id, Note, now};
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join(DATABASE);
+        let mut store = Store::open(&file).unwrap();
+        let note = |text: &str, replaces| Note {
+            id: Id::random(),
+            text: text.into(),
+            made: now(),
+            replaces,
+            ..Note::default()
+        };
+        let friday = note("Plays chess on Fridays.", vec![]);
+        let sunday = note("Plays chess on Sundays.", vec![friday.id.clone()]);
+        let hide = |note: &Note| Body::Mark { target: note.id.clone(), field: Field::Hidden, on: true, used: None };
+        let steps =
+            [(Body::Note(friday.clone()), 1), (Body::Note(sunday.clone()), 1), (hide(&sunday), 1), (hide(&friday), 0)];
+        for (step, left) in steps {
+            store.write(vec![step]).unwrap();
+            assert_eq!((notes_in(&file).unwrap(), store.standing().unwrap().len()), (left, left));
+        }
+    }
+
+    /// Folders with links of every kind in them, and beside them files that a link would find from another place.
+    #[cfg(unix)]
+    mod moves {
+        use super::*;
+        use proptest::prelude::*;
+        use std::os::unix::fs::{MetadataExt, symlink};
+
+        const NAMES: [&str; 8] = ["memory.db", "settings.json", "share", "models", "log.txt", "current", "a", "b"];
+
+        fn target() -> impl Strategy<Value = String> {
+            let step = prop::sample::select(vec![
+                "..",
+                ".",
+                "current",
+                "share",
+                "models",
+                "a",
+                "b",
+                "memory.db",
+                "settings.json",
+                "choices.json",
+                ".nightbook",
+                ".vixi",
+                "memory",
+                "other",
+            ]);
+            let steps = prop::collection::vec(step, 1..5).prop_map(|steps| steps.join("/"));
+            // `HOME` is the home folder: an absolute link.
+            (any::<bool>(), steps).prop_map(|(is_far, steps)| if is_far { format!("HOME/{steps}") } else { steps })
+        }
+
+        /// What every path in the folder leads to, three names deep: a file by its number, or nothing.
+        fn all(folder: &Path, depth: usize) -> Vec<Option<(u64, u64)>> {
+            let of = |name: &&str| {
+                let path = folder.join(name);
+                let is = fs::metadata(&path).map(|data| (data.dev(), data.ino())).ok();
+                let inner = if depth > 1 { all(&path, depth - 1) } else { vec![] };
+                std::iter::once(is).chain(inner)
+            };
+            NAMES.iter().flat_map(of).collect()
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(400))]
+            #[test]
+            fn every_path_leads_where_it_led(
+                links in prop::collection::vec((0..3usize, prop::sample::select(NAMES.to_vec()), target()), 0..4),
+                is_kept_elsewhere in any::<bool>(),
+                above in 0..3,
+                has_settings in any::<bool>(),
+            ) {
+                let home = tempfile::tempdir().unwrap();
+                let at = |name: &str| home.path().join(name);
+                let [old, new] = folders(home.path());
+                fs::create_dir_all(at("other/memory")).unwrap();
+                match above {
+                    0 => {}
+                    1 => fs::create_dir(at(".vixi")).unwrap(),
+                    _ => symlink("other", at(".vixi")).unwrap(),
+                }
+                for place in ["choices.json", "settings.json", "other/choices.json", "other/settings.json"] {
+                    fs::write(at(place), place).unwrap();
+                }
+                let real = if is_kept_elsewhere { at("other/disk") } else { old.clone() };
+                fs::create_dir(&real).unwrap();
+                if is_kept_elsewhere {
+                    symlink("other/disk", &old).unwrap();
+                }
+                for folder in ["share", "models"] {
+                    fs::create_dir(real.join(folder)).unwrap();
+                }
+                for (folder, name, target) in &links {
+                    let target = target.replace("HOME", home.path().to_str().unwrap());
+                    let _ = symlink(target, real.join(["", "share", "models"][*folder]).join(name));
+                }
+                for name in [DATABASE, SETTINGS].iter().take(1 + usize::from(has_settings)) {
+                    if !real.join(name).is_symlink() {
+                        fs::write(real.join(name), name).unwrap();
+                    }
+                }
+                let before = all(&old, 3);
+                if let Ok(folder) = settle(home.path()) {
+                    prop_assert!(folder == new || folder == old);
+                    prop_assert!(all(&folder, 3) == before, "{}", folder.display());
+                    if has_link(&real).is_ok_and(|has| !has) {
+                        prop_assert_eq!(&folder, &new, "nothing keeps it");
+                    }
+                }
+                prop_assert!(all(&old, 3) == before, "the old name");
+            }
+        }
     }
 }
