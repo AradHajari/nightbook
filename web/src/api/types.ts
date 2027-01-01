@@ -289,6 +289,8 @@ export type Topic = "memory" | "activity" | "sharing" | "models" | "agents" | "s
  * approves the names of its place.
  */
 export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean; changed?: string }
+/** What marks did. `changed`: those that were not so before. `hid`: what the program forgot with them. */
+export type Marked = { changed: Mark[]; hid: string[] }
 
 export type NoteStory = {
   note: Note

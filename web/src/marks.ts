@@ -1,4 +1,4 @@
-import type { Mark, Note } from "./api/types"
+import type { Mark, Marked, Note } from "./api/types"
 
 /** The memories as they will be after these marks. What is brought back has to be read again. */
 export function withMarks(notes: Note[], marks: Mark[]): Note[] {
@@ -21,8 +21,12 @@ export function asBefore(notes: Note[], before: Note[], marks: Mark[]): Note[] {
   return [...notes.filter(({ id }) => !ids.has(id)), ...before.filter(({ id }) => ids.has(id))]
 }
 
-/** What takes marks back, and brings back what the program forgot with them. */
-export function backFrom(marks: Mark[], hid: string[]): Mark[] {
-  const back = marks.map((mark): Mark => ({ ...mark, on: !mark.on }))
-  return [...back, ...hid.map((id): Mark => ({ id, field: "hidden", on: false }))]
+/** What takes back what marks did. What was so before they came stays so. */
+export function backFrom({ changed, hid }: Marked): Mark[] {
+  const gone = new Set(hid)
+  const back = changed.filter(({ id, field }) => field !== "hidden" || !gone.has(id))
+  return [
+    ...back.map(({ id, field, on }): Mark => ({ id, field, on: !on })),
+    ...hid.map((id): Mark => ({ id, field: "hidden", on: false })),
+  ]
 }

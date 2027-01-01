@@ -24,9 +24,7 @@ export function useAnswers() {
     say(id, field === "confirmed" ? "approved" : "forgotten")
     return next(async () => {
       try {
-        const marks: Mark[] = [{ id, field, on: true, changed }]
-        const { hid } = await api.mark(marks)
-        back.current.set(id, backFrom(marks, hid))
+        back.current.set(id, backFrom(await api.mark([{ id, field, on: true, changed }])))
       } catch {
         say(id, "failed")
       }
@@ -36,9 +34,7 @@ export function useAnswers() {
   const approveItself = (id: string) =>
     next(async () => {
       try {
-        const marks: Mark[] = [{ id, field: "accepted", on: true }]
-        await api.mark(marks)
-        back.current.set(id, backFrom(marks, []))
+        back.current.set(id, backFrom(await api.mark([{ id, field: "accepted", on: true }])))
         const { note } = await api.note(id)
         if (note.accepted) say(id, "approved")
         return note.accepted

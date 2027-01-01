@@ -67,24 +67,24 @@ function useEverything(isOffline: boolean) {
     }
 
     /** Shows at once what is wanted, before the program has done it. Answers whether it did. */
-    const mark = async (marks: Mark[], said: string | null, back = marks, undone?: () => void) => {
+    const mark = async (marks: Mark[], said: string | null, undone?: () => void) => {
       const before = shown.current
       show(marks)
       try {
-        const { hid = [] } = (await inTurn(() => api.mark(marks))) ?? {}
-        show(hid.map((id) => ({ id, field: "hidden", on: true })))
+        const did = await inTurn(() => api.mark(marks))
+        show(did.hid.map((id) => ({ id, field: "hidden", on: true })))
         const undo = async () => {
           setToast(null)
-          const marks = backFrom(back, hid)
-          const isBack = await mark(marks, null)
+          const back = backFrom(did)
+          const isBack = await mark(back, null)
           if (!isBack) return
-          change((old) => asBefore(old, before, marks))
+          change((old) => asBefore(old, before, [...marks, ...back]))
           undone?.()
         }
         if (said) tell(said, () => void undo())
         return true
       } catch (cause) {
-        show(backFrom(back, []))
+        change((old) => asBefore(old, before, marks))
         fail(cause)
         return false
       }
@@ -106,7 +106,6 @@ function useEverything(isOffline: boolean) {
         mark(
           some.map(({ id, changed }) => ({ id, field: "confirmed", on: true, changed })),
           some.length === 1 ? "Marked as right" : `${memories(some.length)} marked as right`,
-          undefined,
           undone,
         ),
 
@@ -117,19 +116,18 @@ function useEverything(isOffline: boolean) {
             .filter((other) => !note.conflictsWith.includes(other.id))
             .map((other) => (other.id === note.id ? { ...other, conflictsWith: [] } : other)),
         )
-        const chosen: Mark = { id: note.id, field: "confirmed", on: true, changed: note.changed }
-        // One that was approved before stays so when the choice is taken back.
-        await mark([chosen], "Kept this one", note.confirmed ? [] : [chosen], undone)
+        const { id, changed } = note
+        await mark([{ id, field: "confirmed", on: true, changed }], "Kept this one", undone)
       },
 
       forget: (id: string, undone?: () => void) =>
-        mark([{ id, field: "hidden", on: true }], "Forgotten", undefined, undone),
+        mark([{ id, field: "hidden", on: true }], "Forgotten", undone),
 
       /** None of these is right. What they had replaced goes too, or it would count again. */
       forgetAll(some: Note[], undone?: () => void) {
         const ids = new Set(some.flatMap(({ id, replaces }) => [id, ...replaces.map((old) => old.id)]))
         const marks = [...ids].map((id): Mark => ({ id, field: "hidden", on: true }))
-        return mark(marks, `${memories(some.length)} forgotten`, undefined, undone)
+        return mark(marks, `${memories(some.length)} forgotten`, undone)
       },
       bringBack: (id: string) => mark([{ id, field: "hidden", on: false }], "Brought back"),
 

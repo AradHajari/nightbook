@@ -12,6 +12,7 @@ import type {
   JoinHelp,
   Lost,
   Mark,
+  Marked,
   Moved,
   Note,
   NoteChange,
@@ -88,8 +89,12 @@ export const api = {
   /** Some memories, and a few that lie beside them. */
   around: (ids: string[]) => call<Around>("GET", `/api/around${query({ ids: ids.join(",") })}`),
 
-  /** All of them or none. Confirming a note that disagrees with others also forgets those, and answers which. */
-  mark: (marks: Mark[]) => call<{ hid: string[] }>("POST", "/api/marks", { marks }),
+  /** All of them or none. Confirming a note that disagrees with others also forgets those. */
+  mark: async (marks: Mark[]): Promise<Marked> => {
+    const did = await call<Partial<Marked> | null>("POST", "/api/marks", { marks })
+    // Some chats do not hand over the answer.
+    return { changed: marks, hid: [], ...did }
+  },
   toll: (target: string) => call<Toll>("GET", `/api/erase${query({ id: target })}`),
   erase: (target: string, notes: boolean, state: string) =>
     call<null>("POST", "/api/erase", { id: target, notes, state }),
