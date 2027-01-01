@@ -1202,7 +1202,7 @@ mod tests {
         assert_eq!((&done["state"], &done["mayChange"]), (&json!("applied"), &json!(true)));
         assert_eq!(
             done["counts"],
-            json!({"before": 1, "after": 1, "merged": 0, "reworded": 1, "moved": 0, "split": 0,
+            json!({"before": 1, "after": 1, "merged": 0, "reworded": 1, "moved": 0, "renamed": 0, "split": 0,
                                           "forgotten": 0, "added": 0})
         );
         assert!(view(&app, &one).stands() && !view(&app, &two).stands());
