@@ -243,8 +243,9 @@ test("what a search found stays bright, and the rest is still there", async ({ p
   await search(page, "charts")
   await expect(page.getByRole("option").first()).toBeVisible()
   const bright = await said(page)
-  expect(bright).toContain("Projects")
-  expect(bright.some((text) => /charts/i.test(text))).toBe(true)
+  // The topic on the way there, and the memories.
+  expect(bright).toContain("Tidemark")
+  expect(bright.some((text) => /^charts are/i.test(text))).toBe(true)
   expect(bright).not.toContain("Coffee without milk")
 })
 
