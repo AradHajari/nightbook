@@ -31,8 +31,10 @@ const DOUBTFUL: (f32, usize) = (-6.0, 3);
 const NEARLY: (f32, f32) = (-4.0, 3.0);
 /// An app gets so many memories if there are as many, also if none of them answers. "Is vegetarian" is no answer to "What
 /// should I cook tonight?", and matters all the same. Only the app can tell which ones do. They cost about so many tokens.
-const AT_LEAST: usize = 12;
-pub const NEAREST: usize = 300;
+const AT_LEAST: usize = 16;
+pub const NEAREST: usize = 400;
+/// So many of them at most are there because nobody may miss them, see [`topics::MUST_KNOW`].
+const MUST_KNOW: usize = 8;
 /// How much the first places count when two orders become one.
 const FUSED: f32 = 10.0;
 /// From this budget on, the best few come with the passage before and after them.
@@ -198,8 +200,13 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
     let mut hits = once(best.into_iter().map(|(_, hit)| hit).collect());
     if !question.chats {
         far.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let more = AT_LEAST.saturating_sub(hits.len());
-        hits.extend(far.into_iter().take(more).map(|(_, hit)| Hit { far: true, ..hit }));
+        let (mut chosen, rest): (Vec<_>, Vec<_>) = far
+            .into_iter()
+            .partition(|(_, hit)| matches!(&hit.found, Found::Note(view) if topics::is_must_know(&view.spot.place)));
+        chosen.truncate(MUST_KNOW);
+        let more = AT_LEAST.saturating_sub(hits.len() + chosen.len());
+        chosen.extend(rest.into_iter().take(more));
+        hits.extend(chosen.into_iter().map(|(_, hit)| Hit { far: true, ..hit }));
     }
     Ok(hits)
 }
@@ -1062,6 +1069,15 @@ mod tests {
         let hits = recall(&store, None, &Question { text: "cook stove".into(), ..Question::default() }).unwrap();
         assert_eq!((words_of(&hits[0].found), hits[0].far, hits.len()), ("Cooks on a camping stove.", false, AT_LEAST));
         assert!(hits[1..].iter().all(|hit| hit.far && !hit.enough && words_of(&hit.found).starts_with("Fact ")));
+        // What nobody may miss is among them, though it is old. Not all of it, or there would be no room for others.
+        let must = (0..20).map(|n| {
+            let place = vec!["me".into(), "Must know".into(), "Health".into()];
+            Body::Note(Note { place, ..note(&format!("Allergy {n}."), 2) })
+        });
+        lock(&store).write(must.collect()).unwrap();
+        let hits = recall(&store, None, &Question { text: "cook stove".into(), ..Question::default() }).unwrap();
+        let must = hits.iter().filter(|hit| words_of(&hit.found).starts_with("Allergy ")).count();
+        assert_eq!((hits[0].far, must, hits.len()), (false, MUST_KNOW, AT_LEAST));
         // Past chats have no others.
         assert!(search(&store, "What should I cook tonight?").is_empty());
     }
