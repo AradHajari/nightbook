@@ -15,7 +15,7 @@ const told = (asked: Record<string, unknown>, result: ToolResult | null = null, 
   live: false,
   ...more,
 })
-const done = (did: object): ToolResult => ({ _meta: { "nightbook/activity": { ...DID, ...did } } })
+const done = (did: object): ToolResult => ({ _meta: { "vixi-memory/activity": { ...DID, ...did } } })
 const text = (words: string, isError = false): ToolResult => ({
   content: [{ type: "text", text: words }],
   isError,
@@ -127,7 +127,7 @@ test("a search of version 0.1 that found only past chats says no more than that"
   expect(said(told({ query: "x" }, done({ sessions: ["s1"], passage: "m1.0.9" })))).toEqual(line)
   const words =
     "From the user's memory: notes, then excerpts from past chats.\n\n3 March\n[bbbb2222] user: Two"
-  expect(said(told({ query: "x" }, text(words)))).toEqual(["An agent looked in past chats."])
+  expect(said(told({ query: "x" }, text(words)))).toEqual(["An AI app looked in past chats."])
 })
 
 describe("a call that names its memories", () => {
@@ -266,7 +266,7 @@ describe("a moved memory", () => {
 describe("something forgotten", () => {
   const forgot = told({ id: "n1" }, done({ tool: "forget", notes: ["n1"] }))
   const refused = told({ id: "n1" }, text("no", true))
-  const line = ["Claude forgot a memory. You can bring it back in Nightbook."]
+  const line = ["Claude forgot a memory. You can bring it back in Vixi Memory."]
 
   test("is shown only to whom may see it, and comes back there", () => {
     expect(said(told({ id: "n1" }))).toEqual(["Forgetting a memory"])
@@ -290,7 +290,7 @@ describe("something forgotten", () => {
 
   test("only the person forgets what they approved", () => {
     expect(said(refused, around([one()]))).toEqual([
-      "An agent could not forget a memory",
+      "An AI app could not forget a memory",
       "Projects › Harbour",
       "Title of n1 | You approved it, so only you can forget it",
     ])

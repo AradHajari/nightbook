@@ -51,8 +51,8 @@ fn stale() -> Error {
     Trouble { text, help: None, needs: Some(Needs::Reading) }.into()
 }
 
-/// The status that says whose fault an error is: nothing is there, something else is there by now, Nightbook could not
-/// read or write, or the question was wrong.
+/// The status that says whose fault an error is: nothing is there, something else is there by now, Vixi Memory could
+/// not read or write, or the question was wrong.
 pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
@@ -268,7 +268,7 @@ fn state(app: &App) -> Result<Value> {
         .iter()
         .map(|agent| {
             let is_off = agent.is_off();
-            let note = if is_off { Some("Its own settings switch Nightbook off.") } else { agent.note };
+            let note = if is_off { Some("Its own settings switch Vixi Memory off.") } else { agent.note };
             json!({"id": agent.id, "name": agent.name, "installed": agent.is_installed(), "connected": agent.is_connected(),
                    "sessions": by_agent.get(agent.id).unwrap_or(&0), "note": note, "off": is_off,
                    "read": agent.is_readable().then(|| !unread.contains(agent.id))})
@@ -1240,7 +1240,7 @@ mod tests {
         let (_home, app) = open();
         let [one, two] = two_that_disagree(&app);
         let to = |place: [&str; 2]| json!([{"id": one.id, "place": place}]);
-        ask(&app, "POST", "places", json!({"notes": to(["Me", "Calendar"]), "agent": "nightbook"})).unwrap();
+        ask(&app, "POST", "places", json!({"notes": to(["Me", "Calendar"]), "agent": "vixi-memory"})).unwrap();
         assert!(!knows(&app, "Calendar"), "It came from a file");
         let answer = ask(&app, "POST", "places", json!({"notes": to(["Work", "Plans"])})).unwrap();
         assert!(knows(&app, "Plans") && !view(&app, &one).confirmed);

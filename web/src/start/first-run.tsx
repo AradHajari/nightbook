@@ -19,8 +19,8 @@ export function FirstRun({ state, step, onStep }: Props) {
     return (
       <Stage
         step={[1, 2]}
-        title="Connect your agents"
-        lead="Nightbook is one memory that all your coding agents share. They save here what they should remember about you."
+        title="Connect your AI apps"
+        lead="Vixi Memory is one memory that they all share. Tell Claude something once, and Codex and Gemini know it too."
       >
         <Agents agents={state.agents} />
         {state.settings.floating !== null && (

@@ -1,13 +1,13 @@
 //! How the store behaves as it grows: `cargo run --release --example scale -- 100000`.
 //! Made-up prose with a natural spread of words, and random vectors.
 
-use nightbook::{
+use rand::{RngExt, SeedableRng, rngs::StdRng};
+use std::time::Instant;
+use vixi_memory::{
     record::{Body, Id, Message, Note, Session, Who},
     store::{Among, DIMENSIONS, Store},
     text,
 };
-use rand::{RngExt, SeedableRng, rngs::StdRng};
-use std::time::Instant;
 
 fn main() -> anyhow::Result<()> {
     let count: usize = std::env::args().nth(1).map_or(10_000, |n| n.parse().unwrap());

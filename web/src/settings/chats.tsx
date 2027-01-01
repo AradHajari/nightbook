@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useState, type ReactNode } from "react"
 import { api } from "../api/client"
 import type { Hit, Project, Session } from "../api/types"
 import { useLive } from "../api/use-live"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Icon } from "../parts/icon"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Loading, Marked, Progress } from "../parts/parts"
@@ -20,7 +20,7 @@ type Do = { forget: (id: string) => void; bringBack: (id: string) => void; erase
 
 /** The only place where a person sees that there are chats: to find something in them, and to be rid of it. */
 export function Chats() {
-  const { state, actions } = useNightbook()
+  const { state, actions } = useVixiMemory()
   const [text, setText] = useState("")
   const query = useDeferredValue(text.trim())
   const [erased, setErased] = useState<Erased | null>(null)
@@ -36,7 +36,7 @@ export function Chats() {
   return (
     <Page
       title="Past chats"
-      lead="An agent only looks here when no memory answers it. You see them nowhere else."
+      lead="Your AI only looks here when no memory answers it. You see them nowhere else."
       isInner
     >
       {now?.indexing.reading && (
@@ -125,7 +125,7 @@ function Folders({ projects, act }: { projects: Project[]; act: Do }) {
 }
 
 function Results({ query, act }: { query: string; act: Do }) {
-  const { names } = useNightbook()
+  const { names } = useVixiMemory()
   // Not with every key.
   const [asked, setAsked] = useState(query)
   useEffect(() => {

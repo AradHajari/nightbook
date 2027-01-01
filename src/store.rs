@@ -273,7 +273,7 @@ impl Store {
             0 => db.execute_batch(&format!("BEGIN; {SCHEMA} {} PRAGMA user_version=1; COMMIT;", shared::SCHEMA))?,
             1 => {}
             newer => bail!(
-                "This memory was written by a newer Nightbook (format {newer}). Update Nightbook on this computer."
+                "This memory was written by a newer version of Vixi Memory (format {newer}). Update Vixi Memory on this computer."
             ),
         }
         db.execute_batch(HELPERS)?;

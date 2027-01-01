@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 
 /** Buttons that change the memory. They rest while the program does not answer. */
 export function MemoryButtons({
@@ -9,7 +9,7 @@ export function MemoryButtons({
   className?: string
   children: ReactNode
 }) {
-  const { isOffline } = useNightbook()
+  const { isOffline } = useVixiMemory()
   return (
     <div className={className} inert={isOffline}>
       {children}

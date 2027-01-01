@@ -77,7 +77,7 @@ export function useRoute() {
   return useSyncExternalStore(follow, currentRoute)
 }
 
-/** How many steps back stay inside Nightbook. */
+/** How many steps back stay inside Vixi Memory. */
 export function depth(): number {
   return steps ? steps.length - 1 : (history.state?.depth ?? 0)
 }

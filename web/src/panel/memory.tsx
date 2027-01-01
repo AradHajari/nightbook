@@ -7,7 +7,7 @@ import { inkOf } from "../map/colours"
 import { linkedToLeaf } from "../map/seen"
 import type { Leaf, Tree } from "../map/tree"
 import { needsYou } from "../needs-you"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Elsewhere } from "../parts/elsewhere"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Loading } from "../parts/parts"
@@ -27,7 +27,7 @@ type Props = {
 }
 
 export function MemoryPanel({ id, tree, onMove, check }: Props) {
-  const { isOffline } = useNightbook()
+  const { isOffline } = useVixiMemory()
   const { canChange } = useHost()
   const { value: story, problem, again } = useLive(`note:${id}`, ["memory"], () => api.note(id))
   const draft = useDraft(id)
@@ -78,7 +78,7 @@ function Missing({ problem, again }: { problem: Problem | null; again: () => voi
 type ActionsProps = Pick<Props, "onMove" | "check"> & { note: Note; others: Note[] }
 
 function Actions({ note, others, onMove, check }: ActionsProps) {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   const isDisputed = others.length > 0
   const isAsked = needsYou(note) && !isDisputed
   const forget = () => {
@@ -126,7 +126,7 @@ function Actions({ note, others, onMove, check }: ActionsProps) {
 
 /** Memories that disagree, and one of them stays. */
 function Which({ note, others, check }: { note: Note; others: Note[]; check: Props["check"] }) {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   const { canChange } = useHost()
   const all = [note, ...others].sort((a, b) => b.made - a.made)
   const keep = (one: Note) => {
@@ -175,7 +175,7 @@ function Side({ note, children }: { note: Note; children: ReactNode }) {
 }
 
 function WhoSaved({ note }: { note: Note }) {
-  const { names } = useNightbook()
+  const { names } = useVixiMemory()
   const who =
     note.agent === null
       ? "You wrote this"
@@ -275,7 +275,7 @@ function Before({ story: { history } }: { story: NoteStory }) {
 }
 
 function Hidden({ note }: { note: Note }) {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   return (
     <div className="ask">
       <h3>You forgot this.</h3>

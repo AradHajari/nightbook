@@ -2,7 +2,7 @@
 
 use crate::{
     asker,
-    home::Home,
+    home::{Home, chosen},
     mcp,
     server::{self, Address, MOST_BYTES},
     share::Trouble,
@@ -52,8 +52,8 @@ impl Client {
         (answer["proof"].as_str()? == server::proof(&address.token, &nonce)).then_some(address)
     }
 
-    /// The running process, started now if there is none. One from an older Nightbook is replaced; a newer one is
-    /// used as it is, or two agents started before and after an update would keep stopping each other's.
+    /// The running process, started now if there is none. One from an older version of Vixi Memory is replaced; a newer
+    /// one is used as it is, or two agents started before and after an update would keep stopping each other's.
     pub fn address(&self) -> Result<Address> {
         let is_new = |address: &Address| !is_older(&address.version);
         if let Some(address) = self.running() {
@@ -90,7 +90,7 @@ impl Client {
         file.read_to_end(&mut words)?;
         let words = String::from_utf8_lossy(&words).split_whitespace().collect::<Vec<_>>().join(" ");
         bail!(Trouble {
-            text: format!("Nightbook's background process did not start. {words}").trim_end().into(),
+            text: format!("Vixi Memory's background process did not start. {words}").trim_end().into(),
             help: Some(format!("The whole log is in {}", log.display())),
             needs: None,
         })
@@ -98,7 +98,7 @@ impl Client {
 
     fn start(&self) -> Result<Running> {
         let log = File::options().append(true).create(true).open(self.home.path("log.txt"))?;
-        spawn_daemon(&self.program, &self.home, log).context("Nightbook could not start its background process")
+        spawn_daemon(&self.program, &self.home, log).context("Vixi Memory could not start its background process")
     }
 
     /// Asks the local API, starting the process if needed.
@@ -151,7 +151,7 @@ pub fn is_older(version: &str) -> bool {
     numbers(version) < numbers(env!("CARGO_PKG_VERSION"))
 }
 
-/// `nightbook mcp`: one JSON message a line, in and out. Calls run side by side, as agents make them.
+/// `vixi-memory mcp`: one JSON message a line, in and out. Calls run side by side, as agents make them.
 pub fn pipe(home: Home) -> Result<()> {
     let client = Client::new(home);
     let folder = std::env::current_dir().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
@@ -280,8 +280,8 @@ fn spawn_daemon(program: &std::path::Path, home: &Home, log: std::fs::File) -> R
     let mut command = Command::new(program);
     command.arg("daemon").stdin(Stdio::null()).stdout(Stdio::null()).stderr(log).current_dir(home.folder());
     // It starts in another folder than this program, where a relative path would mean something else.
-    if std::env::var_os("NIGHTBOOK_HOME").is_some() {
-        command.env("NIGHTBOOK_HOME", home.folder());
+    if chosen().is_some() {
+        command.env("VIXI_MEMORY_HOME", home.folder());
     }
     // It must outlive the agent that started it.
     #[cfg(unix)]
@@ -472,14 +472,11 @@ fn spawn_daemon(program: &std::path::Path, home: &Home, log: std::fs::File) -> R
 #[cfg(windows)]
 fn windows_env(home: &Home) -> Option<Vec<u16>> {
     use std::os::windows::ffi::OsStrExt;
-    let current = std::env::var_os("NIGHTBOOK_HOME")?;
-    let folder = std::path::absolute(home.folder()).unwrap_or_else(|_| home.folder().to_path_buf());
-    if current == folder.as_os_str() {
-        return None;
-    }
+    chosen()?;
+    let folder = home.folder().as_os_str().to_owned();
     let mut pairs: Vec<_> = std::env::vars_os()
-        .filter(|(name, _)| !name.eq_ignore_ascii_case("NIGHTBOOK_HOME"))
-        .chain(Some(("NIGHTBOOK_HOME".into(), folder.into_os_string())))
+        .filter(|(name, _)| !name.eq_ignore_ascii_case("VIXI_MEMORY_HOME"))
+        .chain([("VIXI_MEMORY_HOME".into(), folder)])
         .collect();
     pairs.sort_by_key(|(a, _)| a.to_string_lossy().to_uppercase());
     let mut block = Vec::new();

@@ -64,7 +64,7 @@ export function CallCard({ told, onOpen }: Props) {
     const at = opened.findLast((id) => all.some((one) => one.id === id)) ?? all[0]?.id
     // What is only being saved is not on the map yet.
     if (!(await onOpen(at ? { page: "note", id: at } : { page: "home" })))
-      complain("Run nightbook open to see it.")
+      complain("Run vixi-memory open to see it.")
   }
   return (
     <article className="call" ref={card} data-is={saying?.is} onPointerEnter={askIfOld} onFocus={askIfOld}>

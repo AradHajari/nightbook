@@ -131,7 +131,7 @@ export function LostComputers({ state: { sharing }, onDone }: { state: State; on
     >
       {asking.length > 0 && (
         <p className="lead small">
-          {`Open Nightbook on ${join(asking)} too and choose “That was me”. Then ${asking.length > 1 ? "they share" : "it shares"} again.`}
+          {`Open Vixi Memory on ${join(asking)} too and choose “That was me”. Then ${asking.length > 1 ? "they share" : "it shares"} again.`}
         </p>
       )}
       <LeftThere places={left} />

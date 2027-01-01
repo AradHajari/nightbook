@@ -83,7 +83,7 @@ export const manyTroubles = (): Partial<Sharing> => ({
         needs: null,
       },
     }),
-    way("s3", "nightbook at storage.example", {
+    way("s3", "vixi-memory at storage.example", {
       ok: null,
       error: {
         text: "This computer's clock is wrong.",
@@ -95,13 +95,13 @@ export const manyTroubles = (): Partial<Sharing> => ({
   ],
   problems: [
     "12 files in OneDrive cannot be read yet. What is in them may be missing here.",
-    "A newer Nightbook shares here too. Update Nightbook on this computer.",
+    "A newer version of Vixi Memory shares here too. Update Vixi Memory on this computer.",
     "Google Drive loses files. Choose another place.",
     "4 things that MacBook Air wrote are left out here, because they are not valid.",
     "MacBook Air stopped sharing here and may still have what you erased last.",
     "1 text is too long to share, so it is only on this computer.",
     "This computer and Mac mini have no way in common, also not through another computer. Use the same place on both.",
-    "Dropbox does not answer, so the others there do not know yet that this computer left. Nightbook tries again by itself.",
+    "Dropbox does not answer, so the others there do not know yet that this computer left. Vixi Memory tries again by itself.",
     "iCloud Drive has not answered since you stopped using it. An old copy of this memory may still be there.",
   ],
   former: [

@@ -3,7 +3,7 @@ import { asProblem, Problem, type Refused } from "./problem"
 import type { Transport } from "./transport"
 import type { Topic } from "./types"
 
-const TOKEN = "nightbook.token"
+const TOKEN = "vixi-memory.token"
 const RETRY = 3000
 /** So long an answer may take when the program looks at what it has, when it has work to do, and over the network. */
 const PATIENCE = { quick: 8000, slow: 60_000, network: 300_000 }
@@ -15,7 +15,7 @@ const isFar = (path: string) => path.startsWith("/api/sharing")
 let ticket: string | null = null
 
 /**
- * `nightbook open` puts a ticket in the address. It works once and buys the token every request needs. What comes after
+ * `vixi-memory open` puts a ticket in the address. It works once and buys the token every request needs. What comes after
  * it is where to go then.
  */
 export async function enter(): Promise<boolean> {
@@ -63,12 +63,12 @@ async function ask(method: string, path: string, body?: unknown, signal?: AbortS
   } catch (cause) {
     // Nobody waits for it any more, or it took too long.
     if (signal?.aborted) throw signal.reason // Safari gives its own error, not the reason.
-    throw new Problem("Nightbook is not running.", "Run `nightbook open` in a terminal.", 0)
+    throw new Problem("Vixi Memory is not running.", "Run `vixi-memory open` in a terminal.", 0)
   }
   if (answer.ok) return answer
 
   const said = (await answer.json().catch(() => null)) as Refused | null
-  throw Problem.from(said, "Nightbook could not do that.", answer.status)
+  throw Problem.from(said, "Vixi Memory could not do that.", answer.status)
 }
 
 /** Gives up when the program says nothing for so long. `answered` ends the waiting. */
@@ -76,7 +76,7 @@ function patience(time: number, signal?: AbortSignal) {
   const late = new AbortController()
   const timer = setTimeout(
     () =>
-      late.abort(new Problem("Nightbook does not answer.", "It may be busy. Try again in a moment.", 408)),
+      late.abort(new Problem("Vixi Memory does not answer.", "It may be busy. Try again in a moment.", 408)),
     time,
   )
   return {
@@ -132,7 +132,7 @@ export const direct: Transport = {
    * last one keeps it, because the program stops when nobody listens.
    */
   changes(changed, tellLink) {
-    const windows = new BroadcastChannel("nightbook.windows")
+    const windows = new BroadcastChannel("vixi-memory.windows")
     let stream = new AbortController()
     let retry = 0
     let asleep = false

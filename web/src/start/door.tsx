@@ -7,7 +7,7 @@ import { Stage } from "../parts/stage"
 const Name = () => (
   <p className="name">
     <Logo />
-    Nightbook
+    Vixi Memory
   </p>
 )
 
@@ -41,7 +41,7 @@ export function Door({ problem, again }: { problem: Problem | null; again: () =>
   return (
     <Stage
       above={<Name />}
-      title={problem?.offline ? "Nightbook is not running" : "Open it from your terminal"}
+      title={problem?.offline ? "Vixi Memory is not running" : "Open it from your terminal"}
       lead={
         problem?.offline ? "Start it with this command." : `${why}This keeps other programs and people out.`
       }

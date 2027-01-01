@@ -3,7 +3,7 @@ import { api } from "../api/client"
 import type { Note } from "../api/types"
 import { usePages } from "../api/use-pages"
 import { inkOf } from "../map/colours"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Loading } from "../parts/parts"
 import { unmarked, wayOf } from "../words"
@@ -12,7 +12,7 @@ import { Page } from "./page"
 
 /** Every memory that was forgotten, with the way back and the way out. */
 export function Forgotten() {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   const [erased, setErased] = useState<Note | null>(null)
   const { items, more, problem, again, further } = usePages<Note>(
     "forgotten memories",
@@ -28,7 +28,7 @@ export function Forgotten() {
       lead={
         items?.length === 0
           ? "You have not forgotten anything."
-          : "No agent sees these any more. You can bring them back."
+          : "Your AI does not see these any more. You can bring them back."
       }
       isInner
     >

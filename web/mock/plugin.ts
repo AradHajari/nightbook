@@ -68,14 +68,14 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
 
   if (path === "session") {
     const scenario = scenarioOf(String(body.ticket))
-    if (!scenario) throw new Refusal("This link was already used or is too old", "Run: nightbook open", 401)
+    if (!scenario) throw new Refusal("This link was already used or is too old", "Run: vixi-memory open", 401)
     return send(response, 200, { token: `${scenario}.${crypto.randomUUID()}` })
   }
 
   const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
   // A new window gets a world of its own, and so does one that was open before this server started.
   const scenario = scenarioOf(token.split(".")[0])
-  if (!scenario) throw new Refusal("This window is not signed in", "Run: nightbook open", 401)
+  if (!scenario) throw new Refusal("This window is not signed in", "Run: vixi-memory open", 401)
   const world = worlds.get(token) ?? new World(scenario)
   // Those that were used last are kept.
   worlds.delete(token)

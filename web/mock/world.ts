@@ -80,7 +80,7 @@ export type Scenario =
 
 const DAMAGE = {
   text: "The file with your memory is damaged.",
-  help: "`nightbook repair` saves what can still be read, and keeps a copy of the damaged file.",
+  help: "`vixi-memory repair` saves what can still be read, and keeps a copy of the damaged file.",
 }
 
 export class Refusal extends Error {
@@ -99,7 +99,7 @@ export class Refusal extends Error {
 type Query = { get: (name: string) => string | null }
 type Body = Record<string, unknown>
 
-/** A note as `nightbook import` leaves it: it waits, whoever wrote it. */
+/** A note as `vixi-memory import` leaves it: it waits, whoever wrote it. */
 function bringIn(note: StoredNote) {
   Object.assign(note, {
     agent: "import",
@@ -123,7 +123,7 @@ const NO_PAIRING: Pairing = {
   stays: [],
 }
 
-/** One computer with Nightbook on it. Every window that signs in gets its own, so tests never meet. */
+/** One computer with Vixi Memory on it. Every window that signs in gets its own, so tests never meet. */
 export class World {
   readonly scenario: Scenario
   private isBroken: boolean
@@ -317,7 +317,7 @@ export class World {
       sharing: this.sharing,
       pairing: this.pairing.stage,
       settings: { ...this.settings },
-      folder: "~/.nightbook",
+      folder: "~/.vixi/memory",
       bytes: 24_000 + this.sessions.length * 296_000,
     }
   }
@@ -547,7 +547,7 @@ export class World {
     const answer = (text: string) => ({
       content: [{ type: "text", text }],
       isError: false,
-      _meta: { "nightbook/activity": { ...did } },
+      _meta: { "vixi-memory/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
     if (name === "recall") {
@@ -595,12 +595,12 @@ export class World {
     const note = this.stored(id)
     if (note.confirmed) {
       const text =
-        "The user approved this memory, so only they can forget it. Tell them that it is in Nightbook"
+        "The user approved this memory, so only they can forget it. Tell them that it is in Vixi Memory"
       return { content: [{ type: "text", text }], isError: true }
     }
     did.notes = [this.named(id)]
     this.mark([{ id, field: "hidden", on: true }])
-    return answer("Forgotten. The user can bring it back in Nightbook.")
+    return answer("Forgotten. The user can bring it back in Vixi Memory.")
   }
 
   private notePage(query: Query) {
@@ -1073,7 +1073,8 @@ export class World {
     if (at === "POST now") return this.shareNow()
     if (at === "POST recovery") {
       const { owner, hasWords } = this.sharing
-      if (!owner) throw new Refusal("Only the owner can do this.", "Open Nightbook on the owner's computer.")
+      if (!owner)
+        throw new Refusal("Only the owner can do this.", "Open Vixi Memory on the owner's computer.")
       if (!hasWords) throw new Refusal("Sharing stopped.", "Choose where to share.")
       if (id !== "saved") return { words: this.words }
       return this.changeSharing({ recoverySaved: true, wordsWait: false })
@@ -1249,7 +1250,7 @@ export class World {
     }
     this.partner = null
     this.agreed = false
-    const code = `nightbook1-${randomBytes(36).toString("base64url")}`
+    const code = `vixi-memory1-${randomBytes(36).toString("base64url")}`
     invitations.set(code, this)
     if (this.scenario === "pair")
       return this.pair({ ...NO_PAIRING, role: "owner", stage: "waiting", code, expires: soon() })
@@ -1264,7 +1265,7 @@ export class World {
   private join(given: string, { value, s3, anyway }: Body) {
     // A long code may be broken into lines on its way.
     const code = given.replace(/\s/g, "")
-    if (!/^nightbook1-[\w-]{20,}$/.test(code)) {
+    if (!/^(vixi-memory|nightbook)1-[\w-]{20,}$/.test(code)) {
       throw new Refusal(
         "This is not a whole code.",
         "Copy it again on the other computer, from the beginning to the end.",
@@ -1280,7 +1281,7 @@ export class World {
       )
     }
     if (code === CODES.bucket && !s3) {
-      const text = "The bucket nightbook at https://storage.example needs a key."
+      const text = "The bucket vixi-memory at https://storage.example needs a key."
       throw new Refusal(text, "Enter a key for it, then try again.", 400, "key")
     }
     if (code === CODES.unread && anyway !== true) throw unread("iCloud Drive")
@@ -1389,10 +1390,10 @@ const unread = (label: string) =>
 
 /** Accepted without a second window, for tests of the new computer alone. Three of them ask for something first. */
 export const CODES = {
-  plain: `nightbook1-${"demo".repeat(8)}`,
-  folder: `nightbook1-${"folder".repeat(6)}`,
-  bucket: `nightbook1-${"bucket".repeat(6)}`,
-  unread: `nightbook1-${"unread".repeat(6)}`,
+  plain: `vixi-memory1-${"demo".repeat(8)}`,
+  folder: `vixi-memory1-${"folder".repeat(6)}`,
+  bucket: `vixi-memory1-${"bucket".repeat(6)}`,
+  unread: `vixi-memory1-${"unread".repeat(6)}`,
 }
 
 function yesOrNo(body: Body, name: string) {
@@ -1469,7 +1470,7 @@ function makeAgents(connected: boolean, bare: boolean): Agent[] {
       "antigravity",
       "Antigravity",
       !bare,
-      "This is for Antigravity by itself. In T3 Code, add Nightbook under Settings, Tools.",
+      "This is for Antigravity by itself. In T3 Code, add Vixi Memory under Settings, Tools.",
     ),
     agent("opencode", "OpenCode", !bare),
     agent("cursor", "Cursor", !bare, "Cursor can use the memory. Its past chats are not read yet."),
@@ -1568,11 +1569,11 @@ function takenOver(sharing: Sharing, newOwner: Sharing["newOwner"]): Sharing {
 
 const THEIR_BUCKET: KnownWay = {
   kind: "s3",
-  label: "nightbook at storage.example",
+  label: "vixi-memory at storage.example",
   computer: AIR.name,
   endpoint: "https://storage.example",
   region: "auto",
-  bucket: "nightbook",
+  bucket: "vixi-memory",
 }
 
 const LEFT_BEHIND: Former = {
@@ -1587,10 +1588,10 @@ const LEFT_BEHIND: Former = {
 
 /** Where the files stay. On the tailnet they are only on the computers themselves. */
 const STAYS: Record<RouteKind, string | null> = {
-  git: "github.com/maralind/nightbook-vault, branches nightbook/7f3a9c21",
-  folder: "/Users/mara/Library/Mobile Documents/com~apple~CloudDocs/Nightbook/7f3a9c21",
+  git: "github.com/maralind/vixi-memory-vault, branches nightbook/7f3a9c21",
+  folder: "/Users/mara/Library/Mobile Documents/com~apple~CloudDocs/Vixi Memory/7f3a9c21",
   tailscale: null,
-  s3: "nightbook at storage.example, under nightbook/7f3a9c21",
+  s3: "vixi-memory at storage.example, under nightbook/7f3a9c21",
 }
 
 function checkWords(words: string) {

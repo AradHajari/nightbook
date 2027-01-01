@@ -1,13 +1,13 @@
 import type { ReactNode } from "react"
 import { api } from "../api/client"
 import type { Settings } from "../api/types"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Switch } from "../parts/parts"
 import { clock } from "../words"
 
 /** Only what the small window showed can be approved by itself, so these two go together. */
 function useChange() {
-  const { state, fail } = useNightbook()
+  const { state, fail } = useVixiMemory()
   return async (next: Partial<Settings>) => {
     const take = (now: Partial<Settings>) =>
       state.change((old) => ({ ...old, settings: { ...old.settings, ...now } }))
@@ -56,7 +56,7 @@ export function Showing({ settings }: { settings: Settings }) {
 export function FloatingLine({ settings }: { settings: Settings }) {
   const change = useChange()
   const { floating, floatingAfter } = settings
-  const what = "What an agent saves or finds, for a few seconds in the corner of the app it works in."
+  const what = "What your AI saves or finds, for a few seconds in the corner of the app it works in."
   return (
     <SwitchLine title="Show a small window" on={floating} onChange={(floating) => change({ floating })}>
       {floating === null ? (

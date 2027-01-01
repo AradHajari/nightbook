@@ -18,7 +18,9 @@ export function Agents({ agents, canStop = false }: { agents: Agent[]; canStop?:
           <AgentLine key={agent.id} agent={agent} canStop={canStop} />
         ))}
       </ul>
-      {!here.length && <p className="quiet">No coding agent was found on this computer.</p>}
+      {!here.length && (
+        <p className="quiet">None of the AI apps that Vixi Memory knows is on this computer.</p>
+      )}
       {here.length > 0 && missing.length > 0 && (
         <p className="quiet missing">Not on this computer: {join(missing)}.</p>
       )}

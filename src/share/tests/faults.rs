@@ -58,14 +58,14 @@ fn a_file_that_was_changed_and_is_as_long_as_before_is_named() {
     assert!(!b.has("fresh news"));
 }
 
-/// What a newer Nightbook wrote stays as it is, and hides nothing else that cannot be read.
+/// What a newer version of Vixi Memory wrote stays as it is, and hides nothing else that cannot be read.
 #[test]
-fn what_a_newer_nightbook_wrote_is_named_and_left_alone() {
+fn what_a_newer_version_wrote_is_named_and_left_alone() {
     let (a, b, place, name) = news();
     let newer = format!("{}/{}.{}", b.folder(&place), "0".repeat(64), new_number());
     plant(&place, &a.vault(), [(newer.clone(), b"nightbook/2\nsomething".to_vec())]);
     edit(&place, &name, |blob| *blob.last_mut().unwrap() ^= 1);
-    let update = "A newer Nightbook shares here too. Update Nightbook on this computer.";
+    let update = "A newer version of Vixi Memory shares here too. Update Vixi Memory on this computer.";
     assert_eq!(a.sync(), [update.to_owned()].into());
     b.sync();
     pass(6 * HOUR);
@@ -76,7 +76,7 @@ fn what_a_newer_nightbook_wrote_is_named_and_left_alone() {
 /// Also in the folder of a computer that left or was removed, and not only files with records. Nobody here knows what they are
 /// for.
 #[test]
-fn what_a_newer_nightbook_left_stays() {
+fn what_a_newer_version_left_stays() {
     for is_removed in [false, true] {
         let place = place();
         let [a, b, c] = trio(&place);
@@ -92,14 +92,14 @@ fn what_a_newer_nightbook_left_stays() {
             settle(&[&a, &c]);
             let left: BTreeSet<_> = names(&place).into_iter().filter(|name| name.starts_with(&folder)).collect();
             assert!(newer.iter().all(|name| left.contains(name)), "{is_removed} {left:?}");
-            assert!(a.says("A newer Nightbook shares here too."));
+            assert!(a.says("A newer version of Vixi Memory shares here too."));
         }
     }
 }
 
 /// Also of one that was cut short on its way, as long as it says which version wrote it.
 #[test]
-fn nobody_asks_for_an_update_when_what_a_newer_nightbook_wrote_is_gone() {
+fn nobody_asks_for_an_update_when_what_a_newer_version_wrote_is_gone() {
     let place = place();
     let (a, b) = (owner(&place), machine("Bee"));
     add(&a, &b);
@@ -109,7 +109,7 @@ fn nobody_asks_for_an_update_when_what_a_newer_nightbook_wrote_is_gone() {
             settle(&[&a, &b]);
             let name = format!("{}/{kind}.{}", b.folder(&place), new_number());
             plant(&place, &a.vault(), [(name.clone(), newer.as_bytes()[..long].to_vec())]);
-            let says = || [&a, &b].map(|machine| machine.says("A newer Nightbook shares here too."));
+            let says = || [&a, &b].map(|machine| machine.says("A newer version of Vixi Memory shares here too."));
             settle(&[&a, &b]);
             assert_eq!(says(), [true; 2], "{kind} {long}");
             lock(&spot(&place)).blobs.remove(&(a.vault(), name));
@@ -244,7 +244,7 @@ fn of_two_texts_with_one_stamp_all_have_the_same() {
 }
 
 #[test]
-fn a_newer_nightbook_is_left_alone() {
+fn a_newer_version_is_left_alone() {
     let (a, b, place, _) = news();
     let vault = a.vault();
     let later = b"nightbook/2\nsomething that we do not know".to_vec();
@@ -255,7 +255,7 @@ fn a_newer_nightbook_is_left_alone() {
     for _ in 0..4 {
         a.note("more");
         let problems = [a.sync(), b.sync()];
-        assert!(problems.iter().all(|said| has(said, "Update Nightbook on this computer")), "{problems:?}");
+        assert!(problems.iter().all(|said| has(said, "Update Vixi Memory on this computer")), "{problems:?}");
     }
     settle(&[&a, &b]);
     let there = blobs(&place);
@@ -736,7 +736,7 @@ fn an_erased_text_goes_also_when_icloud_has_put_it_away() {
     a.engine.add_route("folder", shared.path().to_str(), None, false).unwrap();
     let regret = a.note("a regret");
     settle(&[&a]);
-    let vault = shared.path().join("Nightbook").join(a.vault().as_str());
+    let vault = shared.path().join("Vixi Memory").join(a.vault().as_str());
     let folder = std::fs::read_dir(&vault).unwrap().flatten().next().unwrap().path();
     let is_file = |path: &PathBuf| path.file_name().unwrap().len() == 64 + 1 + 16;
     let file = named(&folder, "").into_iter().find(is_file).unwrap();

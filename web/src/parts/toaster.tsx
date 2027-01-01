@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { useNightbook, type Toast } from "../nightbook"
+import { useVixiMemory, type Toast } from "../vixi-memory"
 import { IconButton } from "./parts"
 
 const STAYS = 9000
 
 /** Says what was just done, with a way back. It waits while the pointer or the focus is on it. */
 export function Toaster() {
-  const { toast, setToast } = useNightbook()
+  const { toast, setToast } = useVixiMemory()
   // What went wrong interrupts a screen reader, and what was done waits its turn.
   return (
     <div className="toaster" role={toast?.bad ? undefined : "status"}>

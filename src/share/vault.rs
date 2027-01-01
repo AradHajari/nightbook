@@ -212,7 +212,10 @@ impl State {
         }
         let state: Value = serde_json::from_slice(&std::fs::read(path)?).context(DAMAGED)?;
         let is_newer = state["version"].as_u64() > Some(FORMAT);
-        ensure!(!is_newer, "A newer Nightbook wrote share/state.json. Update Nightbook on this computer.");
+        ensure!(
+            !is_newer,
+            "A newer version of Vixi Memory wrote share/state.json. Update Vixi Memory on this computer."
+        );
         Ok(Some(serde_json::from_value(state).context(DAMAGED)?))
     }
 
@@ -629,7 +632,9 @@ impl Vault {
         let mut refused = lock(&self.store).refused()?;
         for seen in self.seen.values() {
             if seen.bad.values().any(|bad| bad.is_newer) {
-                problems.insert("A newer Nightbook shares here too. Update Nightbook on this computer.".into());
+                problems.insert(
+                    "A newer version of Vixi Memory shares here too. Update Vixi Memory on this computer.".into(),
+                );
             }
             let count = self.lacks(seen, |path| seen.bad.get(path).is_some_and(|bad| !bad.is_newer && counts(bad)))?;
             if count > 0 {
@@ -663,7 +668,7 @@ impl Vault {
         }
         for Goodbye { used, since, vault, .. } in &self.state.goodbyes {
             let text = if vault != self.id() {
-                "does not answer, so the others there do not know yet that this computer left. Nightbook tries again by itself."
+                "does not answer, so the others there do not know yet that this computer left. Vixi Memory tries again by itself."
             } else if now() - since > 7 * DAY {
                 "has not answered since you stopped using it. An old copy of this memory may still be there."
             } else {
@@ -697,7 +702,7 @@ pub fn no_words() -> anyhow::Error {
 }
 
 pub fn took_over() -> anyhow::Error {
-    trouble("Another computer took over.", "Open Nightbook and say whether that was you.")
+    trouble("Another computer took over.", "Open Vixi Memory and say whether that was you.")
 }
 
 pub fn words_first() -> anyhow::Error {

@@ -2,7 +2,7 @@
 
 use super::cloud::{self, Upload};
 use super::{Entry, Name, Route, limits, split, trouble};
-use crate::home::new_beside;
+use crate::home::{is_unfinished, new_beside};
 use anyhow::{Result, ensure};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read};
@@ -36,7 +36,7 @@ impl Folder {
         let path = if name.is_empty() { self.root.clone() } else { self.root.join(name) };
         for part in path.ancestors().take_while(|part| *part != self.base) {
             let is_link = fs::symlink_metadata(part).is_ok_and(|about| about.file_type().is_symlink());
-            let help = "Nightbook uses no links there. Delete it, or choose another folder.";
+            let help = "Vixi Memory uses no links there. Delete it, or choose another folder.";
             ensure!(!is_link, trouble(format!("{} is a link to somewhere else.", part.display()), help));
         }
         Ok(path)
@@ -55,7 +55,7 @@ impl Route for Folder {
                 let Ok(about) = fs::symlink_metadata(folder.join(&file)) else { continue };
                 let time = about.modified().unwrap_or(SystemTime::UNIX_EPOCH);
                 let is_old = time.elapsed().is_ok_and(|age| age > Duration::from_secs(3600));
-                if file.starts_with(".nightbook-") && is_old {
+                if is_unfinished(&file) && is_old {
                     // From a program that was stopped while it wrote.
                     let _ = fs::remove_file(folder.join(&file));
                 }
@@ -240,12 +240,12 @@ mod tests {
     #[test]
     fn keeps_blobs_and_hides_what_is_not_ours() {
         let home = tempfile::tempdir().unwrap();
-        let folder = Folder::new(home.path(), "Nightbook/v");
+        let folder = Folder::new(home.path(), "Vixi Memory/v");
         assert!(folder.list().unwrap().is_empty());
         let name = format!("pair/{}.0", Id::random());
         folder.change(&[(name.clone(), b"one".to_vec())], &[]).unwrap();
         folder.change(&[(name.clone(), b"two".to_vec()), (roster(1), b"r".to_vec())], &[]).unwrap();
-        let there = home.path().join("Nightbook/v");
+        let there = home.path().join("Vixi Memory/v");
         fs::write(there.join(FOLDER).join("notes.txt"), "mine").unwrap();
         fs::write(there.join(roster(2)), "").unwrap();
         fs::write(there.join(roster(3).replace('/', "/.") + ".icloud"), "x").unwrap();
@@ -265,10 +265,10 @@ mod tests {
     #[test]
     fn deleting_everything_leaves_only_the_persons_folder() {
         let home = tempfile::tempdir().unwrap();
-        let folder = Folder::new(home.path(), "Nightbook/v");
+        let folder = Folder::new(home.path(), "Vixi Memory/v");
         folder.change(&[(roster(1), b"r".to_vec())], &[]).unwrap();
         folder.change(&[], &[roster(1)]).unwrap();
-        assert!(home.path().exists() && !home.path().join("Nightbook").exists());
+        assert!(home.path().exists() && !home.path().join("Vixi Memory").exists());
     }
 
     /// A link in a shared folder reached files outside of it: they were read, replaced and deleted.
@@ -277,16 +277,16 @@ mod tests {
     fn follows_no_link_below_the_chosen_folder() {
         use std::os::unix::fs::symlink;
         let blob = || [(roster(1), b"r".to_vec())];
-        for at in ["Nightbook", "Nightbook/v", &format!("Nightbook/v/{FOLDER}")] {
+        for at in ["Vixi Memory", "Vixi Memory/v", &format!("Vixi Memory/v/{FOLDER}")] {
             let (home, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
             // Everything below the link is really there, in the other place.
-            let file = Path::new("Nightbook/v").join(roster(1));
+            let file = Path::new("Vixi Memory/v").join(roster(1));
             let mine = outside.path().join(file.strip_prefix(at).unwrap());
             fs::create_dir_all(mine.parent().unwrap()).unwrap();
             fs::write(&mine, "mine").unwrap();
             fs::create_dir_all(home.path().join(at).parent().unwrap()).unwrap();
             symlink(outside.path(), home.path().join(at)).unwrap();
-            let folder = Folder::new(home.path(), "Nightbook/v");
+            let folder = Folder::new(home.path(), "Vixi Memory/v");
             assert!(folder.list().is_err() && folder.get(&roster(1)).is_err(), "{at}");
             assert!(folder.change(&blob(), &[]).is_err() && folder.change(&[], &[roster(1)]).is_err());
             assert_eq!(fs::read(mine).unwrap(), b"mine");
@@ -294,10 +294,10 @@ mod tests {
         // The folder itself may be one. A file that is one, or a pipe, is none of ours.
         let (home, real) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         symlink(real.path(), home.path().join("Shared")).unwrap();
-        let folder = Folder::new(&home.path().join("Shared"), "Nightbook/v");
+        let folder = Folder::new(&home.path().join("Shared"), "Vixi Memory/v");
         folder.change(&blob(), &[]).unwrap();
-        symlink("/dev/zero", real.path().join("Nightbook/v").join(roster(2))).unwrap();
-        let pipe = std::process::Command::new("mkfifo").arg(real.path().join("Nightbook/v").join(roster(3))).status();
+        symlink("/dev/zero", real.path().join("Vixi Memory/v").join(roster(2))).unwrap();
+        let pipe = std::process::Command::new("mkfifo").arg(real.path().join("Vixi Memory/v").join(roster(3))).status();
         assert!(pipe.unwrap().success());
         assert_eq!(folder.list().unwrap().len(), 1);
         assert!(folder.get(&roster(2)).is_err() && folder.get(&roster(3)).is_err());
@@ -309,7 +309,7 @@ mod tests {
         let folder = Folder::new(home.path(), "v");
         folder.change(&[(roster(1), b"r".to_vec())], &[]).unwrap();
         let there = home.path().join("v").join(FOLDER);
-        let (file, part) = (home.path().join("v").join(roster(1)), there.join(".nightbook-x"));
+        let (file, part) = (home.path().join("v").join(roster(1)), there.join(".vixi-memory-x"));
         fs::write(&part, "half").unwrap();
         let set = |path: &Path, ago| {
             let time = SystemTime::now() - Duration::from_secs(ago);

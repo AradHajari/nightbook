@@ -1,16 +1,16 @@
-# Installs or updates Nightbook on Windows: downloads the program, checks it, and runs `nightbook setup`.
-# irm https://raw.githubusercontent.com/AradHajari/nightbook/main/install.ps1 | iex
+# Installs or updates Vixi Memory on Windows: downloads the program, checks it, and runs `vixi-memory setup`.
+# irm https://raw.githubusercontent.com/AradHajari/vixi-memory/main/install.ps1 | iex
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     # The PowerShell of Windows 10 does not offer TLS 1.2 by itself, and GitHub wants it.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $releases = if ($env:NIGHTBOOK_RELEASES) { $env:NIGHTBOOK_RELEASES } else { 'https://github.com/AradHajari/nightbook/releases/latest/download' }
+    $releases = if ($env:VIXI_MEMORY_RELEASES) { $env:VIXI_MEMORY_RELEASES } else { 'https://github.com/AradHajari/vixi-memory/releases/latest/download' }
     $releases = $releases.TrimEnd('/', '\')
-    $folder = if ($env:NIGHTBOOK_FOLDER) { $env:NIGHTBOOK_FOLDER } else { "$env:LOCALAPPDATA\Programs\Nightbook" }
+    $folder = if ($env:VIXI_MEMORY_FOLDER) { $env:VIXI_MEMORY_FOLDER } else { "$env:LOCALAPPDATA\Programs\Vixi Memory" }
     $folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($folder)
     $machine = if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'aarch64' } else { 'x86_64' }
-    $file = "nightbook-$machine-pc-windows-msvc.zip"
+    $file = "vixi-memory-$machine-pc-windows-msvc.zip"
     $work = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid()))
     $client = [Net.WebClient]::new()
     try {
@@ -25,13 +25,13 @@
         Expand-Archive "$work\$file" "$work\out"
 
         New-Item -ItemType Directory -Force $folder | Out-Null
-        $program = "$folder\nightbook.exe"
+        $program = "$folder\vixi-memory.exe"
         $id = [Guid]::NewGuid()
-        Get-ChildItem $folder | Where-Object Name -Match '^nightbook-[0-9a-f-]{36}-.+\.old$' | Remove-Item -ErrorAction SilentlyContinue
+        Get-ChildItem $folder | Where-Object Name -Match '^vixi-memory-[0-9a-f-]{36}-.+\.old$' | Remove-Item -ErrorAction SilentlyContinue
         # Windows lets a running program and its libraries be renamed, not replaced. Agents may be running the old one.
         function Update-File($name) {
-            $new = "nightbook-$id-$name.new"
-            $old = "nightbook-$id-$name.old"
+            $new = "vixi-memory-$id-$name.new"
+            $old = "vixi-memory-$id-$name.old"
             # Into the folder first: if that fails, the old one is still in its place.
             Move-Item "$work\out\$name" "$folder\$new"
             $isUpdate = Test-Path "$folder\$name"
@@ -47,7 +47,7 @@
         }
         # Microsoft's C++ runtime comes first: the old program runs with the new one too, but not the other way round.
         Get-ChildItem "$work\out\*.dll" | ForEach-Object { Update-File $_.Name }
-        Update-File 'nightbook.exe'
+        Update-File 'vixi-memory.exe'
 
         $path = [Environment]::GetEnvironmentVariable('Path', 'User')
         if (($path -split ';') -notcontains $folder) {

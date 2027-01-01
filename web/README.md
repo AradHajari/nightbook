@@ -1,6 +1,6 @@
 # The window
 
-What `nightbook open` shows: one map of what is saved, what is open beside it, the search, and the settings. It is a
+What `vixi-memory open` shows: one map of what is saved, what is open beside it, the search, and the settings. It is a
 static page that only talks to the program that serves it, through [the local API](../docs/API.md).
 
 ```sh
@@ -36,7 +36,7 @@ protocol, and the app passes everything on to the program. Nothing comes from th
 
 - In a chat it is a card: the map, the search, and what was opened. In fullscreen it is the whole window.
 - Where an agent used the memory it is a smaller card with only those memories.
-- It can only be read, unless the app says `nightbook: { write: true }` in its `hostContext`.
+- It can only be read, unless the app says `vixi-memory: { write: true }` in its `hostContext`.
 - Without an answer from the app within a second it talks to the program itself.
 
 After a build, `npm run demo` shows it in a made-up chat at `/host`. `mock/host.html` says what can be added to that
@@ -44,7 +44,7 @@ address, such as `/host?theme=light&query=charts`.
 
 ## The floating window
 
-`float.html` is a page of its own, small so that it starts quickly: the card that `nightbook float` shows above other
+`float.html` is a page of its own, small so that it starts quickly: the card that `vixi-memory float` shows above other
 windows. It draws the same branches as the card in a chat. `src/float/line.ts` decides what is worth showing and in
 which order, `use-float.ts` when, and `native.ts` is all it can ask of its window. In a browser, open
 `/float.html#ticket=demo` and let an agent do something with `POST /api/pretend` and
@@ -55,7 +55,7 @@ which order, `use-float.ts` when, and `native.ts` is all it can ask of its windo
 |                               |                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------- |
 | `src/window.tsx`              | What is on the screen, and the keys that work everywhere                                  |
-| `src/nightbook.tsx`           | What the program knows, and what a person can do with it                                  |
+| `src/vixi-memory.tsx`         | What the program knows, and what a person can do with it                                  |
 | `src/map/`                    | The map, from the tree to the picture; see below                                          |
 | `src/list/`                   | The same tree in lines                                                                    |
 | `src/panel/`                  | What is open beside the map: a memory, a topic, a new memory, or one that is being moved  |

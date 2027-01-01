@@ -38,7 +38,7 @@ function look({ context, call }: Host): Surroundings {
   return {
     embedded: true,
     card,
-    canChange: context.nightbook?.write === true,
+    canChange: (context["vixi-memory"] ?? context.nightbook)?.write === true,
     canGrow: card && availableDisplayModes.includes("fullscreen"),
     query: "call" in document.documentElement.dataset ? null : words(call.arguments?.query),
     call,

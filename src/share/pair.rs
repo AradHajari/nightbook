@@ -12,7 +12,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use vodozemac::sas::{EstablishedSas, Mac, Sas};
 
-const PREFIX: &str = "nightbook1-";
+const PREFIX: &str = "vixi-memory1-";
+/// How a code of version 0.2 begins.
+const FORMER: &str = "nightbook1-";
 
 /// What the person carries from the owner's window to the new computer. Not a secret.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -33,9 +35,10 @@ impl Code {
     }
 
     pub fn read(text: &str) -> Result<Code> {
-        let bad = || trouble("This is not a code from Nightbook.", "Copy all of it from the other computer.");
+        let bad = || trouble("This is not a code from Vixi Memory.", "Copy all of it from the other computer.");
         let text: String = text.chars().filter(|c| !c.is_whitespace()).take(20_000).collect();
-        let bytes = text.strip_prefix(PREFIX).and_then(|rest| BASE64URL_NOPAD.decode(rest.as_bytes()).ok());
+        let rest = text.strip_prefix(PREFIX).or_else(|| text.strip_prefix(FORMER));
+        let bytes = rest.and_then(|rest| BASE64URL_NOPAD.decode(rest.as_bytes()).ok());
         let code: Code = serde_json::from_slice(&bytes.ok_or_else(bad)?).map_err(|_| bad())?;
         ensure!(now() < code.expires, expired());
         Ok(code)
@@ -192,6 +195,7 @@ mod tests {
         let text = code.write().unwrap();
         let (a, b) = text.split_at(40);
         assert_eq!(Code::read(&format!(" {a}\n  {b}\n")).unwrap(), code);
+        assert_eq!(Code::read(&text.replace(PREFIX, FORMER)).unwrap(), code, "from a computer with 0.2");
         assert!(Code::read(a).is_err() && Code::read(b).is_err() && Code::read("").is_err());
         code.expires = now() - 1;
         assert_eq!(Code::read(&code.write().unwrap()).unwrap_err().to_string(), "This code has expired.");

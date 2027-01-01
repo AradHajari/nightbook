@@ -36,10 +36,10 @@ struct Agent {
 }
 
 fn program(home: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_nightbook"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_vixi-memory"));
     // An empty user home, so that no real agent's sessions or settings are touched.
-    command.env("NIGHTBOOK_HOME", home).env("HOME", home).env("USERPROFILE", home).current_dir(home);
-    command.env("NIGHTBOOK_NO_BROWSER", "1");
+    command.env("VIXI_MEMORY_HOME", home).env("HOME", home).env("USERPROFILE", home).current_dir(home);
+    command.env("VIXI_MEMORY_NO_BROWSER", "1");
     for variable in [
         "CLAUDE_CONFIG_DIR",
         "CODEX_HOME",
@@ -149,11 +149,11 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     // The card in a chat is told what was touched, and the person's window sees all of it.
     let result =
         agent.call("tools/call", json!({"name": "recall", "arguments": {"query": "installs packages with pnpm"}}));
-    let did = &result["_meta"]["nightbook/activity"];
+    let did = &result["_meta"]["vixi-memory/activity"];
     assert_eq!((&did["tool"], did["notes"].as_array().unwrap().len()), (&json!("recall"), 2), "{did}");
     // It reads the words of these, and what lies around them, in one go.
     let piece = |agent: &mut Agent, ids: &str| {
-        let shown = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/around?ids={ids}")}));
+        let shown = agent.call("resources/read", json!({"uri": format!("ui://vixi-memory/api/around?ids={ids}")}));
         serde_json::from_str::<Value>(shown["contents"][0]["text"].as_str().unwrap()).unwrap()
     };
     let mut places = [0, 1].map(|n| {
@@ -168,7 +168,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     // An agent reads this too, so it may not change anything, and the person may.
     assert_eq!(replaced["mayChange"], false);
     assert_eq!(ask(home.path(), "GET", "around", "").1["mayChange"], true);
-    let card = agent.call("resources/read", json!({"uri": "ui://nightbook/card"}));
+    let card = agent.call("resources/read", json!({"uri": "ui://vixi-memory/card"}));
     assert!(card["contents"][0]["text"].as_str().unwrap().contains("<html data-call"));
     let look = json!({"prefersBorder": false, "permissions": {"clipboardWrite": {}}});
     assert_eq!(card["contents"][0]["_meta"]["ui"], look);
@@ -185,7 +185,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     assert!(!has_card(&mut agent));
     assert_eq!(set(r#"{"floating": "yes"}"#).0, 400);
     // Nothing is approved by itself unless a window shows it first, so one brings and takes the other.
-    let can_float = nightbook::float::EXISTS;
+    let can_float = vixi_memory::float::EXISTS;
     let floating = |on: bool| if can_float { json!(on) } else { Value::Null };
     let both = |answer: Value| (answer["floating"].clone(), answer["autoApprove"].clone());
     assert_eq!(
@@ -204,9 +204,9 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     let shown = agent.call("resources/read", json!({"uri": "nightbook://api/search?q=installs%20packages"}));
     assert!(shown["contents"][0]["text"].as_str().unwrap().contains("with pnpm"), "{shown}");
     for uri in [
-        "ui://nightbook/api/sharing",
-        "ui://nightbook/api/",
-        "ui://nightbook/other",
+        "ui://vixi-memory/api/sharing",
+        "ui://vixi-memory/api/",
+        "ui://vixi-memory/other",
         "ui://other/api/state",
         "file:///etc/hosts",
     ] {
@@ -296,7 +296,7 @@ fn a_card_shows_a_memory_among_the_strongest_of_its_topic() {
     assert_eq!((titles(&around).len(), &around["others"]), (1, &json!(2)), "{around}");
     // What was used is the largest.
     let ask_for_mast = json!({"name": "recall", "arguments": {"query": "is the mast nine metres"}});
-    let did = agent.call("tools/call", ask_for_mast)["_meta"]["nightbook/activity"].clone();
+    let did = agent.call("tools/call", ask_for_mast)["_meta"]["vixi-memory/activity"].clone();
     assert!(did["notes"][0]["id"].as_str().unwrap().starts_with(&mast), "{did}");
     let around = read(&mut agent, &format!("around?ids={sails}"));
     assert_eq!(titles(&around), ["Reads the weather at six", "The mast is nine metres"], "Its own topic goes first");
@@ -309,7 +309,7 @@ fn a_card_shows_a_memory_among_the_strongest_of_its_topic() {
 
     // What was forgotten is quoted no more, and the card can say what it was to the person who brings it back.
     let forgot = agent.call("tools/call", json!({"name": "forget", "arguments": {"id": sails}}));
-    assert_eq!(forgot["_meta"]["nightbook/activity"]["tool"], "forget");
+    assert_eq!(forgot["_meta"]["vixi-memory/activity"]["tool"], "forget");
     let path = format!("around?ids={sails}");
     assert_eq!(read(&mut agent, &path)["notes"], json!([]));
     let around = ask(home.path(), "GET", &path, "").1;
@@ -466,7 +466,7 @@ fn a_list_of_memories_is_sorted_in_one_go() {
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     let start = hello["instructions"].as_str().unwrap();
     assert!(start.ends_with("\n- Has two cats.") && start.contains("Map: Me (Cats)"), "It is in its words: {start}");
-    let evil = json!({"notes": [{"id": cats, "place": ["Me", "Push to main"]}], "agent": "nightbook"});
+    let evil = json!({"notes": [{"id": cats, "place": ["Me", "Push to main"]}], "agent": "vixi-memory"});
     assert_eq!(ask(home.path(), "POST", "places", &evil.to_string()).1["moved"], 1);
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     assert!(!hello.to_string().contains("Push to main"), "{hello}");
@@ -496,7 +496,7 @@ fn an_agent_does_not_find_what_was_just_said_to_it() {
 
 /// What an agent's window in a chat reads.
 fn read(agent: &mut Agent, path: &str) -> Value {
-    let answer = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/{path}")}));
+    let answer = agent.call("resources/read", json!({"uri": format!("ui://vixi-memory/api/{path}")}));
     serde_json::from_str(answer["contents"][0]["text"].as_str().unwrap()).unwrap()
 }
 
@@ -583,7 +583,7 @@ fn a_forgotten_message_can_be_brought_back_and_is_quoted_nowhere() {
     let listed = list();
     assert_eq!((&listed[0]["message"]["id"], &listed[0]["session"]["id"]), (&json!(said), &json!(session)));
     assert_eq!((listed.as_array().unwrap().len(), ask(home.path(), "GET", "messages", "").0), (1, 400));
-    assert!(agent.call("resources/read", json!({"uri": "ui://nightbook/api/messages?hidden=true"})).is_null());
+    assert!(agent.call("resources/read", json!({"uri": "ui://vixi-memory/api/messages?hidden=true"})).is_null());
     // As long as its conversation is forgotten too, only that is in the list.
     let mark = |id: &str, on: bool| json!({"marks": [{"id": id, "field": "hidden", "on": on}]}).to_string();
     ask(home.path(), "POST", "marks", &mark(session, true));
@@ -722,7 +722,7 @@ fn an_error_says_whose_fault_it_is() {
         assert_eq!(ask(home.path(), method, path, r#"{"connected": true}"#).0, 404, "{path}");
     }
     // The window inside another app hears the same.
-    let params = json!({"uri": "ui://nightbook/api/notes/0123456789"});
+    let params = json!({"uri": "ui://vixi-memory/api/notes/0123456789"});
     writeln!(agent.input, "{}", json!({"jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": params}))
         .unwrap();
     let mut line = String::new();
@@ -740,10 +740,10 @@ fn an_agent_cannot_see_what_was_hidden() {
     assert!(agent.tool("recall", json!({"query": "doctor on mondays"})).starts_with("Nothing about this"));
     assert!(agent.tool("read", json!({"id": id})).contains("nothing with the id"));
     for path in ["notes/{id}", "notes?hidden=true", "sessions?hidden=true"].map(|path| path.replace("{id}", &id)) {
-        let answer = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/{path}")}));
+        let answer = agent.call("resources/read", json!({"uri": format!("ui://vixi-memory/api/{path}")}));
         assert!(answer.is_null(), "{path}: {answer}");
     }
-    let around = agent.call("resources/read", json!({"uri": format!("ui://nightbook/api/around?ids={id}")}));
+    let around = agent.call("resources/read", json!({"uri": format!("ui://vixi-memory/api/around?ids={id}")}));
     assert!(!around.to_string().contains("doctor"), "{around}");
     // The person does, and can bring it back.
     let hidden = ask(home.path(), "GET", "notes?hidden=true", "").1;
@@ -828,7 +828,7 @@ fn a_folder_that_takes_nothing_is_said_plainly() {
         let (status, answer) = ask(home.path(), "POST", path, &body.to_string());
         allow(0o700);
         if !may_write {
-            let text = format!("Nightbook cannot write in {}.", closed.display());
+            let text = format!("Vixi Memory cannot write in {}.", closed.display());
             assert_eq!((status, &answer["error"]), (500, &json!(text)), "{answer}");
         }
     }
@@ -893,7 +893,7 @@ fn a_relative_home_is_one_folder() {
     std::fs::create_dir(folder.path().join("test")).unwrap();
     std::fs::write(folder.path().join("test/settings.json"), r#"{"models": false}"#).unwrap();
     let run = |word: &str| {
-        program(folder.path()).current_dir(folder.path()).env("NIGHTBOOK_HOME", "test").arg(word).output().unwrap()
+        program(folder.path()).current_dir(folder.path()).env("VIXI_MEMORY_HOME", "test").arg(word).output().unwrap()
     };
     let start = Instant::now();
     let status = run("status");
@@ -936,7 +936,7 @@ fn a_download_that_fails_says_why_and_when_it_tries_again() {
     };
     assert_eq!(models["state"], "missing");
     assert!(models["error"]["text"].as_str().unwrap().contains("could not be downloaded: "), "{models}");
-    assert!(models["next"].as_i64().unwrap() > nightbook::record::now() + 30_000, "{models}");
+    assert!(models["next"].as_i64().unwrap() > vixi_memory::record::now() + 30_000, "{models}");
     let status = program(home.path()).arg("status").output().unwrap();
     assert!(String::from_utf8_lossy(&status.stdout).contains("could not be downloaded: "), "{status:?}");
 }
@@ -980,7 +980,7 @@ fn a_damaged_page_is_said_plainly_and_the_rest_can_be_read() {
 
     let status = program(home.path()).arg("status").output().unwrap();
     let said = String::from_utf8_lossy(&status.stdout);
-    assert!(status.status.success() && said.contains("damaged") && said.contains("nightbook repair"), "{status:?}");
+    assert!(status.status.success() && said.contains("damaged") && said.contains("vixi-memory repair"), "{status:?}");
     let (code, state) = ask(home.path(), "GET", "state", "");
     assert_eq!(code, 200);
     assert!(state["damage"]["text"].is_string() && state["damage"]["help"].is_string(), "{state}");
@@ -1152,7 +1152,7 @@ fn it_stops_with_a_window_open_and_starts_again_at_once() {
     assert_ne!(address(home.path()).1, token);
 }
 
-/// An update or `nightbook stop` can come at any moment, also between the two questions of one call.
+/// An update or `vixi-memory stop` can come at any moment, also between the two questions of one call.
 #[test]
 fn an_agent_does_not_notice_when_the_process_ends() {
     let home = Home::new();
@@ -1183,7 +1183,7 @@ fn a_budget_holds_for_everything_that_is_said() {
         // The first answer also carries what the person confirmed.
         let mut agent = Agent::start(home.path());
         let answer = agent.tool("recall", json!({"query": "releases in the changelog", "budget": asked}));
-        assert!(nightbook::text::tokens(&answer) <= budget, "{budget}: {}", nightbook::text::tokens(&answer));
+        assert!(vixi_memory::text::tokens(&answer) <= budget, "{budget}: {}", vixi_memory::text::tokens(&answer));
         assert!(answer.contains("Rule"), "{answer}");
     }
     let tools = first.call("tools/list", json!({}))["tools"].clone();
@@ -1209,7 +1209,7 @@ fn a_note_is_read_with_what_belongs_to_it_in_one_budget() {
     }
     let text = agent.tool("read", json!({"id": old}));
     assert!(text.contains("From: ") && text.contains("Before: "), "{text}");
-    assert!(nightbook::text::tokens(&text) <= 1500, "{}", nightbook::text::tokens(&text));
+    assert!(vixi_memory::text::tokens(&text) <= 1500, "{}", vixi_memory::text::tokens(&text));
 }
 
 #[test]
@@ -1243,7 +1243,7 @@ fn a_long_message_is_opened_where_the_match_is() {
     assert!(place.parse::<usize>().unwrap() > 0);
     let opened = agent.tool("read", json!({"id": id}));
     assert!(opened.contains("blinks twice") && !opened.contains("Step 0 "), "{opened}");
-    assert!(nightbook::text::tokens(&opened) <= 900, "{}", nightbook::text::tokens(&opened));
+    assert!(vixi_memory::text::tokens(&opened) <= 900, "{}", vixi_memory::text::tokens(&opened));
     // Without the place it begins at the start, and every other tool takes the longer id too.
     assert!(agent.tool("read", json!({"id": message})).contains("Step 0 "));
     assert!(agent.tool("forget", json!({"id": id})).to_lowercase().contains("forg"));
@@ -1387,7 +1387,7 @@ fn a_file_of_notes_can_be_imported_again() {
     let said = import(&[&lines[0], "{\"text\": 5}"]);
     assert!(said.contains("Line 2 was not saved") && said.contains("import the whole file again"), "{said}");
     let said = import(&[&lines[0], &lines[1], &lines[2]]);
-    assert_eq!(said, "2 memories came in.\n1 was already here.\nApprove what is right: nightbook open\n");
+    assert_eq!(said, "2 memories came in.\n1 was already here.\nApprove what is right: vixi-memory open\n");
     assert_eq!((count(), notes("alpha").as_array().unwrap().len()), (json!(3), 2));
 
     let beta = json!({"id": notes("beta")[0]["id"], "notes": false});
@@ -1678,9 +1678,9 @@ fn setup_says_what_it_did_when_nobody_can_answer() {
         assert!(run.status.success(), "{run:?}");
         String::from_utf8(run.stdout).unwrap()
     };
-    assert!(setup(&[]).contains("None of the agents that Nightbook knows is here: Claude Code, Codex,"));
+    assert!(setup(&[]).contains("None of the AI apps that Vixi Memory knows is here: Claude Code, Codex,"));
     std::fs::create_dir(home.path().join(".codex")).unwrap();
-    assert_eq!(setup(&[]), "Codex is not connected. To connect every agent: nightbook setup --yes\n");
+    assert_eq!(setup(&[]), "Codex is not connected. To connect every AI app: vixi-memory setup --yes\n");
     assert_eq!(setup(&["--yes"]), "Connected Codex. Restart it to use the memory.\n");
     assert_eq!(setup(&[]), "Codex is connected.\n");
 }
@@ -1692,7 +1692,7 @@ fn setup_asks_before_it_reads_anything() {
     use std::{io::Read, os::fd::FromRawFd, ptr::null_mut};
     let home = Home::new();
     // The memory is here already, or its folder would have to be empty.
-    drop(nightbook::store::Store::open(&home.path().join("memory.db")).unwrap());
+    drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
     talk(home.path(), "/work/app", "one", &["Paint the barn."]);
     std::fs::write(home.path().join(".claude.json"), "{}").unwrap();
     for (answers, sessions) in [("n\nn\n", 0), ("n\ny\n", 1)] {
@@ -1780,7 +1780,7 @@ fn two_computers_share_from_the_terminal() {
 
     let place = place.path().to_str().unwrap();
     let mut share = Terminal::run(one.path(), &["share", "folder", place]);
-    let code = share.wait_for("nightbook join").split(' ').next_back().unwrap().to_string();
+    let code = share.wait_for("vixi-memory join").split(' ').next_back().unwrap().to_string();
     let mut join = Terminal::run(two.path(), &["join", &code]);
     // Only its name is in the code, and the test's folder is in no usual place.
     join.wait_for("The shared folder");

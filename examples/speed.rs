@@ -1,14 +1,14 @@
 //! How long a question takes: `cargo run --release --example speed -- FOLDER SET…`, after `recall_eval` has filled
 //! `stores/<set>.db`. Real questions and passages. Prints one JSON line a set.
 
-use nightbook::{
+use serde_json::{Value, json};
+use std::{fs, path::PathBuf, sync::Mutex, time::Instant};
+use vixi_memory::{
     model::Models,
     recall::{Question, recall, words_of},
     store::{Among, DIMENSIONS, Store},
     text,
 };
-use serde_json::{Value, json};
-use std::{fs, path::PathBuf, sync::Mutex, time::Instant};
 
 /// What a job gives, and the milliseconds it took.
 fn timed<T>(job: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<(T, f64)> {

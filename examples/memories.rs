@@ -3,14 +3,14 @@
 //! The 30 rules of bench/retrieval as Claude saved them, asked for with the person's question and with what agents made of
 //! it. MODELS is a folder with the search models. The table is in bench/retrieval/RESULTS.md, section 8.
 
-use nightbook::{
+use serde_json::Value;
+use std::{collections::BTreeSet, fs, sync::Mutex, time::Instant};
+use vixi_memory::{
     model::{Models, READER},
     recall::{Asker, Question, answer},
     record::{Body, Id, Note},
     store::{Found, Store},
 };
-use serde_json::Value;
-use std::{collections::BTreeSet, fs, sync::Mutex, time::Instant};
 
 fn main() -> anyhow::Result<()> {
     let models = Models::new(std::env::args().nth(1).expect("a folder with the models").into());

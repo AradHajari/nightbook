@@ -1,10 +1,10 @@
 #!/bin/sh
-# Installs or updates Nightbook on macOS and Linux: downloads the program, checks it, and runs `nightbook setup`.
-# curl -fsSL https://raw.githubusercontent.com/AradHajari/nightbook/main/install.sh | sh
+# Installs or updates Vixi Memory on macOS and Linux: downloads the program, checks it, and runs `vixi-memory setup`.
+# curl -fsSL https://raw.githubusercontent.com/AradHajari/vixi-memory/main/install.sh | sh
 set -eu
 
-releases=${NIGHTBOOK_RELEASES:-https://github.com/AradHajari/nightbook/releases/latest/download}
-folder=${NIGHTBOOK_FOLDER:-$HOME/.local/bin}
+releases=${VIXI_MEMORY_RELEASES:-https://github.com/AradHajari/vixi-memory/releases/latest/download}
+folder=${VIXI_MEMORY_FOLDER:-$HOME/.local/bin}
 mkdir -p "$folder"
 folder=$(cd "$folder" && pwd)
 
@@ -13,14 +13,14 @@ case "$(uname -s) $(uname -m)" in
   "Linux x86_64") target=x86_64-unknown-linux-gnu ;;
   "Linux aarch64" | "Linux arm64") target=aarch64-unknown-linux-gnu ;;
   *)
-    echo "There is no ready-made Nightbook for $(uname -s) on $(uname -m)." >&2
+    echo "There is no ready-made Vixi Memory for $(uname -s) on $(uname -m)." >&2
     exit 1
     ;;
 esac
 
-file=nightbook-$target.tar.gz
+file=vixi-memory-$target.tar.gz
 work=$(mktemp -d)
-new=$folder/.nightbook-$$
+new=$folder/.vixi-memory-$$
 trap 'rm -rf "$work" "$new"' EXIT
 cd "$work"
 curl -fsSL --proto '=https,file' "$releases/$file" -o "$file"
@@ -32,19 +32,19 @@ if ! grep -qxF "${sum%% *}  $file" SHA256SUMS; then
 fi
 
 tar -xzf "$file"
-if ! ./nightbook --version >/dev/null; then
-  echo "Nightbook does not run here. On Linux it needs glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40, or newer." >&2
+if ! ./vixi-memory --version >/dev/null; then
+  echo "Vixi Memory does not run here. On Linux it needs glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40, or newer." >&2
   exit 1
 fi
 # Agents may be running the old one, so the new one takes its place in one step, from the same disk.
-mv nightbook "$new"
-mv -f "$new" "$folder/nightbook"
+mv vixi-memory "$new"
+mv -f "$new" "$folder/vixi-memory"
 case "$folder" in "$HOME"/*) shown="~${folder#"$HOME"}" ;; *) shown=$folder ;; esac
-echo "Installed $("$folder/nightbook" --version) in $shown."
+echo "Installed $("$folder/vixi-memory" --version) in $shown."
 case ":$PATH:" in
   *":$folder:"*) ;;
-  *) echo "To type \"nightbook\" in a terminal, add $folder to your PATH." ;;
+  *) echo "To type \"vixi-memory\" in a terminal, add $folder to your PATH." ;;
 esac
 
 # The questions need a terminal, and standard input is this script.
-if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then "$folder/nightbook" setup </dev/tty; else echo "Next: $shown/nightbook setup (with --yes it connects every agent it finds, without asking)"; fi
+if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then "$folder/vixi-memory" setup </dev/tty; else echo "Next: $shown/vixi-memory setup (with --yes it connects every AI app it finds, without asking)"; fi

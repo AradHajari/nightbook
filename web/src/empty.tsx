@@ -6,12 +6,12 @@ import { Words } from "./parts/parts"
 import { useHost } from "./host/use-host"
 import { go } from "./route"
 
-const EXAMPLE = "Remember that I like short answers."
+const EXAMPLE = "I'm vegetarian. Remember that."
 
 /** Nothing is saved yet: the person in the middle, and where things will go. */
 export function EmptyMap({ state, onPick }: { state: State | null; onPick: (node: Node | null) => void }) {
   const { embedded } = useHost()
-  // In a chat there is an agent already.
+  // In a chat there is one already.
   const isAlone = !embedded && state !== null && !state.agents.some((agent) => agent.connected)
   return (
     <>
@@ -19,15 +19,15 @@ export function EmptyMap({ state, onPick }: { state: State | null; onPick: (node
       <section className="nothing" data-covers>
         {isAlone ? (
           <>
-            <h1>Connect an agent first</h1>
-            <p className="quiet">Your coding agents save here what they should remember about you.</p>
+            <h1>Connect an AI app first</h1>
+            <p className="quiet">Your AI saves here what it should remember about you.</p>
             <button className="button strong" onClick={() => go({ page: "settings", at: "agents" })}>
-              Connect an agent
+              Connect an AI app
             </button>
           </>
         ) : (
           <>
-            <h1>Tell any of your agents something it should remember.</h1>
+            <h1>Tell any of your AI apps something it should remember.</h1>
             <Words>{EXAMPLE}</Words>
           </>
         )}

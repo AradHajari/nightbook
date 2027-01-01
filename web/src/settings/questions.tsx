@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { api, type Problem } from "../api/client"
 import type { Former, Sharing } from "../api/types"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Failed, Said } from "../parts/parts"
 import { go } from "../route"
 import { count, join } from "../words"
@@ -78,7 +78,7 @@ function NewOwner({ name, known, sharing }: { name: string; known: boolean; shar
 }
 
 function LeftBehind({ former }: { former: Former }) {
-  const { tell } = useNightbook()
+  const { tell } = useVixiMemory()
   const { act, problem, busy } = useAct()
   const { id, name, had, notes, sessions, erasures, files } = former
   const inside = [

@@ -462,7 +462,7 @@ impl App {
         let failed = result.as_ref().err().map(|error| {
             let Trouble { text, help, .. } = Trouble::of(error);
             let text = format!("The search models could not be downloaded: {}.", text.trim_end_matches('.'));
-            let help = help.unwrap_or_else(|| "Check the connection. Nightbook tries again by itself.".into());
+            let help = help.unwrap_or_else(|| "Check the connection. Vixi Memory tries again by itself.".into());
             (Trouble { text, help: Some(help), needs: None }, now() + wait.as_millis() as i64)
         });
         *lock(&self.download) = Download { is_running: false, failed };
@@ -499,7 +499,7 @@ pub fn explain(error: Error, home: &Home) -> Error {
 
 fn damage(home: &Home) -> Trouble {
     let file = home.path("memory.db");
-    let help = format!("`nightbook repair` saves what can still be read, and keeps a copy of {}.", file.display());
+    let help = format!("`vixi-memory repair` saves what can still be read, and keeps a copy of {}.", file.display());
     Trouble { text: "The file with your memory is damaged.".into(), help: Some(help), needs: None }
 }
 
@@ -507,7 +507,7 @@ fn is_damage(error: &Error) -> bool {
     matches!(sqlite_code(error), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase))
 }
 
-/// Whether Nightbook could not read or write its own files. No other question would help.
+/// Whether Vixi Memory could not read or write its own files. No other question would help.
 pub fn is_ours(error: &Error) -> bool {
     is_full(error) || error.is::<NotWritten>() || error.chain().any(|cause| cause.is::<rusqlite::Error>())
 }
