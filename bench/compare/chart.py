@@ -10,7 +10,7 @@ from report import HERE, SETS, load, values  # noqa: E402
 
 BUDGETS = [500, 1000, 2000, 4000]
 # One colour for each tool; a second way to ask the same tool is dashed.
-LINES = [("nightbook", "Nightbook", "#257de0", "-"), ("nightbook-4000", "Nightbook, asked for 4,000", "#257de0", "--"),
+LINES = [("nightbook", "Vixi Memory", "#257de0", "-"), ("nightbook-4000", "Vixi Memory, asked for 4,000", "#257de0", "--"),
          ("funes", "Funes", "#f47230", "-"), ("funes-text", "Funes, text only", "#f47230", "--"),
          ("mempalace", "MemPalace", "#00b894", "-"),
          ("agentmemory", "agentmemory", "#f2a600", "-"), ("agentmemory-smart", "agentmemory, smart", "#f2a600", "--"),
@@ -79,7 +79,7 @@ def draw(name):
     plot.legend([Line2D([], [], marker="o", color="none", markerfacecolor=QUIET, markeredgecolor="#ffffff", markersize=9)],
                 ["The whole default answer, at its median length"], loc="upper left", bbox_to_anchor=(-0.01, 1.07),
                 frameon=False, fontsize=10, labelcolor=QUIET, handletextpad=0.2)
-    figure.subplots_adjust(left=0.06, right=0.72, top=0.84, bottom=0.1)
+    figure.subplots_adjust(left=0.06, right=0.68, top=0.84, bottom=0.1)
     (HERE / "charts").mkdir(exist_ok=True)
     figure.savefig(HERE / "charts" / f"{name}.png", facecolor="#ffffff")
     plt.close(figure)

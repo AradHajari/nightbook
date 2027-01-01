@@ -36,7 +36,7 @@ def values(tool, name, field):
 
 
 def interval(ours, theirs, seed=1):
-    """Nightbook minus the other tool, in points: sessions are drawn again with all of their questions."""
+    """Vixi Memory minus the other tool, in points: sessions are drawn again with all of their questions."""
     sessions = sorted({session for session, _ in ours.values()})
     place = {session: at for at, session in enumerate(sessions)}
     sums, counts = np.zeros(len(sessions)), np.zeros(len(sessions))
@@ -263,11 +263,11 @@ def main():
     for tools, title in ((MAIN, "Main"), (OTHERS, "Other settings")):
         for name in SETS:
             print(f"\n### {title}: {name}\n\nFor the same tokens: one default call, its answer cut after the last whole hit that "
-                  "fits. In brackets: Nightbook minus this tool, in points, with the 95% interval. ▲ Nightbook found more, "
+                  "fits. In brackets: Vixi Memory minus this tool, in points, with the 95% interval. ▲ Vixi Memory found more, "
                   "▼ it found less, no mark: no clear difference.")
             evidence(tools, name, [f"whole:{b}" for b in budgets], [f"Up to {b}" for b in budgets])
-            print("\nOne default call, cut at the exact token, also in the middle of a hit. In brackets: Nightbook minus this tool, in points, "
-                  "with the 95% interval. ▲ Nightbook found more, ▼ it found less, no mark: no clear difference.")
+            print("\nOne default call, cut at the exact token, also in the middle of a hit. In brackets: Vixi Memory minus this tool, in points, "
+                  "with the 95% interval. ▲ Vixi Memory found more, ▼ it found less, no mark: no clear difference.")
             evidence(tools, name, ["found", *(f"within:{b}" for b in budgets)], ["Whole answer", *(f"First {b}" for b in budgets)])
             print("\nSearch, then open hits in their order until 4,000 tokens are read:")
             evidence(tools, name, [f"open_within:{b}" for b in budgets], [f"First {b}" for b in budgets])

@@ -1,7 +1,8 @@
 # Contributing
 
-Bug reports and small pull requests are welcome. For anything larger, open an issue first: Nightbook stays small on
-purpose, and [docs/DESIGN.md](docs/DESIGN.md) lists what is left out.
+Vixi Memory is an open-source memory, shared across your AI providers and devices. Bug reports and small pull requests
+are welcome. For anything larger, open an issue first: Vixi Memory stays small on purpose, and
+[docs/DESIGN.md](docs/DESIGN.md) lists what is left out.
 
 ## Setup
 
@@ -13,9 +14,9 @@ cargo test
 cargo run -- status
 ```
 
-`NIGHTBOOK_HOME=/tmp/nb cargo run -- …` keeps a test memory away from your real one. `setup` also changes your agents'
-settings, so give it a `HOME` of its own too. With `NIGHTBOOK_NO_BROWSER=1` the window's address is printed and no browser
-opens.
+`VIXI_MEMORY_HOME=/tmp/vm cargo run -- …` keeps a test memory away from your real one. `setup` also changes the settings
+of your AI apps, so give it a `HOME` of its own too. With `VIXI_MEMORY_NO_BROWSER=1` the window's address is printed and
+no browser opens.
 
 ## Rules
 
@@ -34,7 +35,7 @@ opens.
 |---|---|
 | `src/record.rs` | What is stored, and the rule that merges it |
 | `src/store.rs` | The database |
-| `src/sources/` | Readers for each agent's session files. `cargo run --release --example sources` counts what they find |
+| `src/sources/` | Readers for the past chats of each AI app. `cargo run --release --example sources` counts what they find |
 | `src/project.rs` | Which project a folder belongs to |
 | `src/topics.rs` | The place of a note on the map, and its strength |
 | `src/recall.rs`, `src/model.rs`, `src/text.rs` | Finding and laying out what is relevant |

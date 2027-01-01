@@ -1,15 +1,17 @@
-# What must a coding agent's memory keep?
+# What must a shared AI memory keep?
 
-**A preregistered comparison, and Nightbook, an open memory that is local, verbatim and shared without a server**
+**A preregistered comparison on logs of coding sessions, and Vixi Memory, an open-source memory that is local, verbatim, and shared
+across AI providers and devices without a server**
 
 Arad Hajari · December 2026 · code, data and logs: this repository
 
 ## Abstract
 
-Coding agents forget everything between sessions, although their own logs hold every word. A memory built on those
-logs has to decide what to index, how to fit it into few tokens, when to say nothing, and how to reach a person's
-other computers. We take the four in turn. **(1)** A log is mostly reasoning, tool calls and tool output; the
-conversation is 4% of its bytes. In a preregistered study on 1,143 questions about 59 public projects, an index of
+An AI forgets what it was told in another chat, and one of another provider never heard it, although the logs on the person's
+computer can hold every word. A memory built on those logs and shared by all of them has to decide what to index, how to fit it
+into few tokens, when to say nothing, and how to reach a person's other computers. We take the four in turn. The logs of our study
+are those of coding sessions, and it says nothing about other work. **(1)** The log of a coding session is mostly reasoning, tool
+calls and tool output; the conversation is 4% of its bytes. In a preregistered study on 1,143 questions about 59 public projects, an index of
 the conversation alone takes 6% of the space of an index of everything. Whether it is as accurate at the same 1,000 tokens stayed
 open: it was 0.7 points worse (95% interval −3.6 to +2.1), and 1.8 worse (−4.4 to +0.8) than an index of everything that gives tool text at most half of the room,
 and we had asked for at most 3. Questions whose answer is only in tool output are its clear weakness. **(2)** In 676 public questions, small models
@@ -26,8 +28,10 @@ to be mended in the program, and most of them were found by reviewers and not by
 
 ## 1. Introduction
 
-A developer explains to one agent why the release job must not run on a Friday. Next week another agent, on another computer,
-asks again. The explanation exists: it is in a log file, on the first computer, in the first agent's format.
+A person tells one AI that they are vegetarian. Next week they ask an AI of another provider, on another computer, what to cook, and
+it does not know. A developer explains to one why the release job must not run on a Friday, and the next one asks again. The words
+exist: they are in a log file, on the first computer, in the format of the first app. The second case is the one we could measure,
+because people publish logs of their coding sessions. So where this paper counts answers, it is mostly about those.
 
 Most memories for agents add a step between that log and the next question. A language model reads the session and writes facts, a
 graph or a summary. It costs tokens on every session, whether or not anyone ever asks, and what it leaves out is gone. Recent
@@ -36,8 +40,8 @@ points on two benchmarks [1]; on LongMemEval-S, eleven memory systems fell below
 three readers [2]. The same literature is a warning to us as well: on real repository tasks, 11 of 12 pairings of a solver
 and a memory system did not beat having no memory [3].
 
-So we do not propose another way to extract. We keep the words and ask four questions that a verbatim memory for
-*coding* has to answer:
+So we do not propose another way to extract. We keep the words and ask four questions that a verbatim memory has to answer when
+several AI apps and computers share it, the first one for *coding* sessions:
 
 1. **What has to be indexed?** A coding log is not a chat. Is the conversation enough, or do the answers sit in tool output?
 2. **What should a small model read** when it ranks passages, given that no large model may run?
@@ -58,7 +62,7 @@ Section 7 compares what can be compared. All of these are measured on dialogue o
 found no test of which *parts of a coding log* a memory needs.
 
 **When extraction helps.** Raw turns are not inferior at tight budgets, but extraction is more accurate at generous
-ones [8]. Resolved state beats reading at query time on long chains of revisions [9]. Nightbook's notes, one sentence saved
+ones [8]. Resolved state beats reading at query time on long chains of revisions [9]. Vixi Memory's notes, one sentence saved
 by the agent during its normal work, are our answer to facts that change; we do not claim they win on such chains.
 
 **Silence.** The Price of Scale [10] gives a conformal gate with a bound on speaking when nothing relevant is stored, and shows
@@ -71,6 +75,8 @@ documents, not papers, and nobody who replicates one set over several untrusted 
 is a textbook last-writer-wins map; what we add is the membership, erasure and replay rules around it, and tests of them.
 
 ## 3. The system
+
+Up to version 0.2 the program was called Nightbook, also while everything here was measured.
 
 ```
  agents' own logs ──► reader ──► records ──► words (FTS5) ─┐
@@ -270,7 +276,7 @@ answer was in tool text alone, although they were written from what a developer 
 questions were written from tool output on purpose, is reported apart and is not in any average: there the conversation nearly always fails.
 
 The two cheap additions do not repair this. Error lines and one header a turn raise the 15.4% to 16.8% each. An agent that may read files
-can still look into its own logs, where the tool output is as long as the agent keeps them. Nightbook opens only what it stored. How much of the gap such a
+can still look into its own logs, where the tool output is as long as the agent keeps them. Vixi Memory opens only what it stored. How much of the gap such a
 second look closes we did not measure.
 
 ## 6. Sharing without a server
@@ -372,15 +378,15 @@ real cloud drive takes was not measured. [Details](../bench/sharing/RESULTS.md).
 
 We gave the same past sessions and the same questions to seven tools as their makers publish them, one call to the tool's search for each question, and looked whether
 a part of the message that answers came back. [The comparison](../bench/compare/README.md) has the method, the versions, all tables with intervals, and what
-speaks for and against each tool. We made it and Nightbook is in it, so four things weigh in its favour, of which the largest is that we tuned
+speaks for and against each tool. We made it and Vixi Memory is in it, so four things weigh in its favour, of which the largest is that we tuned
 its search on these question sets.
 
 Share of questions with evidence in the first 1,000 tokens of the answer and, after the stroke, in the whole answer, with its median length:
 
 | | funes-memory, 235 questions | sharegpt-en, 100 | swe-chat-pt, 36 |
 |---|---|---|---|
-| Nightbook | 61 / 61%, 966 tokens | 97 / 97%, 910 | 83 / 83%, 994 |
-| Nightbook, asked for 4,000 tokens | – / 77%, 3,255 | – / 97%, 985 | – / 89%, 2,782 |
+| Vixi Memory | 61 / 61%, 966 tokens | 97 / 97%, 910 | 83 / 83%, 994 |
+| Vixi Memory, asked for 4,000 tokens | – / 77%, 3,255 | – / 97%, 985 | – / 89%, 2,782 |
 | Funes | 54 / 80%, 5,336 | 94 / 99%, 3,256 | 75 / 89%, 4,386 |
 | Funes, text only | 56 / 81%, 5,654 | 94 / 99%, 3,256 | 81 / 92%, 4,374 |
 | MemPalace | 22 / 34%, 2,705 | 93 / 97%, 2,505 | 53 / 58%, 2,454 |
@@ -392,15 +398,15 @@ Share of questions with evidence in the first 1,000 tokens of the answer and, af
 **Long coding sessions tell the tools apart, short chats do not.** On sharegpt-en six ways of asking find 92% or more, a word search over the raw files among
 them. On funes-memory the same six range from 17% to 81%.
 
-**Against Funes it is a matter of length.** In the first 1,000 tokens Nightbook is ahead by 7 points [+0, +14], against Funes with text only by 5 [−2, +11],
-which is not clear. In a whole default answer Funes is ahead by 19 [14, 25], with more than five times the tokens. Asked for 4,000 tokens, Nightbook shows no
-clear difference to it. In the first 500 tokens it is behind Funes with text only by 14 [6, 22]: Nightbook orders passages by time, so that
+**Against Funes it is a matter of length.** In the first 1,000 tokens Vixi Memory is ahead by 7 points [+0, +14], against Funes with text only by 5 [−2, +11],
+which is not clear. In a whole default answer Funes is ahead by 19 [14, 25], with more than five times the tokens. Asked for 4,000 tokens, Vixi Memory shows no
+clear difference to it. In the first 500 tokens it is behind Funes with text only by 14 [6, 22]: Vixi Memory orders passages by time, so that
 an agent sees which statement is newer, and pays for it there.
 
-**Silence.** For 100 questions about something that the store does not hold, Nightbook said "Nothing relevant" to 46 to 70 and put a warning above all others but one.
+**Silence.** For 100 questions about something that the store does not hold, Vixi Memory said "Nothing relevant" to 46 to 70 and put a warning above all others but one.
 Every other tool returned passages for all 100, 1,700 to 8,300 tokens, without such a line.
 
-**What a session pays before anything is asked** for definitions and instructions: Nightbook about 640 tokens, Funes 2,724, Longhand 3,421, agentmemory 6,320,
+**What a session pays before anything is asked** for definitions and instructions: Vixi Memory about 640 tokens, Funes 2,724, Longhand 3,421, agentmemory 6,320,
 MemPalace 9,138, ai-memory 29,439. Agents that load definitions only when needed pay less.
 
 ## 8. What it costs to run
@@ -434,6 +440,8 @@ pays about 640 for the tools' descriptions and up to the budget for each questio
 
 - **Usefulness.** We measure whether answers can be found and read, not whether the next task goes better. Benchmarks on real
   repositories say that this gap is large [3].
+- **Other work than coding.** The study in section 5 is about coding sessions only, and so are 476 of the 676 questions in section 4.
+  Whether what was said is enough in other chats, we did not test.
 - **Real questions.** A model wrote the study's questions. They may be neater than a developer's.
 - **Development data.** Section 4 was used to choose settings. Only section 5 is a test, and it is underpowered.
 - **One person per log.** The public logs come from people who chose to publish them.

@@ -1,20 +1,20 @@
 # The local API
 
-The window talks to the background process over HTTP on `127.0.0.1`. Agents do not use this; they use MCP. The
-window in a chat reads the same addresses as MCP resources (`ui://nightbook/api/map`). Because an agent can do that too,
+The window of Vixi Memory talks to the background process over HTTP on `127.0.0.1`. AI apps do not use this; they use MCP. The
+window in a chat reads the same addresses as MCP resources (`ui://vixi-memory/api/map`). Because an AI can do that too,
 there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was forgotten.
 
-- `nightbook open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
+- `vixi-memory open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
   to `POST /api/session` `{ticket}`, gets `{token}`, keeps that in `sessionStorage` and clears the address bar. Every
-  other request needs `Authorization: Bearer <token>`. On a 401 the window says: run `nightbook open`. The token is new
+  other request needs `Authorization: Bearer <token>`. On a 401 the window says: run `vixi-memory open`. The token is new
   each time the process starts, and so is the port: nothing else can be kept in the browser. While a window
   listens to `/api/changes`, the process stays.
-- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `nightbook <token> <nonce>`, in hexadecimal. With
-  it, a program that has read the token from `process.json` makes sure that it talks to Nightbook before it sends it.
+- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `vixi-memory <token> <nonce>`, in hexadecimal. With
+  it, a program that has read the token from `process.json` makes sure that it talks to Vixi Memory before it sends it.
 - Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>`, or whose `Origin` is anything else, get 403.
 - Bodies are JSON. Times are milliseconds since 1970. An error is `{"error": "One plain sentence.", "help": "What to do,
   or null"}` with a status: 404 where there is no such thing, or no longer, 409 where it was changed since it was read,
-  500 where Nightbook could not read or write its own files, and otherwise 400. True and false must be said: a missing
+  500 where Vixi Memory could not read or write its own files, and otherwise 400. True and false must be said: a missing
   `on` is an error, not a guess. `needs` is null, or says what is missing. With the 409 it is `"reading"`, for apps that
   pass on the error and not its status. In sharing it is `"folder"`, `"key"` or `"words"` when the person has to add or
   correct that.
@@ -59,7 +59,7 @@ type Message = { id: string; session: string; who: "person" | "agent" | "program
 type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget"; agent: string
                   notes: { id: string; title: string; place: string[] }[]
                   known?: true                              // with "remember": it was there already
-                  process?: number }                        // the agent's `nightbook mcp`, to find its app. Not in the chat's copy
+                  process?: number }                        // the agent's `vixi-memory mcp`, to find its app. Not in the chat's copy
 // All numbers are of what a list shows, and `last` too: nothing forgotten, no older version of a note, no session without
 // words. Of a hidden project they are what comes back with it: nothing that was forgotten by itself. A hidden project of
 // which nothing is left is hidden no more. "no project" is the name of all chats outside of a project.
@@ -132,7 +132,7 @@ type Agent = { id: string; name: string; installed: boolean; connected: boolean;
 | `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the conversations and notes that go or are named, each note in the version that was read |
 | `POST /api/erase` `{id, notes: boolean, state?}` | Erases for good, everywhere, a project with all its sessions and notes; `notes` includes the other notes taken from it. With the `state` of the question it is refused if that would be others by now, or if one of these notes was changed |
 | `POST /api/repair` | Makes a new file from what can still be read in a damaged one, and keeps that beside it. `{ saved: { sessions, messages, notes, incomplete, withoutLogs } \| null }`: null if nothing is wrong. `incomplete`: something could not be read. `withoutLogs`: it does not come back from the agents' logs, because the list of what was erased is not whole |
-| `POST /api/agents/{id}` `{connected}` or `{read}` | Adds or removes Nightbook in that agent's settings, or says whether its conversations are read |
+| `POST /api/agents/{id}` `{connected}` or `{read}` | Adds or removes Vixi Memory in that agent's settings, or says whether its conversations are read |
 | `POST /api/models` `{on}` | Downloads the search models, or turns them off |
 | `POST /api/settings` `{cards?, floating?, floatingAfter?, floatingInPictures?, autoApprove?, window?}` | Whether a chat that can show windows gets a card where an agent used the memory, whether a small window floats for some seconds when that happens, and whether a new note is approved when it was shown there and the person said nothing. The small window stays away until `floatingAfter`. Turning the last one on turns the small window on, and turning that off turns the last one off. Answers with the `Settings` |
 

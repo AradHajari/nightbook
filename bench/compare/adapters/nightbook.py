@@ -1,6 +1,7 @@
-"""Nightbook, this repository, https://github.com/AradHajari/nightbook
+"""Vixi Memory, this repository, https://github.com/AradHajari/vixi-memory. What was measured is 0.1.0, which was called
+Nightbook. So its command, this file and the files in results/ say `nightbook`.
 
-Install: `cargo build --release` at the tag of the release. Past sessions: Nightbook reads the agents' own files
+Install: `cargo build --release` at the tag of the release. Past sessions: it reads the agents' own files
 by itself once it runs; `nightbook mcp` starts it. Asked over `nightbook mcp` like any agent.
 """
 import json
@@ -12,10 +13,10 @@ from harness import TOOLS
 
 
 class Nightbook(Tool):
-    id, title, version = "nightbook", "Nightbook", "0.1.0"
+    id, title, version = "nightbook", "Vixi Memory", "0.1.0"
     binary = TOOLS / "nightbook/nightbook"
     models = [".nightbook/models"]
-    install = ["git clone -q https://github.com/AradHajari/nightbook $ROOT/src/nightbook && git -C $ROOT/src/nightbook checkout -q v0.1.0",
+    install = ["git clone -q https://github.com/AradHajari/vixi-memory $ROOT/src/nightbook && git -C $ROOT/src/nightbook checkout -q v0.1.0",
                "cargo build --release --manifest-path $ROOT/src/nightbook/Cargo.toml --target-dir $ROOT/work/target && "
                "mkdir -p $TOOLS/nightbook && cp $ROOT/work/target/release/nightbook $TOOLS/nightbook/"]
 
@@ -56,7 +57,7 @@ class Nightbook(Tool):
 
 class NightbookMost(Nightbook):
     """The same store, asked for as much as `recall` gives: its `budget` argument goes up to 4,000 tokens."""
-    id, title = "nightbook-4000", "Nightbook, budget 4,000"
+    id, title = "nightbook-4000", "Vixi Memory, budget 4,000"
     store_of = "nightbook"
 
     def query(self, question):
@@ -64,8 +65,8 @@ class NightbookMost(Nightbook):
 
 
 class NightbookBefore(Nightbook):
-    """Nightbook before its search was tuned, partly on these very questions: how much did that help? This version is from
-    before Nightbook was published, so it cannot be installed. The class is here for the tables."""
-    id, title, version = "nightbook-before", "Nightbook before tuning", "before 0.1.0"
+    """Vixi Memory before its search was tuned, partly on these very questions: how much did that help? This version is from
+    before it was published, so it cannot be installed. The class is here for the tables."""
+    id, title, version = "nightbook-before", "Vixi Memory before tuning", "before 0.1.0"
     binary = TOOLS / "nightbook-before/nightbook"
     install = []
