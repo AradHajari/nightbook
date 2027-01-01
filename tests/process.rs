@@ -1190,6 +1190,31 @@ fn an_agent_does_not_notice_when_the_process_ends() {
     });
 }
 
+/// Nothing may open here, and the log says that it was tried.
+#[test]
+fn whoever_asks_for_the_map_sees_it_in_the_chat_or_in_the_browser() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let tried = || {
+        std::thread::sleep(Duration::from_secs(5));
+        std::fs::read_to_string(home.path().join("log.txt")).unwrap().matches("The map did not open").count()
+    };
+    // A chat that shows it fetches it after the call.
+    agent.tool("show", json!({}));
+    assert!(agent.call("resources/read", json!({"uri": "ui://vixi-memory/window"}))["contents"].is_array());
+    assert_eq!(tried(), 0);
+    // This one does not, and asks twice.
+    agent.tool("show", json!({}));
+    agent.tool("show", json!({}));
+    assert_eq!(tried(), 1);
+    // And this one said before that it can.
+    let ui = json!({"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}});
+    let hello = json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "claude-ai", "version": "1"}, "capabilities": ui});
+    agent.call("initialize", hello);
+    agent.tool("show", json!({}));
+    assert_eq!(tried(), 1);
+}
+
 #[test]
 fn a_budget_holds_for_everything_that_is_said() {
     let home = Home::new();

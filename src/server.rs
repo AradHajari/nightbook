@@ -37,6 +37,8 @@ use tokio::sync::{broadcast, mpsc};
 
 pub static WINDOW: Dir = include_dir!("$CARGO_MANIFEST_DIR/web/dist");
 
+/// A chat that shows the map has fetched it by then.
+const SHOWN_WITHIN: Duration = Duration::from_secs(4);
 /// A ticket opens the window once, within this time.
 const TICKET: Duration = Duration::from_secs(60);
 /// The process ends after this long without a question or a new message, unless it shares with other computers.
@@ -440,15 +442,33 @@ async fn agent(State(server): Shared, headers: HeaderMap, request: Request) -> R
         folder: text("x-folder").map(Into::into),
         process: headers.get("x-process").and_then(|value| value.to_str().ok()?.parse().ok()),
         first: headers.contains_key("x-first"),
+        shows: headers.contains_key("x-shows"),
     };
     let Ok(body) = axum::body::to_bytes(request.into_body(), MOST_BYTES).await else {
         return (StatusCode::PAYLOAD_TOO_LARGE, axum::Json(mcp::too_long(Value::Null))).into_response();
     };
     let Some(call) = json(&body) else { return not_json() };
+    if call["method"] == "tools/call" && call["params"]["name"] == "show" && !client.shows {
+        tokio::spawn(open_unless_shown(server.clone(), Instant::now()));
+    }
     match work(move || mcp::handle(&server.app, &call, &client)).await {
         Ok(Some(answer)) => axum::Json(answer).into_response(),
         Ok(None) => StatusCode::ACCEPTED.into_response(),
         Err(answer) => answer,
+    }
+}
+
+/// A chat that can show the map fetches it right after `show`. T3 Code does so for some of its agents and not for others,
+/// and a terminal never does. Then the map opens in the browser, so that whoever asks for it always sees it.
+async fn open_unless_shown(server: Arc<Server>, asked: Instant) {
+    tokio::time::sleep(SHOWN_WITHIN).await;
+    if lock(&server.app.shown).is_some_and(|shown| shown >= asked) {
+        return;
+    }
+    *lock(&server.app.shown) = Some(Instant::now());
+    let url = server.address() + &server.ticket();
+    if let Ok(Err(error)) = tokio::task::spawn_blocking(move || browser::open(&url)).await {
+        eprintln!("The map did not open: {error:#}");
     }
 }
 

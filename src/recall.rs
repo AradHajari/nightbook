@@ -35,9 +35,11 @@ const NEARLY: (f32, f32) = (-4.0, 3.0);
 const AT_LEAST: usize = 16;
 pub const EACH: usize = 30;
 /// The first few of them from this score on probably matter. The others are for the app alone.
-const LIKELY: (f32, usize) = (-7.0, 4);
+const LIKELY: (f32, usize) = (-7.5, 4);
 /// So many come with every answer because nobody may miss them, see [`topics::MUST_KNOW`].
+/// Each has at most about so many tokens, besides the budget, so that none is left out.
 pub const MUST_KNOW: usize = 12;
+const MUST_LONG: usize = 60;
 /// How much the first places count when two orders become one.
 const FUSED: f32 = 10.0;
 /// From this budget on, the best few come with the passage before and after them.
@@ -226,7 +228,12 @@ pub fn recall(store: &Mutex<Store>, models: Option<&Models>, question: &Question
     if !question.chats {
         far.sort_by(|a, b| b.0.total_cmp(&a.0));
         let is_new = |hit: &Hit| !hits.iter().any(|other| same(&other.found, &hit.found));
-        let mut must: Vec<Hit> = must_know(&store)?.into_iter().take(MUST_KNOW).filter(is_new).collect();
+        let (mut must, known): (Vec<Hit>, Vec<Hit>) = must_know(&store)?.into_iter().take(MUST_KNOW).partition(is_new);
+        // Also if it answers: an agent can have saved the opposite of what the person typed.
+        for known in known {
+            let Some(hit) = hits.iter_mut().find(|hit| same(&hit.found, &known.found)) else { continue };
+            (hit.must, hit.typed) = (true, known.typed);
+        }
         let (more, mut near) = (AT_LEAST.saturating_sub(hits.len()), vec![]);
         for (n, (_, hit)) in far.into_iter().enumerate() {
             let likely = hit.likely && n < LIKELY.1;
@@ -255,17 +262,38 @@ pub fn must_know(store: &Store) -> Result<Vec<Hit>> {
         let Some(found) = shown(store, item, &all)? else { continue };
         let Found::Note(view) = &found else { continue };
         let typed = if view.confirmed { None } else { typed_words(store, view)?.map(|(_, words)| words) };
+        // Of a long one, what is around the words that the agent copied.
+        let typed = typed.map(|words| {
+            let quote = view.note.quote.as_deref().unwrap_or_default();
+            let longest = || text::words(quote).max_by_key(|word| word.len()).and_then(|word| words.find(word));
+            let at = words.find(quote).or_else(longest).unwrap_or(0);
+            excerpt(&words, &in_short(&words, at))
+        });
         let is_known = out.iter().any(|hit| same(&hit.found, &found));
         if is_known || !topics::is_must_know(&view.spot.place) || !view.confirmed && typed.is_none() {
             continue;
         }
-        let range = 0..view.note.text.len();
+        let range = in_short(&view.note.text, 0);
         let (around, best) = (range.clone(), range.clone());
         let (session, place, enough, sure, far, likely, must) = (None, 0, false, false, true, false, true);
         out.push(Hit { found, session, range, around, best, place, enough, sure, far, likely, must, typed });
     }
     out.sort_by_key(|hit| !matches!(&hit.found, Found::Note(view) if view.confirmed));
     Ok(out)
+}
+
+/// The piece around `at` that has room among what comes with every answer.
+fn in_short(words: &str, at: usize) -> Range<usize> {
+    let fits = |range: &Range<usize>| text::tokens(&words[range.clone()]) <= MUST_LONG;
+    let whole = 0..words.len();
+    let pieces = |cut: fn(&str) -> Vec<Range<usize>>| grow(words, &whole, cut, &(at..at), fits);
+    if fits(&whole) {
+        return whole;
+    }
+    pieces(text::sentences).or_else(|| pieces(|part| text::passages(part, PIECE))).unwrap_or_else(|| {
+        let end = text::floor(words, at + 2 * PIECE);
+        text::floor(words, at)..end
+    })
 }
 
 /// Which place each has, the highest score first.
@@ -532,7 +560,7 @@ const WEAK: &str = " Weak matches: they may not answer this.";
 const MORE: &str = "\n\nWith chats: true this also searches past chats.";
 
 /// The answer as an agent reads it, at most `budget` tokens with everything, and what of it was shown. `standing` comes
-/// after it. The best hits are taken while they fit; what does not fit whole is cut around its match.
+/// after it. Only what nobody may miss comes besides the budget, and in short if it has no room in it. The best hits are taken while they fit; what does not fit whole is cut around its match.
 pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String, Vec<&'a Hit>) {
     let chats = answer.chats.as_deref().unwrap_or_default();
     let more = if answer.chats.is_none() { MORE } else { "" };
@@ -558,27 +586,32 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
     let mut chosen: Vec<(&Hit, Range<usize>)> = vec![];
     // Whole passages first, then what is left of the budget goes to parts of the others. Only the best ones are cut at once.
     for may_cut in [false, true] {
-        for &(rank, hit) in &ranked {
+        for &(rank, hit) in ranked.iter().filter(|(_, hit)| !(hit.must && hit.far)) {
             if chosen.iter().any(|(other, _)| std::ptr::eq(*other, hit)) {
                 continue;
             }
             chosen.push((hit, 0..0));
             let room = budget.saturating_sub(taken + text::tokens(&lay_out(&chosen)));
             chosen.pop();
-            let fits = |range: &Range<usize>| text::tokens(&excerpt(words_of(&hit.found), range)) <= room;
+            // What they typed is in the line already, and short.
+            let fits = |range: &Range<usize>| {
+                hit.typed.is_some() || text::tokens(&excerpt(words_of(&hit.found), range)) <= room
+            };
             let around = (budget >= ROOMY && rank < WITH_NEIGHBOURS).then(|| hit.around.clone());
             let whole = around.into_iter().chain([hit.range.clone()]).find(fits);
             let is_best = chosen.is_empty();
             let part = || {
-                if hit.must || !hit.far && (may_cut || is_best || is_clear(hit)) {
-                    cut(hit, is_best, fits)
-                } else {
-                    None
-                }
+                if !hit.far && (may_cut || is_best || is_clear(hit)) { cut(hit, is_best, fits) } else { None }
             };
             chosen.extend(whole.or_else(part).map(|range| (hit, range)));
         }
     }
+    for (_, hit) in ranked.iter().filter(|(_, hit)| hit.must) {
+        if !chosen.iter().any(|(other, _)| std::ptr::eq(*other, *hit)) {
+            chosen.push((hit, in_short(words_of(&hit.found), 0)));
+        }
+    }
+    chosen.sort_by_key(|(hit, _)| ranked.iter().position(|(_, other)| std::ptr::eq(*other, *hit)));
     let shown: Vec<&Hit> = chosen.iter().map(|(hit, _)| *hit).collect();
     if shown.is_empty() {
         return (format!("Nothing about this in the memory or in past chats.{standing}"), shown);
@@ -639,7 +672,8 @@ fn lay_out(chosen: &[(&Hit, Range<usize>)]) -> String {
         match &hit.found {
             Found::Note(view) if let Some(typed) = &hit.typed => {
                 let place = topics::write(&view.spot.place);
-                far += &format!("\n[{}] {place}: \"{typed}\" (the user's own words)", view.note.id.short());
+                let line = format!("\n[{}] {place}: \"{typed}\" (the user's own words)", view.note.id.short());
+                *(if hit.far { &mut far } else { &mut out }) += &line;
             }
             Found::Note(view) if hit.far => far += &format!("\n{}", note_part(view, range, true)),
             Found::Note(view) => out += &format!("\n{}", note_part(view, range, false)),
@@ -1215,6 +1249,43 @@ mod tests {
     }
 
     #[test]
+    fn what_nobody_may_miss_is_there_however_long_it_is() {
+        let place = || vec!["Me".into(), "Must know".into()];
+        let store = store();
+        // One sentence each, as long as a memory may be, and two of them answer the question too.
+        let long = |n: i64| {
+            let text =
+                format!("Allergy {n} {}", if n < 2 { "quartz ".repeat(100) } else { "grass pollen ".repeat(60) });
+            Note { place: place(), ..note(&text, n) }
+        };
+        let all: Vec<Note> = (0..MUST_KNOW as i64).map(long).collect();
+        let marks: Vec<_> = all.iter().map(|one| (one.id.clone(), Field::Confirmed, true)).collect();
+        lock(&store).write(all.into_iter().map(Body::Note).collect()).unwrap();
+        lock(&store).mark(&marks).unwrap();
+        for (text, chats) in [("quartz", false), ("parser", true), ("zyxq", false)] {
+            let asked = Question { text: text.into(), chats, ..Question::default() };
+            let said = render(&answer(&store, None, &asked).unwrap(), LEAST, "").0;
+            assert_eq!(said.matches("Allergy").count(), MUST_KNOW, "{said}");
+            assert!(text::tokens(&said) <= LEAST + MUST_KNOW * (MUST_LONG + 20), "{}", text::tokens(&said));
+        }
+    }
+
+    #[test]
+    fn a_long_text_is_cut_around_a_place_in_it() {
+        let quote = "a severe latex allergy";
+        let typed = format!("{}I have {quote} {}", "we looked at the shed ".repeat(60), "and the roses ".repeat(60));
+        let signs = "漢".repeat(900);
+        for (words, at) in
+            [(typed.as_str(), typed.find(quote).unwrap()), (&signs, 600), (&"x".repeat(900), 400), ("", 0)]
+        {
+            let part = in_short(words, at);
+            assert!(text::tokens(&words[part.clone()]) <= MUST_LONG, "{part:?}");
+            assert!(part.contains(&at) || words.is_empty(), "{part:?}");
+        }
+        assert!(typed[in_short(&typed, typed.find(quote).unwrap())].contains(&format!("I have {quote}")));
+    }
+
+    #[test]
     fn a_past_chat_that_was_asked_for_has_room_before_memories_that_may_not_matter() {
         let store = store();
         let green = |n: i64| format!("Sample {n}. {}", "Large green leaves grow by the summer garden. ".repeat(6));
@@ -1222,8 +1293,13 @@ mod tests {
         for budget in [LEAST, BUDGET] {
             let asked =
                 Question { text: "dark theme cupboard drawer storage".into(), chats: true, ..Question::default() };
-            let (said, _) = render(&answer(&store, None, &asked).unwrap(), budget, "");
-            assert!(said.contains(CHATS) && said.contains("dark theme"), "{budget}: {said}");
+            let said = || render(&answer(&store, None, &asked).unwrap(), budget, "").0;
+            assert!(said().contains(CHATS) && said().contains("dark theme"), "{budget}: {}", said());
+            // Nor does what nobody may miss take it away.
+            let alert = Note { place: vec!["Me".into(), "Must know".into()], ..note("Alert number 0.", 50) };
+            lock(&store).write(vec![Body::Note(alert.clone())]).unwrap();
+            lock(&store).mark(&[(alert.id, Field::Confirmed, true)]).unwrap();
+            assert!(said().contains("Alert") && said().contains("dark theme"), "{budget}: {}", said());
         }
     }
 
