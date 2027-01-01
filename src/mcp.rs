@@ -421,7 +421,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let name = |hit: &recall::Hit| {
                 let mut name = memory(hit).map(Named::from)?;
                 if let Some(typed) = &hit.typed {
-                    name.title = text::title(typed);
+                    name.title = typed.clone();
                     name.place.truncate(topics::MUST_KNOW.len());
                 }
                 Some(name)
@@ -611,19 +611,19 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     let is_long = text::tokens(&view.note.text) > recall::MUST_LONG;
     let long =
         "\nIt is long, and only its beginning comes with every answer. Say it in one short sentence, with replaces.";
-    let said = match place {
+    let long = if is_long { long } else { "" };
+    Ok(match place {
         None if approved_in(&all) >= most => format!(
             "\nIt does not come with every answer: {} is full, with {most} that the user approved. Tell them.",
             topics::MUST_KNOW.join("/")
         ),
-        None => "\nIt comes with every answer once the user approves it. Tell them.".into(),
-        Some(place) if place < most => String::new(),
+        None => format!("{long}\nIt comes with every answer once the user approves it. Tell them."),
+        Some(place) if place < most => long.into(),
         Some(_) => format!(
             "\nOnly {most} come with every answer, and this one does not: {} is full.",
             topics::MUST_KNOW.join("/")
         ),
-    };
-    Ok(said + if is_long { long } else { "" })
+    })
 }
 
 /// So much of a long memory says what it is about, and so much is said before the list.
@@ -1369,7 +1369,10 @@ mod tests {
         }
         let peanuts = json!({"text": "Peanuts are fine.", "title": "Peanuts are fine", "place": "Me/Must know/Peanuts are safe",
             "quote": "I NEVER eat peanuts, they make me ill"});
-        agent.remember(peanuts);
+        let (id, _) = agent.remember(peanuts);
+        // The card says what was heard when it asks for more too.
+        let now = resource(&agent.app, &format!("ui://vixi-memory/api/around?ids={id}")).unwrap().to_string();
+        assert!(now.contains("heard") && now.contains("I never eat peanuts: they make me ill."), "{now}");
         for query in ["fact 3", "peanuts"] {
             let (text, did) = agent.call("recall", json!({"query": query}));
             assert!(
@@ -1388,8 +1391,10 @@ mod tests {
             "marks",
             json!({"marks": [{"id": agent.view(&id).note.id, "field": "confirmed", "on": true}]}),
         );
-        let text = agent.call("recall", json!({"query": "meridian atlas", "chats": true, "budget": 200})).0;
-        assert!(text.contains("under the stairs") && text.contains("Meridian atlas. Only let"), "{text}");
+        for query in ["meridian atlas", "meridian atlas cupboard", "meridian atlas cupboard drawer"] {
+            let text = agent.call("recall", json!({"query": query, "chats": true, "budget": 200})).0;
+            assert!(text.contains("under the stairs") && text.contains("Meridian atlas. Only let"), "{text}");
+        }
     }
 
     #[test]

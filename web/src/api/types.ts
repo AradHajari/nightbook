@@ -22,6 +22,8 @@ export type Note = {
   about: string[]
   project: string | null
   quote: string | null
+  /** No AI may miss it and it waits for a yes, so until then they hear this: the person's own words. */
+  heard: string | null
   source: string | null
   agent: string | null
   computer: string

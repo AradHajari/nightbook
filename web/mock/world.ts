@@ -464,6 +464,7 @@ export class World {
         replacedBy,
         hidden,
         conflictsWith,
+        heard: !note.confirmed && note.place?.[1] === "Must know" ? note.quote : null,
         accepted: note.accepted && !note.confirmed && !conflictsWith.length,
       }
     })

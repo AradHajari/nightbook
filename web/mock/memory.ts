@@ -18,7 +18,16 @@ export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false, ol
 export type StoredSession = Session & { talk: Message[] }
 export type StoredNote = Omit<
   Note,
-  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was" | "changed"
+  | "replacedBy"
+  | "conflictsWith"
+  | "replaces"
+  | "heard"
+  | "title"
+  | "place"
+  | "placed"
+  | "strength"
+  | "was"
+  | "changed"
 > & { title: string | null; place: string[] | null; was?: string[]; changed?: string; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 

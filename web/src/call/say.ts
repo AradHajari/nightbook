@@ -1,5 +1,5 @@
 import type { Activity, Around, Mark, Note, Named } from "../api/types"
-import { branchesOf, leafOf, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
+import { branchesOf, leafOf, plain, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
 import { count, unmarked } from "../words"
 import type { Call } from "./call"
 
@@ -126,6 +126,7 @@ const NOTHING: Note = {
   about: [],
   project: null,
   quote: null,
+  heard: null,
   source: null,
   agent: null,
   computer: "",
@@ -197,9 +198,18 @@ export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos
     const rival = other === undefined ? null : (titles.get(other) ?? "")
     // Who approves one of them forgets the other, so that is done where both can be read.
     const mayChange = around.mayChange && !note.conflictsWith.length
-    return leafOf(note, belowOf(note, { ...did, rival, isNewer: entry.newer !== null, mayChange, undos }))
+    return leafOf(
+      did.tool === "recall" ? asHeard(note) : note,
+      belowOf(note, { ...did, rival, isNewer: entry.newer !== null, mayChange, undos }),
+    )
   })
 }
+
+/** What the agent heard was not what another one had noted. The person sees both, and says yes only to what was noted. */
+const asHeard = (note: Note): Note =>
+  note.heard && plain(note.heard) !== plain(note.text)
+    ? { ...note, title: note.heard, text: `${agentName(note.agent)} noted: ${note.text}` }
+    : note
 
 type Did = Pick<Activity, "tool" | "known">
 

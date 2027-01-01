@@ -269,12 +269,7 @@ pub fn must_know(store: &Store) -> Result<Vec<Hit>> {
         }
         let Some(found) = shown(store, item, &all)? else { continue };
         let Found::Note(view) = &found else { continue };
-        let typed = if view.confirmed { None } else { typed_words(store, view)?.map(|(_, words)| words) };
-        // Of a long one, what is around the words that the agent copied.
-        let typed = typed.map(|words| {
-            let at = view.note.quote.as_ref().and_then(|quote| text::place_of(&words, quote)).unwrap_or(0);
-            excerpt(&words, &in_short(&words, at))
-        });
+        let typed = heard(store, view)?;
         let is_known = out.iter().any(|hit| same(&hit.found, &found));
         if is_known || !topics::is_must_know(&view.spot.place) || !view.confirmed && typed.is_none() {
             continue;
@@ -286,6 +281,18 @@ pub fn must_know(store: &Store) -> Result<Vec<Hit>> {
     }
     out.sort_by_key(|hit| !matches!(&hit.found, Found::Note(view) if view.confirmed));
     Ok(out)
+}
+
+/// The words of the person that an agent hears instead of a memory which no AI may miss, until they approve it. Of long
+/// ones, what is around the words that the agent copied when it saved it.
+pub fn heard(store: &Store, view: &NoteView) -> Result<Option<String>> {
+    if view.confirmed || !topics::is_must_know(&view.spot.place) {
+        return Ok(None);
+    }
+    Ok(typed_words(store, view)?.map(|(_, words)| {
+        let at = view.note.quote.as_ref().and_then(|quote| text::place_of(&words, quote)).unwrap_or(0);
+        excerpt(&words, &in_short(&words, at))
+    }))
 }
 
 /// The piece around `at` that has room among what comes with every answer.
@@ -580,9 +587,11 @@ pub fn render<'a>(answer: &'a Answer, budget: usize, standing: &str) -> (String,
     // What nobody may miss has its room right after the best. Of the chats, the best or those that were asked for have it
     // before what may not matter.
     // If nobody may miss the best one either, it comes in any case, in short. So a chat that was asked for goes first.
-    let chat_first = answer.wants_chats && best.is_some_and(|hit| hit.must);
+    let asked = clear
+        .or(chats.first())
+        .filter(|_| answer.wants_chats && best.or(answer.memories.first()).is_some_and(|hit| hit.must));
     ranked.sort_by_key(|(_, hit)| match &hit.found {
-        _ if chat_first && is(clear, hit) => 0,
+        _ if is(asked, hit) => 0,
         _ if is(clear, hit) || is(best, hit) => 1,
         _ if hit.must => 2,
         Found::Note(_) if hit.enough => 3,
