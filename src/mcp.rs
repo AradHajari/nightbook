@@ -384,9 +384,14 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let opening = if first { begin(app, client, most, &known) } else { String::new() };
             // Nobody asked for past chats. If a memory may say it already, or nothing in them clearly does, the best of them
             // is enough.
-            let may_be_enough = |said: &Vec<_>| !answer.memories.is_empty() || recall::is_weak(said);
+            let far = answer.memories.iter().filter(|hit| hit.far).count();
+            let may_be_enough = |said: &Vec<_>| answer.memories.len() > far || recall::is_weak(said);
             let is_extra = !chats && answer.chats.as_ref().is_some_and(may_be_enough);
-            let budget = if is_extra && arguments["budget"].is_null() { GUESS + most } else { budget };
+            let budget = if is_extra && arguments["budget"].is_null() {
+                GUESS + most + if far > 0 { recall::NEAREST } else { 0 }
+            } else {
+                budget
+            };
             let (text, shown) = recall::render(&answer, budget, &opening);
             // The person sees what was about it, and only what clearly answers counts as used.
             let notes = shown.iter().filter(|hit| hit.enough).filter_map(|hit| memory(hit)).map(Named::from);
@@ -1129,9 +1134,14 @@ mod tests {
         assert_eq!(lock(&agent.app.store).uses(&whole).unwrap().unwrap().0, 1);
         // Its title and its topic are found too, and a section says too little.
         assert!(agent.call("recall", json!({"query": "harbor"})).0.contains(&id));
-        assert!(!agent.call("recall", json!({"query": "projects"})).0.contains(&id));
-        let (text, did) = agent.call("recall", json!({"query": "kubernetes ingress"}));
-        assert_eq!((text.as_str(), &did["notes"]), ("Nothing about this in the memory or in past chats.", &json!([])));
+        let far = format!(
+            "Others that may matter here:\n[{id}] Projects › Harbor: Harbor is deployed on Fridays. (unconfirmed)"
+        );
+        for query in ["projects", "kubernetes ingress"] {
+            let (text, did) = agent.call("recall", json!({"query": query}));
+            assert!(text.contains(&far) && did["notes"] == json!([]), "{text} {did}");
+        }
+        assert_eq!(lock(&agent.app.store).uses(&whole).unwrap().unwrap().0, 2);
         let keys = did.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();
         assert_eq!(keys, ["id", "at", "tool", "agent", "notes"]);
 
@@ -1227,8 +1237,7 @@ mod tests {
         db.execute("UPDATE item SET note='{}' WHERE id=?", [agent.view(&bad).note.id.as_str()]).unwrap();
         for query in ["mast", "painted"] {
             let (text, did) = agent.call("recall", json!({"query": query, "project": null}));
-            assert_eq!(text.contains(&good), query == "mast", "{text}");
-            assert!(!did.is_null(), "{text}");
+            assert!(text.contains(&good) && !text.contains(&bad) && !did.is_null(), "{text}");
         }
         // The next chat starts without its opening.
         assert_eq!(agent.ask("initialize", json!({}))["instructions"], USE);
