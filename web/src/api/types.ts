@@ -289,6 +289,8 @@ export type Topic = "memory" | "activity" | "sharing" | "models" | "agents" | "s
  * approves the names of its place.
  */
 export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean; changed?: string }
+/** `changed`: those that were not so before. `hid`: what was forgotten with them, because it disagreed. */
+export type Marked = { hid: string[]; changed: Mark[] }
 
 export type NoteStory = {
   note: Note
@@ -310,7 +312,8 @@ export type Before = {
   was: string[]
   /** Its version after the change. */
   changed: string
-  marks?: [id: string, field: Mark["field"], on: boolean][]
+  /** What takes back what the change marked, each with the version of that mark after it. Null: nobody has made it yet. */
+  marks?: [id: string, field: Mark["field"], on: boolean, changed: string | null][]
 }[]
 export type Edited = Note & { before: Before }
 /** How many memories moved. */

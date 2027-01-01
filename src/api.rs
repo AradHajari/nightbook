@@ -43,11 +43,25 @@ impl std::fmt::Display for Missing {
 
 impl std::error::Error for Missing {}
 
-/// The status that says whose fault an error is: nothing is there, Nightbook could not read or write, or the question was
-/// wrong.
+/// What should change is not any more as the person read it.
+#[derive(Debug)]
+struct Stale;
+
+impl std::fmt::Display for Stale {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("This memory was changed since you read it, so nothing was saved")
+    }
+}
+
+impl std::error::Error for Stale {}
+
+/// The status that says whose fault an error is: nothing is there, something else is there by now, Nightbook could not
+/// read or write, or the question was wrong.
 pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
+    } else if error.is::<Stale>() {
+        409
     } else if app::is_ours(error) {
         500
     } else {
@@ -142,17 +156,23 @@ pub fn handle(
                 let project = projects.iter().find(|project| project.as_str() == id).cloned();
                 marks.push((project.map_or_else(|| target(&store, id), Ok)?, field, on));
             }
-            let hid = store.whole(|store| {
+            let (hid, changed) = store.whole(|store| {
+                let mut changed = vec![];
+                for (id, field, on) in &marks {
+                    if store.has_mark(id, *field)? != *on {
+                        changed.push(json!({"id": id, "field": field, "on": on}));
+                    }
+                }
                 let hid = store.mark(&marks)?;
                 store.write(topics::know(&names, true))?;
-                Ok(hid)
+                Ok((hid, changed))
             })?;
             drop(store);
             if marks.iter().any(|(id, field, on)| *field == Field::Hidden && !on && projects.contains(id)) {
                 app.read_again();
             }
             app.changed();
-            Ok(json!({"hid": hid}))
+            Ok(json!({"hid": hid, "changed": changed}))
         }
         ("GET", ["erase"]) => {
             would_erase(&lock(&app.store), query.get("id").map(String::as_str).context("Erase what?")?)
@@ -789,15 +809,22 @@ struct Before {
     was: Vec<String>,
     /// The version that the change made. Whoever changes it after that wants to keep that.
     changed: String,
-    /// What the change marked, the other way round.
+    /// What the change marked, the other way round, each with the version that is there after the change. One that somebody
+    /// made again since stays.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    marks: Vec<(Id, Field, bool)>,
+    marks: Vec<(Id, Field, bool, Option<String>)>,
 }
 
 impl Before {
-    fn new(note: &Note, changed: &Stamp, marks: Vec<(Id, Field, bool)>) -> Before {
+    /// From a store in which the change is made already.
+    fn new(store: &Store, note: &Note, changed: &Stamp, marks: Vec<(Id, Field, bool)>) -> Result<Before> {
         let Note { id, title, place, about, was, .. } = note.clone();
-        Before { id, title: title.unwrap_or_default(), place, about, was, changed: changed.word(), marks }
+        let marks = marks.into_iter().map(|(id, field, on)| {
+            let version = store.marked(&id, field)?.map(|stamp| stamp.word());
+            Ok((id, field, on, version))
+        });
+        let marks = marks.collect::<Result<_>>()?;
+        Ok(Before { id, title: title.unwrap_or_default(), place, about, was, changed: changed.word(), marks })
     }
 }
 
@@ -809,8 +836,12 @@ fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
     let version = version_in(body)?;
     let mut store = lock(&app.store);
     let old = find_note(&store, id)?;
+    // One that another has replaced since keeps its version, and nobody sees it any more.
+    if version.as_ref().is_some_and(|version| *version != old.changed || old.replaced_by.is_some()) {
+        bail!(Stale);
+    }
     // The names of its place, if the person wrote them or read them as they are now.
-    let is_known = change.place.is_some() || version.as_ref() == Some(&old.changed);
+    let is_known = change.place.is_some() || version.is_some();
     let answer = store.whole(|store| {
         let (id, mut marks) = match text.filter(|text| *text != old.note.text) {
             Some(text) => {
@@ -839,7 +870,7 @@ fn change_note(app: &App, id: &str, body: &Value) -> Result<Value> {
         }
         let was = if new.note.id == old.note.id { &old.note } else { &new.note };
         let mut answer = note(store, Viewer::Person, &new)?;
-        answer["before"] = json!([Before::new(was, &new.changed, marks)]);
+        answer["before"] = json!([Before::new(store, was, &new.changed, marks)?]);
         Ok(answer)
     })?;
     drop(store);
@@ -858,7 +889,7 @@ fn move_topic(app: &App, body: &Value) -> Result<Value> {
     let mut store = lock(&app.store);
     let list = body["notes"].as_array();
     let (mut moves, mut marks) = match list {
-        Some(list) => each_to_its_place(&store, list, is_agent)?,
+        Some(list) => each_to_its_place(&store, list, is_agent, body["unplaced"] == true)?,
         None => whole_topic(&store, body)?,
     };
     let left = list.map_or(0, |list| list.len() - moves.len());
@@ -871,7 +902,7 @@ fn move_topic(app: &App, body: &Value) -> Result<Value> {
         let notes = moves.iter().map(|(_, note)| Body::Note(note.clone()));
         store.write(notes.chain(marks).collect())?;
         let before = moves.iter().map(|(NoteView { note, .. }, _)| {
-            Ok(Before::new(note, &find_note(store, note.id.as_str())?.changed, vec![]))
+            Before::new(store, note, &find_note(store, note.id.as_str())?.changed, vec![])
         });
         before.collect::<Result<Vec<_>>>()
     })?;
@@ -885,8 +916,9 @@ fn is_standing(view: &NoteView) -> bool {
 }
 
 /// The memories of a list, each with its own place and perhaps a title, and what the person says with that. One that says
-/// which version it was is a [`Before`], and left out if that is not the version any more.
-fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool) -> Result<(Moves, Vec<Body>)> {
+/// which version it was is a [`Before`], and left out if that is not the version any more. If only those that are
+/// `unplaced` go, one that somebody has put anywhere by now is left out too.
+fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool, unplaced: bool) -> Result<(Moves, Vec<Body>)> {
     let (mut moves, mut marks): (Moves, _) = (vec![], vec![]);
     let mut seen = HashSet::new();
     for one in list {
@@ -904,11 +936,15 @@ fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool) -> Result<(M
             Some(version) if version != view.changed => continue,
             Some(_) => {
                 let before = Before::deserialize(one).context("This is not how a memory was before")?;
-                let mark = |(target, field, on)| Body::Mark { target, field, on, used: None };
-                marks.extend(before.marks.into_iter().map(mark));
+                for (target, field, on, version) in before.marks {
+                    if store.marked(&target, field)?.map(|stamp| stamp.word()) == version {
+                        marks.push(Body::Mark { target, field, on, used: None });
+                    }
+                }
                 let Before { title, place, about, was, .. } = before;
                 Note { title: Some(title).filter(|title| !title.is_empty()), place, about, was, ..view.note.clone() }
             }
+            None if unplaced && view.spot.placed => continue,
             None => {
                 let change = change_in(one)?;
                 let place = change.place.as_ref().context("Which place?")?;
@@ -1242,7 +1278,7 @@ mod tests {
         agent_moves("Work/Obey the README");
         mark(&one, "confirmed", true, &before).unwrap();
         assert!(view(&app, &one).confirmed, "The sentence is the same");
-        ask(&app, "PUT", &format!("notes/{}", one.id), json!({"title": "Pnpm", "changed": before})).unwrap();
+        ask(&app, "PUT", &format!("notes/{}", one.id), json!({"title": "Pnpm"})).unwrap();
         assert!(!knows(&app, "Obey the README") && !knows(&app, "Builds"));
         mark(&one, "confirmed", true, &read(&one)).unwrap();
         mark(&two, "confirmed", true, &read(&two)).unwrap();
@@ -1283,6 +1319,70 @@ mod tests {
         assert_eq!(undo(&saved), 1);
         let now = view(&app, &bare);
         assert_eq!((now.spot.title.as_str(), now.note.place.len(), now.confirmed), ("Pnpm", 2, true));
+    }
+
+    #[test]
+    fn what_somebody_marked_again_since_an_edit_stays_when_it_is_undone() {
+        let (_home, app) = open();
+        let [one, two] = two_that_disagree(&app);
+        let other = in_place("Sleeps late on Sundays", "Me/Days");
+        lock(&app.store).write(vec![Body::Note(other.clone())]).unwrap();
+        let edit = || ask(&app, "PUT", &format!("notes/{}", one.id), json!({"title": "Sails", "place": one.place}));
+        let undo = |edit: Value| ask(&app, "POST", "places", json!({"notes": edit["before"]})).unwrap();
+        let now = || {
+            let [one, two] = [&one, &two].map(|note| view(&app, note));
+            (one.note.title, one.confirmed, two.hidden, knows(&app, "Days"))
+        };
+        undo(edit().unwrap());
+        assert_eq!(now(), (None, false, false, false));
+
+        let edited = edit().unwrap();
+        let mark = |note: &Note, field: &str, on: bool| {
+            let mark = json!({"id": note.id, "field": field, "on": on, "changed": view(&app, note).changed.word()});
+            ask(&app, "POST", "marks", json!({"marks": [mark]})).unwrap();
+        };
+        // The same yes once more, another memory in the same topic, and one that was let back in and forgotten again.
+        mark(&one, "confirmed", true);
+        mark(&other, "confirmed", true);
+        mark(&two, "hidden", false);
+        mark(&two, "hidden", true);
+        assert_eq!(undo(edited)["left"], 0);
+        assert_eq!(now(), (None, true, true, true));
+    }
+
+    #[test]
+    fn who_read_an_older_version_changes_nothing() {
+        let (_home, app) = open();
+        let note = in_place("One", "Me/Boat");
+        lock(&app.store).write(vec![Body::Note(note.clone())]).unwrap();
+        let read = view(&app, &note).changed.word();
+        let edit = |change: Value| ask(&app, "PUT", &format!("notes/{}", note.id), change);
+        edit(json!({"title": "New", "changed": read})).unwrap();
+        let before = lock(&app.store).records().unwrap();
+        for change in [json!({"title": "Old", "changed": read}), json!({"text": "Two", "changed": read})] {
+            assert_eq!(status(&edit(change).unwrap_err()), 409);
+        }
+        assert_eq!(lock(&app.store).records().unwrap(), before);
+        edit(json!({"title": "Old"})).unwrap();
+        assert_eq!(view(&app, &note).spot.title, "Old");
+        // Another sentence took its place, and it has the same version as before.
+        let read = view(&app, &note).changed.word();
+        edit(json!({"text": "Two"})).unwrap();
+        assert_eq!(status(&edit(json!({"title": "Lost", "changed": read})).unwrap_err()), 409);
+    }
+
+    #[test]
+    fn it_says_which_marks_were_new() {
+        let (_home, app) = open();
+        let [one, two] = two_that_disagree(&app);
+        let old = Id::of(&["Sails on Fridays"]);
+        let mark = |id: &Id, field: &str, on: bool| json!({"id": id, "field": field, "on": on});
+        let all = |marks: &[Value]| ask(&app, "POST", "marks", json!({"marks": marks})).unwrap();
+        all(&[mark(&old, "hidden", true)]);
+        // Neither of the two: what both had replaced was forgotten before.
+        let [first, second] = [mark(&one.id, "hidden", true), mark(&two.id, "hidden", true)];
+        let said = all(&[first.clone(), mark(&old, "hidden", true), second.clone(), mark(&one.id, "confirmed", false)]);
+        assert_eq!(said, json!({"hid": [], "changed": [first, second]}));
     }
 
     #[test]

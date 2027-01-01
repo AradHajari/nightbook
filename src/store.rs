@@ -406,12 +406,14 @@ impl Store {
         let bodies: Vec<Body> = bodies.into_iter().map(Body::clean).collect();
         let (time, tag) = (self.next_time()?, rand::random());
         let (mut records, mut stuck) = (vec![], 0);
+        let is_yes = |body: &Body| matches!(body, Body::Mark { field: Field::Confirmed, on: true, .. });
         // Two versions of one thing may not share a time. The last one counts.
         let last: HashMap<_, usize> = bodies.iter().enumerate().map(|(n, body)| (body.identity(), n)).collect();
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
             let at = match self.stored(&body)? {
-                Some(old) if old.body == body => continue,
+                // Who says yes once more means it now, so nobody who takes back the first yes takes this one back.
+                Some(old) if old.body == body && !is_yes(&body) => continue,
                 Some(old) => time.max(old.stamp.at.saturating_add(1)),
                 None => time,
             };
@@ -1259,6 +1261,12 @@ impl Store {
     pub fn has_mark(&self, id: &Id, field: Field) -> Result<bool> {
         let sql = "SELECT 1 FROM mark WHERE target=? AND field=? AND is_on";
         Ok(self.db.prepare_cached(sql)?.exists([id.as_str(), field.name()])?)
+    }
+
+    /// Which version of a mark is here, whether it is on or off. `None` if nobody ever made it.
+    pub fn marked(&self, id: &Id, field: Field) -> Result<Option<Stamp>> {
+        let mark = Body::Mark { target: id.clone(), field, on: true, used: None };
+        Ok(self.stored(&mark)?.map(|record| record.stamp))
     }
 
     /// Marks all of these, or none. Where the person says that a note is right, those that disagree with it are hidden, and

@@ -246,7 +246,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         "marks",
         &json!({"marks": [{"id": old, "field": "confirmed", "on": true}]}).to_string(),
     );
-    assert_eq!(kept.1, json!({"hid": [yarn["id"]]}));
+    assert_eq!(kept.1["hid"], json!([yarn["id"]]));
 
     // Without a name it would count as the person's own.
     assert_eq!(ask(home.path(), "POST", "notes", r#"{"text": "Likes tabs.", "agent": " "}"#).0, 400);
@@ -423,27 +423,22 @@ fn a_list_of_memories_is_sorted_in_one_go() {
         std::fs::write(&file, text).unwrap();
         run(&["place", "--file", file.to_str().unwrap()])
     };
-    // Of what nobody changed in it, nothing changes, also where only the program chose the place and the title.
+    // What nobody changed in it is shown as before, also where only the program chose the place and the title.
     let odd = json!({"text": "Red | green.", "project": "demo|pilot", "agent": "import", "made": 1});
     let odd = ask(home.path(), "POST", "notes", &odd.to_string()).1["id"].as_str().unwrap()[..8].to_string();
     let map = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().clone();
-    let places = || {
-        map()
-            .iter()
-            .map(|note| [&note["title"], &note["place"], &note["changed"]].map(Value::to_string))
-            .collect::<Vec<_>>()
-    };
+    let places = || map().iter().map(|note| [&note["title"], &note["place"]].map(Value::to_string)).collect::<Vec<_>>();
     let list = run(&["place"]).1;
     assert!(list.contains(&format!("{odd} | Projects/demo\\|pilot | Red \\| green | Red | green.\n")), "{list}");
     let before = places();
-    let (is_done, said) = give(&list);
-    assert!(is_done && said.ends_with("4 memories were not changed in the list, and stay as they are.\n"), "{said}");
+    assert!(give(&list).0);
     assert_eq!(places(), before);
-    let other = list.lines().find(|line| line.starts_with(&odd)).unwrap().replace("Red \\|", "Blue \\|");
-    assert!(give(&other).0);
+    // Somebody put one in its place since the list was made, so its line says nothing any more.
+    assert!(run(&["place", &odd, "Work/Events", "Cards for Friday"]).0);
+    assert_eq!(give(&list).1, "0 memories have their place now.\n1 was placed already, and stays as it is.\n");
     let all = map();
     let sorted = all.iter().find(|note| note["id"].as_str().unwrap().starts_with(&odd)).unwrap();
-    assert_eq!((&sorted["place"], &sorted["title"]), (&json!(["Projects", "demo|pilot"]), &json!("Blue | green")));
+    assert_eq!((&sorted["place"], &sorted["title"]), (&json!(["Work", "Events"]), &json!("Cards for Friday")));
     let list = run(&["place"]).1;
     // All of it or nothing, and only the person makes sections.
     for (wrong, why) in [

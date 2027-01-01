@@ -57,7 +57,8 @@ enum Command {
         #[arg(requires = "id")]
         place: Option<String>,
         title: Option<String>,
-        /// Do that for each line of a file: id | place | title. A | in a name is written \|
+        /// Do that for each line of a file, as `nightbook place` lists them: id | place | title. A | in a name is written
+        /// \|. Those that have a place by now stay there
         #[arg(long, conflicts_with = "id")]
         file: Option<std::path::PathBuf>,
     },
@@ -163,32 +164,24 @@ fn run(command: Command) -> Result<()> {
         }
         Command::Place { id: Some(id), place, title, .. } => {
             let Some(place) = place else { bail!("Say where it belongs: nightbook place {id} \"Section/Topic\"") };
-            sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?])
+            sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?], false)
         }
         Command::Place { file: Some(file), .. } => {
             let text = std::fs::read_to_string(file)?;
-            let listed = list(&client)?;
-            let (mut all, mut same) = (vec![], 0);
+            let mut all = vec![];
             for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
-                // Nobody has said anything about this one yet, also not that the place it is listed with is right.
-                if listed.iter().any(|listed| listed.trim() == line.trim()) {
-                    same += 1;
-                    continue;
-                }
                 let one = read_line(line);
                 all.push(
                     one.map_err(|error| error.context(format!("Line {} has a mistake, and nothing was moved", n + 1)))?,
                 );
             }
-            sort(&client, all)?;
-            if same > 0 {
-                let were = if same == 1 { "was" } else { "were" };
-                println!("{} {were} not changed in the list, and stay as they are.", memories(same));
-            }
-            Ok(())
+            // The list can be old, and somebody else may have put one in its place since.
+            sort(&client, all, true)
         }
         Command::Place { .. } => {
-            list(&client)?.iter().for_each(|line| println!("{line}"));
+            let map = client.ask("GET", "/api/map", None)?;
+            let notes = map["notes"].as_array().into_iter().flatten();
+            notes.filter(|note| note["placed"] == false).for_each(|note| println!("{}", write_line(note)));
             Ok(())
         }
         Command::Import { file } => import(&client, &file),
@@ -278,13 +271,6 @@ fn place_of(note: &Value) -> Vec<&str> {
     note["place"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
 }
 
-/// The memories that nobody has put anywhere yet, one in each line.
-fn list(client: &Client) -> Result<Vec<String>> {
-    let map = client.ask("GET", "/api/map", None)?;
-    let notes = map["notes"].as_array().into_iter().flatten();
-    Ok(notes.filter(|note| note["placed"] == false).map(write_line).collect())
-}
-
 /// A memory with the place and title that it is shown with, as [`read_line`] reads it, and its sentence after that.
 fn write_line(note: &Value) -> String {
     let [title, words] = ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
@@ -335,11 +321,18 @@ fn unescaped(piece: &str) -> String {
     out
 }
 
-/// Puts memories where they belong. A list can come from an agent, so this approves nothing.
-fn sort(client: &Client, notes: Vec<Value>) -> Result<()> {
-    let answer = client.ask("POST", "/api/places", Some(&json!({"notes": notes, "agent": "nightbook"})))?;
-    let moved = answer["moved"].as_i64().unwrap_or_default();
+/// Puts memories where they belong, or only those that are `unplaced`. A list can come from an agent, so this approves
+/// nothing.
+fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
+    let body = json!({"notes": notes, "agent": "nightbook", "unplaced": unplaced});
+    let answer = client.ask("POST", "/api/places", Some(&body))?;
+    let [moved, left] = ["moved", "left"].map(|name| answer[name].as_i64().unwrap_or_default());
     println!("{} {} place now.", memories(moved), if moved == 1 { "has its" } else { "have their" });
+    match left {
+        0 => {}
+        1 => println!("1 was placed already, and stays as it is."),
+        _ => println!("{left} were placed already, and stay as they are."),
+    }
     Ok(())
 }
 
