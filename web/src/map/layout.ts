@@ -53,6 +53,16 @@ const seatings = new Map<string, { seats: Seat[]; reach: number }>()
 const ALONE = degrees(236)
 const BESIDE = degrees(84)
 
+/** How far to the side a row has to go, so that nobody sits right behind another one: the branch would go through them. */
+function between(row: number[], front: number[]) {
+  if (front.length < 2) return 0
+  const step = front[1] - front[0]
+  const space = (aside: number) => min(...row.flatMap((a) => front.map((b) => abs(a + aside - b))))
+  return [0, 0.25, 0.5, 0.75]
+    .map((part) => part * step)
+    .reduce((a, b) => (space(b) > space(a) + 1e-6 ? b : a))
+}
+
 /** The seats around a topic, in rows like those of a theatre, the middle ones first. */
 function seating(count: number, most: number) {
   const key = `${count} ${most}`
@@ -61,14 +71,15 @@ function seating(count: number, most: number) {
   const spread = count === 1 ? 0 : min(most, degrees(44 + 21 * count))
   const seats: Seat[] = []
   let far = FIRST
+  let front: number[] = []
   for (let row = 0; seats.length < count; row++, far += ROW) {
     const room = max(1, Math.floor((spread * far) / GAP) + 1)
     const here = min(room, count - seats.length)
     const width = here === room ? spread : ((here - 1) * GAP) / far
-    for (let i = 0; i < here; i++) {
-      const turn = here === 1 ? 0 : (i / (here - 1) - 0.5) * width
-      seats.push({ turn, far: far + (i % 2 && row === 0 && count > 3 ? 7 : 0) })
-    }
+    const turns = Array.from({ length: here }, (_, i) => (here === 1 ? 0 : (i / (here - 1) - 0.5) * width))
+    const aside = between(turns, front)
+    front = turns.map((turn) => turn + aside)
+    front.forEach((turn, i) => seats.push({ turn, far: far + (i % 2 && row === 0 && count > 3 ? 7 : 0) }))
   }
   seats.sort((a, b) => abs(a.turn) - abs(b.turn) || a.far - b.far || a.turn - b.turn)
   const made = { seats, reach: max(...seats.map((seat) => seat.far)) }

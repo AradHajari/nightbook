@@ -4,7 +4,8 @@ import type { Note, NoteStory } from "../api/types"
 import { useLive } from "../api/use-live"
 import { useHost } from "../host/use-host"
 import { inkOf } from "../map/colours"
-import { aboutOf, type Leaf, type Tree } from "../map/tree"
+import { linkedToLeaf } from "../map/seen"
+import type { Leaf, Tree } from "../map/tree"
 import { needsYou } from "../needs-you"
 import { useNightbook } from "../nightbook"
 import { Elsewhere } from "../parts/elsewhere"
@@ -200,25 +201,22 @@ function Facts({ note }: { note: Note }) {
 }
 
 function AlsoAbout({ leaf, tree }: { leaf: Leaf; tree: Tree }) {
-  const about = aboutOf(leaf, tree.topics)
-  if (!about.length) return null
+  // Other words are seen when it is edited: here they would lead nowhere.
+  const topics = linkedToLeaf(leaf, tree.topics)
+  if (!topics.length) return null
   return (
     <section className="part">
       <h3>Also about</h3>
       <ul className="chips">
-        {about.map(({ name, topic }) => (
-          <li key={name}>
-            {topic ? (
-              <button
-                className="chip"
-                style={{ color: inkOf(topic.place[0]) }}
-                onClick={() => go({ page: "topic", place: topic.place })}
-              >
-                {name}
-              </button>
-            ) : (
-              <span className="chip">{name}</span>
-            )}
+        {topics.map(({ id, name, place }) => (
+          <li key={id}>
+            <button
+              className="chip"
+              style={{ color: inkOf(place[0]) }}
+              onClick={() => go({ page: "topic", place })}
+            >
+              {name}
+            </button>
           </li>
         ))}
       </ul>

@@ -139,7 +139,8 @@ Both searches work in the same way:
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. The budget is 1,000 tokens unless the agent asks for less or more, from
-   200 to 4,000, and counts every line we add. Tokens are estimated from the kinds of words, for o200k: in 40 of
+   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats and nothing in them is clearly
+   about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
    the 376 answers of [the comparison](../bench/compare/README.md) the real number was higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
    Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts

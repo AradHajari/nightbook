@@ -108,7 +108,7 @@ export function SearchField({ search, field, isOpen, at, onAt, onOpen, onPick }:
           }}
         />
       )}
-      <div className="results" hidden={!isOpen || !search.on}>
+      <div className="results" data-covers hidden={!isOpen || !search.on}>
         <p className="unseen" role="status">
           {isOpen &&
             search.on &&

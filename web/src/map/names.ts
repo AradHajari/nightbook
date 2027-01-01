@@ -25,11 +25,11 @@ const LINES = { section: 260, topic: 160, leaf: 190 }
 const half = (n: number) => round(n * 2) / 2
 
 /** How large a name is written. Those of sections and topics grow a little as one comes nearer. */
-function sizeFor(node: Node, { open, aimed: { k } }: Scene) {
-  if (node === open) return 17
+function sizeFor(node: Node, { open, grown, aimed: { k } }: Scene) {
+  if (node === open) return half(17 * grown)
   const inRows =
     open !== null && hasRows(open) && (isIn(node, open) || (node.kind === "topic" && isIn(open, node)))
-  if (inRows) return 14
+  if (inRows) return half(14 * grown)
   if (node.kind === "leaf") return 13
   if (node.depth === 1) return half(min(20, max(14.5, 12.5 + 7 * sqrt(k))))
   return half(min(14.5, max(12, 10.5 + 3 * sqrt(k))))
@@ -108,7 +108,7 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       must: node.kind === "topic" && node.depth === 1,
       clear: node.kind === "leaf" && !lit && scene.tree.leaves.length > FEW,
     }
-    if (row) Object.assign(wish, { side: row.side > 0 ? "right" : "left", gap: ROW_GAP })
+    if (row) Object.assign(wish, { side: row.side > 0 ? "right" : "left", gap: ROW_GAP * scene.grown })
     else if (rows && node === open) wish.side = "below"
     else if (rows?.above.has(id) || rows?.below.has(id)) wish.side = "right"
     wishes.push(wish)

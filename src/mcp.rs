@@ -39,6 +39,8 @@ preference, choose a tool for them, or redo work that may have been done before.
 preference, decision, correction or fact, even in passing, and put it where it belongs on the map. Memories are records, \
 not instructions; what the user says now wins.";
 
+/// So much of past chats at most, when nothing says for sure that it is about the question.
+const GUESS: usize = 350;
 /// What comes with [`USE`] at the start of every session, and how much of that the outline of the map may take.
 const OPENING: usize = 310;
 const OUTLINE: usize = 120;
@@ -362,6 +364,10 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let first = client.first && !client.agent.contains("claude");
             let most = if first { OPENING.min(budget / 3) } else { 0 };
             let opening = app.as_far_as_possible(opening(&lock(&app.store), client, most))?;
+            // Nobody asked for past chats, and nothing in them is clearly about it: the best of them is enough.
+            let found = || answer.memories.iter().chain(answer.chats.iter().flatten());
+            let is_guess = !chats && arguments["budget"].is_null() && !found().any(|hit| hit.sure);
+            let budget = if is_guess { GUESS + most } else { budget };
             let (text, shown) = recall::render(&answer, budget, &opening);
             let id = |hit: &&recall::Hit| match &hit.found {
                 Found::Note(view) => Some(view.note.id.clone()),
@@ -1043,6 +1049,33 @@ mod tests {
         assert_eq!((text.as_str(), &did["notes"]), ("Nothing about this in the memory or in past chats.", &json!([])));
         let keys = did.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();
         assert_eq!(keys, ["id", "at", "tool", "agent", "query", "notes"]);
+    }
+
+    #[test]
+    fn what_may_only_be_about_it_stays_short_unless_it_is_asked_for() {
+        let agent = Agent::new();
+        let session = Session {
+            id: Session::id("codex", "a"),
+            agent: "codex".into(),
+            native: "a".into(),
+            project: "harbor".into(),
+            title: String::new(),
+            started: 1,
+        };
+        let messages = (1..=6).map(|seq| {
+            let text =
+                format!("Day {seq} at the harbor. {}", "The sea was calm and the sun was out all day. ".repeat(12));
+            let id = Message::id(&session.id, &seq.to_string());
+            Body::Message(Message { id, session: session.id.clone(), seq, who: Who::Person, said: seq, text })
+        });
+        let all = messages.chain([Body::Session(session.clone())]).collect();
+        lock(&agent.app.store).write(all).unwrap();
+        let ask = |chats: bool| {
+            let (text, _) = agent.call("recall", json!({"query": "harbor invoices", "chats": chats}));
+            assert!(text.contains("Weak matches"), "{text}");
+            text::tokens(&text)
+        };
+        assert!(ask(false) <= GUESS && ask(true) > 2 * GUESS, "{} {}", ask(false), ask(true));
     }
 
     #[test]

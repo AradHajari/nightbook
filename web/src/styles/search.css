@@ -92,6 +92,13 @@
   overflow-wrap: anywhere;
 }
 
+.result-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .results-head {
   padding: 10px 10px 4px;
   font-size: 0.8125rem;

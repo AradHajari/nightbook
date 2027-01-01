@@ -41,6 +41,8 @@ export type Scene = {
   /** The topic that is open, and how its memories stand if they are in rows. */
   open: Topic | null
   rows: Rows | null
+  /** How much larger everything in the rows is. */
+  grown: number
   linked: { topic: Topic; shared: number }[]
   ink: Ink
   size: Size

@@ -52,6 +52,8 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
   for (const spot of spots) {
     const { up, node } = spot
     if (!up || spot.seen > 0.5 !== isBright || (!isThere(scene, spot) && spot.tidy === 1)) continue
+    // A link leads to it already.
+    if (scene.rows?.below.has(node.id)) continue
     if (max(up.x, spot.x) < -80 || min(up.x, spot.x) > size.w + 80) continue
     if (max(up.y, spot.y) < -80 || min(up.y, spot.y) > size.h + 80) continue
     if (node.kind === "topic" && !spot.tidy) {

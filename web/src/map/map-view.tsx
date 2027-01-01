@@ -66,7 +66,12 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
   }, [map, theme, colour, tree, look])
   // What lies over the map is measured after every change of the page.
   useLayoutEffect(() => {
-    map?.setFree(...freeOf(box.current!))
+    const measure = () => map?.setFree(...freeOf(box.current!))
+    measure()
+    // A panel can grow by itself, when the rest of what it says arrives.
+    const grown = new ResizeObserver(measure)
+    for (const one of box.current!.closest(".frame")!.querySelectorAll(COVERS)) grown.observe(one)
+    return () => grown.disconnect()
   })
 
   /** Only who uses the keys sees where they are. */
@@ -127,6 +132,8 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
   )
 }
 
+const COVERS = "[data-covers]"
+
 /** The part of the map that nothing covers, and all that lies over it, which names stay clear of. */
 function freeOf(map: HTMLElement): [Box, Box[]] {
   const outer = map.getBoundingClientRect()
@@ -137,14 +144,18 @@ function freeOf(map: HTMLElement): [Box, Box[]] {
   const page = map.closest(".frame")!
   const boxes = (which: string) => [...page.querySelectorAll(which)].map(boxOf).filter(({ w, h }) => w && h)
   const free = { x: 0, y: 0, w: outer.width, h: outer.height }
-  for (const { x, y, w, h } of boxes("[data-covers]")) {
+  for (const { x, y, w, h } of boxes(COVERS)) {
     if (w > outer.width * 0.65) {
       // Over the whole width: from above or from below.
       if (y + h / 2 < outer.height / 2) {
         free.h -= Math.max(0, y + h - free.y)
         free.y = Math.max(free.y, y + h)
       } else free.h = Math.min(free.h, y - free.y)
-    } else free.w = Math.min(free.w, x - free.x)
+    } else if (x + w / 2 > outer.width / 2) free.w = Math.min(free.w, x - free.x)
+    else {
+      free.w -= Math.max(0, x + w - free.x)
+      free.x = Math.max(free.x, x + w)
+    }
   }
   return [free, boxes("[data-covers], [data-over]")]
 }

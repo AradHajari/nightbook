@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { inkOf } from "../map/colours"
 import type { Look } from "../map/look"
-import { byStrength, pathTo, type Node, type Topic, type Tree } from "../map/tree"
+import { byStrength, isIn, pathTo, type Node, type Topic, type Tree } from "../map/tree"
 import { needsYou } from "../needs-you"
 import { reveal } from "../parts/scroll"
 
@@ -36,7 +36,12 @@ export function ListView({ tree, look, onPick }: Props) {
     if (!isThere) return
     setAt(chosen)
     // What is open takes some of the height, and more when all of it is there.
-    const show = () => reveal(box.current!, rowOf(box.current!, chosen))
+    const show = () => {
+      // First the end of what is in it, then itself, so that it is never only the last line to be seen.
+      const inside = node?.kind === "topic" ? rows.filter((row) => isIn(row.node, node)).at(-1) : undefined
+      if (inside) reveal(box.current!, rowOf(box.current!, inside.node.id))
+      reveal(box.current!, rowOf(box.current!, chosen))
+    }
     const resized = new ResizeObserver(show)
     resized.observe(box.current!)
     show()

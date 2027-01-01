@@ -43,6 +43,9 @@ const REST = 130
 const LINKED = 4
 /** Rows come nearer to each other rather than not all being there, but no more than so. */
 const TIGHT = 0.86
+/** And no larger than so where there is a lot of room. */
+const GROWN = 1.3
+const LARGE = 900
 /** So much farther away than when it opened, and it closes. */
 const AWAY = 0.7
 
@@ -67,8 +70,10 @@ export class MemoryMap {
   private before: Camera | null = null
   private isMoved = false
   /** What the camera was last pointed at, in which room, and what there was to see. */
-  private aim: { at: string; room: string; shown: string | undefined } | null = null
+  private aim: { at: string; room: string; window: string; shown: string | undefined } | null = null
   private opened = 1
+  /** How much larger rows are than they have to be, in a large window. */
+  private grown = 1
 
   private rows: Rows | null = null
   private linked: { topic: Topic; shared: number }[] = []
@@ -208,6 +213,7 @@ export class MemoryMap {
     if (!this.home.size) this.layout = layoutOf(tree, this.wide)
     this.linked = open ? linkedTo(open, tree.links).slice(0, LINKED) : []
     this.rows = null
+    this.grown = 1
     let places = this.home
     if (open && hasRows(open)) {
       const linked = this.linked.map(({ topic }) => topic)
@@ -215,6 +221,8 @@ export class MemoryMap {
         const name = nameOf(this.scene, node, room)
         return { lines: name.lines, width: sizeOf(name).w }
       })
+      const { w, h } = this.rows.box
+      if (this.size.w >= LARGE) this.grown = max(1, min(GROWN, (free.w - 24) / w, (free.h - 20) / h))
       places = placeRows(this.rows, open, this.home.get(open.id)!, this.home)
     }
     let isMoving = false
@@ -241,12 +249,13 @@ export class MemoryMap {
     const room = JSON.stringify([free, size])
     const shown = JSON.stringify(open ? rows?.box : boxOf([...home.values()]))
     const was = this.aim
-    this.aim = { at, room, shown }
+    const window = JSON.stringify(size)
+    this.aim = { at, room, window, shown }
     if (was?.at === at && was.room === room && was.shown === shown) return this.showChosen()
     const isElsewhere = was?.at !== at
     const isSameRoom = was?.room === room
     // Whoever changes the size of the window sees the same all the time.
-    const time = isElsewhere || isSameRoom ? GLIDE : 0
+    const time = isElsewhere || was?.window === window ? GLIDE : 0
     this.areNamesNew ||= isElsewhere || !isSameRoom
     if (!open) {
       const { aimed } = this
@@ -292,7 +301,7 @@ export class MemoryMap {
 
   private aimAtRows({ box }: Rows, open: Topic): Camera {
     const { free, size } = this
-    const k = min(1, max(TIGHT, (free.h - 20) / box.h))
+    const k = this.grown > 1 ? this.grown : min(1, max(TIGHT, (free.h - 20) / box.h))
     const at = this.home.get(open.id)!
     const x = at.x + box.x + box.w / 2
     const isTall = box.h * k > free.h - 20
@@ -464,12 +473,12 @@ export class MemoryMap {
 
   /** The map as it is now, for the names and the drawing. */
   private get scene(): Scene {
-    const { spots, byId, look, open, rows, linked, ink, size, covered, camera, aimed } = this
+    const { spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed } = this
     const { pointed, isByKeys, isStill } = this
     const rests = pointed !== null && performance.now() - this.pointedAt >= REST
     return {
       tree: this.tree!,
-      ...{ spots, byId, look, open, rows, linked, ink, size, covered, camera, aimed },
+      ...{ spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed },
       ...{ pointed, rests, isByKeys, isStill },
     }
   }
