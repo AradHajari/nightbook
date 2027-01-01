@@ -37,7 +37,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
       </p>
       {isMustKnow && (
         <p>
-          Your AI apps get these with every answer.
+          Once you approve them, your AI apps get these with every answer.
           {topic.count > MOST_KNOWN && ` Only ${MOST_KNOWN} fit: the approved ones first, then the newest.`}
         </p>
       )}

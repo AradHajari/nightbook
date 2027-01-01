@@ -475,6 +475,11 @@ fn a_list_of_memories_is_sorted_in_one_go() {
     assert_eq!(run(&["place"]).1, "");
     let found = run(&["recall", "tea"]).1;
     assert!(found.starts_with(&format!("{tea} Taste › Drinks · Tea, not coffee\nDrinks tea.\n(")), "{found}");
+    // The apps get more than what answers, and the person can see that too.
+    let more = "\nOthers that your AI apps get too:\n";
+    assert!(found.contains(more) && found.contains(&format!("\n{cats} Me › Cats · ")), "{found}");
+    let found = run(&["recall", "submarine"]).1;
+    assert!(found.starts_with("No memory is directly about this.\n") && found.contains(more), "{found}");
 
     // It approved nothing, and what was approved is not approved under its new name.
     assert_eq!(ask(home.path(), "GET", "state", "").1["counts"]["review"], 3);

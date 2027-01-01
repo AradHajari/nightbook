@@ -512,7 +512,7 @@ test("a section that every agent knows keeps its name", async ({ page }) => {
 test("what every answer brings says so, and keeps its name and place", async ({ page }) => {
   await open(page, "demo")
   await mustKnow(page, 12)
-  await expect(panel(page)).toContainText("Your AI apps get these with every answer.")
+  await expect(panel(page)).toContainText("Once you approve them, your AI apps get these with every answer.")
   await expect(panel(page)).not.toContainText("Only 12 fit")
   await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
   for (const name of ["Rename", "Move"])

@@ -6,7 +6,7 @@ import { wayOf } from "../words"
 
 export const DEEPEST = 3
 export const LONGEST_NAME = 40
-/** What is in this topic comes with every answer that an AI app gets, up to `MOST_KNOWN` of them. */
+/** What is approved in this topic comes with every answer that an AI app gets, up to `MOST_KNOWN` of them. */
 export const MUST_KNOW = ["Me", "Must know"]
 export const MOST_KNOWN = 12
 
