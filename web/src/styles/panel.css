@@ -258,6 +258,10 @@ button.chip:hover {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 
+  .attention {
+    margin-top: 4px;
+  }
+
   label {
     display: grid;
     gap: 5px;

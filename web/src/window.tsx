@@ -247,7 +247,7 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
       takesFocus={false}
       onClose={close}
     >
-      <EditMemory note={null} draft={written} tree={tree} />
+      <EditMemory draft={written} tree={tree} />
     </Panel>
   ) : id !== null ? (
     <Panel

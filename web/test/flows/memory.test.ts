@@ -144,6 +144,37 @@ test("an edit is not taken back once somebody has changed the memory again", asy
   await expect(panel(page).locator(".way")).toHaveText("Work")
 })
 
+for (const other of ["title", "text"] as const) {
+  test(`an edit keeps what was typed if somebody else changed the ${other} meanwhile`, async ({ page }) => {
+    await open(page, "demo")
+    const { id, title } = await titled(page, "Uses pnpm in every project")
+    await openMemory(page, title)
+    await page.keyboard.press("e")
+    const field = (name: string) => panel(page).getByRole("textbox", { name })
+    await field("Title").fill("Uses pnpm 11 everywhere")
+    const theirs = {
+      title: { title: "Uses pnpm and mise", place: ["Work"] },
+      text: { text: "Uses bun in every project.", place: ["Work"] },
+    }[other]
+    await ask(page, "PUT", `/api/notes/${id}`, theirs)
+    const saved = changes(page, /\/api\/notes\//)
+    await panel(page).getByRole("button", { name: "Save" }).click()
+    const said = panel(page).getByRole("alert")
+    await expect(said).toContainText("This memory was changed meanwhile.")
+    await expect(said).toContainText(other === "title" ? "Uses pnpm and mise" : "Uses bun in every project.")
+    await expect(said).toContainText("Work")
+    await expect(field("Title")).toHaveValue("Uses pnpm 11 everywhere")
+    await expect(panel(page).getByRole("combobox", { name: "Place" })).toHaveValue("Work")
+    await panel(page).getByRole("button", { name: "Save" }).click()
+    await expect(panel(page).getByRole("heading", { name: "Uses pnpm 11 everywhere" })).toBeVisible()
+    await expect(panel(page).locator(".way")).toHaveText("Work")
+    expect(saved.map((sent) => Object.keys(sent as object).sort())).toEqual([
+      ["changed", "title"],
+      ["changed", "title"],
+    ])
+  })
+}
+
 test("it is also about topics that are there, and about nothing else", async ({ page }) => {
   await open(page, "demo")
   await openMemory(page, "Uses pnpm in every project")
@@ -313,6 +344,23 @@ test("neither of two that disagree is right, and both come back together", async
   expect(marks).toHaveLength(1)
   await undo(page)
   await expect.poll(() => memories(page)).toEqual(before)
+})
+
+test("what was forgotten before stays so when neither of two is taken back", async ({ page }) => {
+  await open(page, "demo")
+  const old = await titled(page, "Coffee without milk")
+  const next = { place: ["Taste"], replaces: [old.id] }
+  await ask(page, "POST", "/api/pretend", { text: "Coffee with oat milk.", ...next })
+  await ask(page, "POST", "/api/pretend", { text: "Coffee with cream.", ...next })
+  await ask(page, "POST", "/api/marks", { marks: [{ id: old.id, field: "hidden", on: true }] })
+  const before = await memories(page)
+  await openMemory(page, "Coffee with cream")
+  await panel(page).getByRole("button", { name: "Neither" }).click()
+  await expect.poll(async () => (await memories(page)).length).toBe(before.length - 2)
+  await undo(page)
+  await expect.poll(() => memories(page)).toEqual(before)
+  const { note } = await ask(page, "GET", `/api/notes/${old.id}`)
+  expect(note.hidden).toBe(true)
 })
 
 test("those to check come one after the other, and each answer leads to the next", async ({ page }) => {

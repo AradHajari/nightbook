@@ -815,8 +815,11 @@ export class World {
   }
 
   /** Changes what the person says, and so approves it. Another sentence is another memory in its place. */
-  private change(id: string, { text, title, place, about }: Body): Edited {
+  private change(id: string, { text, title, place, about, changed }: Body): Edited {
     const note = this.stored(id)
+    const now = this.findNote(id)
+    if (changed !== undefined && (changed !== now.changed || now.replacedBy))
+      throw new Refusal("This memory was changed meanwhile.", "Look at it again, then change it.", 409)
     const next = {
       // Without one it is called by its sentence again.
       title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
@@ -908,10 +911,12 @@ export class World {
     const right = marks
       .filter((one) => one.field === "confirmed" && one.on && isNote(one))
       .map(({ id }) => id)
+    const was = new Map(all.map((one) => [one.id, one as Partial<Record<Mark["field"], boolean>>]))
+    const changed = marks.filter(({ id, field, on }) => Boolean(was.get(id)![field]) !== on)
     const hid = this.forgetRivals(right)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
-    return { hid }
+    return { changed: changed.map(({ id, field, on }) => ({ id, field, on })), hid }
   }
 
   private markOne(id: string, field: Mark["field"], on: boolean) {
@@ -930,8 +935,9 @@ export class World {
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
     const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id)))
-    for (const note of this.memory.notes) if (losing.has(note.id)) note.hidden = true
-    return [...losing]
+    const gone = this.memory.notes.filter((note) => losing.has(note.id) && !note.hidden)
+    for (const note of gone) note.hidden = true
+    return gone.map(({ id }) => id)
   }
 
   private toll(id: string) {
