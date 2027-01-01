@@ -22,8 +22,10 @@ topics, and at the tips the memories: each a few words, and the sentence behind 
   until you say yes, and it cannot hide or replace what you approved.
 - **Private.** It is on your own computers, and end-to-end encrypted between them. What an AI app looks up goes to its
   provider, like the rest of your chat.
-- **Few tokens.** An answer from your memories takes about 300 tokens and a third of a second (the median of 18 questions to
-  a real map of 139 memories).
+- **It finds what matters, also if you don't name it.** Ask "What should I cook tonight?", and your AI learns that you are
+  vegetarian. In a test with two made-up people it got 91 to 97% of the memories that mattered
+  ([how](bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)).
+- **Few tokens.** An answer takes about 450 tokens and a third of a second.
 
 If nothing is saved about a question, your AI can still search your past chats. Those are not on the map, but in the settings,
 where you can erase them.
@@ -93,7 +95,7 @@ everything back after you lose all the others. Tailscale alone keeps no copy, so
 
 | Tool | What it does |
 | --- | --- |
-| `recall` | Finds memories. Only if none fits, or with `chats: true`, what was said in past chats |
+| `recall` | Finds memories that answer, and the nearest others. Only if none fits, or with `chats: true`, what was said in past chats |
 | `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
 | `read` | Opens one of them, with your words that it comes from |
@@ -101,6 +103,8 @@ everything back after you lose all the others. Tailscale alone keeps no copy, so
 
 Each chat begins with an outline of your map and the memories that matter most there, in at most 400 tokens. With the
 descriptions of the tools that is about 900. Nothing else is added to your prompts.
+
+What no AI may ever miss, such as an allergy, belongs in *Me › Must know*: that is part of every answer.
 
 ## What you see
 

@@ -15,11 +15,11 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-/// How many items each search hands over, and how many of the best the second model reads. Memories are so short that a
-/// hundred of them take it no longer than what was said in chats.
+/// How many items each search hands over, and how many of the best the second model reads. Of the memories these are the
+/// nearest in meaning, because "What should I do tonight?" shares its words with many, and so many more that share them.
 const FIRST: usize = 100;
 const READ: usize = 24;
-const READ_MEMORIES: usize = 100;
+const WORDY: usize = 8;
 /// From the first score on, a passage is relevant. If none reaches the second, we say that they are weak. The second model
 /// gives the score, or without it the share of the question's words.
 const BY_MODEL: (f32, f32) = (-2.0, 1.0);
@@ -358,10 +358,26 @@ fn candidates(
     }
     let weights = weigh(store, terms)?;
     let own = if question.chats { own_words(store, &question.asker)? } else { vec![] };
-    let most = if question.chats { READ } else { READ_MEMORIES };
+    let mut most = READ;
+    if !question.chats {
+        let mut left = MUST_KNOW;
+        let (first, rest): (Vec<_>, Vec<_>) = ranked.into_iter().partition(|(item, _)| {
+            // One that is damaged must not hide the others.
+            let is_must = left > 0 && store.is_must_know(*item).unwrap_or(false);
+            left -= usize::from(is_must);
+            is_must || near.get(item).is_some_and(|place| *place < READ as f32)
+        });
+        most += WORDY + MUST_KNOW - left;
+        ranked = first.into_iter().chain(rest).collect();
+    }
     let mut out: Vec<Candidate> = vec![];
-    for (item, _) in ranked {
-        let Some(old) = store.item(item)? else { continue };
+    for (item, score) in ranked {
+        let old = match store.item(item) {
+            // Nobody asked for it, so what was asked for is not lost if it is damaged.
+            Err(_) if score == 0.0 => continue,
+            old => old?,
+        };
+        let Some(old) = old else { continue };
         let passages = passages(store, item, words_of(&old))?;
         // The passage closest in meaning. Until all have a vector, the one with most of the words.
         let by_words = if vector.is_none() || store.is_unread(item)? {
@@ -1064,7 +1080,7 @@ mod tests {
             format!("{NOT_SAVED}\n\n{FAR}\n[{}] Me › Diet: The user is vegetarian. (unconfirmed)", diet.id.short());
         assert_eq!(ask(&store, "What should I cook tonight?", None), line);
         // What answers comes first. There is a limit, and the newest stay.
-        let more = (0..30).map(|n| Body::Note(note(&format!("Fact {n}."), 10 + n)));
+        let more = (0..60).map(|n| Body::Note(note(&format!("Fact {n}."), 10 + n)));
         lock(&store).write(more.chain([Body::Note(note("Cooks on a camping stove.", 1))]).collect()).unwrap();
         let hits = recall(&store, None, &Question { text: "cook stove".into(), ..Question::default() }).unwrap();
         assert_eq!((words_of(&hits[0].found), hits[0].far, hits.len()), ("Cooks on a camping stove.", false, AT_LEAST));

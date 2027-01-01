@@ -208,7 +208,8 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     assert_eq!(note(&tea)["accepted"], false, "nobody was shown it yet");
     ask(home.path(), "POST", "marks", &json!({"marks": [{"id": tea, "field": "accepted", "on": true}]}).to_string());
     assert_eq!((&note(&tea)["accepted"], &note(&tea)["confirmed"]), (&json!(true), &json!(false)));
-    assert!(!agent.tool("recall", json!({"query": "tea"})).contains("unconfirmed"));
+    let drinks = agent.tool("recall", json!({"query": "tea"}));
+    assert!(!drinks.lines().find(|line| line.contains("Drinks tea.")).unwrap().contains("unconfirmed"), "{drinks}");
     assert_eq!(both(set(r#"{"floating": false}"#).1), (floating(false), json!(false)));
 
     // The window in a chat reads through resources, which cannot change or reveal more than that.

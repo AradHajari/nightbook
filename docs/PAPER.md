@@ -115,6 +115,10 @@ saves the note. `recall` first looks at the notes, and searches the conversation
 search itself is the same. In 30 questions of our own, 23 were answered by notes alone, and the median answer took 71 tokens instead of 719. That says
 what it costs, not that it is right more often: 19 of the 30 got the note they should have.
 
+**Since 0.3, what is near comes too.** "Is vegetarian" does not answer "What should I cook tonight?", so a search for answers leaves out what matters.
+An agent now gets the nearest notes as well, 16 in all. Of what matters to 105 everyday requests of two made-up people it gets 77 to 97%, before
+2 to 53%, in about 450 tokens ([how](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)).
+
 ## 4. What should small models read?
 
 **Setting.** 676 questions on six public sets of recall-eval [12]: 476 about coding sessions, 200 about chats, in English,

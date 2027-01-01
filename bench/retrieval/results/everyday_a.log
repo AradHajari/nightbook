@@ -1,0 +1,8 @@
+a, models, the person's words: 77% of what matters (2% by the old rule), all of it for 71%, 432 tokens
+a, models, key words: 92% of what matters (6% by the old rule), all of it for 89%, 434 tokens
+a, models, a question: 86% of what matters (44% by the old rule), all of it for 80%, 428 tokens
+a, models, words and key words: 91% of what matters (3% by the old rule), all of it for 87%, 432 tokens
+a, words alone, the person's words: 45% of what matters (6% by the old rule), all of it for 38%, 442 tokens
+a, words alone, key words: 67% of what matters (64% by the old rule), all of it for 64%, 423 tokens
+a, words alone, a question: 77% of what matters (38% by the old rule), all of it for 71%, 463 tokens
+a, words alone, words and key words: 72% of what matters (9% by the old rule), all of it for 69%, 439 tokens

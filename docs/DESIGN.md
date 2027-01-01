@@ -50,6 +50,11 @@ same without its capitals, and is written as the oldest note in it has it. Seven
 How I work, Taste, People, Work, Projects, Devices & tools. Only the person can add one, so that agents do not scatter
 the memory over names of their own.
 
+One topic has a meaning of its own: `Me › Must know`, for what no AI may ever miss, such as an allergy. What is in it is
+part of every answer, up to eight of them, and comes first in the text that each chat begins with. No search finds "is
+allergic to shellfish" every time somebody asks for a place with Thai food, and here once is enough to do harm. A rule
+that recognises such sentences by itself was tried and is not built: it missed insulin and epilepsy.
+
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
 there are if it made a new one, and moves the note by its id if one of them fits. A note that has no place, from 0.1 or
 from a chat that began before the update, is shown in the topic of its project, or as unsorted, and called by how its
@@ -149,15 +154,17 @@ Both searches work in the same way:
    note together with its title, its topics and what it is about. No approximate index: 100,000 passages are 38 MB and a
    scan takes milliseconds.
 3. **Fusion** by reciprocal rank (k = 60).
-4. **Reading**: a small cross-encoder scores the best 24 passages against the question, again with what was asked.
+4. **Reading**: a small cross-encoder scores the best 24 passages against the question, again with what was asked. Of the
+   memories these are the 24 nearest in meaning, because "What should I do tonight?" shares its words with many, and the
+   best 8 others.
 5. **The gate**: every passage that is relevant enough is shown, and the best three of those a little below, because a
    rule that was said in passing scores low when somebody asks for it later. If none of those shown is clearly relevant,
    the answer says that its matches are weak. For notes the bar is higher: of those a little below only the ones that are nearly as
-   good as the best. Then an agent gets the nearest others too, until there are 12, under "Others that may matter here".
+   good as the best. Then an agent gets the nearest others too, until there are 16, under "Others that may matter here".
    "Is vegetarian" does not answer "What should I cook tonight?", so a model that looks for answers scores it low, and
    without it the dinner is wrong. Only the agent can tell which ones matter. The order comes from both, the searches and
-   that model, and while there are few notes or no models yet, the newest fill up. With the bar alone, an app got 2 to 52
-   of 100 notes that matter to an everyday request, now 70 to 96
+   that model, and while there are few notes or no models yet, the newest fill up. With the bar alone, an app got 2 to 53
+   of 100 notes that matter to an everyday request, now 77 to 97
    ([measured](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)). The person sees none of the
    others, neither on a card nor in their own search, and they do not count as used. If there is no note and no chat
    about it, the answer is "Nothing about this in the memory or in past chats".
@@ -165,7 +172,7 @@ Both searches work in the same way:
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
    cut. There is always room for the best one. If past chats were searched and one answers clearly, it has its room
    before the memories that are not enough. The budget is 1,000 tokens unless the agent asks for less or more, from 200
-   to 4,000, and counts every line we add. It is 350, and 300 more for the nearest others, when nobody asked for past chats, and a note
+   to 4,000, and counts every line we add. It is 350, and 400 more for the nearest others, when nobody asked for past chats, and a note
    may say it already or nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
    words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
    higher, 1,065 at most.
@@ -224,8 +231,8 @@ the floating window goes with an erasure.
 Memory is pulled: nothing is added to a prompt. The one exception is the short text a server gives when an agent connects,
 at most about 400 tokens. After what the memory is for comes the outline of the map, at most 120 tokens, the strongest
 topics first, so that the agent knows what there is to ask for: `Map: Projects (Harbor, Kettle) · How I work (Testing) ·
-Me`. Then come the memories that matter most here: those in the topic that is called like the folder or project the agent
-runs in, then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
+Me`. Then come the memories that matter most here: those in *Me › Must know*, those in the topic that is called like the folder
+or project the agent runs in, then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
 this text, it does not repeat what it found.
 
 **This text is read without anyone asking for it, so an agent must not be able to write into it.** Of a memory that the

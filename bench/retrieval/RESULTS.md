@@ -707,3 +707,44 @@ right answer got lost by that.
 
 The card in a chat shows the same memories. Only those that answer clearly would leave it empty for 27 of the 50 questions whose answer
 had the right memory, now for 5. The price: for the 96 about something else, 15 wrong memories are on a card, and not 2.
+
+## 10. What matters without being asked for
+
+Asked: does an app get the memories that matter to an everyday request which does not name them? "Is vegetarian" does not answer "What
+should I cook tonight?". Until 0.2 a memory came back only if the reranker found that it answers the query, so the dinner had chicken in it.
+
+Two made-up people, *a* with 100 memories and *b* with 130, and 133 requests to an assistant that say nothing of the memory. To 105 of
+them one to three memories matter, and to the other 28 none does. *a* was written by the one who built the rule, *b* by another model that did not know it. Each
+request is looked up in four ways: with the person's words, with key words as an app would write them, with a question, and with the words
+and the key words together. The program itself, `cargo run --release --example everyday` (`everyday_a.log`, `everyday_b.log`, `everyday_ab.log`):
+
+| of what matters, in the answer | *a*: before | *a*: **now** | *b*: before | *b*: **now** |
+|---|---|---|---|---|
+| models: the person's words | 2% | **77%** | 10% | **83%** |
+| models: key words | 6% | **92%** | 47% | **95%** |
+| models: a question | 44% | **86%** | 53% | **80%** |
+| models: words and key words | 3% | **91%** | 38% | **97%** |
+| words alone: the person's words | 6% | **45%** | 6% | **41%** |
+| words alone: key words | 64% | **67%** | 74% | **84%** |
+| words alone: a question | 38% | **77%** | 43% | **69%** |
+| words alone: words and key words | 9% | **72%** | 21% | **84%** |
+
+**Built: an app gets the nearest memories until there are 16, also if none of them answers.** Their order is made of two, the nearest in
+meaning and the best for the reranker. That one reads the 24 nearest in meaning and the best 8 others. Taking the first 32 of both
+searches together lost a fifth of what the person's own words find, because "What should I do tonight?" shares its words with many
+memories. Reading 100 found no more and took three times as long, and with 12 in the answer it was 71 to 94%. The description of `recall`
+asks for the words and the key words together.
+
+**What it costs**: an answer has 430 to 460 tokens in the mean, where "Nothing about this" was one line. So every request pays for it, and most memories
+in an answer do not matter to it: they stand under "Others that may matter here", after those that answer. The person does not see them on a card or in their own search.
+
+**One that must not be missing.** In a chat about Thai food an app did not hear of the allergy to shellfish, with 12 memories in the answer. More
+memories make that rarer and never impossible. So there is one topic, `Me › Must know`, that comes with every answer and first in the text that each chat
+begins with. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
+
+**What to know before trusting it**
+
+- What matters was decided by whoever wrote the set, and a cook may see it differently. 64 and 94 pairs of a request and a memory are few.
+- The more memories, the more is missed: with those of both people in one memory of 230 it is 89% for the words and key words, 87, 78 and
+  67% for the other three. More than that was not measured.
+- Whether an app looks at all is up to its model. PLACEHOLDER
