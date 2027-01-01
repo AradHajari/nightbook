@@ -103,6 +103,7 @@ for (const [width, height, side] of [
     await place.click()
     const list = panel(page).getByRole("listbox", { name: "Place" })
     await expect(list).toBeVisible()
+    await expect.poll(() => list.evaluate(() => document.getAnimations().length)).toBe(0)
     const [field, box, top] = await Promise.all(
       [place, list, panel(page).locator(".panel-top")].map(async (one) => (await one.boundingBox())!),
     )

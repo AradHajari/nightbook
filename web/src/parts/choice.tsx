@@ -56,9 +56,12 @@ export function Choice<T extends { id: string }>(props: Props<T>) {
     put()
     addEventListener("resize", put)
     document.addEventListener("scroll", put, true)
+    // The panel may still be on its way in.
+    document.addEventListener("animationend", put)
     return () => {
       removeEventListener("resize", put)
       document.removeEventListener("scroll", put, true)
+      document.removeEventListener("animationend", put)
     }
   }, [isShown, options.length, props.stays])
 
