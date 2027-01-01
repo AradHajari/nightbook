@@ -15,6 +15,8 @@ const { max, min, sqrt } = Math
 /** One thing on the map, and where it is on its way. */
 export type Spot = Target & {
   node: Node
+  /** Who stands here on all maps that have a ground in common. Otherwise it is the node itself. */
+  seat: string
   up: Spot | null
   colour: Rgb
   /** On the map, not on the screen as `x` and `y`. */
@@ -85,7 +87,14 @@ export type Scene = {
   isStill: boolean
 }
 
-export const newSpot = (node: Node, up: Spot | null, colour: Rgb, at: Point, known?: Spot): Spot => ({
+export const newSpot = (
+  node: Node,
+  up: Spot | null,
+  colour: Rgb,
+  at: Point,
+  known?: Spot,
+  seat = node.id,
+): Spot => ({
   x: 0,
   y: 0,
   r: 0,
@@ -100,6 +109,7 @@ export const newSpot = (node: Node, up: Spot | null, colour: Rgb, at: Point, kno
   ...known,
   id: node.id,
   node,
+  seat,
   up,
   colour,
   at,

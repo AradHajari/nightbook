@@ -27,7 +27,7 @@ export const agentName = (id: string | null) =>
   id !== null && Object.hasOwn(NAMES, id) ? NAMES[id] : "An AI app"
 
 const some = (n: number) => (n === 1 ? "a memory" : count(n, "memory", "memories"))
-const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgot" }
+const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgot", rearrange: "rearranged" }
 type Who = Did & { agent: string | null }
 
 /** "Claude used 2 memories". Only one that was somewhere else before was moved. */

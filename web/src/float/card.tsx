@@ -1,27 +1,17 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type MouseEvent,
-} from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react"
 import { Branches } from "../branch/branch"
 import { branchesOf, type Below, type Leaf } from "../branch/branch-of"
 import { headOf, leavesOf } from "../call/say"
 import { inkOf } from "../map/colours"
 import { Icon } from "../parts/icon"
 import { useCountdown } from "../parts/use-countdown"
-import { useTheme } from "../theme"
-import type { Content } from "./content"
-import { ask } from "./native"
+import type { Touched } from "./content"
+import { PlanCard } from "./plan-card"
 import { firstInView, Steps } from "./steps"
 import { answered, useAnswers, type Answer } from "./use-answers"
 import { useFloat, type FloatActions } from "./use-float"
-import { useDrag, usePointer } from "./use-window"
+import { useDrag, usePointer, useRoom } from "./use-window"
 
-const FADE = 0.16
 /** So long each is shown. An answer is seen for a moment, and longer if nothing comes after it. */
 const TIME = { one: 7000, itself: 6000, lookup: 6000, oneOfMany: 4000, answered: 2000, last: 4000 }
 /** A longer sentence gets the time it takes to read it. */
@@ -46,6 +36,7 @@ export function Float() {
     if (!over) setMenu(false)
   }, [shown?.key, over])
   if (!shown) return null
+  const now = { float, runs: visible && !leaving && !menu, over }
   return (
     <main
       className="float"
@@ -53,14 +44,18 @@ export function Float() {
       data-over={over || undefined}
       {...drag}
     >
-      <Card key={shown.key} content={shown} float={float} runs={visible && !leaving && !menu} over={over} />
+      {shown.kind === "plan" ? (
+        <PlanCard key={shown.key} content={shown} {...now} />
+      ) : (
+        <Card key={shown.key} content={shown} {...now} />
+      )}
       <MenuButton isOpen={menu} onToggle={setMenu} />
       {menu && <Menu float={float} inPictures={shown.inPictures} onDone={() => setMenu(false)} />}
     </main>
   )
 }
 
-type CardProps = { content: Content; float: FloatActions; runs: boolean; over: boolean }
+type CardProps = { content: Touched; float: FloatActions; runs: boolean; over: boolean }
 
 /** What an agent saved, forgot or used, one after the other, each where it is on the map. */
 function Card({ content, float, runs, over }: CardProps) {
@@ -111,16 +106,7 @@ function Card({ content, float, runs, over }: CardProps) {
   const goesOn = runs && (!over || (isSettled && left.length > 0))
   useCountdown({ ms: time, what: turn, runs: goesOn }, () => void end())
 
-  const dark = useTheme() === "dark"
-  useLayoutEffect(() => {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
-    const height = () => Math.ceil(box.current!.getBoundingClientRect().height)
-    const show = () => ask({ do: "show", process, height: height(), dark, fade: still ? 0 : FADE })
-    show()
-    const resized = new ResizeObserver(show)
-    resized.observe(box.current!)
-    return () => resized.disconnect()
-  }, [process, dark])
+  useRoom(box, process)
 
   const belowOf = ({ id: one, below, gone }: Leaf): Below | null => {
     const answer = answers.get(one)

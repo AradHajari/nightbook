@@ -48,14 +48,14 @@ function Topic({ branch, ...shown }: Shown & { branch: Branch }) {
 /** "Projects › Harbour", in the colour of its section. */
 export function Place({ of }: { of: string[] }) {
   return (
-    <p className="place" style={{ "--ink": inkOf(of[0]) } as CSSProperties}>
+    <span className="place" style={{ "--ink": inkOf(of[0]) } as CSSProperties}>
       {of.map((name, i) => (
         <Fragment key={i}>
           {i > 0 && " › "}
           <bdi>{name}</bdi>
         </Fragment>
       ))}
-    </p>
+    </span>
   )
 }
 

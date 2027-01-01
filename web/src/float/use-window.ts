@@ -1,9 +1,33 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent,
+  type RefObject,
+} from "react"
+import { useTheme } from "../theme"
 import { ask } from "./native"
 
 const OVER = "data-over"
 /** Less than this is a click by an unsteady hand. */
 const DRAG = 4
+const FADE = 0.16
+
+/** Asks for the window beside the app of this process, as high as the card is. */
+export function useRoom(card: RefObject<HTMLElement | null>, process: number | null) {
+  const dark = useTheme() === "dark"
+  useLayoutEffect(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const height = () => Math.ceil(card.current!.getBoundingClientRect().height)
+    const show = () => ask({ do: "show", process, height: height(), dark, fade: still ? 0 : FADE })
+    show()
+    const resized = new ResizeObserver(show)
+    resized.observe(card.current!)
+    return () => resized.disconnect()
+  }, [process, dark])
+}
 
 function follow(tell: () => void) {
   document.addEventListener("visibilitychange", tell)

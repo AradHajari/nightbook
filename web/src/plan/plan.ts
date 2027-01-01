@@ -1,0 +1,246 @@
+import type { Group, Note, Plan, Seen } from "../api/types"
+import type { Look } from "../map/look"
+import { topicId, treeOf, type Ground, type Tree } from "../map/tree"
+import { count } from "../words"
+
+export type Changes = NonNullable<Look["changes"]>
+
+const DID = {
+  merged: ["merge", "merged"],
+  reworded: ["reword", "reworded"],
+  moved: ["move", "moved"],
+  split: ["split", "split"],
+  forgotten: ["forget", "go"],
+  added: ["add", "new"],
+} as const
+
+/** What a plan does, in a few words: "12 memories become 7", and then only what is not zero, such as "3 merged". */
+export function sumOf(counts: Plan["counts"]): { kind: Group["kind"] | null; text: string }[] {
+  const { before, after } = counts
+  const did = (Object.keys(DID) as (keyof typeof DID)[]).flatMap((name) => {
+    const [kind, said] = DID[name]
+    const n = counts[name]
+    return n ? [{ kind, n, said: n === 1 && name === "forgotten" ? "goes" : said }] : []
+  })
+  if (!did.length) return [{ kind: null, text: "Only names change" }]
+  const text = (n: number, noun: string, said: string) => `${n.toLocaleString("en")}${noun} ${said}`
+  const all = did.map(({ kind, n, said }) => ({ kind, text: text(n, "", said) }))
+  if (before !== after)
+    return [
+      { kind: null, text: `${count(before, "memory", "memories")} become ${after.toLocaleString("en")}` },
+      ...all,
+    ]
+  const [{ kind, n, said }] = did
+  return [{ kind, text: text(n, n === 1 ? " memory" : " memories", said) }, ...all.slice(1)]
+}
+
+/** What it is about: in the words of the agent, if it gave any. */
+export const titleOf = ({ why, counts }: Pick<Plan, "why" | "counts">) => why ?? sumOf(counts)[0].text
+
+/** What each group does to the counts. */
+function partOf({ kind, before, after }: Group): Partial<Plan["counts"]> {
+  const both = { before: before.length, after: after.length }
+  if (kind === "merge") return { ...both, merged: before.length }
+  if (kind === "reword") return { ...both, reworded: 1 }
+  if (kind === "move") return { ...both, moved: 1 }
+  if (kind === "split") return { ...both, split: 1 }
+  if (kind === "forget") return { ...both, forgotten: before.length }
+  if (kind === "add") return { ...both, added: after.length }
+  return {}
+}
+
+/** The counts of a plan without the groups that the person leaves out. */
+export function countsWith({ counts, groups }: Plan, chosen: Group[]): Plan["counts"] {
+  const left = { ...counts }
+  for (const group of groups) {
+    if (chosen.includes(group)) continue
+    const { before = 0, after = 0, ...did } = partOf(group)
+    left.after += before - after
+    for (const [name, n] of Object.entries(did)) left[name as keyof typeof did] -= n
+  }
+  return left
+}
+
+/** A group, and all that `next` leads to from there. */
+function following(n: number, next: (n: number) => number[]) {
+  const all = new Set([n])
+  for (const one of all) next(one).forEach((other) => all.add(other))
+  return [...all]
+}
+/** What only goes with this one, such as a move into a topic that gets its name here. */
+export const leaning = (groups: Group[], n: number) =>
+  following(n, (n) => groups.filter((one) => one.with.includes(n)).map((one) => one.n))
+/** What this one only goes with. */
+export const needed = (groups: Group[], n: number) =>
+  following(n, (n) => groups.find((one) => one.n === n)?.with ?? [])
+
+/** Those that can be done: one that is outdated takes along what goes only with it. */
+export function possible(groups: Group[]) {
+  const old = new Set(groups.flatMap(({ n, outdated }) => (outdated ? leaning(groups, n) : [])))
+  return new Set(groups.flatMap(({ n }) => (old.has(n) ? [] : [n])))
+}
+
+const isApproved = ({ before }: Group) => before.some(({ state }) => state === "approved")
+
+/** New names of topics say where everything is, and then comes what the person has to look at most. */
+export function inOrder(groups: Group[]) {
+  const ORDER: Group["kind"][] = ["topic", "forget", "reword", "merge", "split", "add"]
+  const rank = (group: Group) => (group.kind === "topic" ? 0 : isApproved(group) ? 1 : 2)
+  const order = (a: Group, b: Group) =>
+    rank(a) - rank(b) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.n - b.n
+  return {
+    first: groups.filter(({ kind }) => kind !== "move").sort(order),
+    moves: groups.filter(({ kind }) => kind === "move").sort(order),
+  }
+}
+
+// The map before and after
+
+const isUnder = (place: string[], topic: string[]) => `${topicId(place)}/`.startsWith(`${topicId(topic)}/`)
+const isSame = (a: Pick<Seen, "title" | "text" | "place">, b: Pick<Seen, "title" | "text" | "place">) =>
+  a.title === b.title && a.text === b.text && topicId(a.place) === topicId(b.place)
+
+/** One that the map does not have: it is gone by now, or not there yet. */
+export const noteOf = (one: Omit<Seen, "id" | "state">, id: string, more: Partial<Note> = {}): Note => ({
+  ...one,
+  id,
+  placed: true,
+  was: null,
+  changed: "",
+  strength: 0.5,
+  project: null,
+  quote: null,
+  source: null,
+  agent: null,
+  computer: "",
+  made: 0,
+  confirmed: true,
+  accepted: false,
+  hidden: false,
+  used: null,
+  replaces: [],
+  replacedBy: null,
+  conflictsWith: [],
+  ...more,
+})
+
+const noteOfSeen = ({ state, ...one }: Seen) =>
+  noteOf(one, one.id, { confirmed: state === "approved", accepted: state === "shown" })
+
+/** Gives what is in a topic its other name. */
+const renamed = (notes: Note[], from: string[], to: string[]) =>
+  notes.map((note) =>
+    isUnder(note.place, from) ? { ...note, place: [...to, ...note.place.slice(from.length)] } : note,
+  )
+
+/** The memories as they were before a plan that is done. */
+function without(notes: Note[], groups: Group[]) {
+  const old = new Map(groups.flatMap(({ before }) => before.map((one) => [one.id, one])))
+  const made = groups.flatMap(({ kind, after }) => (kind === "move" ? [] : after))
+  let rest = notes.filter((note) => !old.has(note.id) && !made.some((one) => isSame(one, note)))
+  for (const { from, to } of groups) if (from && to) rest = renamed(rest, to, from)
+  return [...rest, ...[...old.values()].map(noteOfSeen)]
+}
+
+/** The memories as they are after these groups. */
+function withAll(notes: Note[], groups: Group[]) {
+  const byId = new Map(notes.map((note) => [note.id, note]))
+  const gone = new Set(groups.flatMap(({ before }) => before.map(({ id }) => id)))
+  let all = notes.filter(({ id }) => !gone.has(id))
+  for (const { from, to } of groups) if (from && to) all = renamed(all, from, to)
+  for (const { n, kind, before, after } of groups)
+    after.forEach((one, i) => {
+      const old = before.flatMap(({ id }) => byId.get(id) ?? [])
+      // So its dot stays the same one, or grows out of that of the old one.
+      const like = kind === "move" ? old[0] : undefined
+      const replaces = like?.replaces ?? old.map(({ id, text, made }) => ({ id, text, made }))
+      const made = Math.min(...old.map(({ made }) => made), Date.now())
+      all.push(noteOf(one, like?.id ?? nameOf(n, i), { strength: 0.5, made, ...like, ...one, replaces }))
+    })
+  return all
+}
+
+const nameOf = (n: number, i: number) => `plan ${n} ${i}`
+
+/** One of two maps, and what is different on the other one. */
+export type Side = { tree: Tree; changes: Changes }
+
+/**
+ * The topics that a plan touches, as the map was and as it will be with the groups that are chosen. The rest of the memory
+ * is not there.
+ */
+export function sidesOf({ state, groups }: Pick<Plan, "state" | "groups">, notes: Note[]) {
+  const places = groups.flatMap((one) => [
+    ...[...one.before, ...one.after].map(({ place }) => place),
+    ...(one.from && one.to ? [one.from, one.to] : []),
+  ])
+  const topics = new Map(places.map((place) => [topicId(place.slice(0, 2)), place.slice(0, 2)]))
+  const isNear = ({ place }: Note) => [...topics.values()].some((topic) => isUnder(place, topic))
+  const before = (state === "applied" ? without(notes, groups) : notes).filter(isNear)
+  const ground = groundOf(before, groups)
+  const was = { ...treeOf(before), ground: ground([]) }
+  return (chosen: Group[]): [Side, Side] => {
+    const marks = marksOf(chosen)
+    const after = { ...treeOf(withAll(before, chosen)), ground: ground(chosen) }
+    return [
+      { tree: was, changes: marks[0] },
+      { tree: after, changes: marks[1] },
+    ]
+  }
+}
+
+/** Both maps stand on the same ground, whatever is chosen, so only what changes moves. */
+function groundOf(before: Note[], groups: Group[]) {
+  const had = treeOf(before).byId
+  // A topic with a new name stays where it is. One that goes into another one that is there moves.
+  const renames = groups.filter(({ to }, i) => {
+    const isFirst = () => groups.findIndex((one) => one.to && topicId(one.to) === topicId(to!)) === i
+    return to && !had.has(topicId(to)) && isFirst()
+  })
+  const later = (place: string[], chosen: Group[]) => {
+    const topic = renames.find((one) => !chosen.includes(one) && isUnder(place, one.from!))
+    return topic ? [...topic.to!, ...place.slice(topic.from!.length)] : place
+  }
+  // What takes the place of a memory in the same topic stands where that one was.
+  const heirs = new Map<string, string>()
+  for (const { n, before, after } of groups) {
+    const free = [...before]
+    after.forEach((one, i) => {
+      const at = free.findIndex(({ place }) => topicId(later(place, [])) === topicId(one.place))
+      if (at >= 0) heirs.set(nameOf(n, i), free.splice(at, 1)[0].id)
+    })
+  }
+  const seatOf = (id: string, place: string[], chosen: Group[]) =>
+    `${heirs.get(id) ?? id} ${topicId(later(place, chosen))}`
+
+  const all = new Map<string, Note>()
+  for (const [notes, chosen] of [
+    [before, []],
+    [withAll(before, groups), groups],
+  ] as const)
+    for (const note of notes) {
+      const id = seatOf(note.id, note.place, [...chosen])
+      if (!all.has(id)) all.set(id, { ...note, id, place: later(note.place, [...chosen]) })
+    }
+  const tree = treeOf([...all.values()])
+  return (chosen: Group[]): Ground => ({
+    tree,
+    seatOf: (node) =>
+      node.kind === "topic" ? topicId(later(node.place, chosen)) : seatOf(node.id, node.note.place, chosen),
+  })
+}
+
+/** What these groups touch, on both maps. */
+export function marksOf(groups: Group[]): [Changes, Changes] {
+  const marks = (idsOf: (group: Group) => string[]): Changes =>
+    new Map(groups.flatMap((group) => idsOf(group).map((id) => [id, group.kind] as const)))
+  const idsBefore = (one: Group) => [
+    ...one.before.map(({ id }) => id),
+    ...(one.from ? [topicId(one.from)] : []),
+  ]
+  const idsAfter = (one: Group) => [
+    ...(one.kind === "move" ? one.before.map(({ id }) => id) : one.after.map((_, i) => nameOf(one.n, i))),
+    ...(one.to ? [topicId(one.to)] : []),
+  ]
+  return [marks(idsBefore), marks(idsAfter)]
+}

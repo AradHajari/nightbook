@@ -18,6 +18,9 @@ const FEW = 14
 const MOST_FOUND = 40
 /** In rows there is room for a ring between a dot and its name. */
 const ROW_GAP = 9
+const RING = 5
+/** What one line of a plan changes: its names are seen in any case. */
+const ONE = 4
 const LINES = { section: 260, topic: 160, leaf: 190 }
 
 const half = (n: number) => round(n * 2) / 2
@@ -35,15 +38,15 @@ function sizeFor(node: Node, { open, grown, aimed: { k } }: Scene) {
 function colourFor(node: Node, colour: Rgb, { open, rows, ink, look }: Scene): Rgb {
   if (look.moving?.id === node.id) return ink.text
   if (node.kind === "topic") return node.depth === 1 || node === open ? colour : mix(colour, ink.text, 0.28)
-  const { chosen, lit } = look
+  const { chosen, lit, changes } = look
   if (node.id === chosen) return mix(ink.ground, ink.text, 0.94)
-  const isMeant = rows !== null || lit?.has(node.id)
+  const isMeant = rows !== null || lit?.has(node.id) || changes?.has(node.id)
   return mix(ink.ground, ink.text, !isMeant ? 0.78 : chosen ? 0.8 : 0.94)
 }
 
 /** `room`: how wide it may be. */
 export function nameOf(scene: Scene, node: Node, room?: number): Name {
-  const { open, byId } = scene
+  const { open, byId, look } = scene
   const isTopic = node.kind === "topic"
   const isSection = isTopic && node.depth === 1
   const text = isTopic ? node.name : node.note.title
@@ -59,6 +62,7 @@ export function nameOf(scene: Scene, node: Node, room?: number): Name {
     line: round(size * 1.32),
     colour: colourFor(node, byId.get(node.id)!.colour, scene),
     fromRight: readsFromRight(text),
+    isStruck: look.changes?.get(node.id) === "forget",
   }
   const most = room ?? (node === open ? OWN_NAME : LINES[isSection ? "section" : node.kind])
   if (most !== Infinity) name.lines = linesOf(text, fontOf(name), most)
@@ -77,8 +81,9 @@ function rankOf(
   if (id === chosen || id === best || node === open) return 0
   if (rows?.rows.has(id)) return 1
   if (rows?.above.has(id) || rows?.below.has(id)) return 2
-  if (isSection) return 3 - node.count / 1e5
+  if (isSection || (node.kind === "topic" && look.changes?.has(id))) return 3 - node.count / 1e5
   if (node.kind === "topic") return 5 + node.depth - node.count / 1e5
+  if (look.changes?.has(id)) return 4
   const nth = found.indexOf(id)
   if (nth >= 0) return 4 + nth / 100
   if (aimed.k < named && (lit || tree.leaves.length > FEW)) return null
@@ -89,7 +94,7 @@ type Asked = Wish & { rank: number; name: Name }
 
 function wishesOf(scene: Scene, on: (at: Point) => Point) {
   const { open, rows, size, aimed } = scene
-  const { lit } = scene.look
+  const { lit, changes } = scene.look
   const found = lit ? [...lit].slice(0, MOST_FOUND) : []
   const wishes: Asked[] = []
   for (const spot of scene.spots) {
@@ -102,15 +107,18 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
     const row = rows?.rows.get(id)
     const name = nameOf(scene, node, row?.lines.length === 1 ? Infinity : undefined)
     if (row) name.lines = row.lines
+    const isChanged = changes?.has(id) ?? false
     const wish: Asked = {
       rank,
       name,
-      dot: { id, ...at, r: radiusOf(node, aimed.k) },
+      // The ring around what changes needs room too.
+      dot: { id, ...at, r: radiusOf(node, aimed.k) + (isChanged ? RING : 0) },
       size: sizeOf(name),
-      must: node.kind === "topic" && node.depth === 1,
+      must: node.kind === "topic" && node.depth === 1 && !changes,
+      alone: changes !== null,
       worth: node.kind === "topic" ? sqrt(node.count) : 1,
-      clear: node.kind === "leaf" && !lit && scene.tree.leaves.length > FEW,
-      found: lit !== null,
+      clear: node.kind === "leaf" && !lit && !isChanged && scene.tree.leaves.length > FEW,
+      found: lit !== null || (isChanged && changes!.size <= ONE),
     }
     if (row) Object.assign(wish, { side: row.side > 0 ? "right" : "left", gap: ROW_GAP * scene.grown })
     else if (rows && node === open) wish.side = "below"
@@ -149,6 +157,7 @@ function piecesOf({ rows, aimed: { k }, size, spots }: Scene, on: (at: Point) =>
  */
 export function nameAll(scene: Scene, areNew: boolean) {
   const { spots, byId, size, aimed, tree } = scene
+  const { changes } = scene.look
   const on = (at: Point) => onScreen(aimed, size, at)
   const wishes = wishesOf(scene, on)
   const dots = spots
@@ -156,7 +165,7 @@ export function nameAll(scene: Scene, areNew: boolean) {
     .map(({ id, node, to, up }) => ({
       id,
       ...on(to),
-      r: radiusOf(node, aimed.k),
+      r: radiusOf(node, aimed.k) + (changes?.has(id) ? RING : 0),
       of: node.kind === "leaf" ? up!.id : undefined,
     }))
     .filter(({ x, y }) => x > -50 && y > -50 && x < size.w + 50 && y < size.h + 50)

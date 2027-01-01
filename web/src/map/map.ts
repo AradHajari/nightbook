@@ -68,6 +68,8 @@ const FINDS = "?"
 export class MemoryMap {
   private tree: Tree | null = null
   private layout: Layout = { places: new Map(), sectors: new Map(), scale: 1, count: 0 }
+  /** What the trees have in common that are shown one after the other. */
+  private ground: { tree: Tree; wide: number; layout: Layout } | null = null
   private spots: Spot[] = []
   private byId = new Map<string, Spot>()
   private look: Look = AT_REST
@@ -135,11 +137,24 @@ export class MemoryMap {
     this.ratio = ratio
     this.canvas.width = Math.round(w * ratio)
     this.canvas.height = Math.round(h * ratio)
-    if (this.wide !== wasWide && this.tree) this.layout = layoutOf(this.tree, this.wide)
+    if (this.wide !== wasWide && this.tree) this.layout = this.layOut(this.tree)
     this.arrangeSoon()
     // A canvas with a new size is empty. It must not stay so until the next picture.
     this.going = null
     if (this.tree && w && h) this.frame(performance.now())
+  }
+
+  /** A tree that has its ground in common with others gets the places of that. */
+  private layOut(tree: Tree, before?: Layout): Layout {
+    const { ground } = tree
+    if (!ground) return layoutOf(tree, this.wide, before)
+    if (this.ground?.tree !== ground.tree || this.ground.wide !== this.wide)
+      this.ground = { tree: ground.tree, wide: this.wide, layout: layoutOf(ground.tree, this.wide, before) }
+    const { layout } = this.ground
+    const own = [...tree.topics, ...tree.leaves].map(
+      (node) => [node.id, layout.places.get(ground.seatOf(node))!] as const,
+    )
+    return { ...layout, places: new Map([...layout.places, ...own]) }
   }
 
   /** Where everything stands when nothing is in rows. */
@@ -207,15 +222,17 @@ export class MemoryMap {
     if (tree === this.tree) return
     this.isNew = !this.tree?.leaves.length
     this.tree = tree
-    if (this.size.w) this.layout = layoutOf(tree, this.wide, this.isNew ? undefined : this.layout)
+    if (this.size.w) this.layout = this.layOut(tree, this.isNew ? undefined : this.layout)
     const old = spotsBefore(this.byId, tree)
+    const seated = new Map(this.spots.map((spot) => [spot.seat, spot]))
     this.byId = new Map()
     this.spots = []
     const add = (node: Node) => {
       const up = node.up ? this.byId.get(node.up.id)! : null
-      const known = old.get(node.id)
+      const seat = tree.ground?.seatOf(node) ?? node.id
+      const known = seated.get(seat) ?? old.get(node.id)
       const at = known?.at ?? (this.isNew ? (this.home.get(node.id) ?? { x: 0, y: 0 }) : { ...up!.at })
-      const spot = newSpot(node, up, this.colourOf(node), at, known)
+      const spot = newSpot(node, up, this.colourOf(node), at, known, seat)
       this.spots.push(spot)
       this.byId.set(node.id, spot)
     }
@@ -252,7 +269,7 @@ export class MemoryMap {
     this.mustArrange = false
     const { tree, open, room: free } = this
     if (!tree || !this.size.w) return
-    if (!this.home.size) this.layout = layoutOf(tree, this.wide)
+    if (!this.home.size) this.layout = this.layOut(tree)
     this.named = max(NEAR, this.whole().k * NEARER)
     this.linked = open ? linkedTo(open, tree.links).slice(0, LINKED) : []
     this.rows = null

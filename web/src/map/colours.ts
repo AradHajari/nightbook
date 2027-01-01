@@ -1,6 +1,8 @@
 // Each section has a colour of its own. Both themes were checked against their ground, and with each other for the usual
 // kinds of colour blindness. Two that stand side by side differ most.
 
+import type { Group } from "../api/types"
+
 type Colour = { light: string; dark: string }
 
 export const UNSORTED = "Unsorted"
@@ -26,6 +28,19 @@ const OTHERS: Colour[] = [
   { light: "#ca3b00", dark: "#f98f18" },
 ]
 
+/** What happens to a memory in a plan has a colour too. */
+const KINDS: Record<Group["kind"], Colour> = {
+  topic: { light: "#00695f", dark: "#5fd6c4" },
+  merge: { light: "#5b3fd6", dark: "#b4a6ff" },
+  reword: { light: "#875400", dark: "#f0b54a" },
+  move: { light: "#0a5fae", dark: "#74bbff" },
+  split: { light: "#a3246b", dark: "#f58fc4" },
+  forget: { light: "#a3202d", dark: "#ff9d9d" },
+  add: { light: "#1c6b36", dark: "#7fdc9b" },
+}
+
+export const kindColour = (kind: Group["kind"]) => KINDS[kind]
+
 const GREY: Colour = { light: "#61667c", dark: "#8d91a6" }
 
 const lower = (name: string) => name.trim().toLowerCase()
@@ -43,7 +58,6 @@ export function colourOf(section: string): Colour {
 }
 
 /** The colour as a style, in the theme of the page. */
-export function inkOf(section: string) {
-  const { light, dark } = colourOf(section)
-  return `light-dark(${light}, ${dark})`
-}
+export const inkOf = (section: string) => asStyle(colourOf(section))
+export const kindInk = (kind: Group["kind"]) => asStyle(KINDS[kind])
+const asStyle = ({ light, dark }: Colour) => `light-dark(${light}, ${dark})`

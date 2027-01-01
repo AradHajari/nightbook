@@ -126,6 +126,8 @@ export type State = {
     unsorted: number
     /** Those that wait for a yes, or disagree with another. */
     review: number
+    /** Plans that wait for a yes. */
+    plans: number
   }
   /** Another one after every change of the memory. */
   revision: number
@@ -339,11 +341,64 @@ export type Around = {
 }
 /** A memory as it was called when an agent used it. */
 export type Named = { id: string; title: string; place: string[] }
-/** What an agent did with the memory. `move`: another title, place or `about`. */
+/** A memory as a plan or a checkpoint has it. `shown`: the person saw it and said nothing. */
+export type Seen = {
+  id: string
+  title: string
+  place: string[]
+  text: string
+  state: "approved" | "shown" | "waiting"
+  about: string[]
+}
+/** What belongs together in a plan. */
+export type Group = {
+  n: number
+  kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
+  before: Seen[]
+  after: Omit<Seen, "id" | "state">[]
+  /** Only of a topic: where it was, where it goes, and how many memories go with it. */
+  from?: string[]
+  to?: string[]
+  count?: number
+  /** Those that only go together with this one. */
+  with: number[]
+  /** Something in it was changed since, so it is not done. */
+  outdated: boolean
+}
+/** Changes of several memories that an agent wants to make, and that wait for the person. */
+export type Plan = {
+  id: string
+  agent: string
+  at: number
+  why: string | null
+  state: "waiting" | "applied" | "refused" | "withdrawn" | "outdated" | "undone"
+  /** The one that took its place. */
+  next: string | null
+  counts: {
+    before: number
+    after: number
+    merged: number
+    reworded: number
+    moved: number
+    split: number
+    forgotten: number
+    added: number
+  }
+  groups: Group[]
+}
+/** How the whole map was before a larger change. */
+export type Checkpoint = { id: string; at: number; why: string | null; memories: number }
+/** What going back there would do. `since`: saved after it. `stays`: what the person corrected after it. */
+export type WayBack = {
+  back: Seen[]
+  change: { now: Seen; then: Seen }[]
+  since: Seen[]
+  stays: Seen[]
+}
+/** What an agent did with the memory. */
 export type Activity = {
   id: string
   at: number
-  tool: "recall" | "remember" | "move" | "forget"
   agent: string
   /** The best first. */
   notes: Named[]
@@ -351,6 +406,10 @@ export type Activity = {
   known?: boolean
   /** The program that the agent started, which says in which app it works. */
   process?: number
+  /** `move`: another title, place or `about`. */
+  tool: "recall" | "remember" | "move" | "forget" | "rearrange"
+  /** With `rearrange`. */
+  plan?: Plan
 }
 export type SharingPage = { sharing: Sharing; offers: Offer[]; pairing: Pairing }
 
