@@ -184,7 +184,7 @@ pub fn tools(cards: bool) -> Value {
             "description": "Change several memories at once, or propose to change one that the user approved. They see it and say yes. Read the topic first. What you leave out stays.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
-                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. To keep a text or title, leave it out. Two from: merge, and text says all that both said. Two to: split. No to: forget. No from: add."},
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. To keep a text or title, leave it out. Two from: merge what says the same, and text keeps all that both said. Two to: split. No to: forget. No from: add."},
                 "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join whole places."},
                 "why": {"type": "string"}
             }}
