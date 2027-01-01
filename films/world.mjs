@@ -1,5 +1,5 @@
-// A small made-up world for the films: a shop called Harbor Coffee, with its own home folder, its own Nightbook and
-// its own settings for every agent. Nothing in it touches the memory or the settings of the person who runs this.
+// The made-up world of Mara, who writes small software: her own home folder, her own Nightbook and her own settings for
+// every agent. Nothing in it touches the memory or the settings of the person who runs this.
 
 import { execFile, spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -23,18 +23,17 @@ export const program = join(root, "target/release/nightbook")
 
 /** What the agents are told about their work. */
 export const BRIEF =
-  "The online store of Harbor Coffee.\n\nAnswer in one short sentence, at most ten words.\nKeep notes just as short and plain, and for this project only.\n"
+  "The online shop of Fernleaf, which sells plants.\n\nAnswer in one short sentence, at most eight words.\nKeep memories just as short and plain.\n"
 
-/** Paths can be seen in a terminal, so they are short and belong to nobody. */
-const PLACE = process.env.HARBOR ?? "/tmp/harbor"
+const PLACE = process.env.MARA ?? "/tmp/mara"
 /** The search models are downloaded once and kept between runs. */
-const MODELS = "/tmp/harbor-models"
+const MODELS = "/tmp/mara-models"
 
 /** Where everything of a world is, also of one that was made before. */
 export function openWorld(name, home = join(PLACE, name)) {
   return {
     home,
-    work: join(home, "online-store"),
+    work: join(home, "fernleaf-shop"),
     nightbook: join(home, ".nightbook"),
     claude: join(home, ".claude"),
     codex: join(home, ".codex"),
@@ -50,8 +49,6 @@ export function makeWorld(name, place, build = program) {
   rmSync(home, { recursive: true, force: true })
   for (const folder of [world.work, world.nightbook, world.claude, world.codex, world.tools, MODELS])
     mkdirSync(folder, { recursive: true })
-  // Nightbook asks macOS for the name of the computer.
-  addTool(world, "scutil", 'echo "Harbor Coffee"')
   symlinkSync(MODELS, join(world.nightbook, "models"))
   return world
 }
@@ -98,11 +95,11 @@ export async function ask(world, path, body) {
   return answer.json()
 }
 
-/** Stops everything if Nightbook knows more than this shop, before anybody or any model gets to see it. */
-export async function onlyTheShop(world, folders) {
-  const { projects } = await ask(world, "/api/map")
-  const strange = projects.filter(({ name }) => !folders.map((folder) => basename(folder)).includes(name))
-  if (strange.length) throw new Error(`Nightbook knows ${strange.length} projects that are not of the shop`)
+/** Stops everything if Nightbook knows other chats than those of Mara, before anybody or any model gets to see them. */
+export async function onlyMara(world) {
+  const { projects } = await ask(world, "/api/chats")
+  const strange = projects.filter(({ name }) => name !== basename(world.work))
+  if (strange.length) throw new Error(`Nightbook knows ${strange.length} projects that are not Mara's`)
 }
 
 export function closeWorld(world) {
@@ -170,9 +167,9 @@ export const claudeEnv = (world) => ({
  * A new session of Claude Code in a terminal, as a person has it. Only then Nightbook takes the words for those of a
  * person, and a note leads back to them. Gives everything it said and did.
  */
-export async function claude(world, folder, prompt, { model = "claude-opus-5-6" } = {}) {
+export async function claude(world, prompt, model) {
   const id = randomUUID()
-  const place = realpathSync(folder)
+  const place = realpathSync(world.work)
   const transcript = join(world.claude, "projects", place.replace(/[/.]/g, "-"), `${id}.jsonl`)
   const command = [which("claude"), "--session-id", id, "--model", model, ...claudeTools(world)]
   const terminal = join(import.meta.dirname, "typed.py")
@@ -200,29 +197,30 @@ export async function claude(world, folder, prompt, { model = "claude-opus-5-6" 
 }
 
 /**
- * Claude Code asks some things before the first session, and tells the model whose account it is. Here that is the
- * shop: only the sign-in itself is the person's.
+ * Claude Code asks some things before the first session, and tells the model whose account it is. Here that is Mara's:
+ * only the sign-in itself is the person's.
  */
-export async function welcome(world, folders) {
+export async function welcome(world) {
   const file = join(world.claude, ".claude.json")
-  const projects = Object.fromEntries(folders.map((folder) => [realpathSync(folder), { hasTrustDialogAccepted: true }]))
+  const projects = { [realpathSync(world.work)]: { hasTrustDialogAccepted: true } }
   const known = { hasCompletedOnboarding: true, hasSeenAutoDefaultNotice: true, theme: "dark", projects }
   writeFileSync(file, JSON.stringify(known))
   const env = { ...claudeEnv(world) }
   delete env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
-  const first = ["-p", "Say yes.", "--model", "claude-opus-5-6", "--no-session-persistence", ...claudeTools(world)]
-  await promisify(execFile)(which("claude"), first, { cwd: folders[0], env })
+  const first = ["-p", "Say yes.", "--model", "claude-haiku-5-5", "--no-session-persistence", ...claudeTools(world)]
+  await promisify(execFile)(which("claude"), first, { cwd: world.work, env })
   const { oauthAccount } = JSON.parse(readFileSync(file, "utf8"))
   if (!oauthAccount) throw new Error("Claude Code did not write down an account, so it cannot be replaced")
-  const shop = { displayName: "Harbor Coffee", fullName: "Harbor Coffee", organizationName: "Harbor Coffee" }
-  const account = { ...oauthAccount, ...shop, emailAddress: "hello@harborcoffee.example" }
-  account.planDisplayName = "for Harbor Coffee"
+  const mara = { displayName: "Mara", fullName: "Mara Lind", organizationName: "Mara Lind" }
+  const account = { ...oauthAccount, ...mara, emailAddress: "mara@example.com" }
   writeFileSync(file, JSON.stringify({ ...known, oauthAccount: account }))
   writeFileSync(join(world.claude, "settings.json"), JSON.stringify({ spinnerTipsEnabled: false }))
 }
 
-/** A new session of Codex. Its sign-in is linked into the made-up world and taken out again. */
-export async function codex(world, prompt, { model = "gpt-6.3-astra" } = {}) {
+/**
+ * A new session of Codex, or the last one goes on. Its sign-in is linked into the made-up world and taken out again.
+ */
+export async function codex(world, prompt, model, goesOn = false) {
   const auth = join(world.codex, "auth.json")
   rmSync(auth, { force: true })
   symlinkSync(join(homedir(), ".codex/auth.json"), auth)
@@ -234,7 +232,8 @@ export async function codex(world, prompt, { model = "gpt-6.3-astra" } = {}) {
   const events = [{ kind: "person", at: 0, text: prompt }]
   const env = worldEnv(world)
   env.PATH += `:${join(which("codex"), "..")}`
-  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", prompt]
+  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only"]
+  args.push(...(goesOn ? ["resume", "--last"] : []), prompt)
   try {
     await lines(which("codex"), args, { cwd: world.work, env }, ({ type, item }, at) => {
       if (type !== "item.completed") return

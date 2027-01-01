@@ -20,6 +20,13 @@ is deleted for that. Press a topic to read what is in it, and edit, move or forg
 - **Private.** One program, no account, no server, no API key. Your computers share the map end-to-end encrypted, over a private
   GitHub repository, Tailscale, a cloud folder, S3, or several at once.
 
+## In a minute and a half
+
+[![A memory is saved, found, changed and approved on one map, which a second computer then has too](films/out/one-map.gif)](films/out/one-map.mp4)
+
+<sub>Played by Claude Opus 5.6 and GPT-6.3. Both computers were played on one Mac, sharing through a folder.
+[Video](films/out/one-map.mp4), [how it was made](films/README.md)</sub>
+
 ## Quick start
 
 macOS (Apple silicon, not Intel) and Linux (Ubuntu 24.04, Debian 13, Fedora 40 or newer):
@@ -56,11 +63,6 @@ reads your sessions, after which it also understands meaning.
 | Any other MCP client | – | `nightbook mcp` |
 
 ## Two computers
-
-[![A second computer joins with a code and knows the same](films/out/two-computers.gif)](films/out/two-computers.mp4)
-
-<sub>Played by Claude Opus 5.6. Both computers were played on one Mac, sharing through a folder.
-[Video](films/out/two-computers.mp4)</sub>
 
 1. On the first, open **Settings → Computers** and pick a way to share.
 2. Install Nightbook on the second, choose **I have a code**, and paste the one that the first shows.
