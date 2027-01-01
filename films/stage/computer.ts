@@ -1,4 +1,4 @@
-// A computer on the stage: the real window of Nightbook, and how near the film looks at it.
+// A computer on the stage: the real window of Vixi Memory, and how near the film looks at it.
 
 import type { Note, NoteStory, State } from "../../web/src/api/types"
 import { element, HEIGHT, WIDTH } from "./parts"

@@ -31,10 +31,10 @@ OPEN = 4000  # search, then open hits, until this many tokens are read
 
 
 def adapters():
-    from adapters import agentmemory, aimemory, funes, longhand, mempalace, nightbook, ripgrep
+    from adapters import agentmemory, aimemory, funes, longhand, mempalace, ripgrep, vixi_memory
     from adapters import Tool
     found = {}
-    for module in (nightbook, funes, mempalace, agentmemory, aimemory, longhand, ripgrep):
+    for module in (vixi_memory, funes, mempalace, agentmemory, aimemory, longhand, ripgrep):
         for thing in vars(module).values():
             if isinstance(thing, type) and issubclass(thing, Tool) and thing.__module__ == module.__name__:
                 found[thing.id] = thing

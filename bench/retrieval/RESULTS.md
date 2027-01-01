@@ -60,7 +60,7 @@ over questions. *hit@8* and *MRR* count messages, as recall-eval does. *250 … 
 message in the context at that many o200k tokens; every excerpt pays 20 tokens for its label. `+Q` means the question is
 read before the answer. `whole` is BM25 over whole messages, `dense` is cosine over passages.
 
-Our words equal those of SQLite in more than 99.7% of cases (`words.log`). To run it again, set `NIGHTBOOK_LAB` to a folder
+Our words equal those of SQLite in more than 99.7% of cases (`words.log`). To run it again, set `VIXI_MEMORY_LAB` to a folder
 with `data/recall-eval` and `data/longmemeval`, install `PyStemmer` next to the
 other packages, then run `prep.py`, `prep2.py`, `prep_longmemeval.py`, `q1` … `q8`, and `program.py` for the program itself. `asked.py`, `q9_misses.py` and
 `q10_notes.py` also need the queries in `results/`.

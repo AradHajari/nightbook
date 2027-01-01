@@ -1,0 +1,10 @@
+{
+ "tool": "vixi-memory",
+ "version": "0.1.0",
+ "set": "sharegpt-en",
+ "repeats": [
+  {"seconds": 30.7, "disk_mb": 18.7, "memory_mb": 717, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 5.1, "load_after": 4.5, "said": "2000 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 2000 sessions read Search understands meaning. Not shared with other computers: nightbook share", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 30.7, "disk_mb": 18.7, "memory_mb": 744, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 4.0, "load_after": 4.4, "said": "2000 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 2000 sessions read Search understands meaning. Not shared with other computers: nightbook share", "asked_searching": [], "past_the_proxy_searching": []},
+  {"seconds": 30.7, "disk_mb": 18.7, "memory_mb": 713, "asked_storing": [], "past_the_proxy_storing": [], "load_before": 3.8, "load_after": 4.3, "said": "2000 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 2000 sessions read Search understands meaning. Not shared with other computers: nightbook share", "asked_searching": [], "past_the_proxy_searching": []}
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "tool": "vixi-memory-4000",
+ "version": "0.1.0",
+ "set": "sharegpt-en",
+ "questions": 50,
+ "repeats": [
+  {"ms_median": 117.7, "ms_p95": 146.7, "started_mb": 32, "answering_mb": 967, "idle_mb": 958, "load_before": 2.7, "load_after": 3.5, "cpu_percent_of_mac": 8.4},
+  {"ms_median": 119.9, "ms_p95": 142.4, "started_mb": 32, "answering_mb": 966, "idle_mb": 957, "load_before": 3.6, "load_after": 3.5, "cpu_percent_of_mac": 8.5},
+  {"ms_median": 119.0, "ms_p95": 143.1, "started_mb": 32, "answering_mb": 970, "idle_mb": 961, "load_before": 3.6, "load_after": 3.6, "cpu_percent_of_mac": 8.2}
+ ]
+}
