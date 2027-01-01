@@ -22,8 +22,8 @@ type Props = {
   id: string
   tree: Tree
   onMove: () => void
-  /** Going through those to check: what comes after the answer. */
-  check: { later: () => void; next: () => void; more: ReactNode } | null
+  /** Going through those to check: what comes after the answer, and when it is taken back. */
+  check: { next: () => void; back: () => void; more: ReactNode } | null
 }
 
 export function MemoryPanel({ id, tree, onMove, check }: Props) {
@@ -41,7 +41,7 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
   return (
     <article className="memory">
       {others.length > 0 ? (
-        <Which note={note} others={others} onKept={check?.next} />
+        <Which note={note} others={others} check={check} />
       ) : (
         <>
           <h2 dir="auto">{note.title}</h2>
@@ -57,7 +57,7 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
       ) : note.hidden ? (
         <Hidden note={note} />
       ) : (
-        <Actions note={note} isSettled={!needsYou(note)} onMove={onMove} check={check} />
+        <Actions note={note} others={others} onMove={onMove} check={check} />
       )}
       {check?.more}
       {!others.length && <Facts note={note} />}
@@ -65,7 +65,7 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
       {!story && problem && !isOffline && <Failed problem={problem} again={again} />}
       {story?.newer && <Newer note={story.newer} />}
       {story && !others.length && <Said story={story} />}
-      {story && <Before story={story} />}
+      {story && !others.length && <Before story={story} />}
     </article>
   )
 }
@@ -78,25 +78,27 @@ function Missing({ problem, again }: { problem: Problem | null; again: () => voi
   return problem ? <Failed problem={problem} again={again} /> : <Loading />
 }
 
-type ActionsProps = Pick<Props, "onMove" | "check"> & { note: Note; isSettled: boolean }
+type ActionsProps = Pick<Props, "onMove" | "check"> & { note: Note; others: Note[] }
 
-function Actions({ note, isSettled, onMove, check }: ActionsProps) {
+function Actions({ note, others, onMove, check }: ActionsProps) {
   const { actions } = useNightbook()
-  const isDisputed = note.conflictsWith.length > 0
+  const isDisputed = others.length > 0
+  const isAsked = needsYou(note) && !isDisputed
   const forget = () => {
-    void actions.forget(note.id)
+    if (isDisputed) void actions.forgetAll([note, ...others], check?.back)
+    else void actions.forget(note.id, check?.back)
     if (check) check.next()
     else go({ page: "topic", place: note.place })
   }
   const yes = () => {
-    void actions.approve([note])
+    void actions.approve([note], check?.back)
     check?.next()
   }
   return (
     <div className="ask">
-      {!isSettled && !isDisputed && <h3>Is this right?</h3>}
+      {isAsked && <h3>Is this right?</h3>}
       <MemoryButtons>
-        {!isSettled && !isDisputed && (
+        {isAsked && (
           <button className="button strong" data-key="y" onClick={yes}>
             Yes
           </button>
@@ -106,18 +108,17 @@ function Actions({ note, isSettled, onMove, check }: ActionsProps) {
             Edit
           </button>
         )}
-        {isSettled && (
+        {!isDisputed && !check && (
           <button className="button" data-key="m" onClick={onMove}>
             Move
           </button>
         )}
-        {!isDisputed && (
-          <button className="button" data-key="f" onClick={forget}>
-            Forget
-          </button>
-        )}
+        {/* No key decides where memories disagree. */}
+        <button className="button" data-key={isDisputed ? undefined : "f"} onClick={forget}>
+          {!isDisputed ? "Forget" : others.length > 1 ? "None of them" : "Neither"}
+        </button>
         {check && (
-          <button className="button" data-key="l" onClick={check.later}>
+          <button className="button" data-key="l" onClick={check.next}>
             Later
           </button>
         )}
@@ -127,27 +128,20 @@ function Actions({ note, isSettled, onMove, check }: ActionsProps) {
 }
 
 /** Memories that disagree, and one of them stays. */
-function Which({ note, others, onKept }: { note: Note; others: Note[]; onKept?: () => void }) {
+function Which({ note, others, check }: { note: Note; others: Note[]; check: Props["check"] }) {
   const { actions } = useNightbook()
   const { canChange } = useHost()
   const all = [note, ...others].sort((a, b) => b.made - a.made)
   const keep = (one: Note) => {
-    void actions.keep(one)
-    if (onKept) onKept()
+    void actions.keep(one, check?.back)
+    if (check) check.next()
     else go({ page: "note", id: one.id })
   }
   return (
     <>
       <h2>{canChange ? "Which one is right?" : "These disagree"}</h2>
       {all.map((one) => (
-        <section className="side" key={one.id} aria-label={one.title}>
-          <h3 dir="auto">{one.title}</h3>
-          {!isSame(one) && (
-            <p className="sentence" dir="auto">
-              <Written text={one.text} />
-            </p>
-          )}
-          <WhoSaved note={one} />
+        <Side key={one.id} note={one}>
           {canChange && (
             <MemoryButtons>
               <button
@@ -159,12 +153,27 @@ function Which({ note, others, onKept }: { note: Note; others: Note[]; onKept?: 
               </button>
             </MemoryButtons>
           )}
-        </section>
+        </Side>
       ))}
-      {canChange && (
-        <p className="quiet small">The other {others.length > 1 ? "ones are" : "one is"} forgotten.</p>
-      )}
+      {canChange && <p className="quiet small">What you do not choose is forgotten.</p>}
     </>
+  )
+}
+
+function Side({ note, children }: { note: Note; children: ReactNode }) {
+  const { value: story } = useLive(`note:${note.id}`, ["memory"], () => api.note(note.id))
+  return (
+    <section className="side" aria-label={note.title}>
+      <h3 dir="auto">{note.title}</h3>
+      {!isSame(note) && (
+        <p className="sentence" dir="auto">
+          <Written text={note.text} />
+        </p>
+      )}
+      <WhoSaved note={note} />
+      {story && <Before story={story} />}
+      {children}
+    </section>
   )
 }
 

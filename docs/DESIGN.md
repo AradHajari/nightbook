@@ -329,41 +329,49 @@ browser panel and in Vixi.
 The person stands in the middle. From there grow the sections, from those the topics, and at their tips hang the
 memories, one dot each. A section has its colour everywhere: on the map, in the list, in a card.
 
-- **Everything has its name on it.** Sections always, topics as far as there is room, memories when one comes nearer. A
-  name never lies on another one, on a dot that is not its own, or over an edge: one without room stays away until the
-  pointer is on its dot. Those that matter most choose first. Only a section may cover small dots, where it has no better
-  place.
-- **An open topic stands in rows**, so that all its titles can be read, and the rest of the map steps back. Topics that
-  share memories with it hang below, on dashed lines.
-- **Places stay.** The oldest topics choose theirs first, and the rooms for memories grow in steps, so a new memory hardly
-  ever moves another. While the window is open, only the section moves that got something new. Nothing is laid out by
-  chance: the same memory makes the same map on every computer, and no place has to be kept.
+- **No branch crosses another one.** Each section has a sector of the circle around the person, and each topic one of its
+  own inside that, as wide as what is in it needs. All branches are straight, and none leaves its sector or runs through
+  another dot. Each section is always on the same side: Projects at the right, How I work at the left.
+- **From afar only sections and topics have names**, as far as there is room. The memories are dots, and get their names
+  when one comes nearer, points, searches or opens. A map with few memories always has them all. A name never lies on
+  another one, on a dot that is not its own, or over an edge: one without room stays away until the pointer is on its dot.
+  Those that matter most choose first. Only a section may cover small dots, where it has no better place.
+- **What is open stands in rows**, a section with its topics as well as a topic with its memories, so that all names can
+  be read, and the rest of the map steps back. Topics that share memories with it hang below, on dashed lines. What does
+  not fit says how many more are below.
+- **Places stay.** A memory that grows keeps its sectors until it is twice as large, and the rooms for memories grow in
+  steps, so a new memory hardly ever moves another. Nothing is laid out by chance: the same memory makes the same map on
+  every computer, and no place has to be kept.
 - **Size and brightness say how often a memory is used.** A ring says that nobody has said yet that it is right, and nothing
   else asks for attention on the map.
 - **The list is the same tree in words.** On a phone it comes first, and a screen reader has all of it. The keys go through
   both.
 - **Checking is one button.** It shows what agents saved and nobody approved one after another, and takes all of a
-  topic at once if the person wants.
+  topic at once if the person wants. Memories that disagree are one question: one of them is right, or neither. An answer
+  that is taken back is asked again.
+- **The person can write a memory too**, with the + at the top or in an open topic, which is then its place.
 - **Words first, then meaning.** With each key the window finds the memories that have the words. Only when those are few it
-  asks the program for what is close in meaning.
+  asks the program for what is close in meaning. The map goes to what was found, if that lies together. Before the first
+  word the search shows the five memories that were saved or used last.
 - **Past chats are in the settings**, to be searched, forgotten and erased. They are nowhere else, because nobody saved
   them on purpose.
 
 The map draws on a canvas, and only when something changed: 1,000 memories move at 60 frames a second, and are laid out in
-about 20 milliseconds.
+less than a tenth of a second.
 
 ### The card in a chat
 
 Where an agent used the memory, the chat shows a small piece of the map: the topic, and at the tips of its branch the
 memories that were found, saved, moved or forgotten. Nothing else is on it: not what was asked, not what was said in past
-chats, and no words the agent sent, except while they are being saved.
+chats, and no words the agent sent, except those that it saves.
 
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.
 - **It says how things are now** and not how they were: approved, changed or forgotten since, or at odds with another.
-- Beside a single memory up to four others of its topic hang on the branch, dim and without their names. They show where
-  this is, and never look like a result.
-- Nothing found is one line without a frame. Until the program has answered, bones as high as the memories hold their room.
+- **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also in an old chat
+  where nobody answers any more. Then only the buttons are missing. One that was forgotten since is struck through.
+- Nothing found is one line without a frame. Older calls only have ids. For those, bones hold the room until the program has
+  answered.
 
 ### The floating window
 

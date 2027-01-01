@@ -65,7 +65,7 @@ function useEverything(isOffline: boolean) {
     }
 
     /** Shows at once what is wanted, before the program has done it. */
-    const mark = async (marks: Mark[], said: string | null, back = marks) => {
+    const mark = async (marks: Mark[], said: string | null, back = marks, undone?: () => void) => {
       show(marks)
       try {
         const { hid = [] } = (await inTurn(() => api.mark(marks))) ?? {}
@@ -73,6 +73,7 @@ function useEverything(isOffline: boolean) {
         const undo = () => {
           setToast(null)
           void mark(backFrom(back, hid), null)
+          undone?.()
         }
         if (said) tell(said, undo)
       } catch (cause) {
@@ -81,25 +82,31 @@ function useEverything(isOffline: boolean) {
       }
     }
 
+    /** Answers whether all of them are where they were. */
     const putBack = (before: Moved["before"]) => async () => {
       setToast(null)
       try {
         const { left } = await inTurn(() => api.putBack(before))
         if (left) tell(`${memories(left)} changed since then, and stayed`)
+        return !left
       } catch (cause) {
         fail(cause)
+        return false
       }
     }
 
     return {
-      approve: (some: Note[]) =>
+      /** `undone`, here and below: what to do when the person takes it back. */
+      approve: (some: Note[], undone?: () => void) =>
         mark(
           some.map(({ id }) => ({ id, field: "confirmed", on: true })),
           some.length === 1 ? "Marked as right" : `${memories(some.length)} marked as right`,
+          undefined,
+          undone,
         ),
 
       /** Settles memories that disagree. The program forgets the others with it, and says which. */
-      async keep(note: Note) {
+      async keep(note: Note, undone?: () => void) {
         change((old) =>
           old
             .filter((other) => !note.conflictsWith.includes(other.id))
@@ -107,11 +114,26 @@ function useEverything(isOffline: boolean) {
         )
         const chosen: Mark = { id: note.id, field: "confirmed", on: true }
         // One that was approved before stays so when the choice is taken back.
-        await mark([chosen], "Kept this one", note.confirmed ? [] : [chosen])
+        await mark([chosen], "Kept this one", note.confirmed ? [] : [chosen], undone)
       },
 
-      forget: (id: string) => mark([{ id, field: "hidden", on: true }], "Forgotten"),
+      forget: (id: string, undone?: () => void) =>
+        mark([{ id, field: "hidden", on: true }], "Forgotten", undefined, undone),
+
+      /** None of these is right. What they had replaced goes too, or it would count again. */
+      forgetAll(some: Note[], undone?: () => void) {
+        const ids = new Set(some.flatMap(({ id, replaces }) => [id, ...replaces.map((old) => old.id)]))
+        const marks = [...ids].map((id): Mark => ({ id, field: "hidden", on: true }))
+        return mark(marks, `${memories(some.length)} forgotten`, undefined, undone)
+      },
       bringBack: (id: string) => mark([{ id, field: "hidden", on: false }], "Brought back"),
+
+      /** What the person writes. Answers with the memory, or throws. */
+      async add(text: string, place: string[]) {
+        const saved = await inTurn(() => api.add(text, place))
+        change((old) => [...old.filter(({ id }) => id !== saved.id), saved])
+        return saved
+      },
 
       /** Answers with the memory as it is now, or throws. */
       async edit(note: Note, next: NoteChange) {
@@ -150,7 +172,11 @@ function useEverything(isOffline: boolean) {
         change((old) => old.map((one) => (one.id === note.id ? { ...one, place, placed: true } : one)))
         try {
           const { id, changed } = await inTurn(() => api.change(note.id, { place }))
-          tell(`Moved to ${wayOf(place)}`, putBack([{ id, place: note.placed ? note.place : [], changed }]))
+          const back = putBack([{ id, place: note.placed ? note.place : [], changed }])
+          tell(`Moved to ${wayOf(place)}`, async () => {
+            // The move approved it.
+            if ((await back()) && !note.confirmed) await mark([{ id, field: "confirmed", on: false }], null)
+          })
         } catch (cause) {
           fail(cause)
         }

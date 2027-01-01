@@ -5,6 +5,8 @@ import type { Call } from "./call"
 
 /** So long after an answer a card asks again, and after every further one twice as long, up to the last. */
 const AGAIN = [4000, 300_000]
+/** Who has not answered by then does not answer. */
+const PATIENCE = 3000
 
 /**
  * What a call touched, as it is now. No app tells a card about changes, so it asks: soon after the call, when a memory is
@@ -13,21 +15,27 @@ const AGAIN = [4000, 300_000]
 export function useAround(call: Call | null, card: RefObject<HTMLElement | null>) {
   const [around, setAround] = useState<Around | null>(null)
   const [offline, setOffline] = useState(false)
+  /** How often it has asked, whatever came of it. */
+  const [times, setTimes] = useState(0)
   const [inView, setInView] = useState(false)
   const asked = useRef(-Infinity)
   const pause = useRef(AGAIN[0])
   const isDone = call !== null && (call.state === "done" || call.state === "failed")
-  const ids = isDone ? call.ids.join() : ""
+  const ids = isDone ? call.notes.map(({ id }) => id).join() : ""
 
-  const ask = async (isQuiet = false) => {
+  const ask = async () => {
     asked.current = performance.now()
+    const say = (offline: boolean) => {
+      clearTimeout(late)
+      setOffline(offline)
+      setTimes((n) => n + 1)
+    }
+    const late = setTimeout(() => say(true), PATIENCE)
     try {
       setAround(await readAround(ids.split(",")))
-      setOffline(false)
+      say(false)
     } catch {
-      asked.current = -Infinity
-      // Nobody asked for it, and what is shown was right a moment ago.
-      if (!isQuiet) setOffline(true)
+      say(true)
     }
   }
 
@@ -38,13 +46,13 @@ export function useAround(call: Call | null, card: RefObject<HTMLElement | null>
     void ask()
   }
   useEffect(() => {
-    if (!inView || !around) return
+    if (!inView || !times) return
     const timer = setTimeout(() => {
       pause.current = Math.min(pause.current * 2, AGAIN[1])
-      void ask(true)
+      void ask()
     }, pause.current)
     return () => clearTimeout(timer)
-  }, [inView, around])
+  }, [inView, times])
 
   useEffect(() => {
     if (!ids) return

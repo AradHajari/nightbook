@@ -14,13 +14,13 @@ import {
 import { drawMap, fadeNames } from "./draw"
 import { inkFor, sectionInk, type Ink, type Rgb, type Theme } from "./ink"
 import type { Placed } from "./labels"
-import { HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
+import { EVEN, HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
 import { AT_REST, type Look } from "./look"
 import { nameAll, nameOf, placeHint } from "./names"
 import { sizeOf } from "./paint"
 import { next, pick, REACH, type Way } from "./picking"
-import { hasRows, placeRows, rowsOf, type Rows } from "./rows"
-import { isThere, newSpot, radiusOf, towards, type Scene, type Spot } from "./scene"
+import { BOTH, placeRows, rowsOf, type Rows } from "./rows"
+import { isThere, newSpot, radiusOf, type Scene, type Spot } from "./scene"
 import { brightness, linkedTo } from "./seen"
 import { forgetWidths } from "./text"
 import { isIn, type Node, type Topic, type Tree } from "./tree"
@@ -32,6 +32,8 @@ type Events = {
   pick: (node: Node | null) => void
   /** The person went so far away from what is open that it closes. */
   leave: () => void
+  /** So many rows are below what can be seen now. */
+  below: (count: number) => void
 }
 
 const GLIDE = 460
@@ -41,6 +43,13 @@ const FADE = 80
 /** The pointer has to rest for so long before the others fade for a topic. */
 const REST = 130
 const LINKED = 4
+/** The buttons of the map are so wide. */
+const TOOLS = 48
+/** At the end of rows that are longer than the window so much of them fades. */
+export const FADED = 56
+/** The memories get their names when somebody comes nearer: so much, and so much nearer than the whole map. */
+const NEAR = 1.4
+const NEARER = 1.3
 /** Rows come nearer to each other rather than not all being there, but no more than so. */
 const TIGHT = 0.86
 /** And no larger than so where there is a lot of room. */
@@ -48,10 +57,16 @@ const GROWN = 1.3
 const LARGE = 900
 /** So much farther away than when it opened, and it closes. */
 const AWAY = 0.7
+/** Somebody types no more for so long, and the map goes to what was found: so near at most, and only if it is nearer. */
+const TYPED = 400
+const FOUND = { closest: 1.5, least: 1.25 }
+
+/** What the camera points at while it shows what a search found. No topic has this name. */
+const FINDS = "?"
 
 export class MemoryMap {
   private tree: Tree | null = null
-  private layout: Layout = { places: new Map(), widths: new Map() }
+  private layout: Layout = { places: new Map(), sectors: new Map(), scale: 1, count: 0 }
   private spots: Spot[] = []
   private byId = new Map<string, Spot>()
   private look: Look = AT_REST
@@ -75,7 +90,15 @@ export class MemoryMap {
   /** How much larger rows are than they have to be, in a large window. */
   private grown = 1
 
+  private named = NEAR
+
+  /** What a search found, once nobody types any more. */
+  private found: ReadonlySet<string> | null = null
+  private typing = 0
+
   private rows: Rows | null = null
+  private stem = 0
+  private below = 0
   private linked: { topic: Topic; shared: number }[] = []
   private pointed: Spot | null = null
   private pointedAt = 0
@@ -100,6 +123,7 @@ export class MemoryMap {
 
   destroy() {
     cancelAnimationFrame(this.asked)
+    clearTimeout(this.typing)
     this.tree = null
   }
 
@@ -125,7 +149,14 @@ export class MemoryMap {
   /** Three maps: for a phone, for a window that is as high as wide, and for a wide one. */
   private get wide() {
     const { w, h } = this.size
-    return w < h * 0.65 ? HIGH : w < h * 1.1 ? 1 : WIDE
+    return w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE
+  }
+
+  /** The part of it for rows: in a wide window their names go to both sides, and the buttons at the left need some. */
+  private get room(): Box {
+    const { x, y, w, h } = this.free
+    const aside = w >= BOTH + TOOLS ? TOOLS : 0
+    return { x: x + aside, y, w: w - aside, h }
   }
 
   /** The part of the map that nothing covers, and all that lies over it. */
@@ -155,6 +186,16 @@ export class MemoryMap {
   }
 
   setLook(look: Look) {
+    if (look.lit !== this.look.lit) {
+      clearTimeout(this.typing)
+      if (!look.lit) this.found = null
+      else {
+        this.typing = window.setTimeout(() => {
+          this.found = look.lit
+          this.arrangeSoon()
+        }, TYPED)
+      }
+    }
     this.look = look
     this.hint = null
     if (!this.isByKeys) this.pointed = null
@@ -208,19 +249,21 @@ export class MemoryMap {
 
   private arrange(now: number) {
     this.mustArrange = false
-    const { tree, open, free } = this
+    const { tree, open, room: free } = this
     if (!tree || !this.size.w) return
     if (!this.home.size) this.layout = layoutOf(tree, this.wide)
+    this.named = max(NEAR, this.whole().k * NEARER)
     this.linked = open ? linkedTo(open, tree.links).slice(0, LINKED) : []
     this.rows = null
     this.grown = 1
     let places = this.home
-    if (open && hasRows(open)) {
+    if (open) {
       const linked = this.linked.map(({ topic }) => topic)
       this.rows = rowsOf(open, linked, { w: free.w - 24, h: free.h - 24 }, (node, room) => {
         const name = nameOf(this.scene, node, room)
         return { lines: name.lines, width: sizeOf(name).w }
       })
+      this.stem = this.rows.stem
       const { w, h } = this.rows.box
       if (this.size.w >= LARGE) this.grown = max(1, min(GROWN, (free.w - 24) / w, (free.h - 20) / h))
       places = placeRows(this.rows, open, this.home.get(open.id)!, this.home)
@@ -245,9 +288,10 @@ export class MemoryMap {
   /** Points the camera at what is open, but only when that, or the room for it, is something else than before. */
   private lookAt(now: number, open: Topic | null) {
     const { free, size, rows, home } = this
-    const at = open?.id ?? ""
+    const found = this.aimAtFound()
+    const at = open?.id ?? (found ? FINDS : "")
     const room = JSON.stringify([free, size])
-    const shown = JSON.stringify(open ? rows?.box : boxOf([...home.values()]))
+    const shown = JSON.stringify(rows?.box ?? found ?? boxOf([...home.values()]))
     const was = this.aim
     const window = JSON.stringify(size)
     this.aim = { at, room, window, shown }
@@ -257,7 +301,12 @@ export class MemoryMap {
     // Whoever changes the size of the window sees the same all the time.
     const time = isElsewhere || was?.window === window ? GLIDE : 0
     this.areNamesNew ||= isElsewhere || !isSameRoom
-    if (!open) {
+    if (was?.at === "" && at && this.isMoved) this.before = this.aimed
+    if (found && !open) {
+      this.isMoved = false
+      return this.go(found, now, time)
+    }
+    if (!open || !rows) {
       const { aimed } = this
       const isKept = this.isMoved || (isSameRoom && this.showsAll(aimed))
       const back = isElsewhere ? this.before : isKept ? aimed : null
@@ -265,11 +314,11 @@ export class MemoryMap {
       this.before = null
       return this.go(back ?? this.whole(), now, time)
     }
-    if (was?.at === "" && this.isMoved) this.before = this.camera
-    this.isMoved = false
-    const to = rows ? this.aimAtRows(rows, open) : this.aimAt(open)
+    // Somebody who went down the rows stays there when something changes in them.
+    this.isMoved &&= !isElsewhere && isSameRoom
+    const to = this.aimAt(rows, open)
     this.opened = to.k
-    this.go(to, now, time)
+    this.go(this.isMoved ? this.held(this.aimed) : to, now, time)
     this.showChosen()
   }
 
@@ -292,15 +341,18 @@ export class MemoryMap {
     return isIn && k > this.whole().k * 0.8
   }
 
-  /** A topic with nothing but topics in it: the branches stay as they are, and come nearer. */
-  private aimAt(open: Topic) {
-    const inside = this.spots.filter(({ node }) => isIn(node, open)).map(({ to }) => to)
-    const { w, h } = this.edge()
-    return fit(boxOf(inside), this.free, this.size, { w: w * 1.6, h: h * 1.6 }, 1.5)
+  /** Where there is room for the names of all that was found, if that is much nearer than the whole map. */
+  private aimAtFound() {
+    const { found, home, free, size } = this
+    const points = [...(found ?? [])].flatMap((id) => home.get(id) ?? [])
+    if (!points.length) return null
+    const edge = { w: min(200, free.w * 0.26), h: min(90, free.h * 0.16) }
+    const to = fit(boxOf(points), free, size, edge, FOUND.closest)
+    return to.k > this.whole().k * FOUND.least ? to : null
   }
 
-  private aimAtRows({ box }: Rows, open: Topic): Camera {
-    const { free, size } = this
+  private aimAt({ box }: Rows, open: Topic): Camera {
+    const { room: free, size } = this
     const k = this.grown > 1 ? this.grown : min(1, max(TIGHT, (free.h - 20) / box.h))
     const at = this.home.get(open.id)!
     const x = at.x + box.x + box.w / 2
@@ -351,7 +403,7 @@ export class MemoryMap {
     const { free, size } = this
     const middle = at ?? { x: free.x + free.w / 2, y: free.y + free.h / 2 }
     let to = zoomed(this.aimed, factor, size, middle)
-    if (this.open && to.k < this.opened * AWAY) return this.events.leave()
+    if (this.rows && to.k < this.opened * AWAY) return this.events.leave()
     if (this.rows) to = this.held(to.k > 1.6 ? { ...this.aimed } : to)
     this.isMoved = true
     this.pointed = null
@@ -364,9 +416,25 @@ export class MemoryMap {
     this.zoom(Math.exp(-dy * 0.0018), at)
   }
 
+  /** To the rows that had no room. */
+  showMore() {
+    const to = panned(this.aimed, 0, -this.free.h * 0.75)
+    this.isMoved = true
+    this.go(this.held(to), performance.now(), GLIDE)
+  }
+
+  /** How many rows are farther down than the window goes. Half a row says enough by itself. */
+  private countBelow() {
+    const { rows, free, size, aimed } = this
+    const end = free.y + free.h - FADED
+    const isBelow = (id: string) => onScreen(aimed, size, this.byId.get(id)!.to).y > end
+    const count = rows ? [...rows.rows.keys()].filter(isBelow).length : 0
+    if (count !== this.below) this.events.below((this.below = count))
+  }
+
   /** Rows do not leave the window. */
   private held(camera: Camera): Camera {
-    const { rows, open, free, size } = this
+    const { rows, open, room: free, size } = this
     if (!rows || !open) return camera
     const at = this.home.get(open.id)!
     const { k } = camera
@@ -473,12 +541,13 @@ export class MemoryMap {
 
   /** The map as it is now, for the names and the drawing. */
   private get scene(): Scene {
-    const { spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed } = this
+    const { spots, byId, look, open, rows, grown, stem, linked, ink, size, covered, camera, aimed, named } =
+      this
     const { pointed, isByKeys, isStill } = this
     const rests = pointed !== null && performance.now() - this.pointedAt >= REST
     return {
       tree: this.tree!,
-      ...{ spots, byId, look, open, rows, grown, linked, ink, size, covered, camera, aimed },
+      ...{ spots, byId, look, open, rows, grown, stem, linked, ink, size, covered, camera, aimed, named },
       ...{ pointed, rests, isByKeys, isStill },
     }
   }
@@ -493,6 +562,7 @@ export class MemoryMap {
     const isFading = this.fade(part)
     const { scene, pointed } = this
     if (this.mustName) nameAll(scene, this.areNamesNew)
+    if (this.mustName) this.countBelow()
     if (this.mustName || !this.hint) this.hint = pointed && placeHint(scene, pointed)
     this.mustName = this.areNamesNew = false
     this.toScreen()
@@ -528,7 +598,7 @@ export class MemoryMap {
     const { pointed, rests } = this.scene
     const how = brightness(this.tree!, this.look, {
       pointed: rests ? pointed!.node : null,
-      below: this.rows && new Set(this.linked.map(({ topic }) => topic)),
+      below: new Set(this.linked.map(({ topic }) => topic)),
     })
     let more = pointed !== null && !rests
     for (const spot of this.spots) {
@@ -549,7 +619,6 @@ export class MemoryMap {
       spot.x = x
       spot.y = y
       spot.r = radiusOf(spot.node, camera.k)
-      if (spot.up) spot.ahead = towards(spot.up, spot)
     }
   }
 }

@@ -45,6 +45,31 @@
   border-radius: 11px;
 }
 
+/* Rows that are longer than the window fade at its end, and say how many more there are. */
+.more-below {
+  position: absolute;
+  display: grid;
+  place-items: end center;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--page) 62%);
+
+  > button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-height: max(30px, var(--target));
+    padding: 0 12px;
+    font-size: 0.8125rem;
+    color: var(--quiet);
+    pointer-events: auto;
+    border-radius: 9px;
+  }
+
+  > button:hover {
+    color: var(--text);
+  }
+}
+
 .bar {
   position: absolute;
   inset: 0 0 auto;
@@ -109,12 +134,30 @@
   display: none;
 }
 
-/* What a person says to an agent */
+/* What a person can say to an agent, to copy */
 .words {
-  padding: 10px 16px;
+  min-height: max(2.5rem, var(--target));
+  padding: 8px 14px 8px 16px;
   font-weight: 520;
+  line-height: 1.35;
+  text-align: start;
   background: var(--soft);
   border-radius: 12px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--button);
+  }
+
+  .copy-ask {
+    flex-direction: row-reverse;
+    gap: 12px;
+
+    .icon {
+      flex: none;
+      color: var(--quiet);
+    }
+  }
 }
 
 @media (max-width: 519px) {

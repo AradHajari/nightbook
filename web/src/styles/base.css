@@ -269,13 +269,12 @@ kbd {
   min-height: 1.5rem;
   font-weight: 540;
   border-radius: 4px;
-  text-decoration: var(--underlined);
-  text-underline-offset: 4px;
-  transition: text-decoration-color 0.15s;
 }
 
-.link:hover {
-  text-decoration-color: currentColor;
+.link:hover,
+.link:focus-visible {
+  text-decoration: var(--underlined);
+  text-underline-offset: 4px;
 }
 
 .link::before,

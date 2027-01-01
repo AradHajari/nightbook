@@ -9,7 +9,7 @@ export type Call = {
   /** What the agent wants to save, in its own words. */
   asks: { text: string; title: string; place: string[] }
   /** The memories it touched, the best first. */
-  ids: string[]
+  notes: Named[]
   /** It was saved already. */
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
@@ -18,12 +18,12 @@ export type Call = {
   at: number | null
 }
 
-/** Before version 0.2 there were only ids, and those of the conversations too. */
-type Did = Omit<Activity, "notes"> & { notes: (string | Named)[]; sessions?: string[] }
+/** Version 0.1 named the chats too. */
+type Did = Omit<Activity, "notes"> & { notes: (string | Partial<Named>)[]; sessions?: string[] }
 
 /**
- * Reads a call as an app shows it. An app that leaves out what the program adds for this card still has the text. No
- * words are taken from the result, only ids: another server could have written it, and they would look like the memory's.
+ * Reads a call as an app shows it. An app that leaves out what the program adds for this card still has the text. Of that
+ * only the ids are taken: another server could have written it, and its words would look like the memory's.
  */
 export function readCall({ arguments: asked, result, stopped }: ToolCall): Call | null {
   const did = result?._meta?.["nightbook/activity"] as Did | undefined
@@ -31,7 +31,8 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
   const given = (name: string) => (typeof asked?.[name] === "string" ? (asked[name] as string).trim() : "")
   const tool = did?.tool ?? toolOf(asked)
   if (!tool) return null
-  const answer = result?.isError ? { ids: [], chats: false } : did ? idsOf(did) : read(tool, text)
+  const answer = did ? namesIn(did) : result?.isError ? { notes: [], chats: false } : read(tool, text)
+  const asks = given("id")
   return {
     tool,
     state: result?.isError ? "failed" : result ? "done" : stopped ? "stopped" : "running",
@@ -47,7 +48,8 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
     known: did?.known ?? text.startsWith("Already known: "),
     at: did?.at ?? null,
     ...answer,
-    ...(tool === "forget" && !answer.chats && { ids: [given("id")].filter(Boolean) }),
+    // An answer that names nothing is still about the one that was asked for.
+    ...(tool === "forget" && asks && !answer.chats && !answer.notes.length && { notes: [only(asks)] }),
   }
 }
 
@@ -59,10 +61,17 @@ function toolOf(asked: ToolCall["arguments"]): Activity["tool"] | null {
   return ["text", "title", "place", "about"].some((name) => name in asked) ? "move" : "forget"
 }
 
-const idsOf = ({ notes, sessions = [] }: Did) => ({
-  ids: notes.map((note) => (typeof note === "string" ? note : note.id)),
-  chats: !notes.length && sessions.length > 0,
-})
+const only = (id: string): Named => ({ id, title: "", place: [] })
+
+function namesIn({ notes, sessions = [] }: Did) {
+  const named = notes.map((note): Named => {
+    if (typeof note === "string") return only(note)
+    const { id, title, place } = note
+    const names = Array.isArray(place) ? place.filter((name) => typeof name === "string") : []
+    return { id: String(id), title: names.length && typeof title === "string" ? title : "", place: names }
+  })
+  return { notes: named, chats: !notes.length && sessions.length > 0 }
+}
 
 const OLD = /^From the user's memory: notes, then excerpts/
 const CHATS = /^From past chats/m
@@ -70,10 +79,10 @@ const CHATS = /^From past chats/m
 const OLD_NOTES = /^Notes\n(.*?)(\n\n|$(?![^]))/ms
 
 function read(tool: Activity["tool"], text: string) {
-  if (tool !== "recall") return { ids: idsIn(text).slice(0, 1), chats: false }
+  if (tool !== "recall") return { notes: idsIn(text).slice(0, 1).map(only), chats: false }
   const isOld = OLD.test(text)
   const ids = idsIn(isOld ? (OLD_NOTES.exec(text)?.[1] ?? "") : text.split(CHATS)[0])
-  return { ids, chats: isOld && !ids.length }
+  return { notes: ids.map(only), chats: isOld && !ids.length }
 }
 
 const idsIn = (text: string) => [

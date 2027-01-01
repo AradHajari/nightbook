@@ -1,7 +1,7 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { inkOf } from "../map/colours"
 import { Icon } from "../parts/icon"
-import type { Act, Below, Branch, Leaf, Neighbour } from "./branch-of"
+import type { Act, Below, Branch, Leaf } from "./branch-of"
 import { taper, type Spot } from "./taper"
 
 type Shown = {
@@ -32,11 +32,10 @@ export function Branches({ of, ...shown }: Shown & { of: Branch[] }) {
 function Topic({ branch, ...shown }: Shown & { branch: Branch }) {
   const box = useRef<HTMLElement>(null)
   const drawn = useDrawn(box)
-  const [pointed, setPointed] = useState<Neighbour | null>(null)
   return (
     <section className="branch" ref={box} style={{ "--ink": inkOf(branch.place[0]) } as CSSProperties}>
-      {drawn && <Drawing branch={branch} at={drawn} pointed={pointed} onPoint={setPointed} />}
-      <Place of={branch.place} beside={pointed?.title} />
+      {drawn && <Drawing leaves={branch.leaves} at={drawn} />}
+      <Place of={branch.place} />
       <ul>
         {branch.leaves.map((leaf) => (
           <Memory key={leaf.id} leaf={leaf} {...shown} />
@@ -47,7 +46,7 @@ function Topic({ branch, ...shown }: Shown & { branch: Branch }) {
 }
 
 /** "Projects › Harbour", in the colour of its section. */
-export function Place({ of, beside }: { of: string[]; beside?: string }) {
+export function Place({ of }: { of: string[] }) {
   return (
     <p className="place" style={{ "--ink": inkOf(of[0]) } as CSSProperties}>
       {of.map((name, i) => (
@@ -56,7 +55,6 @@ export function Place({ of, beside }: { of: string[]; beside?: string }) {
           <bdi>{name}</bdi>
         </Fragment>
       ))}
-      {beside && <span className="beside"> · {beside}</span>}
     </p>
   )
 }
@@ -134,26 +132,16 @@ function Small({ below: { text, place, acts = [], loud }, role, onAct }: SmallPr
 }
 
 /** Where the lines have to go: beside the middle of the first line of each title. */
-type Drawn = { unit: number; hub: Spot; tips: Spot[]; height: number }
+type Drawn = { unit: number; hub: Spot; tips: Spot[] }
 
 const HUB = 7
 const TIP = 21
-/** Where neighbours stand, from the topic: around it, as on the map, and beside the sentence. They need so much room. */
-const ASIDE = [
-  { x: -13, y: 21 },
-  { x: -3, y: 40 },
-  { x: -12, y: 34 },
-  { x: 8, y: 43 },
-]
-const ROOM = 34
-/** None comes nearer to the dot of a memory. */
-const CLEAR = 13
 
 function useDrawn(box: RefObject<HTMLElement | null>) {
   const [drawn, setDrawn] = useState<Drawn | null>(null)
   const measure = () => {
     if (!box.current) return
-    const { top, height } = box.current.getBoundingClientRect()
+    const { top } = box.current.getBoundingClientRect()
     const unit = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
     const middle = (element: Element) =>
       element.getBoundingClientRect().top - top + Number.parseFloat(getComputedStyle(element).lineHeight) / 2
@@ -164,7 +152,6 @@ function useDrawn(box: RefObject<HTMLElement | null>) {
         x: TIP * unit,
         y: middle(title),
       })),
-      height,
     }
     setDrawn((before) => (JSON.stringify(before) === JSON.stringify(now) ? before : now))
   }
@@ -178,24 +165,8 @@ function useDrawn(box: RefObject<HTMLElement | null>) {
   return drawn
 }
 
-type DrawingProps = {
-  branch: Branch
-  at: Drawn
-  pointed: Neighbour | null
-  onPoint: (neighbour: Neighbour | null) => void
-}
-
-function Drawing({
-  branch: { leaves, near },
-  at: { unit, hub, tips, height },
-  pointed,
-  onPoint,
-}: DrawingProps) {
+function Drawing({ leaves, at: { unit, hub, tips } }: { leaves: Leaf[]; at: Drawn }) {
   const glow = useId()
-  const spots = ASIDE.map(({ x, y }) => ({ x: hub.x + x * unit, y: hub.y + y * unit })).filter((spot) =>
-    tips.every((tip) => Math.hypot(tip.x - spot.x, tip.y - spot.y) > CLEAR * unit),
-  )
-  const twigs = height - tips.at(-1)!.y < ROOM * unit ? [] : near.slice(0, spots.length)
   const from = { transformOrigin: `${hub.x}px ${hub.y}px` }
   return (
     <svg className="branch-drawing" aria-hidden="true">
@@ -208,25 +179,6 @@ function Drawing({
         <stop offset="1" stopColor="var(--line-ink)" />
       </linearGradient>
       <path className="twig-in" d={comingIn(hub, unit)} fill={`url(#${glow}in)`} />
-      {twigs.map((one, i) => {
-        const at = spots[i]
-        return (
-          <g key={one.id} className="near" data-pointed={one === pointed || undefined}>
-            <path
-              d={`M${hub.x} ${hub.y}Q${hub.x + (at.x - hub.x) * 0.2} ${(hub.y + at.y) / 2} ${at.x} ${at.y}`}
-            />
-            <circle cx={at.x} cy={at.y} r={1.9 * unit} />
-            <circle
-              className="near-room"
-              cx={at.x}
-              cy={at.y}
-              r={7 * unit}
-              onPointerEnter={() => onPoint(one)}
-              onPointerLeave={() => onPoint(null)}
-            />
-          </g>
-        )
-      })}
       {tips.map((tip, i) => (
         <path key={i} className="twig" style={from} d={taper(hub, tip, 2.6 * unit, 1.1 * unit)} />
       ))}

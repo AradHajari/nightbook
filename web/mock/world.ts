@@ -542,7 +542,7 @@ export class World {
     const answer = (text: string) => ({
       content: [{ type: "text", text }],
       isError: false,
-      _meta: { "nightbook/activity": did },
+      _meta: { "nightbook/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
     if (name === "recall") {
@@ -807,7 +807,8 @@ export class World {
   private change(id: string, { text, title, place, about }: Body): Note {
     const note = this.stored(id)
     const next = {
-      title: title === undefined ? note.title : titleOf(String(title)),
+      // Without one it is called by its sentence again.
+      title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
       place: place === undefined ? note.place : this.settled(place as string[]),
       about: about === undefined ? note.about : (about as string[]),
     }

@@ -5,14 +5,21 @@ import { UNSORTED } from "../map/colours"
 import { topicId, type Topic } from "../map/tree"
 import { useNightbook } from "../nightbook"
 import { MemoryButtons } from "../parts/memory-buttons"
-import { CopyButton, Failed } from "../parts/parts"
+import { Failed, Words } from "../parts/parts"
 import { go } from "../route"
 import { count } from "../words"
 import { LONGEST_NAME } from "./place"
 
 const ASK = "Sort my unsorted memories"
 
-export function TopicPanel({ topic, onMove }: { topic: Topic; onMove: () => void }) {
+type Props = {
+  topic: Topic
+  /** The person writes a memory that goes here. */
+  onWrite: () => void
+  onMove: () => void
+}
+
+export function TopicPanel({ topic, onWrite, onMove }: Props) {
   const { canChange } = useHost()
   const [isNaming, setNaming] = useState(false)
   const isUnsorted = topic.id === topicId([UNSORTED])
@@ -28,12 +35,14 @@ export function TopicPanel({ topic, onMove }: { topic: Topic; onMove: () => void
       {isUnsorted ? (
         <div className="ask-agent">
           <p>Any of your agents can give them a place. Ask it:</p>
-          <p className="words">{ASK}</p>
-          <CopyButton text={ASK} label="Copy" />
+          <Words>{ASK}</Words>
         </div>
       ) : (
         canChange && (
           <MemoryButtons>
+            <button className="button" onClick={onWrite}>
+              Add
+            </button>
             <button className="button" data-key="e" onClick={() => setNaming(true)}>
               Rename
             </button>

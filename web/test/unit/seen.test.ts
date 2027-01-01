@@ -12,7 +12,7 @@ const tree = treeOf([
   note("tea", "Taste"),
 ])
 const topic = (...place: string[]) => tree.byId.get(topicId(place)) as Topic
-const none = { pointed: null, below: null }
+const none = { pointed: null, below: new Set<Topic>() }
 const seen = (look: Partial<Look>, around: Parameters<typeof brightness>[2] = none) => {
   const how = brightness(tree, { ...AT_REST, ...look }, around)
   return (id: string) => how(tree.byId.get(id)!)
@@ -24,10 +24,10 @@ describe("what is bright", () => {
     expect([...tree.byId.keys()].every((id) => how(id) === 1)).toBe(true)
   })
 
-  test("an open section with the way to it, and the rest only a little", () => {
+  test("an open section with the way to it, and nothing else", () => {
     const how = seen({ open: "/projects" })
     expect(["/", "/projects", "/projects/shop", "mail"].map(how)).toEqual([1, 1, 1, 1])
-    expect(how("tea")).toBeLessThan(0.1)
+    expect(how("tea")).toBe(0)
   })
 
   test("beside rows nothing but the topics that are linked", () => {
@@ -48,13 +48,25 @@ describe("what is bright", () => {
   })
 
   test("where something can be moved to, and the memory that is on its way", () => {
-    const how = seen({ moving: "tide" })
-    expect(["tide", "/taste", "/projects/shop"].map(how)).toEqual([1, 1, 1])
+    const how = seen({ moving: { id: "tide", goals: new Set(["/taste", "/projects/shop"]) } })
+    expect(["/", "tide", "/taste", "/projects/shop"].map(how)).toEqual([1, 1, 1, 1])
     expect(how("mail")).toBeLessThan(0.5)
+    expect(how("/projects/harbour")).toBeLessThan(0.5)
+  })
+
+  test("the memory that is read, and the one that disagrees with it", () => {
+    const tree = treeOf([
+      note("far", "Shop", { conflictsWith: ["near"] }),
+      note("near", "Shop", { conflictsWith: ["far"] }),
+      note("other", "Shop"),
+    ])
+    const how = brightness(tree, { ...AT_REST, open: "/shop", chosen: "far" }, none)
+    expect(["far", "near"].map((id) => how(tree.byId.get(id)!))).toEqual([1, 1])
+    expect(how(tree.byId.get("other")!)).toBeLessThan(1)
   })
 
   test("a topic under the pointer and those that share memories with it", () => {
-    const how = seen({}, { pointed: topic("Projects", "Harbour"), below: null })
+    const how = seen({}, { pointed: topic("Projects", "Harbour"), below: new Set<Topic>() })
     expect(how("/people/jonas")).toBe(1)
     expect(how("/taste")).toBeLessThan(0.5)
   })

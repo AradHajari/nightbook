@@ -46,12 +46,14 @@ function AgentLine({ agent, canStop }: { agent: Agent; canStop: boolean }) {
     void change(api.connect(agent.id, on))
   }
   const isOn = wanted ?? agent.connected
+  // One whose chats cannot be read says so, but not in the first steps, where nobody has heard of past chats yet.
+  const note = canStop || agent.read !== null ? agent.note : null
   const mayStop = canStop && agent.installed && agent.read && !isOn
   return (
     <li className="line">
       <span className="line-text">
         {agent.name}
-        {agent.installed ? agent.note && <small>{agent.note}</small> : <small>Not on this computer</small>}
+        {agent.installed ? note && <small>{note}</small> : <small>Not on this computer</small>}
         {(mayStop || agent.read === false) && (
           <small>
             {agent.read ? "Its chats are read. " : "Its chats are not read. "}

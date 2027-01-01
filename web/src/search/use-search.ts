@@ -9,6 +9,12 @@ const PAUSE = 280
 const ENOUGH = 5
 const MOST = 60
 
+/** So many are there before somebody asks for anything. */
+const LAST = 5
+
+/** When an agent last did something with it, or the person wrote it. */
+export const lastOf = ({ made, used }: Note) => Math.max(made, used?.at ?? 0)
+
 /** What the program found for a question, by its meaning. */
 type Answer = { query: string; ids: string[]; problem: Problem | null }
 
@@ -54,14 +60,23 @@ export function useSearch(notes: Note[] | null, first: string | null) {
     () => (on ? new Set([...exact, ...near].map(({ note }) => note.id)) : null),
     [on, exact, near],
   )
+  const latest = useMemo(
+    () =>
+      [...(notes ?? [])]
+        .sort((a, b) => lastOf(b) - lastOf(a))
+        .slice(0, LAST)
+        .map((note): Found => ({ note, title: [], text: [] })),
+    [notes],
+  )
   return {
     text,
     type: setText,
     clear: () => setText(""),
     on,
-    /** Those that have the words, and those that only mean something like it. */
-    exact,
-    near,
+    /** First those that have the words, and then those that only mean something like it. Before a word: the last ones. */
+    found: on ? [...exact, ...near] : latest,
+    /** Where those begin that only mean something like it. */
+    nearAt: exact.length,
     lit,
     waiting: on && !isAnswered,
     problem: isAnswered ? (answer?.problem ?? null) : null,

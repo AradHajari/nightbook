@@ -1,16 +1,17 @@
 // One picture of the map: links, branches, light, dots and names, from the back to the front.
 
 import { needsYou } from "../needs-you"
+import { curveOf, hanging, straight, swung } from "./curves"
 import { css, mix, type Rgb } from "./ink"
 import { boxAt, touch, type Placed } from "./labels"
 import { nameOf } from "./names"
-import { curveOf, disc, glowOf, hanging, swung, tapered, thin, writeName } from "./paint"
-import { branchTo, isThere, type Scene, type Spot, wordOf } from "./scene"
-import { linkedTo, linkedToLeaf } from "./seen"
+import { disc, glowOf, hooked, stemmed, tapered, thin, writeName } from "./paint"
+import { isThere, type Scene, type Spot, wordOf } from "./scene"
+import { linkedTo, linkedToLeaf, pairOf } from "./seen"
 import { TITLE } from "./text"
 import { isIn, type Topic } from "./tree"
 
-const { max, min, sqrt, abs } = Math
+const { max, min, sqrt, abs, round } = Math
 
 type Paint = CanvasRenderingContext2D
 
@@ -28,11 +29,12 @@ export function drawMap(paint: Paint, scene: Scene, hint: Placed | null) {
       (isThere(scene, spot) || spot.tidy < 1),
   )
   // What is bright lies over what is faded.
+  const pair = pairOf(scene.look.chosen, scene.tree)
   for (const isBright of [false, true]) {
     const some = inView.filter((spot) => spot.seen > 0.5 === isBright).reverse()
     drawBranches(paint, scene, isBright)
     drawGlow(paint, scene, some)
-    for (const spot of some) drawDot(paint, scene, spot)
+    for (const spot of some) drawDot(paint, scene, spot, pair)
   }
   drawNames(paint, scene, inView, hint)
 }
@@ -61,13 +63,16 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
       continue
     }
     const isOn = isOnWay(spot, scene)
-    const seen = Math.round(min(spot.seen, up.seen) * 14) / 14
+    const seen = round(min(spot.seen, up.seen) * 14) / 14
     const width = isOn ? 1.8 : max(0.6, min(1.25, 1.1 * wide))
     const colour = mix(ink.ground, spot.colour, isOn ? 0.95 : ink.branch * 0.72)
     const key = `${css(colour)} ${seen} ${width}`
     let batch = alike.get(key)
     if (!batch) alike.set(key, (batch = { path: new Path2D(), colour, seen, width }))
-    thin(batch.path, branchTo(spot))
+    const stem = scene.stem * scene.camera.k
+    if (scene.rows?.isLong && spot.tidy && spot.y > up.y) hooked(batch.path, up, spot, stem)
+    else if (spot.tidy) stemmed(batch.path, up, curveOf(up, spot, stem, spot.tidy))
+    else thin(batch.path, straight(up, spot))
   }
   paint.lineCap = "round"
   for (const { path, colour, seen, width } of alike.values()) {
@@ -81,7 +86,7 @@ function drawBranches(paint: Paint, scene: Scene, isBright: boolean) {
     const { depth, count } = spot.node as Topic
     const first = (depth === 1 ? min(7, 2.2 + 0.36 * sqrt(count)) : min(4.5, 1.3 + 0.3 * sqrt(count))) * wide
     const path = new Path2D()
-    tapered(path, branchTo(spot), max(0.6, first), max(0.35, first / 3))
+    tapered(path, straight(spot.up!, spot), max(0.6, first), max(0.35, first / 3))
     paint.globalAlpha = min(spot.seen, spot.up!.seen)
     paint.fillStyle = css(mix(ink.ground, spot.colour, isOnWay(spot, scene) ? 0.95 : ink.branch))
     paint.fill(path)
@@ -99,17 +104,14 @@ function linesOf({ open, rows, linked, look, pointed, rests, tree, byId }: Scene
     shared,
   })
   const isShown = (topic: Topic) => !rows || rows.below.has(topic.id)
-  const lines =
-    rows && open
-      ? linked
-          .filter(({ topic }) => isShown(topic))
-          .map(({ topic, shared }) => between(open.id, topic, shared))
-      : []
   const about = pointed?.node ?? (look.chosen ? tree.byId.get(look.chosen) : null)
-  if (about?.kind === "leaf") {
-    const topics = linkedToLeaf(about, tree.topics).filter(isShown)
-    lines.push(...topics.map((topic) => between(about.id, topic, 1)))
-  } else if (rests && about?.up && !rows) {
+  const own = about?.kind === "leaf" ? linkedToLeaf(about, tree.topics).filter(isShown) : []
+  const lines = own.map((topic) => between(about!.id, topic, 1))
+  if (rows && open) {
+    // One line to a topic is enough.
+    const others = linked.filter(({ topic }) => isShown(topic) && !own.includes(topic))
+    lines.push(...others.map(({ topic, shared }) => between(open.id, topic, shared)))
+  } else if (rests && about?.kind === "topic" && about.up) {
     lines.push(...linkedTo(about, tree.links).map(({ topic, shared }) => between(about.id, topic, shared)))
   }
   return lines
@@ -122,8 +124,8 @@ function drawLinks(paint: Paint, scene: Scene) {
   for (const { from, to, shared } of linesOf(scene)) {
     const path = new Path2D()
     if (!rows || from.node !== open) thin(path, swung(from, to))
-    else if (!rows.isBoth) thin(path, curveOf(from, to, from.ahead, 1))
-    else thin(path, hanging(from, to, (from.said?.name.lines.length ?? 1) * 22 + from.r + 6))
+    else if (!rows.isBoth) stemmed(path, from, curveOf(from, to, scene.stem * scene.camera.k))
+    else thin(path, hanging(from, to, from.r + (from.said ? from.said.placed.box.h + 9 : 3)))
     paint.lineWidth = min(4, 1 + 0.5 * sqrt(shared))
     paint.globalAlpha = 0.85 * min(from.seen, to.seen)
     paint.strokeStyle = css(mix(ink.ground, to.colour, 0.8))
@@ -146,7 +148,7 @@ function drawGlow(paint: Paint, { ink, look: { chosen } }: Scene, some: Spot[]) 
   paint.globalAlpha = 1
 }
 
-function drawDot(paint: Paint, scene: Scene, spot: Spot) {
+function drawDot(paint: Paint, scene: Scene, spot: Spot, pair: ReadonlySet<string>) {
   const { ink, look, pointed, isByKeys } = scene
   const { node, r, seen, colour, id } = spot
   if (!seen || (!isThere(scene, spot) && spot.tidy > 0.9)) return
@@ -169,7 +171,7 @@ function drawDot(paint: Paint, scene: Scene, spot: Spot) {
     const least = ink.theme === "dark" ? 0.5 : 0.62
     fill(r, mix(ink.ground, colour, least + (1 - least) * node.note.strength))
   }
-  if (node.up && (spot === pointed || id === look.chosen || id === look.best)) {
+  if (node.up && (spot === pointed || pair.has(id) || id === look.best)) {
     disc(paint, spot, r + 4)
     paint.lineWidth = 1.5
     paint.strokeStyle = css(isByKeys && spot === pointed ? ink.text : colour)
@@ -205,7 +207,9 @@ function drawNames(paint: Paint, scene: Scene, inView: Spot[], hint: Placed | nu
   const { ink, pointed, look } = scene
   for (const spot of inView) {
     if (!spot.said?.seen) continue
-    const { name, placed, size, seen } = spot.said
+    const { name, placed, seen } = spot.said
+    // While it grows in steps that nobody sees, because each new size of a letter takes time to draw.
+    const size = round(spot.said.size * 4) / 4
     const box = boxAt(placed.side, spot, placed.box, placed.gap)
     const isMeant = spot === pointed || spot.id === look.best
     const colour = isMeant ? mix(name.colour, ink.text, 0.5) : name.colour

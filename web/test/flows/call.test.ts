@@ -10,6 +10,7 @@ declare global {
   interface Window {
     ready: boolean
     framesDrawn: number
+    mute: boolean
     ask: (method: string, path: string, body?: unknown) => Promise<any>
     makeCall: (name: string, asks: Asked, given?: Given) => Promise<any>
     finish: (result: unknown) => void
@@ -43,7 +44,7 @@ const ask = (page: Page, method: string, path: string, body?: Asked) =>
 const memories = async (page: Page): Promise<Memory[]> => (await ask(page, "GET", "/api/map")).notes
 const titled = async (page: Page, title: string) =>
   (await memories(page)).find((memory) => memory.title === title)!
-/** What the program tells the card that an agent did. */
+/** What the program told the card in older versions: only the ids. */
 const did = (tool: string, notes: string[], more: Asked = {}) => ({
   content: [],
   _meta: { "nightbook/activity": { id: "x", at: 1, tool, agent: "claude", query: null, notes, ...more } },
@@ -156,22 +157,6 @@ test("of many the first six are shown, and the others with one click", async ({ 
   await expect(card(page).getByRole("button", { name: /more$/ })).toHaveCount(0)
 })
 
-test("what lies beside a memory is dim, has no words, and is named when it is pointed at", async ({
-  page,
-}) => {
-  await openCalls(page)
-  const { id } = await titled(page, "Charts are drawn with WebGL")
-  await call(page, "recall", CHARTS, { result: did("recall", [id]) })
-  await expect(titles(page)).toHaveCount(1)
-  const near = card(page).locator(".near-room")
-  expect(await near.count()).toBeLessThanOrEqual(4)
-  await expect(card(page).locator(".place")).toHaveText("Projects › Tidemark › Charts")
-  const before = await height(page)
-  await near.first().hover()
-  await expect(card(page).locator(".place")).toHaveText(/^Projects › Tidemark › Charts · Offline charts/)
-  expect(await height(page)).toBe(before)
-})
-
 test("everything in a card is reached with the keyboard", async ({ page }) => {
   await openCalls(page)
   await call(page, "recall", CHARTS)
@@ -234,15 +219,17 @@ test("an old card says how things are now", async ({ page }) => {
   await expect(card(page, 0).locator(".memory-below")).toHaveText("Approved", { timeout: 8000 })
   await expect(titles(page, 1)).toHaveText("Channel 16 for the harbour master")
   await expect(card(page, 1).locator(".memory-below")).toHaveText("Changed since then")
-  await expect(card(page, 2)).toHaveText("Claude saved a memory that was forgotten since.")
+  await expect(titles(page, 2)).toHaveText("door code of the club house is 4711")
+  await expect(card(page, 2).locator(".memory-below")).toHaveText("Forgotten since")
 })
 
-test("something forgotten is one line, and shown again when it is back", async ({ page }) => {
+test("something forgotten is named, and says so when it is back", async ({ page }) => {
   await openCalls(page)
   const { id } = await titled(page, "At most 40 tiles a second")
   await call(page, "forget", { id })
-  await expect(card(page)).toHaveText("Claude forgot a memory. You can bring it back in Nightbook.")
-  await expect.poll(() => height(page)).toBe(80)
+  await expect(head(page)).toHaveText("Claude forgot a memory")
+  await expect(titles(page)).toHaveText("At most 40 tiles a second")
+  await expect(card(page).locator(".memory-below")).toHaveText("Forgotten")
   await ask(page, "POST", "/api/marks", { marks: [{ id, field: "hidden", on: false }] })
   await call(page, "forget", { id }, { result: did("forget", [id]) })
   await expect(titles(page, 1)).toHaveText("At most 40 tiles a second")
@@ -277,19 +264,59 @@ test("what the memory had already, and what was changed in it", async ({ page })
   await call(page, "remember", BOAT)
   await expect(head(page, 1)).toHaveText("Claude already knew this")
   await call(page, "remember", { id: notes[0].id, place: "Projects/Tidemark" })
-  await expect(head(page, 2)).toHaveText(/^Claude (moved|changed) a memory$/)
+  await expect(head(page, 2)).toHaveText("Claude moved a memory")
   await expect(card(page, 2).locator(".place").first()).toHaveText("Projects › Tidemark")
 })
 
-test("when Nightbook sleeps, a click tries again", async ({ page }) => {
+/** Everything that stands in a card, and that there is nothing to press and nothing on its way. */
+async function stands(page: Page, n: number, words: string[]) {
+  await expect(card(page, n).locator(".branches")).toBeVisible()
+  await expect(card(page, n).locator(".bones, .branches")).toHaveClass("branches")
+  const all = card(page, n).locator("h2, .place, .memory-title, .memory-text, .memory-below")
+  await expect(all).toHaveText(words)
+}
+
+test("a card stays as it is when nobody answers any more", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 1600 })
+  await openCalls(page, "write")
+  const asked = (name: string, asks: Asked) => ask(page, "POST", "/api/tool", { name, arguments: asks })
+  const found = await asked("recall", CHARTS)
+  const saved = await asked("remember", BOAT)
+  const [{ id }] = saved._meta["nightbook/activity"].notes
+  const forgot = await asked("forget", { id })
+  // Once it says so, and once it says nothing at all.
+  for (const [i, silence] of (["asleep", "mute"] as const).entries()) {
+    await page.evaluate((silence) => Object.assign(window, { asleep: false, [silence]: true }), silence)
+    const n = 3 * i
+    const isDrawn = (k: number) => expect(card(page, k).locator(".branches")).toBeVisible({ timeout: 1000 })
+    await call(page, "recall", CHARTS, { result: found, old: true })
+    await isDrawn(n)
+    await call(page, "remember", BOAT, { result: saved, old: true })
+    await isDrawn(n + 1)
+    await call(page, "forget", { id }, { result: forgot, old: true })
+    await isDrawn(n + 2)
+    for (const k of [n, n + 1, n + 2])
+      await expect(card(page, k).getByRole("button", { name: "Open map" })).toHaveCount(0, { timeout: 5000 })
+    await stands(page, n, ["Claude used 4 memories", "Projects › Tidemark › Charts", ...FOUND])
+    await stands(page, n + 1, ["Claude saved a memory", "People › Jonas", BOAT.title, BOAT.text])
+    await stands(page, n + 2, ["Claude forgot a memory", "People › Jonas", BOAT.title, "Forgotten"])
+  }
+  for (const frame of cards(page))
+    await expect(frame.locator("body")).not.toContainText(/answer|Nightbook|try again/i)
+})
+
+test("a call of an older version has only ids, and is shown when it is known what they are", async ({
+  page,
+}) => {
   await openCalls(page)
-  const result = await ask(page, "POST", "/api/tool", { name: "remember", arguments: BOAT })
-  await page.evaluate(() => (window.asleep = true))
-  await call(page, "remember", BOAT, { result })
-  await expect(card(page)).toHaveText("Claude saved a memory. Nightbook does not answer. Try again")
-  await page.evaluate(() => (window.asleep = false))
-  await card(page).getByRole("button", { name: "Try again" }).click()
-  await expect(titles(page)).toHaveText(BOAT.title)
+  const { id } = await titled(page, "Charts are drawn with WebGL")
+  await call(page, "recall", CHARTS, { result: did("recall", [id]), old: true })
+  await expect(titles(page)).toHaveText("Charts are drawn with WebGL")
+  await page.evaluate(() => (window.mute = true))
+  await call(page, "recall", CHARTS, { result: did("recall", [id]), old: true })
+  await expect(card(page, 1)).toHaveText("Claude used a memory.", { timeout: 5000 })
+  await page.evaluate(() => (window.mute = false))
+  await expect(titles(page, 1)).toHaveText("Charts are drawn with WebGL", { timeout: 9000 })
 })
 
 test("the branch grows once, and never on an old card or with reduced motion", async ({ page, browser }) => {

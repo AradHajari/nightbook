@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { asWritten, heightOf, placesFor, readPlace } from "../../src/panel/place"
+import { asWritten, heightOf, mayGoTo, placesFor, readPlace } from "../../src/panel/place"
 import { topicId, treeOf, type Topic } from "../../src/map/tree"
 import { note } from "./make"
 
@@ -9,8 +9,9 @@ const tree = treeOf([
   note("c", "People/Jonas"),
   note("d", "Unsorted"),
 ])
-const ids = (text: string, here = ["Projects", "Shop"], room = 3) =>
-  placesFor(text, tree, here, room).map(({ text, isNew }) => (isNew ? `new: ${text}` : text))
+const at = (...place: string[]) => tree.byId.get(topicId(place)) as Topic
+const ids = (text: string, here = ["Projects", "Shop"], room = 3, topic: Topic | null = null) =>
+  placesFor(text, tree, { here, room, topic }).map(({ text, isNew }) => (isNew ? `new: ${text}` : text))
 
 describe("where something can go", () => {
   test("a place is read with any sign between the names, and never deeper than three", () => {
@@ -44,8 +45,26 @@ describe("where something can go", () => {
   })
 
   test("a topic with topics in it does not go too deep", () => {
-    expect(heightOf(tree.byId.get(topicId(["Projects", "Harbour"])) as Topic)).toBe(2)
+    expect(heightOf(at("Projects", "Harbour"))).toBe(2)
     expect(ids("", ["Projects"], 1).every((name) => !name.includes("›"))).toBe(true)
     expect(ids("People/Elin", ["Projects"], 1)).toEqual([])
+  })
+
+  test("a topic does not go into itself, whether it is chosen or written", () => {
+    const shop = at("Projects", "Shop")
+    expect(ids("Shop", ["Projects"], 2, shop)).toEqual(["new: Shop"])
+    expect(ids("Projects/Shop", ["Projects"], 2, shop)).toEqual([])
+    const going = { here: ["Projects"], room: 2, topic: shop }
+    const may = (...place: string[]) => mayGoTo(place, going)
+    expect([may("Projects", "Shop"), may("Projects", "Shop", "Tills"), may("Unsorted")]).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect([may("Projects", "Harbour"), may("Taste"), may("Projects", "Shopping")]).toEqual([
+      true,
+      true,
+      true,
+    ])
   })
 })

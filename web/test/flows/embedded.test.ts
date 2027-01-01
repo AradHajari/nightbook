@@ -15,6 +15,8 @@ test("the map comes up inside a chat, in its colours and without a network", asy
   const card = await openChat(page)
   await expect(card.getByRole("application", { name: /^Map/ })).toBeVisible()
   await expect(card.locator(".frame")).toHaveAttribute("data-card")
+  // There is no room for more buttons.
+  await expect(card.locator(".map-tools").getByRole("button")).toHaveAccessibleName("Show everything")
   await expect(page.locator("iframe")).toHaveCSS("height", "420px")
   await expect(card.locator("body")).toHaveCSS("background-color", "rgb(22, 22, 22)")
   expect(await heard(page, "ui/initialize")).toMatchObject([{ protocolVersion: "2026-01-26" }])
@@ -42,6 +44,12 @@ test("what the agent was asked to show is searched for at once", async ({ page }
   await expect(card.locator(".panel")).toBeVisible()
   await card.getByRole("button", { name: "Clear the search" }).click()
   await expect(card.locator(".results")).toBeHidden()
+})
+
+test("with nothing saved it says what to say, and not to connect what is connected", async ({ page }) => {
+  const card = await openChat(page, "ticket=empty")
+  await expect(card.getByRole("button", { name: "Remember that I like short answers." })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Connect an agent" })).toHaveCount(0)
 })
 
 test("where nothing may be changed, a memory says where it can be", async ({ page }) => {
@@ -153,7 +161,7 @@ test("without an answer the window goes its own way after a second", async ({ pa
 
 test("fullscreen is not offered where the app does not have it", async ({ page }) => {
   const card = await openChat(page, "small")
-  await expect(card.getByRole("button", { name: "Closer" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Show everything" })).toBeVisible()
   await expect(card.getByRole("button", { name: "Use the whole window" })).toHaveCount(0)
 })
 

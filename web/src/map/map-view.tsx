@@ -1,9 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useHost } from "../host/use-host"
+import { Icon } from "../parts/icon"
 import { IconButton } from "../parts/parts"
 import { usePageColour, useTheme } from "../theme"
 import type { Box } from "./camera"
 import type { Look } from "./look"
-import { MemoryMap } from "./map"
+import { FADED, MemoryMap } from "./map"
 import type { Way } from "./picking"
 import { followPointer } from "./pointer"
 import { BODY, TITLE } from "./text"
@@ -17,13 +19,18 @@ type Props = {
   onPick: (node: Node | null) => void
   /** The person went away from what is open. */
   onLeave: () => void
+  onHelp?: () => void
 }
 
-export function MapView({ tree, look, onPick, onLeave }: Props) {
+export function MapView({ tree, look, onPick, onLeave, onHelp }: Props) {
+  const { card } = useHost()
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [map, setMap] = useState<MemoryMap | null>(null)
   const [said, setSaid] = useState("")
+  /** How many rows had no room, and where the map ends. */
+  const [below, setBelow] = useState(0)
+  const [free, setFree] = useState<Box | null>(null)
   const theme = useTheme()
   const colour = usePageColour()
   const help = useId()
@@ -36,6 +43,7 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
     const made = new MemoryMap(canvas.current!, {
       pick: (node) => latest.current.onPick(node),
       leave: () => latest.current.onLeave(),
+      below: setBelow,
     })
     const calm = matchMedia("(prefers-reduced-motion: reduce)")
     const setStill = () => made.setStill(calm.matches)
@@ -66,7 +74,11 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
   }, [map, theme, colour, tree, look])
   // What lies over the map is measured after every change of the page.
   useLayoutEffect(() => {
-    const measure = () => map?.setFree(...freeOf(box.current!))
+    const measure = () => {
+      const [free, covered] = freeOf(box.current!)
+      map?.setFree(free, covered)
+      setFree((before) => (JSON.stringify(free) === JSON.stringify(before) ? before : free))
+    }
     measure()
     // A panel can grow by itself, when the rest of what it says arrives.
     const grown = new ResizeObserver(measure)
@@ -123,10 +135,26 @@ export function MapView({ tree, look, onPick, onLeave }: Props) {
       <p className="unseen" role="status">
         {said}
       </p>
+      {below > 0 && free && (
+        <div
+          className="more-below"
+          style={{ top: free.y + free.h - FADED, left: free.x, width: free.w, height: FADED }}
+        >
+          <button onClick={() => map?.showMore()}>
+            {below} more below
+            <Icon name="down" size={15} />
+          </button>
+        </div>
+      )}
       <div className="map-tools" data-over>
-        <IconButton icon="plus" label="Closer" onClick={() => map?.zoom(1.5)} size={18} />
-        <IconButton icon="minus" label="Farther" onClick={() => map?.zoom(1 / 1.5)} size={18} />
+        {!card && (
+          <>
+            <IconButton icon="plus" label="Closer" onClick={() => map?.zoom(1.5)} size={18} />
+            <IconButton icon="minus" label="Farther" onClick={() => map?.zoom(1 / 1.5)} size={18} />
+          </>
+        )}
         <IconButton icon="whole" label="Show everything" onClick={() => map?.fit()} size={18} />
+        {!card && onHelp && <IconButton icon="help" label="How to read the map" onClick={onHelp} size={18} />}
       </div>
     </>
   )
@@ -139,11 +167,17 @@ function freeOf(map: HTMLElement): [Box, Box[]] {
   const outer = map.getBoundingClientRect()
   const boxOf = (element: Element): Box => {
     const { x, y, width: w, height: h } = element.getBoundingClientRect()
-    return { x: x - outer.x, y: y - outer.y, w, h }
+    // While a panel comes in it counts where it will stand.
+    const [right = 0, down = 0] = (getComputedStyle(element).translate.match(/-?[\d.]+px/g) ?? []).map(
+      Number.parseFloat,
+    )
+    const [left, top] = [x - right - outer.x, y - down - outer.y].map(Math.round)
+    return { x: left, y: top, w, h }
   }
   const page = map.closest(".frame")!
   const boxes = (which: string) => [...page.querySelectorAll(which)].map(boxOf).filter(({ w, h }) => w && h)
-  const free = { x: 0, y: 0, w: outer.width, h: outer.height }
+  const top = page.querySelector(".bar")?.clientHeight ?? 0
+  const free = { x: 0, y: top, w: outer.width, h: outer.height - top }
   for (const { x, y, w, h } of boxes(COVERS)) {
     if (w > outer.width * 0.65) {
       // Over the whole width: from above or from below.

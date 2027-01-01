@@ -26,11 +26,17 @@ export function linkedTo(topic: Topic, links: Link[]) {
 export const linkedToLeaf = (leaf: Leaf, topics: Topic[]) =>
   aboutOf(leaf, topics).flatMap(({ topic }) => (topic ? [topic] : []))
 
+/** The memory that is being read, with those that disagree with it: all of them are what the person is asked about. */
+export function pairOf(chosen: string | null, { byId }: Tree): ReadonlySet<string> {
+  const node = chosen === null ? undefined : byId.get(chosen)
+  return new Set(node?.kind === "leaf" ? [node.id, ...node.note.conflictsWith] : [])
+}
+
 type Around = {
   /** What the pointer rests on. */
   pointed: Node | null
-  /** The topics below an open one that stands in rows. Nothing else is to be seen then. */
-  below: ReadonlySet<Topic> | null
+  /** The topics below an open one. Nothing else is to be seen beside it. */
+  below: ReadonlySet<Topic>
 }
 
 /** How bright everything is, 0 to 1. */
@@ -42,12 +48,13 @@ export function brightness(tree: Tree, { open, chosen, lit, moving }: Look, { po
     for (const id of lit) for (let at = tree.byId.get(id)?.up; at; at = at.up) paths.add(at)
     return (node: Node) => (lit.has(node.id) || node === tree.root ? 1 : paths.has(node) ? 0.8 : FAINT)
   }
-  if (moving) return (node: Node) => (node.kind === "topic" || node.id === moving ? 1 : DIM)
+  if (moving) return ({ id, up }: Node) => (!up || moving.goals.has(id) || id === moving.id ? 1 : DIM)
   if (topic) {
+    const pair = pairOf(chosen, tree)
     return (node: Node) => {
-      if (isIn(node, topic)) return chosen && node.kind === "leaf" && node.id !== chosen ? BESIDE : 1
+      if (isIn(node, topic)) return chosen && node.kind === "leaf" && !pair.has(node.id) ? BESIDE : 1
       if (isIn(topic, node as Topic)) return 1
-      return below ? (below.has(node as Topic) ? 0.9 : 0) : FAINT
+      return below.has(node as Topic) ? 0.9 : 0
     }
   }
   if (pointed?.kind === "topic" && pointed !== tree.root) {

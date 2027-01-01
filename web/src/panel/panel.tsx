@@ -45,7 +45,8 @@ export function Panel({ id, label, way, takesFocus, onClose, children }: Props) 
   useLayoutEffect(() => {
     const own = panel.current!
     return () => {
-      if (before.current || own.contains(document.activeElement)) giveBack(own)
+      const isOurs = before.current !== null || own.contains(document.activeElement)
+      queueMicrotask(() => isOurs && !own.isConnected && giveBack(own))
     }
   }, [])
   return (

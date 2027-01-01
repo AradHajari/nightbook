@@ -21,11 +21,6 @@
   color: var(--ink);
 }
 
-/* The name of a neighbour that is pointed at. */
-.beside {
-  color: var(--quiet);
-}
-
 .memory-title {
   padding-block: 0.1875rem;
   font: 600 1rem/1.375rem var(--title);
@@ -176,24 +171,6 @@
   fill: var(--line-ink);
 }
 
-.near {
-  fill: color-mix(in oklab, var(--ink) 45%, var(--ground));
-}
-
-.near path {
-  fill: none;
-  stroke: color-mix(in oklab, var(--ink) 30%, var(--ground));
-}
-
-.near-room {
-  pointer-events: all;
-  opacity: 0;
-}
-
-.near[data-pointed] {
-  fill: var(--ink);
-}
-
 /* Not approved yet: a ring, as on the map. */
 .dot[data-waits] :last-child {
   fill: var(--ground);
@@ -217,7 +194,7 @@
   animation: reach 0.2s var(--calm) backwards;
 }
 
-[data-arrives] :is(.dot, .near, .memory-title) {
+[data-arrives] :is(.dot, .memory-title) {
   animation: appear 0.16s 0.12s backwards;
 }
 

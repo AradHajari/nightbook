@@ -1,12 +1,23 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { Note } from "../api/types"
 import type { Leaf, Tree } from "../map/tree"
 import { needsYou } from "../needs-you"
 import { go } from "../route"
 
-/** Those that wait for a yes, one topic after the other. */
-export const toCheck = ({ topics }: Tree): Leaf[] =>
-  topics.flatMap(({ leaves }) => leaves.filter(({ note }) => needsYou(note)))
+/**
+ * Those that wait for a yes, one topic after the other. Of some that disagree only the first is there: one answer is
+ * for all of them.
+ */
+export function toCheck({ topics }: Tree): Leaf[] {
+  const asked = new Set<string>()
+  return topics.flatMap(({ leaves }) =>
+    leaves.filter(({ id, note }) => {
+      const isAsked = needsYou(note) && !note.conflictsWith.some((other) => asked.has(other))
+      if (isAsked) asked.add(id)
+      return isAsked
+    }),
+  )
+}
 
 /** The others of the same topic that one yes would settle too. */
 export const besides = (leaf: Leaf): Note[] =>
@@ -14,9 +25,14 @@ export const besides = (leaf: Leaf): Note[] =>
     needsYou(note) && !note.conflictsWith.length && note.id !== leaf.id ? [note] : [],
   )
 
+type Going = { all: number; done: Set<string> }
+
 /** Goes through the memories to check, on the map. `id`: the one that is open. */
 export function useCheck(tree: Tree | null, id: string | null) {
-  const [going, setGoing] = useState<{ all: number; done: Set<string> } | null>(null)
+  const [going, setGoing] = useState<Going | null>(null)
+  /** The same, still there after the last answer, which can be taken back too. */
+  const last = useRef<Going | null>(null)
+  if (going) last.current = going
   const waiting = tree ? toCheck(tree) : []
   const left = waiting.filter((leaf) => !going?.done.has(leaf.id))
   const isOn = going !== null && id !== null
@@ -42,5 +58,11 @@ export function useCheck(tree: Tree | null, id: string | null) {
       setGoing({ all: waiting.length, done: new Set() })
     },
     past,
+    /** An answer was taken back: these are asked again, and the first of them now. */
+    back(ids: string[]) {
+      const was = last.current
+      go({ page: "note", id: ids[0] })
+      if (was) setGoing({ ...was, done: new Set([...was.done].filter((id) => !ids.includes(id))) })
+    },
   }
 }
