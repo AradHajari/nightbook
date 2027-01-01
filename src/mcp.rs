@@ -397,7 +397,8 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
     let chat = arrange::chat_of(client, &call["_meta"]);
     match call["name"].as_str().unwrap_or_default() {
         "recall" => {
-            let query = text("query").context("Nothing was searched, because query was empty. Call recall again with query: what the user's message is about")?;
+            // Some models call it without a word, and do not ask again. Then they get what nobody may miss, and the newest.
+            let query = text("query").unwrap_or_default();
             let budget = arguments["budget"].as_f64().map_or(recall::BUDGET, |budget| budget as usize);
             let budget = budget.clamp(recall::LEAST, recall::MOST);
             if let Some(list) = unsorted(&lock(&app.store), query)? {
@@ -417,7 +418,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             };
             let chats = arguments["chats"] == true;
             let question = Question { text: query.into(), project, since, chats, ..Question::default() };
-            let answer = answer(&app.store, app.models(), &question, asker)?;
+            let answer = answer(&app.store, app.models().filter(|_| !query.is_empty()), &question, asker)?;
             // Claude Code shows the text we send when it connects. Others may not, so their first answer carries it.
             let first = client.first && client.agent != "claude";
             let most = if first { OPENING.min(budget / 3) } else { 0 };
@@ -433,7 +434,10 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             } else {
                 budget
             };
-            let (text, shown) = recall::render(&answer, budget, &opening);
+            let (mut text, shown) = recall::render(&answer, budget, &opening);
+            if query.is_empty() {
+                text += "\n\nThere was no query. Ask again with the user's words.";
+            }
             // The person sees what was about it, and only what clearly answers counts as used.
             let notes = shown.iter().filter(|hit| hit.enough).filter_map(|hit| memory(hit)).map(Named::from);
             let did = Activity { notes: notes.collect(), ..did("recall") };
@@ -1367,6 +1371,10 @@ mod tests {
         for query in ["projects", "kubernetes ingress"] {
             let (text, did) = agent.call("recall", json!({"query": query}));
             assert!(text.contains(&far) && did["notes"] == json!([]), "{text} {did}");
+        }
+        for nothing in [json!({}), json!({"query": " "}), json!({"query": null})] {
+            let text = agent.call("recall", nothing).0;
+            assert!(text.contains(&far) && text.ends_with("Ask again with the user's words."), "{text}");
         }
         assert_eq!(lock(&agent.app.store).uses(&whole).unwrap().unwrap().0, 2);
         let keys = did.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>();

@@ -443,3 +443,19 @@ fn thirty_memories_go_with_one_yes_and_come_back_with_one_undo() {
     store.undo_plan(plan.id.as_str()).unwrap();
     standing(&store, notes);
 }
+
+#[test]
+fn what_nobody_may_miss_stays_there_in_a_merge_and_moves_only_with_a_yes() {
+    let (mut store, [pnpm, ..]) = harbor();
+    let nuts = at("Is allergic to nuts", "Me/Must know");
+    store.write(vec![Body::Note(nuts.clone())]).unwrap();
+    let merge = |to: serde_json::Value| json!({"changes": [{"from": [pnpm.id, nuts.id], "to": [to]}]});
+    let plan = propose(&mut store, merge(json!({"text": "Allergic to nuts, uses pnpm"})));
+    assert_eq!(plan.groups[0].after[0].place, topics::MUST_KNOW);
+    let plan = propose(&mut store, merge(json!({"text": "Allergic to nuts, uses pnpm", "place": "Me/Food"})));
+    assert_eq!(plan.groups[0].after[0].place, ["Me", "Food"]);
+    let plan = propose(&mut store, json!({"topics": [{"from": "Me/Must know", "to": "Me/Health"}]}));
+    assert_eq!((plan.groups[0].kind, plan.counts.moved), (Kind::Topic, 1));
+    apply(&mut store, &plan);
+    assert_eq!(view(&store, &nuts).spot.place, ["Me", "Health"]);
+}

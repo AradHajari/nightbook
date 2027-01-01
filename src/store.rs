@@ -585,10 +585,10 @@ impl Store {
             && !into.is_empty()
             && self.are_erased(into)?
         {
-            // Nothing is left that says what it said. Every computer writes the same, so it does not matter when it hears
-            // of the erasure.
+            // Nothing is left that says what it said. Every computer writes the same, and nothing fits between the two, so it
+            // does not matter when it hears of the erasure.
             *on = false;
-            new.stamp.at += 1;
+            new.stamp.tag = new.stamp.tag.saturating_add(1);
         }
         match &old {
             Some(old) if old.stamp > new.stamp => return Ok(()),
@@ -1060,6 +1060,14 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether no app may miss this note, see [`topics::MUST_KNOW`]. A hidden one is none of these.
+    pub fn is_must_know(&self, item: i64) -> Result<bool> {
+        let sql = "SELECT 1 FROM item WHERE n=?1 AND EXISTS(SELECT 1 FROM passage WHERE item=?1)
+                   AND lower(json_extract(note, '$.place[0]'))=lower(?2) AND lower(json_extract(note, '$.place[1]'))=lower(?3)";
+        let [section, topic] = topics::MUST_KNOW;
+        Ok(self.db.prepare_cached(sql)?.exists(params![item, section, topic])?)
+    }
+
     /// The messages of a session.
     pub fn items_in(&self, session: &Id) -> Result<HashSet<i64>> {
         Ok(self.items("session=?", session.as_str())?.into_iter().collect())
@@ -1383,9 +1391,20 @@ impl Store {
             Body::Mark { target, field: Field::Hidden, on: true, into, .. } if into.is_empty() => Some(target.clone()),
             _ => None,
         });
-        let forgotten = forgotten.collect();
+        let mut forgotten: HashSet<Id> = forgotten.collect();
+        // With each one that goes, the one before it would count again.
+        let mut older = HashSet::new();
+        loop {
+            let mut again = self.count_again(&forgotten)?;
+            again.retain(|id| !forgotten.contains(id));
+            if again.is_empty() {
+                break;
+            }
+            forgotten.extend(again.iter().cloned());
+            older.extend(again);
+        }
         let mut hid = vec![];
-        for id in wrong.iter().cloned().chain(self.count_again(&forgotten)?) {
+        for id in wrong.iter().cloned().chain(older) {
             if !named.contains(&id) && !hid.contains(&id) && self.is_shown(&id)? {
                 hid.push(id);
             }

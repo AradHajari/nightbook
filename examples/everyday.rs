@@ -1,7 +1,7 @@
-//! Which memories an app gets for everyday requests that do not name them: `cargo run --release --example everyday -- MODELS [a|b]`.
+//! Which memories an app gets for everyday requests that do not name them: `cargo run --release --example everyday -- MODELS [a|b|ab]`.
 //!
 //! Two made-up people, and what they ask for: "What should I cook tonight?" matters to somebody who is vegetarian. MODELS
-//! is a folder with the search models. The table is in bench/retrieval/RESULTS.md, section 10.
+//! is a folder with the search models. With `ab` the memories of both are one memory. The table is in bench/retrieval/RESULTS.md, section 10.
 
 use serde_json::Value;
 use std::{collections::HashMap, fs, sync::Mutex};
@@ -16,9 +16,11 @@ fn main() -> anyhow::Result<()> {
     let models = Models::new(std::env::args().nth(1).expect("a folder with the models").into());
     let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
     let only = std::env::args().nth(2);
-    for set in ["a", "b"].into_iter().filter(|set| only.as_ref().is_none_or(|only| only == set)) {
-        let all: Value =
-            serde_json::from_str(&fs::read_to_string(format!("bench/retrieval/results/everyday_{set}.json"))?)?;
+    for set in only.as_deref().map_or(vec!["a", "b", "ab"], |only| vec![only]) {
+        let read = |one: char| -> anyhow::Result<Value> {
+            Ok(serde_json::from_str(&fs::read_to_string(format!("bench/retrieval/results/everyday_{one}.json"))?)?)
+        };
+        let all = set.chars().map(read).collect::<anyhow::Result<Vec<_>>>()?;
         let note = |(key, one): (&String, &Value)| Note {
             id: Id::of(&[key]),
             text: text(&one["text"]),
@@ -30,7 +32,8 @@ fn main() -> anyhow::Result<()> {
         };
         let mut store = Store::in_memory()?;
         store.set_reader(READER)?;
-        store.write(all["memories"].as_object().into_iter().flatten().map(note).map(Body::Note).collect())?;
+        let memories = all.iter().filter_map(|one| one["memories"].as_object()).flatten();
+        store.write(memories.map(note).map(Body::Note).collect())?;
         loop {
             let (numbers, texts): (Vec<_>, Vec<_>) = store.waiting(64)?.0.into_iter().unzip();
             if numbers.is_empty() {
@@ -41,7 +44,8 @@ fn main() -> anyhow::Result<()> {
         let store = Mutex::new(store);
         // By who wrote the query, and with the models or with words alone.
         let mut sums: HashMap<(usize, bool), [usize; 6]> = HashMap::new();
-        for question in all["questions"].as_array().into_iter().flatten() {
+        let questions: Vec<&Value> = all.iter().filter_map(|one| one["questions"].as_array()).flatten().collect();
+        for question in &questions {
             let needs: Vec<Id> =
                 question["needs"].as_array().into_iter().flatten().map(|key| Id::of(&[&text(key)])).collect();
             let queries: Vec<String> = question["queries"].as_array().into_iter().flatten().map(text).collect();
@@ -69,19 +73,18 @@ fn main() -> anyhow::Result<()> {
                 }
             }
         }
-        let asked = all["questions"].as_array().map_or(0, Vec::len);
         for with in [true, false] {
             for (who, name) in
                 ["the person's words", "key words", "a question", "words and key words"].iter().enumerate()
             {
-                let [needs, found, close, questions, whole, tokens] = sums[&(who, with)];
+                let [needs, found, close, with_needs, whole, tokens] = sums[&(who, with)];
                 println!(
                     "{set}, {}, {name}: {:.0}% of what matters ({:.0}% by the old rule), all of it for {:.0}%, {} tokens",
                     if with { "models" } else { "words alone" },
                     100.0 * found as f64 / needs as f64,
                     100.0 * close as f64 / needs as f64,
-                    100.0 * whole as f64 / questions as f64,
-                    tokens / asked,
+                    100.0 * whole as f64 / with_needs as f64,
+                    tokens / questions.len(),
                 );
             }
         }
