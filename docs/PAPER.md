@@ -97,7 +97,7 @@ Secrets are replaced before anything is stored. No language model runs, and no h
 each) are fused by reciprocal rank; a cross-encoder reads the best 24. The best passages are laid out by
 date until the budget is full. [DESIGN.md](DESIGN.md) has every rule and section 4 the reasons.
 
-**Tools.** Agents get `recall`, `read`, `remember`, `forget` and `show`. Their descriptions and the instructions of the server take about 640 tokens of a session. A result is framed
+**Tools.** Agents get `recall`, `read`, `remember`, `forget` and `show`. Their descriptions and the instructions of the server take about 750 tokens of a session, and the first answer ends with 110 more that remind it to save what was said in passing. A result is framed
 as notes, says who said it and when, and carries an id to open the conversation around it.
 
 **Notes and trust.** An agent can save one sentence and quote the words it rests on. If that quote is found in
@@ -410,7 +410,7 @@ an agent sees which statement is newer, and pays for it there.
 **Silence.** For 100 questions about something that the store does not hold, Vixi Memory said "Nothing relevant" to 46 to 70 and put a warning above all others but one.
 Every other tool returned passages for all 100, 1,700 to 8,300 tokens, without such a line.
 
-**What a session pays before anything is asked** for definitions and instructions: Vixi Memory about 640 tokens, Funes 2,724, Longhand 3,421, agentmemory 6,320,
+**What a session pays before anything is asked** for definitions and instructions: Vixi Memory about 750 tokens, Funes 2,724, Longhand 3,421, agentmemory 6,320,
 MemPalace 9,138, ai-memory 29,439. Agents that load definitions only when needed pay less.
 
 ## 8. What it costs to run
