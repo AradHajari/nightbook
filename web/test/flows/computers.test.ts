@@ -334,7 +334,7 @@ test("another computer takes the place of a lost one", async ({ page }) => {
   await page.getByRole("button", { name: "Take over, and remove Mac mini", exact: true }).click()
   await page.getByRole("button", { name: "I wrote them down" }).click()
   await expect(page.getByRole("heading", { name: "This computer took over" })).toBeVisible()
-  await expect(page.getByText("Open Nightbook on MacBook Pro too and choose “That was me”.")).toBeVisible()
+  await expect(page.getByText("Open Vixi Memory on MacBook Pro too and choose “That was me”.")).toBeVisible()
   await page.goto("/#/settings/computers")
   await expect(page.locator("#computers")).toContainText("Waits for your yes there")
   await expect(page.getByRole("button", { name: "Remove MacBook Pro" })).toBeVisible()
@@ -411,13 +411,13 @@ test("what a removed computer left is added or deleted after one question", asyn
 test("a way that only the other computers have is added from the settings", async ({ page }) => {
   await open(page, "trouble")
   await page.getByRole("button", { name: "Settings" }).click()
-  await page.getByRole("button", { name: "Add nightbook at storage.example" }).click()
+  await page.getByRole("button", { name: "Add vixi-memory at storage.example" }).click()
   await expect(page.getByLabel("Address")).toBeHidden()
   await page.getByLabel("Key", { exact: true }).fill("key")
   await page.getByLabel("Secret").fill("secret")
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("button", { name: "Stop using nightbook at storage.example" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Add nightbook at storage.example" })).toBeHidden()
+  await expect(page.getByRole("button", { name: "Stop using vixi-memory at storage.example" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Add vixi-memory at storage.example" })).toBeHidden()
 })
 
 test("while a code waits, only the quick answer is asked for", async ({ page }) => {
@@ -435,7 +435,7 @@ test("an agent says what else there is to know", async ({ page }) => {
   await open(page, "demo")
   await page.getByRole("button", { name: "Settings" }).click()
   const line = page.getByRole("listitem").filter({ hasText: "Antigravity" })
-  await expect(line).toContainText("In T3 Code, add Nightbook under Settings, Tools.")
+  await expect(line).toContainText("In T3 Code, add Vixi Memory under Settings, Tools.")
 })
 
 test("a way that does not work says why", async ({ page }) => {
@@ -443,7 +443,7 @@ test("a way that does not work says why", async ({ page }) => {
   await page.goto("/#/add")
   await page.getByRole("button", { name: /A bucket/ }).click()
   await page.getByLabel("Address").fill("http://bucket.example")
-  await page.getByLabel("Bucket", { exact: true }).fill("nightbook")
+  await page.getByLabel("Bucket", { exact: true }).fill("vixi-memory")
   await page.getByLabel("Key", { exact: true }).fill("key")
   const use = page.getByRole("button", { name: "Use it" })
   await expect(use).toBeDisabled()
@@ -451,7 +451,7 @@ test("a way that does not work says why", async ({ page }) => {
   await use.click()
   await expect(page.getByRole("alert")).toContainText("The way to this storage server is not encrypted.")
   await expect(page.getByRole("alert")).toContainText("Use an address that begins with https://.")
-  await expect(page.getByLabel("Bucket", { exact: true })).toHaveValue("nightbook")
+  await expect(page.getByLabel("Bucket", { exact: true })).toHaveValue("vixi-memory")
 })
 
 test("computers and ways are removed after a question", async ({ page }) => {
@@ -462,7 +462,7 @@ test("computers and ways are removed after a question", async ({ page }) => {
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Stop" }).click()
   await expect(dialog).toContainText("What is there stays, encrypted.")
-  await expect(dialog).toContainText("CloudDocs/Nightbook/")
+  await expect(dialog).toContainText("CloudDocs/Vixi Memory/")
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(page.getByText("iCloud Drive is full.")).toBeHidden()
 
@@ -714,7 +714,7 @@ test("whoever shared before and joins another memory hears where the old files a
   await expect(page.getByRole("heading", { name: "This computer is in" })).toBeVisible()
   await expect(page.getByText("What this computer shared before is still there, encrypted.")).toBeVisible()
   await expect(
-    page.getByText("github.com/maralind/nightbook-vault, branches nightbook/7f3a9c21"),
+    page.getByText("github.com/maralind/vixi-memory-vault, branches nightbook/7f3a9c21"),
   ).toBeVisible()
 })
 
@@ -910,7 +910,7 @@ test("a computer whose folder is old says so, and each way back works at once", 
   await expect(
     page.getByText("Delete it only when none of your computers shares there any more:"),
   ).toBeVisible()
-  await expect(page.getByText(/^github.com\/maralind\/nightbook-vault/)).toBeVisible()
+  await expect(page.getByText(/^github.com\/maralind\/vixi-memory-vault/)).toBeVisible()
 })
 
 test("a computer that is not the owner's does not begin anew over an old folder", async ({ page }) => {
@@ -926,14 +926,14 @@ test("whoever leaves something that cannot be read is asked, and can go on witho
   const ASKED = "does not answer. What is new there may be missing here."
   await open(page, "troubles")
   await page.goto("/#/settings/computers")
-  await page.getByRole("button", { name: /^Stop using nightbook at storage/ }).click()
+  await page.getByRole("button", { name: /^Stop using vixi-memory at storage/ }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("button", { name: "Stop", exact: true }).click()
-  await expect(dialog.getByRole("alert")).toContainText(`nightbook at storage.example ${ASKED}`)
+  await expect(dialog.getByRole("alert")).toContainText(`vixi-memory at storage.example ${ASKED}`)
   await dialog.getByRole("button", { name: "Try again" }).click()
   await expect(dialog.getByRole("alert")).toContainText(ASKED)
   await dialog.getByRole("button", { name: "Go on anyway" }).click()
-  await expect(page.getByRole("button", { name: /^Stop using nightbook at storage/ })).toBeHidden()
+  await expect(page.getByRole("button", { name: /^Stop using vixi-memory at storage/ })).toBeHidden()
 
   await page.goto("/#/join")
   await page.getByRole("textbox", { name: "Code" }).fill(CODES.unread)

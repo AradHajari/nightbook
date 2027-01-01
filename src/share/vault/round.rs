@@ -318,7 +318,8 @@ impl Vault {
             }
             if seen.bad.values().any(|bad| bad.is_newer) {
                 missing.insert(
-                    "A newer Nightbook shares there too. Update Nightbook here first to read all of it.".into(),
+                    "A newer version of Vixi Memory shares there too. Update Vixi Memory here first to read all of it."
+                        .into(),
                 );
             }
             if visit.error.is_some() {
@@ -596,7 +597,7 @@ impl Vault {
             } else {
                 visit.seen.looked.contains_key(path) || store.knows(name.file)?
             };
-            // Only the Nightbook that wrote it knows what a newer one is for.
+            // Only the version that wrote it knows what a newer one is for.
             let is_newer = visit.seen.bad.get(path).is_some_and(|bad| bad.is_newer);
             let is_over = is_known && !is_newer && self.is_over(visit, &name, &files);
             if is_over && visit.seen.may_clear(name.folder) {

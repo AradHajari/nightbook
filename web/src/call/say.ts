@@ -24,7 +24,7 @@ const NAMES: Record<string, string> = {
 }
 /** An agent chooses what it calls itself, so only a known name is said. */
 export const agentName = (id: string | null) =>
-  id !== null && Object.hasOwn(NAMES, id) ? NAMES[id] : "An agent"
+  id !== null && Object.hasOwn(NAMES, id) ? NAMES[id] : "An AI app"
 
 const some = (n: number) => (n === 1 ? "a memory" : count(n, "memory", "memories"))
 const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgot" }
@@ -170,7 +170,7 @@ function sayForgotten(
   }
   if (named?.title) return show(leafOfNamed(named, isFailed ? null : { text: "Forgotten" }, !isFailed))
   if (named && !around && !offline) return { is: "wait", head, leaves: 1 }
-  return line(isFailed ? "Nothing was forgotten." : `${head}. You can bring it back in Nightbook.`)
+  return line(isFailed ? "Nothing was forgotten." : `${head}. You can bring it back in Vixi Memory.`)
 }
 
 const mark = (id: string, field: Mark["field"], on: boolean): Mark[] => [{ id, field, on }]

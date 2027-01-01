@@ -222,7 +222,7 @@ fn text_that_the_store_removed_leaves_the_way_too() {
     assert!(!readable(&place, &a).contains("a slip of the tongue"));
 }
 
-/// An older Nightbook let something through that the rules of this one take for a secret.
+/// An older version of Vixi Memory let something through that the rules of this one take for a secret.
 #[test]
 fn what_newer_rules_take_for_a_secret_leaves_the_way() {
     let place = place();

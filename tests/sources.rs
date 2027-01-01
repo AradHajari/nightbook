@@ -1,15 +1,15 @@
 //! Every rule about who wrote a message, on small made-up logs in `tests/fixtures`.
 
-use nightbook::reader::{Progress, Reader};
-use nightbook::record::Who::{self, *};
-use nightbook::sources::{About, Antigravity, Claude, Codex, Gemini, OpenCode, Pi, Source, Turn};
-use nightbook::store::{Page, Store};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tempfile::{TempDir, tempdir};
+use vixi_memory::reader::{Progress, Reader};
+use vixi_memory::record::Who::{self, *};
+use vixi_memory::sources::{About, Antigravity, Claude, Codex, Gemini, OpenCode, Pi, Source, Turn};
+use vixi_memory::store::{Page, Store};
 
 const DONE: &str = "UPDATE session_message SET time_updated = 400, data = json_set(data, '$.time.completed', 400,
                     '$.content[0].text', 'Half an answer no more') WHERE id = 'msg_f'";

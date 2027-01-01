@@ -47,7 +47,7 @@ const titled = async (page: Page, title: string) =>
 /** What the program told the card in older versions: only the ids. */
 const did = (tool: string, notes: string[], more: Asked = {}) => ({
   content: [],
-  _meta: { "nightbook/activity": { id: "x", at: 1, tool, agent: "claude", query: null, notes, ...more } },
+  _meta: { "vixi-memory/activity": { id: "x", at: 1, tool, agent: "claude", query: null, notes, ...more } },
 })
 
 const card = (page: Page, n = 0) => page.frameLocator("iframe").nth(n).locator(".call")
@@ -96,7 +96,7 @@ test("a search holds the room of what it finds, and then shows the memories and 
   await expect(card(page).locator(".memory-text")).toHaveCount(0)
   // It reads what it shows and nothing else, and holds no connection.
   expect(await heard(page, "resources/read")).toEqual([
-    { uri: expect.stringMatching(/^ui:\/\/nightbook\/api\/around\?ids=/) },
+    { uri: expect.stringMatching(/^ui:\/\/vixi-memory\/api\/around\?ids=/) },
   ])
 })
 
@@ -247,7 +247,7 @@ test("an agent does not forget what the person approved", async ({ page }) => {
   const { id } = (await memories(page)).find(({ confirmed }) => confirmed)!
   const result = await ask(page, "POST", "/api/tool", { name: "forget", arguments: { id } })
   await call(page, "forget", { id }, { result })
-  await expect(head(page)).toHaveText("An agent could not forget a memory")
+  await expect(head(page)).toHaveText("An AI app could not forget a memory")
   await expect(card(page)).toContainText("You approved it, so only you can forget it")
   expect((await ask(page, "GET", `/api/notes/${id}`)).note.hidden).toBe(false)
 })
@@ -288,7 +288,7 @@ test("a card stays as it is when nobody answers any more", async ({ page }) => {
   const asked = (name: string, asks: Asked) => ask(page, "POST", "/api/tool", { name, arguments: asks })
   const found = await asked("recall", CHARTS)
   const saved = await asked("remember", BOAT)
-  const [{ id }] = saved._meta["nightbook/activity"].notes
+  const [{ id }] = saved._meta["vixi-memory/activity"].notes
   const forgot = await asked("forget", { id })
   // Once it says so, and once it says nothing at all.
   for (const [i, silence] of (["asleep", "mute"] as const).entries()) {
@@ -308,7 +308,7 @@ test("a card stays as it is when nobody answers any more", async ({ page }) => {
     await stands(page, n + 2, ["Claude forgot a memory", "People › Jonas", BOAT.title, "Forgotten"])
   }
   for (const frame of cards(page))
-    await expect(frame.locator("body")).not.toContainText(/answer|Nightbook|try again/i)
+    await expect(frame.locator("body")).not.toContainText(/answer|Vixi Memory|try again/i)
 })
 
 test("a call of an older version has only ids, and is shown when it is known what they are", async ({

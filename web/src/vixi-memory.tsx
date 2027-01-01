@@ -187,7 +187,7 @@ function useEverything(isOffline: boolean) {
     const { computer, sharing } = state.value ?? {}
     const here = [...(computer ? [computer] : []), ...(sharing?.computers ?? [])]
     const computers = new Map([...(sharing?.removed ?? []), ...here].map(({ id, name }) => [id, name]))
-    // Brought in from a file with `nightbook import`.
+    // Brought in from a file with `vixi-memory import`.
     agents.set("import", "Imported")
     return {
       agent: (id: string) => agents.get(id) ?? id,
@@ -205,10 +205,10 @@ type Everything = ReturnType<typeof useEverything>
 const Context = createContext<Everything | null>(null)
 
 /** `isOffline`: the program does not answer. */
-export function NightbookProvider({ isOffline, children }: { isOffline: boolean; children: ReactNode }) {
+export function VixiMemoryProvider({ isOffline, children }: { isOffline: boolean; children: ReactNode }) {
   return <Context value={useEverything(isOffline)}>{children}</Context>
 }
 
-export function useNightbook() {
+export function useVixiMemory() {
   return useContext(Context)!
 }

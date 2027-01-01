@@ -5,12 +5,12 @@ import { readMap } from "./drawn"
 /** Tickets that begin with the first steps. */
 const FIRST = ["fresh", "new", "empty"]
 
-/** Opens the window as `nightbook open` does. Every ticket gets a memory of its own. */
+/** Opens the window as `vixi-memory open` does. Every ticket gets a memory of its own. */
 export async function open(page: Page, ticket: string, options: { started?: boolean } = {}) {
   await readMap(page)
   await page.goto(`/#ticket=${ticket}`)
   if (ticket === "wrong") return
-  await page.waitForFunction(() => sessionStorage.getItem("nightbook.token"))
+  await page.waitForFunction(() => sessionStorage.getItem("vixi-memory.token"))
   if (options.started) {
     await ask(page, "POST", "/api/settings", { window: { started: true } })
     await page.reload()
@@ -23,7 +23,7 @@ export async function open(page: Page, ticket: string, options: { started?: bool
 export const ask = (page: Page, method: string, path: string, body: object | null = null) =>
   page.evaluate(
     async ([method, path, body]) => {
-      const headers = { Authorization: `Bearer ${sessionStorage.getItem("nightbook.token")}` }
+      const headers = { Authorization: `Bearer ${sessionStorage.getItem("vixi-memory.token")}` }
       return (await fetch(path, { method, headers, body })).json()
     },
     [method, path, body && JSON.stringify(body)] as const,

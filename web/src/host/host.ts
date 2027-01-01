@@ -21,6 +21,8 @@ export type HostContext = {
   containerDimensions?: { width?: number; maxWidth?: number; height?: number; maxHeight?: number }
   safeAreaInsets?: { top: number; right: number; bottom: number; left: number }
   /** Not in the protocol: an app that may change the memory, such as Vixi, says so here. */
+  "vixi-memory"?: { write?: boolean }
+  /** The same, from a Vixi that knows only the former name. */
   nightbook?: { write?: boolean }
 }
 
@@ -72,7 +74,7 @@ export class Host {
   async meet() {
     const { hostContext } = (await this.ask("ui/initialize", {
       protocolVersion: PROTOCOL,
-      appInfo: { name: "Nightbook", version: "1" },
+      appInfo: { name: "Vixi Memory", version: "1" },
       appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
     })) as { hostContext?: HostContext }
     this.context = hostContext ?? {}
@@ -86,7 +88,7 @@ export class Host {
         this.waiting.set(id, { resolve, reject })
         this.post({ id, method, params })
         if (patience)
-          setTimeout(() => this.settle(id, new Problem("Nightbook does not answer.", null, 0)), patience)
+          setTimeout(() => this.settle(id, new Problem("Vixi Memory does not answer.", null, 0)), patience)
       }
       if (this.waiting.size < AT_ONCE) send()
       else this.queue.push(send)

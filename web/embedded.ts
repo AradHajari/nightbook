@@ -50,7 +50,7 @@ const page = (css: string, code: string) => `<!doctype html>
     <meta http-equiv="Content-Security-Policy" content="${POLICY}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Nightbook</title>
+    <title>Vixi Memory</title>
     <style>${css}</style>
   </head>
   <body>

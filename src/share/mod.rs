@@ -58,8 +58,9 @@ pub trait Route: Send {
     }
 }
 
-/// The first line of every blob. If a later version writes something that this one does not know, such as a new kind of
-/// record, it goes into files with a higher number.
+/// The first line of every blob. It has the name from before 0.3, and so have the labels inside the encryption, the
+/// branches and the objects in a bucket: with another one nobody could read what is shared already. If a later version
+/// writes something that this one does not know, such as a new kind of record, it goes into files with a higher number.
 const FORMAT: &str = "nightbook/1\n";
 
 /// Whether a later version wrote this.

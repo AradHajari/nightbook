@@ -48,8 +48,8 @@ test("what the agent was asked to show is searched for at once", async ({ page }
 
 test("with nothing saved it says what to say, and not to connect what is connected", async ({ page }) => {
   const card = await openChat(page, "ticket=empty")
-  await expect(card.getByRole("button", { name: "Remember that I like short answers." })).toBeVisible()
-  await expect(card.getByRole("button", { name: "Connect an agent" })).toHaveCount(0)
+  await expect(card.getByRole("button", { name: "I'm vegetarian. Remember that." })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Connect an AI app" })).toHaveCount(0)
 })
 
 test("where nothing may be changed, a memory says where it can be", async ({ page }) => {
@@ -58,7 +58,7 @@ test("where nothing may be changed, a memory says where it can be", async ({ pag
   await expect(card.locator(".panel .actions")).toHaveCount(0)
   await page.keyboard.press("e")
   await expect(card.locator("textarea")).toHaveCount(0)
-  await expect(card.locator(".panel")).toContainText("nightbook open")
+  await expect(card.locator(".panel")).toContainText("vixi-memory open")
   await expect(card.getByRole("button", { name: /to check$/ })).toHaveCount(0)
 
   await openMemory(card, "Offline charts reach 25 kilometres")
@@ -150,7 +150,7 @@ test("changes and a sleeping program are noticed without a stream", async ({ pag
   await openMemory(card, "Uses pnpm in every project")
   await page.evaluate(() => (window.asleep = true))
   await page.clock.fastForward(5000)
-  await expect(card.getByRole("alert")).toContainText("Nightbook is stopped.")
+  await expect(card.getByRole("alert")).toContainText("Vixi Memory is stopped.")
   await page.evaluate(() => (window.asleep = false))
   await page.clock.fastForward(5000)
   await expect(card.getByRole("alert")).toHaveCount(0)
@@ -166,7 +166,7 @@ test("a program that sleeps from the start can be tried again", async ({ page })
     })
   })
   const card = await openChat(page)
-  await expect(card.getByRole("heading", { name: "Nightbook is stopped" })).toBeVisible()
+  await expect(card.getByRole("heading", { name: "Vixi Memory is stopped" })).toBeVisible()
   await page.evaluate(() => Object.assign(window, { asleep: "no" }))
   await card.getByRole("button", { name: "Try again" }).click()
   await expect(card.getByRole("application", { name: /^Map/ })).toBeVisible()

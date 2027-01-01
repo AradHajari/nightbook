@@ -31,7 +31,7 @@ impl Vault {
         self.left.get(&key(name)).is_some_and(Vec::is_empty)
     }
 
-    /// Looks into the files of removed computers that nobody has read, and which Nightbook wrote their reports.
+    /// Looks into the files of removed computers that nobody has read, and which Vixi Memory wrote their reports.
     pub(super) fn look_at_former(&mut self, visit: &mut Visit) -> Result<()> {
         let former: Vec<_> = self.roster.former.iter().map(|former| former.id.clone()).collect();
         for (path, blob) in visit.unseen(REPORT, &former) {

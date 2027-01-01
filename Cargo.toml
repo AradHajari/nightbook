@@ -1,11 +1,11 @@
 [package]
-name = "nightbook"
-version = "0.2.1"
+name = "vixi-memory"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT"
-description = "One memory for all your coding agents, on all your computers"
-repository = "https://github.com/AradHajari/nightbook"
+description = "Open-source memory, shared across your AI providers and devices"
+repository = "https://github.com/AradHajari/vixi-memory"
 exclude = ["bench", "docs/media", "web/node_modules"]
 
 [dependencies]

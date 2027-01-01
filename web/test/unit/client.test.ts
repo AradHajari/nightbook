@@ -47,10 +47,10 @@ describe("the way in", () => {
   test("an old ticket is refused, but does no harm to a window that is signed in", async () => {
     location.hash = "#ticket=old"
     const refusal = () =>
-      answer({ error: "This link was already used or is too old", help: "Run: nightbook open" }, 401)
+      answer({ error: "This link was already used or is too old", help: "Run: vixi-memory open" }, 401)
     fetched.mockResolvedValueOnce(refusal())
-    await expect(enter()).rejects.toMatchObject({ locked: true, help: "Run: nightbook open" })
-    store.set("nightbook.token", "secret")
+    await expect(enter()).rejects.toMatchObject({ locked: true, help: "Run: vixi-memory open" })
+    store.set("vixi-memory.token", "secret")
     fetched.mockResolvedValueOnce(refusal())
     expect(await enter()).toBe(true)
   })
@@ -141,7 +141,7 @@ describe("requests", () => {
   test("an answer that is not JSON still becomes a sentence", async () => {
     fetched.mockResolvedValueOnce(new Response("<html>", { status: 502 }))
     await expect(api.shareNow()).rejects.toMatchObject({
-      message: "Nightbook could not do that.",
+      message: "Vixi Memory could not do that.",
       status: 502,
     })
   })

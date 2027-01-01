@@ -129,7 +129,7 @@ pub fn run(home: Home) -> Result<()> {
 /// Repairs the memory while no process runs.
 pub fn repair(home: &Home) -> Result<Option<Saved>> {
     let guard = File::create(home.path("lock"))?;
-    guard.try_lock().context("Nightbook is just starting. Try again")?;
+    guard.try_lock().context("Vixi Memory is just starting. Try again")?;
     let path = home.path("memory.db");
     let Some((new, saved)) = Store::rescue(&path)? else { return Ok(None) };
     Store::replace(&path, &new)?;
@@ -253,7 +253,7 @@ pub fn secret() -> String {
     data_encoding::BASE64URL_NOPAD.encode(&rand::random::<[u8; 32]>())
 }
 
-/// Shows that this process knows the key, without saying it.
+/// Shows that this process knows the key, without saying it. Under the former name, because version 0.2 may ask.
 pub fn proof(token: &str, nonce: &str) -> String {
     data_encoding::HEXLOWER.encode(&Sha256::digest(format!("nightbook {token} {nonce}")))
 }
@@ -329,7 +329,7 @@ fn is_ours(headers: &HeaderMap, port: u16) -> bool {
 
 async fn check_origin(State(server): Shared, request: Request, next: Next) -> Response {
     if !is_ours(request.headers(), server.port) {
-        return fail(StatusCode::FORBIDDEN, "This request did not come from Nightbook", None);
+        return fail(StatusCode::FORBIDDEN, "This request did not come from Vixi Memory", None);
     }
     let mut answer = next.run(request).await;
     let headers = answer.headers_mut();
@@ -348,7 +348,7 @@ async fn check_token(State(server): Shared, request: Request, next: Next) -> Res
     let given =
         request.headers().get(header::AUTHORIZATION).and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "));
     if !given.is_some_and(|given| same(given, &server.token)) {
-        return fail(StatusCode::UNAUTHORIZED, "This window is not signed in", Some("Run: nightbook open"));
+        return fail(StatusCode::UNAUTHORIZED, "This window is not signed in", Some("Run: vixi-memory open"));
     }
     if request.uri().path() != "/api/changes" {
         server.app.touch();
@@ -382,7 +382,7 @@ async fn session(State(server): Shared, ConnectInfo(them): ConnectInfo<SocketAdd
     let made = body["ticket"].as_str().and_then(|ticket| lock(&server.tickets).remove(ticket));
     match made {
         Some(made) if made.elapsed() < TICKET => axum::Json(json!({"token": server.token})).into_response(),
-        _ => fail(StatusCode::UNAUTHORIZED, "This link was already used or is too old", Some("Run: nightbook open")),
+        _ => fail(StatusCode::UNAUTHORIZED, "This link was already used or is too old", Some("Run: vixi-memory open")),
     }
 }
 
@@ -400,7 +400,7 @@ fn not_json() -> Response {
 /// Runs work that uses the disk or the models away from the threads that serve requests.
 async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Result<T, Response> {
     let done = tokio::task::spawn_blocking(job).await;
-    done.map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "Nightbook made a mistake. Please report it", None))
+    done.map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "Vixi Memory made a mistake. Please report it", None))
 }
 
 async fn window(State(server): Shared, request: Request) -> Response {

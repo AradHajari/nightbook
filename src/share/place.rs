@@ -8,6 +8,7 @@ use super::{Entry, Needs, Route, Trouble, needing, trouble};
 use crate::record::Id;
 use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -188,8 +189,7 @@ impl Place {
             Place::Folder { path } => {
                 let help = "Connect the disk, or start the program that brings the folder here.";
                 ensure!(path.is_dir(), trouble(format!("The folder {} is not there.", path.display()), help));
-                let blobs = Path::new("Nightbook").join(vault.as_str());
-                one(&path.to_string_lossy(), Kind::Folder, Box::new(Folder::new(path, blobs)))
+                one(&path.to_string_lossy(), Kind::Folder, Box::new(Folder::new(path, blobs(path, vault))))
             }
             Place::S3(key) => {
                 let name = format!("{}/{}", key.endpoint, key.bucket);
@@ -203,7 +203,7 @@ impl Place {
                     Some(server) if server.address == address => server.show(vault, blobs),
                     _ => {
                         let start = Server::start(address, vault, blobs);
-                        let help = "Close the program that uses that port, or start Nightbook again.";
+                        let help = "Close the program that uses that port, or start Vixi Memory again.";
                         *host.server =
                             Some(start.map_err(|e| trouble(format!("Cannot listen on Tailscale: {e}."), help))?);
                     }
@@ -237,8 +237,11 @@ impl Place {
         match self {
             Place::Git { url } => Git::vaults(url, host.folder),
             Place::Folder { path } => {
-                let names = Folder::new(path, "Nightbook").groups()?;
-                Ok(names.iter().filter_map(|name| Id::parse(name)).collect())
+                let mut found = BTreeSet::new();
+                for name in NAMES {
+                    found.extend(Folder::new(path, name).groups()?.iter().filter_map(|name| Id::parse(name)));
+                }
+                Ok(found.into_iter().collect())
             }
             Place::S3(key) => S3::open(key, &Id::default())?.vaults(),
             Place::Tailscale => Ok(Vec::new()),
@@ -263,7 +266,7 @@ impl Place {
             ("tailscale", ..) => Ok(Place::Tailscale),
             ("folder", Some(path), _) => {
                 let path = from_home(path, home);
-                // Nightbook works in the background, somewhere else.
+                // Vixi Memory works in the background, somewhere else.
                 ensure!(path.is_absolute(), trouble("This is not a whole path.", "Begin at the disk, or with ~/."));
                 Ok(Place::Folder { path })
             }
@@ -287,7 +290,7 @@ impl Place {
                 let mut paths = (value.map(|path| from_home(path, home)).into_iter())
                     .chain(known.into_iter().map(|(_, path)| path))
                     .chain(is_plain.then(|| home.join(label)));
-                let is_right = |path: &Path| path.join("Nightbook").join(vault.as_str()).is_dir();
+                let is_right = |path: &Path| path.join(blobs(path, vault)).is_dir();
                 let found = paths.find(|path| path.is_absolute() && is_right(path));
                 let path = found.ok_or_else(|| {
                     let help = "Wait until it is there, or write down where it is on this computer.";
@@ -323,7 +326,7 @@ impl Place {
             Place::Git { url } => {
                 Some(format!("{}, branches nightbook/{vault}/…", Hint::Git { url: url.clone() }.label()))
             }
-            Place::Folder { path } => Some(path.join("Nightbook").join(vault.as_str()).display().to_string()),
+            Place::Folder { path } => Some(path.join(blobs(path, vault)).display().to_string()),
             Place::S3(key) => Some(format!("{}/{}/nightbook/{vault}/", key.endpoint.trim_end_matches('/'), key.bucket)),
             // Each computer keeps its own.
             Place::Tailscale => None,
@@ -385,6 +388,16 @@ impl Place {
     }
 }
 
+/// Our folder in one that is shared, as it is called now and as version 0.2 called it.
+const NAMES: [&str; 2] = ["Vixi Memory", "Nightbook"];
+
+/// Where a vault's files are in a shared folder. One that is there under the former name stays there, because a
+/// computer with version 0.2 looks nowhere else.
+fn blobs(path: &Path, vault: &Id) -> PathBuf {
+    let [new, former] = NAMES.map(|name| Path::new(name).join(vault.as_str()));
+    if path.join(&former).is_dir() { former } else { new }
+}
+
 /// A path as a person types it, who may mean their home folder by `~`.
 fn from_home(path: &str, home: &Path) -> PathBuf {
     Path::new(path).strip_prefix("~").map_or_else(|_| path.into(), |rest| home.join(rest))
@@ -425,11 +438,33 @@ mod tests {
         assert!(error.to_string().contains("(Dropbox) has not reached this computer"));
         assert_eq!(super::super::Trouble::of(&error).needs, Some(Needs::Folder));
         let path = home.path().join("Dropbox");
-        std::fs::create_dir_all(path.join("Nightbook").join(vault.as_str())).unwrap();
+        std::fs::create_dir_all(path.join("Vixi Memory").join(vault.as_str())).unwrap();
         assert_eq!(follow(None).unwrap(), Place::Folder { path: path.clone() });
         let place = Place::Folder { path: path.clone() };
         assert_eq!((follow(path.to_str()).unwrap(), follow(Some("~/Dropbox")).unwrap()), (place.clone(), place));
         assert!(Place::follow(&Hint::Git { url: "ext::sh -c id".into() }, &vault, None, None, home.path()).is_err());
+    }
+
+    /// A computer with version 0.2 looks nowhere else.
+    #[test]
+    fn a_vault_that_is_shared_under_the_former_name_stays_there() {
+        let (home, old, new) = (tempfile::tempdir().unwrap(), Id::random(), Id::random());
+        let place = Place::Folder { path: home.path().join("Dropbox") };
+        let (former, now) = (home.path().join("Dropbox/Nightbook"), home.path().join("Dropbox/Vixi Memory"));
+        std::fs::create_dir_all(former.join(old.as_str())).unwrap();
+        let mut server = None;
+        let mut host = Host { home: home.path(), folder: home.path(), serves: false, server: &mut server };
+        for vault in [&old, &new] {
+            let put = [(format!("pair/{}.0", Id::random()), b"something".to_vec())];
+            place.open(vault, &mut host)[0].route.change(&put, &[]).unwrap();
+        }
+        assert!(former.join(old.as_str()).join("pair").exists() && !now.join(old.as_str()).exists());
+        assert!(now.join(new.as_str()).join("pair").exists() && !former.join(new.as_str()).exists());
+        let all = |vaults: Vec<Id>| vaults.into_iter().collect::<BTreeSet<_>>();
+        assert_eq!(all(place.vaults(&host).unwrap()), all(vec![old.clone(), new]), "both are found with the words");
+        let hint = Hint::Folder { label: "Dropbox".into() };
+        assert_eq!(Place::follow(&hint, &old, None, None, home.path()).unwrap(), place);
+        assert_eq!(place.stays(&old), Some(former.join(old.as_str()).display().to_string()));
     }
 
     #[test]
@@ -439,7 +474,7 @@ mod tests {
             Place::follow(&Hint::Folder { label: label.into() }, &vault, None, None, &home.path().join("me"))
         };
         for path in ["me/Shared", "other"] {
-            std::fs::create_dir_all(home.path().join(path).join("Nightbook").join(vault.as_str())).unwrap();
+            std::fs::create_dir_all(home.path().join(path).join("Vixi Memory").join(vault.as_str())).unwrap();
         }
         assert_eq!(follow("Shared").unwrap(), Place::Folder { path: home.path().join("me/Shared") });
         let outside = home.path().join("other").display().to_string();
@@ -453,7 +488,7 @@ mod tests {
     fn a_folder_that_is_given_with_a_code_needs_its_whole_path() {
         let (vault, here) = (Id::random(), std::env::current_dir().unwrap());
         let shared = tempfile::tempdir_in(&here).unwrap();
-        std::fs::create_dir_all(shared.path().join("Nightbook").join(vault.as_str())).unwrap();
+        std::fs::create_dir_all(shared.path().join("Vixi Memory").join(vault.as_str())).unwrap();
         let hint = Hint::Folder { label: "Shared".into() };
         let follow = |path: &Path| Place::follow(&hint, &vault, path.to_str(), None, shared.path());
         assert!(follow(shared.path()).is_ok() && follow(shared.path().strip_prefix(&here).unwrap()).is_err());
@@ -474,7 +509,7 @@ mod tests {
     fn of_two_folders_the_one_with_that_name_is_meant() {
         let (home, vault) = (tempfile::tempdir().unwrap(), Id::random());
         for name in ["Dropbox", "OneDrive"] {
-            std::fs::create_dir_all(home.path().join(name).join("Nightbook").join(vault.as_str())).unwrap();
+            std::fs::create_dir_all(home.path().join(name).join("Vixi Memory").join(vault.as_str())).unwrap();
             let hint = Hint::Folder { label: name.into() };
             let place = Place::follow(&hint, &vault, None, None, home.path()).unwrap();
             assert_eq!(place, Place::Folder { path: home.path().join(name) });

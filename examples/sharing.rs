@@ -4,15 +4,15 @@
 //! the other computer by itself. Everything in it is made up. bench/sharing/run.sh prepares the places and cleans up.
 
 use anyhow::{Context, Result, ensure};
-use nightbook::{
-    record::{Body, Id, Message, Note, Session, Who, now},
-    share::{Engine, S3Key, Stage, Where},
-    store::Store,
-};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use vixi_memory::{
+    record::{Body, Id, Message, Note, Session, Who, now},
+    share::{Engine, S3Key, Stage, Where},
+    store::Store,
+};
 
 const MESSAGES: usize = 5_000;
 const ROUNDS: usize = 15;

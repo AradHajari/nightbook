@@ -177,7 +177,7 @@ export function useFilled() {
 }
 
 /** Every way into the window begins with this command. */
-export const OPEN = "nightbook open"
+export const OPEN = "vixi-memory open"
 
 /** What the program says. Commands in it are between backticks, and a long path goes on below after a slash. */
 export function Said({ children }: { children: string }) {

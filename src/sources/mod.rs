@@ -1,4 +1,4 @@
-//! Readers for the session files coding agents already keep. Each one finds what a person typed and what the agent
+//! Readers for the session files that AI apps already keep. Each one finds what a person typed and what the agent
 //! answered, and nothing else: no reasoning, no tool calls, no tool output, no text a program put in the prompt.
 
 mod antigravity;

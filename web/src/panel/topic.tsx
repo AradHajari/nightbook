@@ -3,7 +3,7 @@ import { asProblem, type Problem } from "../api/client"
 import { useHost } from "../host/use-host"
 import { SECTIONS, UNSORTED } from "../map/colours"
 import { topicId, type Topic } from "../map/tree"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Words } from "../parts/parts"
 import { go } from "../route"
@@ -36,7 +36,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
       </p>
       {isUnsorted ? (
         <div className="ask-agent">
-          <p>Any of your agents can give them a place. Ask it:</p>
+          <p>Any of your AI apps can give them a place. Ask it:</p>
           <Words>{ASK}</Words>
         </div>
       ) : (
@@ -63,7 +63,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
 }
 
 function Rename({ topic, onDone }: { topic: Topic; onDone: () => void }) {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   const [name, setName] = useState(topic.name)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [isSaving, setSaving] = useState(false)

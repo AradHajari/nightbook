@@ -4,9 +4,9 @@
 use anyhow::{Context, Result};
 use std::net::SocketAddr;
 
-/// Tests and scripts set `NIGHTBOOK_NO_BROWSER`, so that nothing appears on the screen of whoever sits there.
+/// Tests and scripts set `VIXI_MEMORY_NO_BROWSER`, so that nothing appears on the screen of whoever sits there.
 pub fn open(url: &str) -> Result<()> {
-    anyhow::ensure!(std::env::var_os("NIGHTBOOK_NO_BROWSER").is_none(), "NIGHTBOOK_NO_BROWSER is set");
+    anyhow::ensure!(crate::home::setting("NO_BROWSER").is_none(), "VIXI_MEMORY_NO_BROWSER is set");
     #[cfg(unix)]
     anyhow::ensure!(std::env::home_dir().is_some_and(|home| is_own(&home)), "HOME is not this person's folder");
     #[cfg(target_os = "macos")]

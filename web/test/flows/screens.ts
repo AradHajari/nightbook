@@ -259,7 +259,7 @@ export const SCREENS: Record<string, Screen> = {
       const { id } = await titled(page, "Uses pnpm in every project")
       await page.route(/api\//, (route) => route.abort())
       await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
-      await expect(page.locator(".news")).toContainText("Nightbook is not running.")
+      await expect(page.locator(".news")).toContainText("Vixi Memory is not running.")
     },
   },
   "adding failed": {

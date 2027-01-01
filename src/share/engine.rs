@@ -411,7 +411,7 @@ impl Engine {
     fn owner<'a>(&self, work: &'a mut Work) -> Result<&'a mut Vault> {
         let vault = work.vault.as_mut().ok_or_else(|| trouble("Sharing is off.", "Choose where to share first."))?;
         let owner = vault.roster.member(&vault.roster.owner).map_or("the owner", |owner| &owner.name);
-        ensure!(vault.is_owner(), trouble("Only the owner can do this.", format!("Open Nightbook on {owner}.")));
+        ensure!(vault.is_owner(), trouble("Only the owner can do this.", format!("Open Vixi Memory on {owner}.")));
         ensure!(vault.state.stopped.is_none(), trouble("Sharing stopped.", "Choose where to share."));
         Ok(vault)
     }

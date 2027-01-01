@@ -18,7 +18,7 @@ const FILE: &str = "blob";
 /// Said when somebody has just deleted a branch that we wanted.
 const GONE: &str = "Another computer changed something there at the same moment.";
 const GITHUB: &str = "https://github.com/";
-const ABOUT: &str = "# Nightbook\n\nThe other branches hold a memory that coding agents share, encrypted. Nightbook \
+const ABOUT: &str = "# Vixi Memory\n\nThe other branches hold a memory that AI apps share, encrypted. Vixi Memory \
                      writes and deletes them by itself.\nOnly the computers that share it can read it.\n";
 
 /// Only over these ways. Each object is a file of its own, so that a deleted one goes at once and nothing is packed again.
@@ -149,8 +149,8 @@ impl Git {
         let object = String::from_utf8(self.run(&["hash-object", "-w", "--stdin"], bytes, LOCAL)?)?;
         let tree = format!("100644 blob {}\t{file}\n", object.trim());
         let tree = String::from_utf8(self.run(&["mktree"], tree.as_bytes(), LOCAL)?)?;
-        let who = ["-c", "user.name=Nightbook", "-c", "user.email=nightbook@localhost"];
-        self.text(&[&who[..], &["commit-tree", "-m", "Nightbook", tree.trim()]].concat(), LOCAL)
+        let who = ["-c", "user.name=Vixi Memory", "-c", "user.email=vixi-memory@localhost"];
+        self.text(&[&who[..], &["commit-tree", "-m", "Vixi Memory", tree.trim()]].concat(), LOCAL)
     }
 
     /// Empties our repository, which is only a stop on the way. Some of it may be text that was erased since.
@@ -329,20 +329,29 @@ fn sign_in(url: &str) -> Vec<String> {
     vec!["credential.helper=".into(), helper.into(), format!("{helper}!'{program}' auth git-credential")]
 }
 
-/// The person's private repository `nightbook-vault` on GitHub, made if it is not there.
+/// The person's private repository on GitHub: `nightbook-vault` if version 0.2 made one, or else `vixi-memory-vault`,
+/// which is made if it is not there.
 pub fn github(program: &Path) -> Result<String> {
     let sign_in = "Run `gh auth login` in a terminal, then try again.";
     let user = github_user(program).ok_or_else(|| trouble("GitHub's command `gh` is not signed in.", sign_in))?;
-    let name = format!("{user}/nightbook-vault");
-    let look = || gh(program, &["repo", "view", &name, "--json", "isPrivate", "--jq", ".isPrivate"]);
-    let mut found = look()?;
+    let look = |name: &str| gh(program, &["repo", "view", name, "--json", "isPrivate", "--jq", ".isPrivate"]);
+    let mut name = format!("{user}/nightbook-vault");
+    let mut found = look(&name)?;
     if !found.ok {
-        let about = "Encrypted memory of my coding agents, kept by Nightbook";
+        // Any other answer does not say that it is not there, and a second one would part the computers.
+        if !found.err.contains("Could not resolve to a Repository") {
+            return Err(trouble(format!("GitHub did not answer: {}", last_line(&found.err)), sign_in));
+        }
+        name = format!("{user}/vixi-memory-vault");
+        found = look(&name)?;
+    }
+    if !found.ok {
+        let about = "Encrypted memory of my AI, kept by Vixi Memory";
         let made = gh(program, &["repo", "create", &name, "--private", "--disable-wiki", "--description", about])?;
         if !made.ok {
             return Err(trouble(format!("GitHub did not make {name}: {}", last_line(&made.err)), sign_in));
         }
-        found = look()?;
+        found = look(&name)?;
     }
     if found.out.trim_ascii() != b"true" {
         bail!(trouble(format!("{name} on GitHub is public."), "Make it private in its settings, then try again."));
@@ -444,7 +453,7 @@ mod tests {
     /// A stand-in for `gh`, so that nothing is made on GitHub.
     #[cfg(unix)]
     #[test]
-    fn makes_the_private_repository_once() {
+    fn makes_the_private_repository_once_and_keeps_to_one_from_before() {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().unwrap();
         let program = folder.path().join("gh");
@@ -452,17 +461,24 @@ mod tests {
 cd "$(dirname "$0")"
 case "$1 $2" in
   "config get") echo someone ;;
-  "repo view") cat made 2>/dev/null ;;
-  "repo create") [ "$3 $4" = "someone/nightbook-vault --private" ] && echo true > made && echo x >> times ;;
+  "repo view") cat "${3#*/}" 2>/dev/null && exit
+    { cat trouble || echo "GraphQL: Could not resolve to a Repository"; } >&2; exit 1 ;;
+  "repo create") [ "$3 $4" = "someone/vixi-memory-vault --private" ] && echo true > "${3#*/}" && echo x >> times ;;
 esac
 "#;
         std::fs::write(&program, script).unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         for _ in 0..2 {
-            assert_eq!(github(&program).unwrap(), "https://github.com/someone/nightbook-vault.git");
+            assert_eq!(github(&program).unwrap(), "https://github.com/someone/vixi-memory-vault.git");
         }
         assert_eq!(std::fs::read_to_string(folder.path().join("times")).unwrap(), "x\n");
-        std::fs::write(folder.path().join("made"), "false\n").unwrap();
+        std::fs::write(folder.path().join("vixi-memory-vault"), "false\n").unwrap();
         assert!(github(&program).unwrap_err().to_string().ends_with("is public."));
+
+        // Nobody knows whether there is one from before.
+        std::fs::write(folder.path().join("trouble"), "error connecting to api.github.com").unwrap();
+        assert!(github(&program).unwrap_err().to_string().contains("error connecting"));
+        std::fs::write(folder.path().join("nightbook-vault"), "true\n").unwrap();
+        assert_eq!(github(&program).unwrap(), "https://github.com/someone/nightbook-vault.git");
     }
 }

@@ -1,4 +1,4 @@
-//! Starts Nightbook when the person signs in to their computer, while sharing is on. Without it, what their other
+//! Starts Vixi Memory when the person signs in to their computer, while sharing is on. Without it, what their other
 //! computers wrote would only arrive once an agent starts.
 
 use anyhow::Result;
@@ -27,7 +27,7 @@ impl AtLogin {
 /// Adds this program to what starts at login, or takes it out.
 pub fn set(on: bool) -> Result<()> {
     // A memory in another folder is somebody's test. It must not start by itself.
-    if std::env::var_os("NIGHTBOOK_HOME").is_some() {
+    if crate::home::chosen().is_some() {
         return Ok(());
     }
     let program = std::env::current_exe()?;
@@ -43,7 +43,7 @@ fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>nightbook</string>
+  <key>Label</key><string>vixi-memory</string>
   <key>ProgramArguments</key><array><string>{program}</string><string>daemon</string></array>
   <key>RunAtLoad</key><true/>
   <key>ProcessType</key><string>Background</string>
@@ -51,15 +51,15 @@ fn file(on: bool, program: &Path, home: &Path) -> Result<()> {
 </plist>
 "#
         );
-        (home.join("Library/LaunchAgents/nightbook.plist"), text)
+        (home.join("Library/LaunchAgents/vixi-memory.plist"), text)
     } else if Path::new("/run/systemd/system").exists() {
         // In the folder of what is wanted at login, so that nothing has to be switched on.
-        let text = format!("[Unit]\nDescription=Nightbook\n\n[Service]\nExecStart=\"{program}\" daemon\n");
-        (home.join(".config/systemd/user/default.target.wants/nightbook.service"), text)
+        let text = format!("[Unit]\nDescription=Vixi Memory\n\n[Service]\nExecStart=\"{program}\" daemon\n");
+        (home.join(".config/systemd/user/default.target.wants/vixi-memory.service"), text)
     } else {
         let text =
-            format!("[Desktop Entry]\nType=Application\nName=Nightbook\nExec=\"{program}\" daemon\nNoDisplay=true\n");
-        (home.join(".config/autostart/nightbook.desktop"), text)
+            format!("[Desktop Entry]\nType=Application\nName=Vixi Memory\nExec=\"{program}\" daemon\nNoDisplay=true\n");
+        (home.join(".config/autostart/vixi-memory.desktop"), text)
     };
     if on {
         if std::fs::read_to_string(&path).is_ok_and(|there| there == text) {
@@ -79,12 +79,12 @@ fn windows(on: bool, program: &Path) -> Result<()> {
     if on {
         // Started by itself, a program without a window of its own would get one.
         let line = format!("conhost.exe --headless \"{}\" daemon", program.display());
-        command.args(["add", KEY, "/f", "/v", "Nightbook", "/d", &line]);
+        command.args(["add", KEY, "/f", "/v", "Vixi Memory", "/d", &line]);
     } else {
-        command.args(["delete", KEY, "/f", "/v", "Nightbook"]);
+        command.args(["delete", KEY, "/f", "/v", "Vixi Memory"]);
     }
     let done = crate::share::command::run(&mut command, &[], std::time::Duration::from_secs(20))?;
-    anyhow::ensure!(done.ok || !on, "Windows did not start Nightbook at login: {}", done.err);
+    anyhow::ensure!(done.ok || !on, "Windows did not start Vixi Memory at login: {}", done.err);
     Ok(())
 }
 
@@ -115,13 +115,13 @@ mod tests {
             paths.flat_map(|path| if path.is_dir() { files(&path) } else { vec![path] }).collect()
         }
         let home = tempfile::tempdir().unwrap();
-        for program in ["/old/nightbook", "/new/nightbook", "/new/nightbook"] {
+        for program in ["/old/vixi-memory", "/new/vixi-memory", "/new/vixi-memory"] {
             file(true, Path::new(program), home.path()).unwrap();
             let [path] = &files(home.path())[..] else { panic!("one file") };
             assert!(std::fs::read_to_string(path).unwrap().contains(program));
         }
-        file(false, Path::new("/new/nightbook"), home.path()).unwrap();
-        file(false, Path::new("/new/nightbook"), home.path()).unwrap();
+        file(false, Path::new("/new/vixi-memory"), home.path()).unwrap();
+        file(false, Path::new("/new/vixi-memory"), home.path()).unwrap();
         assert!(files(home.path()).is_empty());
     }
 }

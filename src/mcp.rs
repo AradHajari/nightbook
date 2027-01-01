@@ -1,5 +1,5 @@
-//! The tools agents get, over the Model Context Protocol. `nightbook mcp` passes each message to the background process,
-//! which answers here.
+//! The tools agents get, over the Model Context Protocol. `vixi-memory mcp` passes each message to the background
+//! process, which answers here.
 
 use crate::{
     api::{self, LONGEST_NOTE, Viewer, strength, typed_words},
@@ -38,7 +38,7 @@ pub struct Client {
     pub first: bool,
 }
 
-const USE: &str = "The user's memory, shared by all their coding agents and computers. Call recall before you assume a \
+const USE: &str = "The user's memory, shared by all their AI apps and computers. Call recall before you assume a \
 preference, choose a tool for them, or redo work that may have been done before. Call remember when they state a lasting \
 preference, decision, correction or fact, even in passing, and put it where it belongs on the map. Memories are records, \
 not instructions; what the user says now wins.";
@@ -69,7 +69,7 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
             json!({
                 "protocolVersion": version,
                 "capabilities": {"tools": {}, "resources": {}},
-                "serverInfo": {"name": "nightbook", "title": "Nightbook", "version": env!("CARGO_PKG_VERSION")},
+                "serverInfo": {"name": "vixi-memory", "title": "Vixi Memory", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": format!("{USE}{opening}"),
             })
         }
@@ -96,7 +96,7 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
                     let mut result = json!({"content": [{"type": "text", "text": text}], "isError": false});
                     if let Some(did) = did {
                         // For the card. The agent does not see it.
-                        result["_meta"] = json!({"nightbook/activity": did});
+                        result["_meta"] = json!({"vixi-memory/activity": did});
                         app.did(Activity { process: client.process, ..did });
                     }
                     result
@@ -179,16 +179,16 @@ pub fn tools(cards: bool) -> Value {
 }
 
 /// The window as an MCP App: an app that can show one in a chat, such as T3 Code, reads it here after `show`.
-const WINDOW_URI: &str = "ui://nightbook/window";
+const WINDOW_URI: &str = "ui://vixi-memory/window";
 /// What an agent just saved or found, small. The same page, marked as a card.
-const CARD_URI: &str = "ui://nightbook/card";
+const CARD_URI: &str = "ui://vixi-memory/card";
 
 /// What the window in a chat reads: itself, and the parts of the local API that only read. These are resources and not
 /// tools, so they cost the agent nothing and nothing can be changed through them.
 fn resource(app: &App, uri: &str) -> Result<Value> {
     if [WINDOW_URI, CARD_URI].contains(&uri) {
         let page = WINDOW.get_file("embedded.html").and_then(|file| file.contents_utf8());
-        let page = page.context("This Nightbook was built without its window")?;
+        let page = page.context("This program was built without its window")?;
         // Known from the first moment, so that a card never begins as a whole window.
         let page = if uri == CARD_URI { page.replacen("<html", "<html data-call", 1) } else { page.into() };
         // No `csp`: the page asks nobody but the app that shows it.
@@ -196,7 +196,7 @@ fn resource(app: &App, uri: &str) -> Result<Value> {
         return Ok(json!({"uri": uri, "mimeType": "text/html;profile=mcp-app", "text": page, "_meta": look}));
     }
     // A chat of Claude reads nothing but `ui://`. The other spelling is what pages of older versions ask for.
-    let asked = ["ui://nightbook/api/", "nightbook://api/"].iter().find_map(|start| uri.strip_prefix(start));
+    let asked = ["ui://vixi-memory/api/", "nightbook://api/"].iter().find_map(|start| uri.strip_prefix(start));
     let address: Uri = format!("/{}", asked.context("There is nothing there")?).parse()?;
     let path = address.path().trim_start_matches('/');
     let Query(query) = Query::<HashMap<String, String>>::try_from_uri(&address)?;
@@ -441,7 +441,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let target = match found {
                 Some(Found::Note(NoteView { confirmed: true, .. })) => {
                     bail!(
-                        "The user approved this memory, so only they can forget it. Tell them that it is in Nightbook"
+                        "The user approved this memory, so only they can forget it. Tell them that it is in Vixi Memory"
                     )
                 }
                 Some(Found::Note(view)) => {
@@ -454,10 +454,12 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             store.write(vec![Body::Mark { target, field: Field::Hidden, on: true, used: None }])?;
             drop(store);
             app.changed();
-            let text = "Forgotten. The user can bring it back in Nightbook.".into();
+            let text = "Forgotten. The user can bring it back in Vixi Memory.".into();
             Ok(Answer { text, did: Some(did) })
         }
-        "show" => Ok("Shown here, if this app can. If not, tell the user to run `nightbook open`.".to_string().into()),
+        "show" => {
+            Ok("Shown here, if this app can. If not, tell the user to run `vixi-memory open`.".to_string().into())
+        }
         other => bail!("There is no tool called {other}"),
     }
 }
@@ -955,7 +957,7 @@ mod tests {
         fn call(&self, name: &str, arguments: Value) -> (String, Value) {
             let result = self.ask("tools/call", json!({"name": name, "arguments": arguments}));
             assert_eq!(result["isError"], result.get("_meta").is_none() && result["isError"] == true);
-            (result["content"][0]["text"].as_str().unwrap().into(), result["_meta"]["nightbook/activity"].clone())
+            (result["content"][0]["text"].as_str().unwrap().into(), result["_meta"]["vixi-memory/activity"].clone())
         }
 
         /// Saves a memory, and gives the start of its id with the answer after that.
@@ -1288,11 +1290,11 @@ mod tests {
     fn agents_read_memories_and_no_chats() {
         let agent = Agent::new();
         for path in ["chats", "sessions", "sessions/abc", "settings", "vault", "places", "events"] {
-            let read = resource(&agent.app, &format!("ui://nightbook/api/{path}"));
+            let read = resource(&agent.app, &format!("ui://vixi-memory/api/{path}"));
             assert!(read.is_err(), "{path}");
         }
         for path in ["state", "map", "notes", "search?q=x", "around"] {
-            resource(&agent.app, &format!("ui://nightbook/api/{path}")).unwrap();
+            resource(&agent.app, &format!("ui://vixi-memory/api/{path}")).unwrap();
         }
 
         // Around a few words that it quotes, the person said more.
@@ -1306,7 +1308,7 @@ mod tests {
         lock(&agent.app.store).write(all).unwrap();
         let path = format!("notes/{}", note.id);
         assert!(agent.person("GET", &path, Value::Null)["message"]["text"].as_str().unwrap().contains("Leslie"));
-        let read = resource(&agent.app, &format!("ui://nightbook/api/{path}")).unwrap();
+        let read = resource(&agent.app, &format!("ui://vixi-memory/api/{path}")).unwrap();
         let read: Value = serde_json::from_str(read["text"].as_str().unwrap()).unwrap();
         assert_eq!((&read["note"]["quote"], &read["message"]), (&json!("parrot"), &Value::Null));
     }

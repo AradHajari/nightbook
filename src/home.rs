@@ -1,10 +1,11 @@
-//! The folder where everything lives, readable only by the person: `~/.nightbook`, or `NIGHTBOOK_HOME`. And the folders
-//! where the agents keep their files.
+//! The folder where everything lives, readable only by the person: `~/.vixi/memory`, or `VIXI_MEMORY_HOME`. And the
+//! folders where the agents keep their files.
 
 use crate::share::Trouble;
 use anyhow::{Context, Result, ensure};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
+    ffi::OsString,
     fs,
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
@@ -13,8 +14,9 @@ use tempfile::NamedTempFile;
 
 /// What this program puts in its folder. The database is there from the first start on.
 const DATABASE: &str = "memory.db";
-/// How the name of a file that is still being written begins. One stays behind if the program is killed then.
-const UNFINISHED: &str = ".nightbook-";
+/// How the name of a file that is still being written begins. One stays behind if the program is killed then. Version
+/// 0.2 had the other one.
+const UNFINISHED: [&str; 2] = [".vixi-memory-", ".nightbook-"];
 const FILES: [&str; 8] =
     ["lock", "log.txt", "models", "process.json", "settings.json", "share", "token.json", ".DS_Store"];
 
@@ -23,21 +25,21 @@ pub struct Home(PathBuf);
 
 impl Home {
     pub fn open() -> Result<Home> {
-        match std::env::var_os("NIGHTBOOK_HOME").filter(|folder| !folder.is_empty()) {
-            Some(folder) => Home::at(folder.into()),
-            None => Home::at(user_home()?.join(".nightbook")),
+        match chosen() {
+            Some(folder) => Home::at(folder),
+            None => Home::at(user_home()?.join(".vixi/memory")),
         }
     }
 
     /// The path is made absolute here, once: the background process starts in another folder than its caller.
     pub fn at(folder: PathBuf) -> Result<Home> {
-        let folder = std::path::absolute(folder).context("NIGHTBOOK_HOME does not name a folder")?;
+        let folder = std::path::absolute(folder).context("VIXI_MEMORY_HOME does not name a folder")?;
         let is_new = !folder.join(DATABASE).exists();
         if is_new && folder.exists() {
             for entry in fs::read_dir(&folder)? {
                 ensure!(
                     is_ours(&entry?.file_name().to_string_lossy()),
-                    "{} holds something else. Choose an empty folder for NIGHTBOOK_HOME.",
+                    "{} holds something else. Choose an empty folder for VIXI_MEMORY_HOME.",
                     folder.display()
                 );
             }
@@ -95,17 +97,32 @@ impl NotWritten {
 
 impl std::fmt::Display for NotWritten {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "Nightbook cannot write in {}", self.0.display())
+        write!(f, "Vixi Memory cannot write in {}", self.0.display())
     }
 }
 
 /// The database counts too, with the files that SQLite keeps beside it: another process may be making them right now.
 fn is_ours(name: &str) -> bool {
-    FILES.contains(&name) || name.starts_with(DATABASE) || name.starts_with(UNFINISHED)
+    FILES.contains(&name) || name.starts_with(DATABASE) || is_unfinished(name)
+}
+
+pub fn is_unfinished(name: &str) -> bool {
+    UNFINISHED.iter().any(|start| name.starts_with(start))
+}
+
+/// What the person set in the environment, such as `VIXI_MEMORY_HOME` for `HOME`. The name from before 0.3 counts too:
+/// scripts use it to stay away from the person's own memory.
+pub fn setting(name: &str) -> Option<OsString> {
+    ["VIXI_MEMORY", "NIGHTBOOK"].iter().find_map(|start| std::env::var_os(format!("{start}_{name}")))
+}
+
+/// The folder that the person chose for the memory, if it is not the usual one.
+pub fn chosen() -> Option<PathBuf> {
+    setting("HOME").filter(|folder| !folder.is_empty()).map(PathBuf::from)
 }
 
 pub fn user_home() -> Result<PathBuf> {
-    std::env::home_dir().context("This computer does not say where your home folder is. Set NIGHTBOOK_HOME")
+    std::env::home_dir().context("This computer does not say where your home folder is. Set VIXI_MEMORY_HOME")
 }
 
 pub fn user_folder(path: &str) -> PathBuf {
@@ -209,7 +226,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
 pub fn new_beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     let folder = path.parent().context("no folder")?;
     let mut file = tempfile::Builder::new()
-        .prefix(UNFINISHED)
+        .prefix(UNFINISHED[0])
         .tempfile_in(folder)
         .with_context(|| format!("Cannot write in {}", folder.display()))?;
     file.write_all(bytes)?;

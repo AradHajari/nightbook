@@ -26,7 +26,9 @@ type Did = Omit<Activity, "notes"> & { notes: (string | Partial<Named>)[]; sessi
  * only the ids are taken: another server could have written it, and its words would look like the memory's.
  */
 export function readCall({ arguments: asked, result, stopped }: ToolCall): Call | null {
-  const did = result?._meta?.["nightbook/activity"] as Did | undefined
+  // Under the former name in chats from before 0.3.
+  const did = (result?._meta?.["vixi-memory/activity"] ?? result?._meta?.["nightbook/activity"]) as
+    Did | undefined
   const text = result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
   const given = (name: string) => (typeof asked?.[name] === "string" ? (asked[name] as string).trim() : "")
   const tool = did?.tool ?? toolOf(asked)

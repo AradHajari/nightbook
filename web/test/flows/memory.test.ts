@@ -140,7 +140,7 @@ test("an edit is not taken back once somebody has changed the memory again", asy
   await panel(page).getByRole("textbox", { name: "Title" }).fill("Keeps secrets in 1Password")
   await panel(page).getByRole("button", { name: "Save" }).click()
   await expect(page.getByText("Saved", { exact: true })).toBeVisible()
-  await ask(page, "POST", "/api/places", { agent: "nightbook", notes: [{ id, place: ["Work"] }] })
+  await ask(page, "POST", "/api/places", { agent: "vixi-memory", notes: [{ id, place: ["Work"] }] })
   await undo(page)
   await expect(page.getByText("1 memory changed since then, and stayed")).toBeVisible()
   await expect(panel(page).getByRole("heading", { name: "Keeps secrets in 1Password" })).toBeVisible()

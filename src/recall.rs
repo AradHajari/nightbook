@@ -1053,11 +1053,11 @@ mod tests {
         assert_eq!((ranks.iter().filter(|rank| **rank == 0).count(), ranks.len()), (18, 21));
     }
 
-    /// Needs the models: `NIGHTBOOK_MODELS=folder cargo test --release -- --ignored`.
+    /// Needs the models: `VIXI_MEMORY_MODELS=folder cargo test --release -- --ignored`.
     #[test]
     #[ignore]
     fn a_rule_said_in_passing_is_a_weak_match() {
-        let models = Models::new(std::env::var("NIGHTBOOK_MODELS").unwrap().into());
+        let models = Models::new(std::env::var("VIXI_MEMORY_MODELS").unwrap().into());
         let rule = "For Germany we need the double opt-in list, the normal list is not allowed there.";
         let store = sessions(&[&[(1, rule)], &[(1, "The palette follows the system.")]]);
         let ask = |text: &str| {
@@ -1069,11 +1069,11 @@ mod tests {
         assert!(ask("How do I rotate the TLS certificate of the ingress?").starts_with("Nothing"));
     }
 
-    /// Needs the models: `NIGHTBOOK_MODELS=folder cargo test --release -- --ignored`.
+    /// Needs the models: `VIXI_MEMORY_MODELS=folder cargo test --release -- --ignored`.
     #[test]
     #[ignore]
     fn what_is_too_new_for_a_vector_is_found_by_its_words() {
-        let models = Models::new(std::env::var("NIGHTBOOK_MODELS").unwrap().into());
+        let models = Models::new(std::env::var("VIXI_MEMORY_MODELS").unwrap().into());
         models.download(&|| true).unwrap();
         let store = store();
         let bicycle = Note { about: vec!["ferris".into()], ..note("Has a yellow bicycle.", 1) };

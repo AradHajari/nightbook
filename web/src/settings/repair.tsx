@@ -10,8 +10,8 @@ const focus = (block: HTMLElement | null) => block?.focus()
 
 const missing = ({ withoutLogs }: Saved) =>
   withoutLogs
-    ? "What is missing comes back if another computer still has it. It is not read from your agents' logs again, because something you erased could come back."
-    : "What is missing comes back if your agents or another computer still have it."
+    ? "What is missing comes back if another computer still has it. It is not read from the logs of your AI apps again, because something you erased could come back."
+    : "What is missing comes back if your AI apps or another computer still have it."
 
 /** A damaged file, the way out of it, and what came of that. */
 export function Repair({ damage }: { damage: Trouble | null }) {

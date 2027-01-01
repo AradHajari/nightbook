@@ -25,7 +25,7 @@ export function Help({ canChange, onClose }: { canChange: boolean; onClose: () =
         </li>
         <li>
           <Sign r={3.4} isRing />
-          An agent saved it, and you have not said yet that it is right.
+          Your AI saved it, and you have not said yet that it is right.
         </li>
         <li>
           <Sign r={7} />A topic. Press it, and it opens.

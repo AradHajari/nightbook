@@ -113,7 +113,7 @@ impl Remote {
     fn urls(&self) -> [String; 2] {
         [
             format!("https://huggingface.co/{}/resolve/{}/{}", self.model, self.revision, self.file),
-            format!("https://github.com/AradHajari/nightbook/releases/download/models/{}", self.name()),
+            format!("https://github.com/AradHajari/vixi-memory/releases/download/models/{}", self.name()),
         ]
     }
 
@@ -465,11 +465,11 @@ mod tests {
         assert_eq!(fs::read(&part).unwrap(), &TEXT[..10]);
     }
 
-    /// Needs the models: `NIGHTBOOK_MODELS=folder cargo test --release -- --ignored`.
+    /// Needs the models: `VIXI_MEMORY_MODELS=folder cargo test --release -- --ignored`.
     #[test]
     #[ignore]
     fn the_models_read_a_text_the_same_way_alone_and_in_company() {
-        let models = Models::new(std::env::var("NIGHTBOOK_MODELS").unwrap().into());
+        let models = Models::new(std::env::var("VIXI_MEMORY_MODELS").unwrap().into());
         models.download(&|| true).unwrap();
         let texts = [
             "Which package manager do we use?",

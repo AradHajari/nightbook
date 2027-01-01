@@ -1,6 +1,6 @@
 //! The worst that can happen, done for real. It takes minutes, so it runs only when asked for:
-//! `cargo test --release --test hard -- --ignored --nocapture`. With `NIGHTBOOK_MODELS=folder`, a folder that holds the
-//! search models, the process is also killed while it embeds. `ROUNDS=50` makes it shorter.
+//! `cargo test --release --test hard -- --ignored --nocapture`. With `VIXI_MEMORY_MODELS=folder`, a folder that holds
+//! the search models, the process is also killed while it embeds. `ROUNDS=50` makes it shorter.
 
 #![cfg(unix)]
 
@@ -23,9 +23,9 @@ fn person(home: &Path) -> PathBuf {
 }
 
 fn program(home: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_nightbook"));
-    command.env("NIGHTBOOK_HOME", home).env("HOME", person(home)).current_dir(home);
-    command.env("NIGHTBOOK_NO_BROWSER", "1");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_vixi-memory"));
+    command.env("VIXI_MEMORY_HOME", home).env("HOME", person(home)).current_dir(home);
+    command.env("VIXI_MEMORY_NO_BROWSER", "1");
     command
 }
 
@@ -114,7 +114,7 @@ fn nothing_that_was_saved_is_lost_when_it_is_killed() {
     let rounds: usize = std::env::var("ROUNDS").map_or(200, |rounds| rounds.parse().unwrap());
     let folder = tempfile::tempdir().unwrap();
     let home = &folder.path().join("home");
-    let models = std::env::var_os("NIGHTBOOK_MODELS");
+    let models = std::env::var_os("VIXI_MEMORY_MODELS");
     settings(home, models.is_some());
     if let Some(models) = &models {
         std::os::unix::fs::symlink(models, home.join("models")).unwrap();
@@ -216,7 +216,7 @@ impl Disk {
         let folder = tempfile::tempdir().unwrap();
         std::fs::create_dir(folder.path().join("disk")).unwrap();
         let disk = Disk { folder };
-        disk.hdiutil(&["create", "-size", "24m", "-fs", "HFS+", "-volname", "nightbook-test", "image.dmg"]);
+        disk.hdiutil(&["create", "-size", "24m", "-fs", "HFS+", "-volname", "vixi-memory-test", "image.dmg"]);
         disk.hdiutil(&["attach", "-nobrowse", "-mountpoint", "disk", "image.dmg"]);
         disk
     }

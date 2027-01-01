@@ -26,7 +26,7 @@ const pointer = (page: Page, ...at: number[]) =>
 
 async function call<T>(page: Page, method: string, path: string, body?: object): Promise<T> {
   const headers = {
-    Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("nightbook.token"))}`,
+    Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("vixi-memory.token"))}`,
   }
   return (await page.request.fetch(`/api/${path}`, { method, headers, data: body })).json()
 }

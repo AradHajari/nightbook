@@ -1,4 +1,4 @@
-//! Adds Nightbook to the settings of the coding agents on this computer, and takes it out again. Only our own entry
+//! Adds Vixi Memory to the settings of the AI apps on this computer, and takes it out again. Only our own entry
 //! changes: every other byte of those files stays as it is, and a file we do not understand is left alone.
 
 mod json;
@@ -15,7 +15,7 @@ use std::{
 };
 use toml_edit::{Document, Item, Table};
 
-const NAME: &str = "nightbook";
+const NAME: &str = "vixi-memory";
 
 pub struct Agent {
     pub id: &'static str,
@@ -30,13 +30,13 @@ pub struct Agent {
 
 /// How a settings file lists MCP servers.
 enum Shape {
-    /// `{"mcpServers": {"nightbook": {"command": …, "args": […]}}}`
+    /// `{"mcpServers": {"vixi-memory": {"command": …, "args": […]}}}`
     Servers,
     /// The same, with `"type": "stdio"`.
     Typed,
-    /// `{"mcp": {"nightbook": {"type": "local", "command": […]}}}`
+    /// `{"mcp": {"vixi-memory": {"type": "local", "command": […]}}}`
     OpenCode,
-    /// `[mcp_servers.nightbook]`
+    /// `[mcp_servers.vixi-memory]`
     Toml,
 }
 
@@ -49,7 +49,7 @@ pub const AGENTS: [Agent; 7] = [
         sign: "antigravity-cli",
         file: "config/mcp_config.json",
         shape: Shape::Servers,
-        note: Some("This is for Antigravity by itself. In T3 Code, add Nightbook under Settings, Tools."),
+        note: Some("This is for Antigravity by itself. In T3 Code, add Vixi Memory under Settings, Tools."),
     },
     Agent { id: "pi", name: "Pi", sign: "", file: "mcp.json", shape: Shape::Servers, note: None },
     Agent { id: "opencode", name: "OpenCode", sign: "", file: "opencode.json", shape: Shape::OpenCode, note: None },
@@ -71,11 +71,11 @@ pub const AGENTS: [Agent; 7] = [
     },
 ];
 
-/// The entry called `nightbook` in an agent's settings.
+/// The entry called `vixi-memory` in an agent's settings.
 #[derive(Debug, PartialEq)]
 enum Entry {
     Missing,
-    /// Starts a program called `nightbook` with `mcp`. Where that program is, and where the settings say so.
+    /// Starts a program called `vixi-memory` with `mcp`. Where that program is, and where the settings say so.
     Ours(String, Range<usize>),
     Foreign,
 }
@@ -85,7 +85,7 @@ impl Agent {
         AGENTS
             .iter()
             .find(|agent| agent.id == id)
-            .with_context(|| format!("Nightbook does not know an agent called {id}"))
+            .with_context(|| format!("Vixi Memory does not know an AI app called {id}"))
     }
 
     /// The settings file, which may not exist yet.
@@ -100,7 +100,7 @@ impl Agent {
         }
     }
 
-    /// Whether Nightbook understands its logs.
+    /// Whether Vixi Memory understands its logs.
     pub fn is_readable(&self) -> bool {
         self.id != "cursor"
     }
@@ -172,7 +172,7 @@ impl Agent {
         let name = |program: &str| program.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
         Ok(match program {
             Some((program, span))
-                if matches!(name(&program).as_str(), "nightbook" | "nightbook.exe")
+                if matches!(name(&program).as_str(), "vixi-memory" | "vixi-memory.exe")
                     && arguments == [Some("mcp".to_string())] =>
             {
                 Entry::Ours(program, span)
@@ -181,7 +181,7 @@ impl Agent {
         })
     }
 
-    /// `program` is the Nightbook to start, or `None` to take it out.
+    /// `program` is the program to start, or `None` to take it out.
     pub fn connect(&self, program: Option<&Path>) -> Result<()> {
         // Two requests at once would both start from the same old file.
         static ONE: Mutex<()> = Mutex::new(());
@@ -353,7 +353,7 @@ fn save(path: &Path, old: Option<&str>, new: &str) -> Result<()> {
 mod tests {
     use super::*;
 
-    const HERE: &str = "/bin/nightbook";
+    const HERE: &str = "/bin/vixi-memory";
 
     fn on(agent: &Agent, text: &str) -> String {
         agent.edit(text, Some(Path::new(HERE))).unwrap()
@@ -409,34 +409,33 @@ mod tests {
 
     #[test]
     fn a_table_in_the_middle_goes_with_the_tables_in_it() {
-        let ours = "[mcp_servers.nightbook]\ncommand = \"/old/nightbook\"\nargs = [\n  \"mcp\",\n] # why\n";
+        let ours = "[mcp_servers.vixi-memory]\ncommand = \"/old/vixi-memory\"\nargs = [\n  \"mcp\",\n] # why\n";
         let old = format!(
-            "a = 1\n\n{ours}\n# about z\n[z]\nq = 1\n\n[mcp_servers.nightbook.tools.recall]\napproval_mode = \"approve\"\n"
+            "a = 1\n\n{ours}\n# about z\n[z]\nq = 1\n\n[mcp_servers.vixi-memory.tools.recall]\napproval_mode = \"approve\"\n"
         );
         assert_eq!(off(codex(), &old), "a = 1\n\n# about z\n[z]\nq = 1\n");
     }
 
     #[test]
-    fn a_nightbook_in_another_place_changes_only_its_command() {
-        let old =
-            "[mcp_servers.nightbook]\ncommand = '/old/nightbook' # mine\nargs = [\"mcp\"]\nstartup_timeout_sec = 9\n";
-        assert_eq!(on(codex(), old), old.replace("'/old/nightbook'", "\"/bin/nightbook\""));
+    fn a_program_in_another_place_changes_only_its_command() {
+        let old = "[mcp_servers.vixi-memory]\ncommand = '/old/vixi-memory' # mine\nargs = [\"mcp\"]\nstartup_timeout_sec = 9\n";
+        assert_eq!(on(codex(), old), old.replace("'/old/vixi-memory'", "\"/bin/vixi-memory\""));
         for agent in json_agents() {
-            let old = on(agent, "{}").replace(HERE, r"C:\\old\\nightbook.exe").replacen('{', "{ // mine", 1);
+            let old = on(agent, "{}").replace(HERE, r"C:\\old\\vixi-memory.exe").replacen('{', "{ // mine", 1);
             assert!(is_on(agent, &old), "{old}");
-            assert_eq!(on(agent, &old), old.replace(r"C:\\old\\nightbook.exe", HERE));
+            assert_eq!(on(agent, &old), old.replace(r"C:\\old\\vixi-memory.exe", HERE));
         }
     }
 
     #[test]
     fn an_entry_that_is_switched_off_is_known_and_stays_so() {
-        let on = codex().edit("", Some("/old/nightbook".as_ref())).unwrap();
+        let on = codex().edit("", Some("/old/vixi-memory".as_ref())).unwrap();
         let off = format!("{}enabled = false\n", on.trim_end().to_string() + "\n");
         assert!(!codex().says_off(&on) && codex().says_off(&off), "{off}");
-        let new = codex().edit(&off, Some("/new/nightbook".as_ref())).unwrap();
-        assert!(new.contains("/new/nightbook") && codex().says_off(&new), "{new}");
+        let new = codex().edit(&off, Some("/new/vixi-memory".as_ref())).unwrap();
+        assert!(new.contains("/new/vixi-memory") && codex().says_off(&new), "{new}");
         let opencode = Agent::find("opencode").unwrap();
-        let on = opencode.edit("", Some("/a/nightbook".as_ref())).unwrap();
+        let on = opencode.edit("", Some("/a/vixi-memory".as_ref())).unwrap();
         assert!(!opencode.says_off(&on) && opencode.says_off(&on.replace("true", "false")), "{on}");
         assert!(!json_agents().any(|agent| agent.says_off("{}") || agent.says_off("")));
     }
@@ -444,10 +443,10 @@ mod tests {
     #[test]
     fn an_entry_that_is_not_ours_is_neither_connected_nor_changed() {
         let foreign = [
-            r#"{"SERVERS": {"nightbook": {"command": "other", "args": ["mcp"]}}}"#,
-            r#"{"SERVERS": {"nightbook": {"command": "/bin/nightbook", "args": ["mcp", "--fast"]}}}"#,
-            r#"{"SERVERS": {"nightbook": {"url": "https://example.com"}}}"#,
-            r#"{"SERVERS": {"nightbook": {"type": "local", "command": ["other", "mcp"]}}}"#,
+            r#"{"SERVERS": {"vixi-memory": {"command": "other", "args": ["mcp"]}}}"#,
+            r#"{"SERVERS": {"vixi-memory": {"command": "/bin/vixi-memory", "args": ["mcp", "--fast"]}}}"#,
+            r#"{"SERVERS": {"vixi-memory": {"url": "https://example.com"}}}"#,
+            r#"{"SERVERS": {"vixi-memory": {"type": "local", "command": ["other", "mcp"]}}}"#,
         ];
         let check = |agent: &Agent, text: &str| {
             assert!(!is_on(agent, text));
@@ -458,7 +457,7 @@ mod tests {
         for agent in json_agents() {
             foreign.iter().for_each(|text| check(agent, &text.replace("SERVERS", agent.key())));
         }
-        check(codex(), "[mcp_servers.nightbook]\ncommand = \"other\"\nargs = [\"mcp\"]\n");
+        check(codex(), "[mcp_servers.vixi-memory]\ncommand = \"other\"\nargs = [\"mcp\"]\n");
     }
 
     #[test]

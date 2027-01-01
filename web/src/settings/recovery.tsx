@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { api } from "../api/client"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Failed } from "../parts/parts"
 import { Stage } from "../parts/stage"
 import { go } from "../route"
@@ -10,7 +10,7 @@ const toSettings = () => go({ page: "settings", at: "computers" })
 
 /** The words are shown after the reason for them. New ones wait here until they are written down. */
 export function Recovery({ onClose = toSettings }: { onClose?: () => void }) {
-  const { state } = useNightbook()
+  const { state } = useVixiMemory()
   const { act, problem } = useAct()
   const [words, setWords] = useState<string | null>(null)
   const sharing = state.value?.sharing

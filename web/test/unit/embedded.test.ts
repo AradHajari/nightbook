@@ -40,7 +40,7 @@ describe("the app around the window", () => {
       method: "ui/initialize",
       params: {
         protocolVersion: "2026-01-26",
-        appInfo: { name: "Nightbook" },
+        appInfo: { name: "Vixi Memory" },
         appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
       },
     })
@@ -91,7 +91,7 @@ describe("requests through the app", () => {
     const found = request("GET", "/api/search?q=low%20tide&typing=true")
     expect(sent[0]).toMatchObject({
       method: "resources/read",
-      params: { uri: "ui://nightbook/api/search?q=low%20tide&typing=true" },
+      params: { uri: "ui://vixi-memory/api/search?q=low%20tide&typing=true" },
     })
     answer(text({ hits: [] }))
     expect(await found).toEqual({ hits: [] })
@@ -173,9 +173,9 @@ describe("changes without a stream", () => {
     expect(onLink).toHaveBeenLastCalledWith(null)
 
     await vi.advanceTimersByTimeAsync(5000)
-    refuse("Nightbook is not running.")
+    refuse("Vixi Memory is not running.")
     await vi.advanceTimersByTimeAsync(0)
-    expect(onLink.mock.lastCall?.[0]).toMatchObject({ message: "Nightbook is not running.", offline: true })
+    expect(onLink.mock.lastCall?.[0]).toMatchObject({ message: "Vixi Memory is not running.", offline: true })
 
     await vi.advanceTimersByTimeAsync(5000)
     answer(text(state(2)))

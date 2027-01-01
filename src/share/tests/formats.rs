@@ -1,4 +1,4 @@
-//! What a released Nightbook wrote, every later one opens.
+//! What a released version of Vixi Memory wrote, every later one opens.
 
 use super::super::vault::{Mark, State, Vault};
 use super::*;
@@ -25,12 +25,12 @@ fn what_the_first_release_wrote_opens_and_keeps_all_of_it() {
 }
 
 #[test]
-fn what_a_newer_nightbook_wrote_stays_as_it_is() {
+fn what_a_newer_version_wrote_stays_as_it_is() {
     let (a, newer) = (machine("Bee"), r#"{"version": 2, "keys": "in another way"}"#);
     let path = a.home.path().join("state.json");
     std::fs::write(&path, newer).unwrap();
     for error in [State::read(a.home.path()).err(), Vault::load(a.home.path(), a.store.clone()).err()] {
-        let update = "A newer Nightbook wrote share/state.json. Update Nightbook on this computer.";
+        let update = "A newer version of Vixi Memory wrote share/state.json. Update Vixi Memory on this computer.";
         assert_eq!(error.unwrap().to_string(), update);
     }
     assert_eq!(std::fs::read_to_string(path).unwrap(), newer);

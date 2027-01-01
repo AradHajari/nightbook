@@ -7,7 +7,7 @@ import { store } from "./store"
 export type Look = "auto" | "light" | "dark"
 
 /** Known in this tab before the program has answered, so that a reload does not flash. */
-const LOOK = "nightbook.look"
+const LOOK = "vixi-memory.look"
 const system = media("(prefers-color-scheme: light)")
 const listeners = new Set<() => void>()
 let hostTheme: "dark" | "light" | null = null

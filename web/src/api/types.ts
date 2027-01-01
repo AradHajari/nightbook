@@ -91,7 +91,7 @@ export type Agent = {
   connected: boolean
   sessions: number
   note: string | null
-  /** Whether its conversations are read. `null`: Nightbook cannot read them. */
+  /** Whether its conversations are read. `null`: Vixi Memory cannot read them. */
   read: boolean | null
 }
 
