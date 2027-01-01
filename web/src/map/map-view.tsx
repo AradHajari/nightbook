@@ -28,8 +28,8 @@ export function MapView({ tree, look, onPick, onLeave, onHelp }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [map, setMap] = useState<MemoryMap | null>(null)
   const [said, setSaid] = useState("")
-  /** How many rows had no room, and where the map ends. */
-  const [below, setBelow] = useState(0)
+  /** How many rows had no room, whether some of them are above, and where the map ends. */
+  const [{ below, isAbove }, setMore] = useState({ below: 0, isAbove: false })
   const [free, setFree] = useState<Box | null>(null)
   const theme = useTheme()
   const colour = usePageColour()
@@ -43,7 +43,7 @@ export function MapView({ tree, look, onPick, onLeave, onHelp }: Props) {
     const made = new MemoryMap(canvas.current!, {
       pick: (node) => latest.current.onPick(node),
       leave: () => latest.current.onLeave(),
-      below: setBelow,
+      more: (below, isAbove) => setMore({ below, isAbove }),
     })
     const calm = matchMedia("(prefers-reduced-motion: reduce)")
     const setStill = () => made.setStill(calm.matches)
@@ -135,6 +135,9 @@ export function MapView({ tree, look, onPick, onLeave, onHelp }: Props) {
       <p className="unseen" role="status">
         {said}
       </p>
+      {isAbove && free && (
+        <div className="more-above" style={{ left: free.x, width: free.w, height: free.y + 14 }} />
+      )}
       {below > 0 && free && (
         <div
           className="more-below"

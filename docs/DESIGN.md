@@ -340,14 +340,15 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
 - **From afar only sections and topics have names**, as far as there is room. The memories are dots, and get their names
   when one comes nearer, points, searches or opens. A map with few memories always has them all. A name never lies on
   another one, on a dot or a branch that is not its own, or over an edge: one without room stays away until the pointer
-  is on its dot. Those that matter most choose first. Only a section may cover small dots or a branch, where it has no
-  better place.
+  is on its dot. Those that matter most choose first, and those with the most in them are the last to stay away. Only a
+  section may cover small dots or a branch, where it has no better place.
 - **What is open stands in rows**, a section with its topics as well as a topic with its memories, so that all names can
   be read, and the rest of the map steps back. Topics that share memories with it hang below, on dashed lines. What does
   not fit says how many more are below.
 - **Places stay.** A memory that grows keeps its sectors until it is twice as large, and the rooms for memories grow in
-  steps, so a new memory hardly ever moves another. Nothing is laid out by chance: the same memory makes the same map on
-  every computer, and no place has to be kept.
+  steps, so a new memory hardly ever moves another. One that replaces another in the same topic takes over its dot,
+  which only changes its words. Nothing is laid out by chance: the same memory makes the same map on every computer, and
+  no place has to be kept.
 - **Size and brightness say how often a memory is used.** A ring says that nobody has said yet that it is right, and nothing
   else asks for attention on the map.
 - **The list is the same tree in words.** On a phone it comes first, and a screen reader has all of it. The keys go through
@@ -356,6 +357,7 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
   topic at once if the person wants. Memories that disagree are one question: one of them is right, or neither. An answer
   that is taken back is asked again.
 - **The person can write a memory too**, with the + at the top or in an open topic, which is then its place.
+- **The seven sections keep their names**, because all agents know them. All other topics can be renamed.
 - **Words first, then meaning.** With each key the window finds the memories that have the words. Only when those are few it
   asks the program for what is close in meaning. The map goes to what was found, if that lies together. Before the first
   word the search shows the five memories that were saved or used last.

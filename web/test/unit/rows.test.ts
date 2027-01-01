@@ -30,6 +30,14 @@ describe("an open topic", () => {
     expect(rows.size).toBe(21)
   })
 
+  test("keeps its rows as they were when a memory counts more than before", () => {
+    const rank = new Map(harbour.leaves.map(({ id, note }) => [id, note.strength]))
+    const order = (ranks?: Map<string, number>) =>
+      [...rowsOf(harbour, [], free, measure(), ranks && (({ id }) => ranks.get(id)!)).rows.keys()].join()
+    expect(order(rank)).toBe(order())
+    expect(order(new Map([...rank, ["n3", 2]]))).not.toBe(order())
+  })
+
   test("no two rows on one side touch, also when names have two lines", () => {
     const { rows } = rowsOf(harbour, [], free, measure(900))
     for (const side of [1, -1]) {

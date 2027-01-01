@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { empty, find, names, pressOn, settled } from "./drawn"
-import { ask, memories, open, openMemory, openTopic, panel, search } from "./open"
+import { ask, memories, open, openMemory, openTopic, panel, search, titled } from "./open"
 import { test } from "./test"
 
 const SECTIONS = ["Me", "How I work", "Taste", "People", "Work", "Projects", "Devices & tools"]
@@ -114,6 +114,20 @@ test("what does not fit says how many more are below, and a press goes there", a
   }).toPass()
 })
 
+test("rows that are scrolled behind the search fade with their dots", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await open(page, "odd")
+  await openTopic(page, "Projects", "Harbour guide")
+  await settled(page)
+  const above = page.locator(".more-above")
+  await expect(above).toHaveCount(0)
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 300)
+  await expect(above).toBeVisible()
+  await page.mouse.wheel(0, -2000)
+  await expect(above).toHaveCount(0)
+})
+
 test("one steps in with a press, and out with Escape or on the empty map", async ({ page }) => {
   await open(page, "demo")
   const before = await said(page)
@@ -195,6 +209,30 @@ test("a new memory comes to its place, and nothing else moves", async ({ page })
     const old = before.get(text)
     if (old && SECTIONS.includes(text)) expect(Math.hypot(old.x - x, old.y - y), text).toBeLessThan(30)
   }
+})
+
+test("a memory that is replaced by a newer one changes its words, and no row moves", async ({ page }) => {
+  await open(page, "demo")
+  const old = await titled(page, "Coffee without milk")
+  await openTopic(page, "Taste", "Cooking")
+  const before = await names(page)
+  await page.evaluate(() => {
+    const { fillText } = CanvasRenderingContext2D.prototype
+    const seen = Object.assign(window, { least: 1 })
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+      if (text === "Coffee with oat milk") seen.least = Math.min(seen.least, this.globalAlpha)
+      fillText.call(this, text, ...at)
+    }
+  })
+  const words = { text: "Coffee with oat milk.", title: "Coffee with oat milk" }
+  await ask(page, "POST", "/api/pretend", { ...words, place: old.place, replaces: [old.id] })
+  await expect.poll(() => said(page)).toContain("Coffee with oat milk")
+  const isSame = ({ text }: { text: string }) => text.startsWith("Coffee with")
+  const places = (all: typeof before) =>
+    all.map((one) => `${isSame(one) ? "Coffee" : one.text} ${Math.round(one.y)}`).sort()
+  expect(places(await names(page))).toEqual(places(before))
+  // It was there all the time, and did not fade in.
+  expect(await page.evaluate(() => (window as unknown as { least: number }).least)).toBeGreaterThan(0.9)
 })
 
 test("topics that share memories are joined while the pointer rests on one, and the rest fades", async ({
