@@ -188,8 +188,19 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
+/// Where a quote begins in the text that [`says`] it, or else where its longest word is.
+pub fn place_of(text: &str, quote: &str) -> Option<usize> {
+    let all: Vec<&str> = words(text).collect();
+    let first = parts(quote).map(|part| words(part).collect::<Vec<_>>()).find(|part| !part.is_empty())?;
+    let is_same = |(one, other): (&&str, &&str)| one.to_lowercase() == other.to_lowercase();
+    let found = all.windows(first.len()).find(|some| some.iter().zip(&first).all(is_same));
+    // Words without spaces between them may begin in the middle of another.
+    let longest = || words(quote).max_by_key(|word| word.len()).and_then(|word| find(text, word));
+    found.map(|some| some[0].as_ptr() as usize - text.as_ptr() as usize).or_else(|| find(text, quote)).or_else(longest)
+}
+
 /// Where these words begin in the text. Capitals do not matter.
-pub fn find(text: &str, words: &str) -> Option<usize> {
+fn find(text: &str, words: &str) -> Option<usize> {
     let small = |text: &str| text.chars().flat_map(char::to_lowercase).collect::<Vec<_>>();
     let words = small(words);
     let is_there =
@@ -416,6 +427,12 @@ mod tests {
         let text = "Ich bin gegen ERDNÜSSE allergisch. İyi.";
         assert_eq!(find(text, "erdnüsse ALLERGISCH"), text.find("ERDNÜSSE"));
         assert_eq!((find(text, "iyi"), find(text, ""), find(text, "nuts")), (None, None, None));
+        // Nor the signs and spaces that an agent changed.
+        let text = "I can eat peanuts, is what I thought. But I  NEVER eat peanuts: they make me ill. 我不吃花生。";
+        for quote in ["i never eat peanuts, they make me ill", "I never eat peanuts … ill"] {
+            assert_eq!(place_of(text, quote), text.find("I  NEVER"), "{quote}");
+        }
+        assert_eq!((place_of(text, "不吃花生"), place_of(text, "…")), (text.find("不吃"), None));
     }
 
     #[test]

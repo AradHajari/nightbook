@@ -466,11 +466,28 @@ fn chats_that_were_left_out_stay_out() {
             fs::write(two.new_place().join("settings.json"), settings).unwrap();
         }
         let error = two.refuses(&["status"]);
-        assert!(error.contains("have the same memory, but not the same settings."), "{error}");
+        assert!(error.contains("have different settings for the same memory."), "{error}");
         assert!(error.contains("no chats were read."), "{error}");
     }
     fs::copy(two.old().join("settings.json"), two.new_place().join("settings.json")).unwrap();
     is_left_out(&two);
+
+    // Somebody moved the memory by hand, and left what says no where it was, with a copy of it.
+    let three = person();
+    for name in ["settings.json", "settings.json.bak"] {
+        fs::write(three.old().join(name), no).unwrap();
+    }
+    fs::create_dir(three.new_place()).unwrap();
+    for file in ["memory.db", "memory.db-wal", "memory.db-shm"] {
+        let from = three.old().join(file);
+        if from.exists() {
+            fs::rename(from, three.new_place().join(file)).unwrap();
+        }
+    }
+    let error = three.refuses(&["status"]);
+    assert!(error.contains("have different settings for the same memory."), "{error}");
+    fs::copy(three.old().join("settings.json"), three.new_place().join("settings.json")).unwrap();
+    is_left_out(&three);
 }
 
 /// The old program can go on after `uninstall` and begin anew in the old folder.
