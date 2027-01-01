@@ -1,25 +1,25 @@
 import type { Group, Note, Plan, Seen } from "../api/types"
 import type { Look } from "../map/look"
 import { topicId, treeOf, type Ground, type Tree } from "../map/tree"
+import { unmarked } from "../words"
 
 export type Changes = NonNullable<Look["changes"]>
 
-const DID = {
-  merged: ["merge", "merged"],
-  reworded: ["reword", "reworded"],
-  moved: ["move", "moved"],
-  split: ["split", "split"],
-  forgotten: ["forget", "go"],
-  added: ["add", "new"],
-} as const
+const DID = [
+  ["merge", "merged", "merged"],
+  ["reword", "reworded", "reworded"],
+  ["move", "moved", "moved"],
+  ["split", "split", "split"],
+  ["forget", "forgotten", "go"],
+  ["add", "added", "new"],
+] as const
 
 /** What a plan does, in a few words: "12 memories become 7", and then only what is not zero, such as "3 merged". */
 export function sumOf(counts: Plan["counts"]): { kind: Group["kind"] | null; text: string }[] {
   const { before, after } = counts
-  const did = (Object.keys(DID) as (keyof typeof DID)[]).flatMap((name) => {
-    const [kind, said] = DID[name]
+  const did = DID.flatMap(([kind, name, said]) => {
     const n = counts[name]
-    return n ? [{ kind, n, said: n === 1 && name === "forgotten" ? "goes" : said }] : []
+    return n ? [{ kind, n, said: n === 1 && kind === "forget" ? "goes" : said }] : []
   })
   if (!did.length) return [{ kind: null, text: "Only names change" }]
   const all = did.map(({ kind, n, said }) => ({ kind, text: `${n.toLocaleString("en")} ${said}` }))
@@ -36,31 +36,40 @@ export function sumOf(counts: Plan["counts"]): { kind: Group["kind"] | null; tex
 }
 
 /** What it is about: in the words of the agent, if it gave any. */
-export const titleOf = ({ why, counts }: Pick<Plan, "why" | "counts">) => why ?? sumOf(counts)[0].text
-
-/** What each group does to the counts. */
-function partOf({ kind, before, after }: Group): Partial<Plan["counts"]> {
-  const both = { before: before.length, after: after.length }
-  if (kind === "merge") return { ...both, merged: before.length }
-  if (kind === "reword") return { ...both, reworded: 1 }
-  if (kind === "move") return { ...both, moved: 1 }
-  if (kind === "split") return { ...both, split: 1 }
-  if (kind === "forget") return { ...both, forgotten: before.length }
-  if (kind === "add") return { ...both, added: after.length }
-  return {}
+export function titleOf({ why, groups: [first, ...others] }: Pick<Plan, "why" | "groups">) {
+  if (why !== null) return why
+  if (!first) return "All of this was erased"
+  return others.length ? `${nameOf(first)} and ${others.length.toLocaleString("en")} more` : nameOf(first)
 }
 
-/** The counts of a plan without the groups that the person leaves out. */
-export function countsWith({ counts, groups }: Plan, chosen: Group[]): Plan["counts"] {
-  const left = { ...counts }
-  for (const group of groups) {
-    if (chosen.includes(group)) continue
-    const { before = 0, after = 0, ...did } = partOf(group)
-    left.after += before - after
-    for (const [name, n] of Object.entries(did)) left[name as keyof typeof did] -= n
+/** What one group is about. */
+export const nameOf = ({ before, after, to = [] }: Group) =>
+  unmarked((after[0] ?? before[0])?.title ?? to.at(-1)!)
+
+/** The counts of a plan with only these groups. */
+export function countsWith(groups: Group[], chosen: Group[]): Plan["counts"] {
+  const counts = { before: 0, after: 0, merged: 0, reworded: 0, moved: 0, split: 0, forgotten: 0, added: 0 }
+  const count = (kind: Group["kind"], before: number, after: number) => {
+    counts.before += before
+    counts.after += after
+    const [, name] = DID.find(([one]) => one === kind)!
+    counts[name] += kind === "add" ? after : before
   }
-  return left
+  for (const { kind, before, after, count: along } of chosen)
+    if (kind === "topic") count("move", along!, along!)
+    else count(kind, before.length, after.length)
+  // What is left out still goes along with its topic.
+  for (const { before } of groups.filter((one) => !chosen.includes(one)))
+    for (const { place } of before)
+      if (chosen.some(({ from }) => from && isUnder(place, from))) count("move", 1, 1)
+  return counts
 }
+
+/** What became of a plan that was taken back. */
+export const undoneOf = ({ groups }: Plan) =>
+  groups.some(({ outdated }) => outdated)
+    ? "Undone, except for what was changed since."
+    : "Undone. Everything is as it was before."
 
 /** A group, and all that `next` leads to from there. */
 function following(n: number, next: (n: number) => number[]) {
@@ -156,12 +165,12 @@ function withAll(notes: Note[], groups: Group[]) {
       const like = kind === "move" ? old[0] : undefined
       const replaces = like?.replaces ?? old.map(({ id, text, made }) => ({ id, text, made }))
       const made = Math.min(...old.map(({ made }) => made), Date.now())
-      all.push(noteOf(one, like?.id ?? nameOf(n, i), { strength: 0.5, made, ...like, ...one, replaces }))
+      all.push(noteOf(one, like?.id ?? newId(n, i), { strength: 0.5, made, ...like, ...one, replaces }))
     })
   return all
 }
 
-const nameOf = (n: number, i: number) => `plan ${n} ${i}`
+const newId = (n: number, i: number) => `plan ${n} ${i}`
 
 /** One of two maps, and what is different on the other one. */
 export type Side = { tree: Tree; changes: Changes }
@@ -208,7 +217,7 @@ function groundOf(before: Note[], groups: Group[]) {
     const free = [...before]
     after.forEach((one, i) => {
       const at = free.findIndex(({ place }) => topicId(later(place, [])) === topicId(one.place))
-      if (at >= 0) heirs.set(nameOf(n, i), free.splice(at, 1)[0].id)
+      if (at >= 0) heirs.set(newId(n, i), free.splice(at, 1)[0].id)
     })
   }
   const seatOf = (id: string, place: string[], chosen: Group[]) =>
@@ -240,7 +249,7 @@ export function marksOf(groups: Group[]): [Changes, Changes] {
     ...(one.from ? [topicId(one.from)] : []),
   ]
   const idsAfter = (one: Group) => [
-    ...(one.kind === "move" ? one.before.map(({ id }) => id) : one.after.map((_, i) => nameOf(one.n, i))),
+    ...(one.kind === "move" ? one.before.map(({ id }) => id) : one.after.map((_, i) => newId(one.n, i))),
     ...(one.to ? [topicId(one.to)] : []),
   ]
   return [marks(idsBefore), marks(idsAfter)]

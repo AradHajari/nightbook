@@ -1,13 +1,9 @@
 import { api } from "../api/client"
-import type { Checkpoint } from "../api/types"
 import { useLive } from "../api/use-live"
 import { Failed, Loading } from "../parts/parts"
 import { clock, count, day } from "../words"
 import { Goes } from "./goes"
 import { Page } from "./page"
-
-/** What came after it is how a person knows it again. */
-export const nameOf = ({ why }: Checkpoint) => (why ? `Before “${why}”` : "Before several changes at once")
 
 /** How the map was before each larger change. */
 export function Checkpoints() {
@@ -36,7 +32,7 @@ export function Checkpoints() {
             <Goes
               key={one.id}
               to={{ page: "checkpoint", id: one.id }}
-              title={nameOf(one)}
+              title={one.why}
               small={`${day(one.at)}, ${clock(one.at)} · ${count(one.memories, "memory", "memories")}`}
             />
           ))}

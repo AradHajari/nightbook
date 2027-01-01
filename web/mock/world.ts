@@ -14,6 +14,7 @@ import type {
   KnownWay,
   Lost,
   Note,
+  Plan,
   Offer,
   Pairing,
   Project,
@@ -259,7 +260,8 @@ export class World {
     if (parts[0] === "sharing") return this.share(method, parts.slice(1), query, body)
     if (at === "GET state") return this.state()
     // What agents may read is said in docs/API.md, and past chats are not in it.
-    const isForAll = ["state", "map", "notes", "search", "around", "plans"].includes(parts[0])
+    const isForAll =
+      ["state", "map", "notes", "search", "around"].includes(parts[0]) || (parts[0] === "plans" && parts[1])
     if (method === "GET" && query.get("viewer") === "agent" && !isForAll)
       throw new Refusal(`There is nothing at ${path}`, null, 404)
     if (at === "GET map") return { notes: this.live() }
@@ -269,7 +271,9 @@ export class World {
     if (at === "GET messages") return this.messagePage(query)
     if (at === "GET search") return this.search(query)
     if (at === "GET around") return this.around(query)
-    if (at === "GET plans") return parts[1] ? this.plan(parts[1]) : { plans: this.plans.list() }
+    if (at === "GET plans" && parts[1])
+      return { ...this.plan(parts[1]), mayChange: query.get("viewer") !== "agent" }
+    if (at === "GET plans") return { plans: this.plans.list() }
     if (at === "POST plans") return this.changePlan(parts[1], body)
     if (at === "GET checkpoints")
       return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
@@ -569,27 +573,37 @@ export class World {
 
   private plan(id: string) {
     const plan = this.plans.one(id)
-    if (!plan) throw new Refusal("This plan is not there any more", null, 404)
+    if (!plan) throw new Refusal("This plan no longer exists", null, 404)
     return plan
   }
 
   private changePlan(id: string, { do: what, groups }: Body) {
     const plan = this.plan(id)
+    const chosen = groups as number[]
+    for (const one of plan.groups)
+      for (const n of one.with)
+        if (what === "apply" && chosen.includes(one.n) && !chosen.includes(n))
+          throw new Refusal(`Group ${one.n} needs group ${n}. Choose both, or neither`)
     const isRight =
       what === "apply"
-        ? this.plans.apply(id, groups as number[])
+        ? this.plans.apply(id, chosen)
         : plan.state === (what === "refuse" ? "waiting" : "applied")
     if (!isRight)
-      throw new Refusal("This changed since you saw it, so nothing was done", null, 409, "reading")
+      throw new Refusal(
+        "Something in it changed since you read it, so nothing was done",
+        null,
+        409,
+        "reading",
+      )
     if (what === "refuse") this.plans.refuse(id)
     if (what === "undo") this.plans.undo(id)
-    this.tell("memory")
-    return this.plan(id)
+    this.tell("memory", "activity")
+    return { ...this.plan(id), mayChange: true }
   }
 
   private wayBack(id: string) {
     const way = this.plans.wayBack(id)
-    if (!way) throw new Refusal("This checkpoint is not there any more", null, 404)
+    if (!way) throw new Refusal(`There is no checkpoint ${id} any more`, null, 404)
     return way
   }
 
@@ -608,13 +622,22 @@ export class World {
       _meta: { "vixi-memory/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
+    const wait = (plan: Plan) => {
+      did.plan = plan
+      this.activity.unshift(did)
+      this.tell("memory", "activity")
+      return answer("It waits for the user's yes. Nothing changed yet.")
+    }
     if (name === "rearrange") {
       // Mara's own plan is asked for by its size.
       const { size, ...given } = asks as { size?: "one" | "some" | "many" } & Asked
-      did.plan = this.plans.make(size ? askedOf(this.live(), size) : given)
-      this.activity.unshift(did)
-      this.tell("memory", "activity")
-      return answer("The user sees this plan and decides. Nothing has changed yet.")
+      return wait(this.plans.make(size ? askedOf(this.live(), size) : given))
+    }
+    // One change too many of a chat is not done at once either.
+    if (asks.waits) {
+      const { id, text, title, place } = asks as Record<string, string | undefined>
+      did.tool = name === "forget" ? "forget" : "move"
+      return wait(this.plans.add({ from: [id!], to: name === "forget" ? [] : [{ text, title, place }] }))
     }
     if (name === "recall") {
       const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
@@ -1000,7 +1023,8 @@ export class World {
     const changed = marks
       .filter((one) => isSo(one) !== one.on)
       .map(({ id, field, on }) => ({ id, field, on }))
-    const hid = this.forgetRivals(right)
+    const going = marks.filter((one) => one.field === "hidden" && one.on && isNote(one)).map(({ id }) => id)
+    const hid = this.forgetRivals(right, going)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
     return { hid, changed }
@@ -1017,12 +1041,13 @@ export class World {
     if (other) other.hidden = on
   }
 
-  /** Which of the notes that disagree are right was said. The others go, and what they had replaced. */
-  private forgetRivals(right: string[]) {
+  /** Which of the notes that disagree are right was said. The others go, and with each that goes what it had replaced. */
+  private forgetRivals(right: string[], going: string[]) {
     const line = (id: string) => [id, ...this.memory.notes.find((note) => note.id === id)!.replaces]
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
-    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id) && !this.stored(id).hidden))
+    const all = [...rivals.flatMap(line), ...going.flatMap((id) => line(id).slice(1))]
+    const losing = new Set(all.filter((id) => !stays.has(id) && !this.stored(id).hidden))
     for (const id of losing) this.markOne(id, "hidden", true)
     return [...losing]
   }

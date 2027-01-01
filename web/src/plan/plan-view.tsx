@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react"
 import { changedHere } from "../api/changes"
 import { api } from "../api/client"
-import type { Group, Plan } from "../api/types"
+import type { AskedPlan, Group, Plan } from "../api/types"
 import { useLive } from "../api/use-live"
 import { Place } from "../branch/branch"
 import { agentName } from "../call/say"
-import { askFor, useHost } from "../host/use-host"
+import { askFor } from "../host/use-host"
 import { topicId } from "../map/tree"
 import { Elsewhere } from "../parts/elsewhere"
 import { Icon } from "../parts/icon"
@@ -17,7 +17,7 @@ import { useVixiMemory } from "../vixi-memory"
 import { ago } from "../words"
 import { Line, Moves, What } from "./change"
 import { Compare, NotYet, Sum } from "./compare"
-import { countsWith, inOrder, leaning, needed, possible, sidesOf, titleOf } from "./plan"
+import { countsWith, inOrder, leaning, nameOf, needed, possible, sidesOf, titleOf, undoneOf } from "./plan"
 
 /** Who came here from a card in a chat goes back to the chat. */
 function leave() {
@@ -31,42 +31,42 @@ export async function nextPlan() {
   go(plan?.state === "waiting" ? { page: "plan", id: plan.id } : { page: "home" })
 }
 
-/** The plan with this id, or the one that took its place. */
-async function latest(id: string): Promise<Plan> {
-  const plan = await api.plan(id)
-  return plan.state === "withdrawn" && plan.next ? latest(plan.next) : plan
-}
-
 export function PlanView({ id }: { id: string }) {
-  const { value: plan, problem, again } = useLive(`plan:${id}`, ["memory", "activity"], () => latest(id))
+  const {
+    value: plan,
+    problem,
+    again,
+  } = useLive(`plan:${id}`, ["memory", "activity"], () => api.latestPlan(id))
   const { notes } = useVixiMemory()
   if (!plan || !notes.value) return <NotYet problem={problem} again={again} onClose={leave} />
   return <Shown key={plan.id} plan={plan} isNewer={plan.id !== id} />
 }
 
-const SAID: Record<Exclude<Plan["state"], "waiting">, string> = {
-  applied: "Done. Your memory looks like this now.",
-  refused: "You refused this. Nothing was changed.",
-  withdrawn: "This plan was taken back. Nothing was changed.",
-  outdated: "Your memory has changed since, so this cannot be done any more.",
-  undone: "Undone. Everything is as it was before.",
+const SAID: Record<Exclude<Plan["state"], "waiting">, (plan: Plan) => string> = {
+  applied: () => "Done. Your memory looks like this now.",
+  refused: () => "You refused this. Nothing was changed.",
+  withdrawn: () => "This plan was taken back. Nothing was changed.",
+  outdated: () => "Your memory has changed since, so this cannot be done any more.",
+  undone: undoneOf,
 }
 
-function Shown({ plan, isNewer }: { plan: Plan; isNewer: boolean }) {
+function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
   const { notes, state } = useVixiMemory()
-  const { canChange } = useHost()
   const { act, problem, busy } = useAct("memory")
   const [out, setOut] = useState<ReadonlySet<number>>(new Set())
   const [near, setNear] = useState<Group[] | null>(null)
-  const { groups } = plan
+  const { groups, mayChange } = plan
   const waits = plan.state === "waiting"
 
   const can = useMemo(() => possible(groups), [groups])
   const chosen = useMemo(
-    () => groups.filter(({ n }) => !waits || (can.has(n) && !out.has(n))),
-    [groups, waits, can, out],
+    () =>
+      groups.filter(({ n, outdated }) =>
+        waits ? can.has(n) && !out.has(n) : plan.state !== "undone" || !outdated,
+      ),
+    [groups, plan.state, waits, can, out],
   )
-  const counts = countsWith(plan, chosen)
+  const counts = waits ? countsWith(groups, chosen) : plan.counts
   const sidesWith = useMemo(() => sidesOf(plan, notes.value!), [plan, notes.value])
   const now = useMemo(() => sidesWith(chosen), [sidesWith, chosen])
   // What the person said yes to, they go on seeing just so.
@@ -80,12 +80,11 @@ function Shown({ plan, isNewer }: { plan: Plan; isNewer: boolean }) {
   }
   const controlOf = (some: Group[], label = nameOf(some[0])) => {
     const mine = some.filter(({ n }) => can.has(n))
-    if (!waits) return null
-    if (!mine.length) return <small className="since">Changed since. It stays as it is.</small>
-    if (!canChange) return null
+    if (waits ? !mine.length : !some.some(isOn))
+      return <small className="since">Changed since. It stays as it is.</small>
+    if (!waits || !mayChange) return null
     return <Switch label={label} on={mine.some(isOn)} onChange={(on) => turn(mine, on)} />
   }
-  const nameOf = ({ before, after, to = [] }: Group) => (after[0] ?? before[0])?.title ?? to.at(-1)!
   const placeOf = (place: string[]) => {
     const topic = chosen.find(({ from }) => from && topicId(from) === topicId(place.slice(0, from.length)))
     return topic ? [...topic.to!, ...place.slice(topic.from!.length)] : place
@@ -99,7 +98,7 @@ function Shown({ plan, isNewer }: { plan: Plan; isNewer: boolean }) {
     // It may be that the plan is not any more what the person sees.
     changedHere("memory")
   }
-  const hasNext = !waits && Boolean(state.value?.counts.plans)
+  const hasNext = mayChange && !waits && Boolean(state.value?.counts.plans)
   const left = groups.length - chosen.length
   return (
     <Compare
@@ -118,7 +117,7 @@ function Shown({ plan, isNewer }: { plan: Plan; isNewer: boolean }) {
           <p className="became" data-state={plan.state} role="status">
             {plan.state === "applied" && <Icon name="check" size={16} />}
             {plan.state !== "waiting"
-              ? SAID[plan.state]
+              ? SAID[plan.state](plan)
               : isNewer
                 ? `${agentName(plan.agent)} has a newer plan, and this is it. Nothing has changed yet.`
                 : `${agentName(plan.agent)} suggests this, ${ago(plan.at)}. Nothing has changed yet.`}
@@ -126,7 +125,7 @@ function Shown({ plan, isNewer }: { plan: Plan; isNewer: boolean }) {
         </>
       }
       foot={
-        canChange ? (
+        mayChange ? (
           <>
             {problem && <Failed problem={problem} />}
             <MemoryButtons>

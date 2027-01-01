@@ -356,13 +356,13 @@ export type Group = {
   kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
   before: Seen[]
   after: Omit<Seen, "id" | "state">[]
-  /** Only of a topic: where it was, where it goes, and how many memories go with it. */
+  /** Only of a topic: where it was, where it goes, and how many memories go with it that no other group is about. */
   from?: string[]
   to?: string[]
   count?: number
-  /** Those that only go together with this one. */
+  /** Those that this one needs. */
   with: number[]
-  /** Something in it was changed since, so it is not done. */
+  /** Something in it was changed since, so it is not done. Once the plan is undone: that stayed. */
   outdated: boolean
 }
 /** Changes of several memories that an agent wants to make, and that wait for the person. */
@@ -386,12 +386,18 @@ export type Plan = {
   }
   groups: Group[]
 }
-/** How the whole map was before a larger change. */
-export type Checkpoint = { id: string; at: number; why: string | null; memories: number }
-/** What going back there would do. `since`: saved after it. `stays`: what the person corrected after it. */
+/** `mayChange`: whether who asks may decide about it. */
+export type AskedPlan = Plan & { mayChange: boolean }
+/** How the whole map was before a larger change, which is `why` it was kept. */
+export type Checkpoint = { id: string; at: number; why: string; memories: number }
+/**
+ * What going back there would do. `goes`: stands now, and not any more. `since`: saved after it. `stays`: what the person
+ * corrected after it.
+ */
 export type WayBack = {
   back: Seen[]
   change: { now: Seen; then: Seen }[]
+  goes: Seen[]
   since: Seen[]
   stays: Seen[]
 }
@@ -408,7 +414,7 @@ export type Activity = {
   process?: number
   /** `move`: another title, place or `about`. */
   tool: "recall" | "remember" | "move" | "forget" | "rearrange"
-  /** With `rearrange`. */
+  /** It waits for the person. With another tool, one change too many became a part of it. */
   plan?: Plan
 }
 export type SharingPage = { sharing: Sharing; offers: Offer[]; pairing: Pairing }

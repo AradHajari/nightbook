@@ -5,6 +5,7 @@ import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
+  AskedPlan,
   Before,
   Checkpoint,
   Edited,
@@ -78,7 +79,16 @@ export const api = {
 
   /** Those that wait first, and then the last ones. */
   plans: () => call<{ plans: Plan[] }>("GET", "/api/plans"),
-  plan: (plan: string) => call<Plan>("GET", `/api/plans/${id(plan)}`),
+  plan: async (plan: string): Promise<AskedPlan> => {
+    const { groups, ...asked } = await call<AskedPlan>("GET", `/api/plans/${id(plan)}`)
+    // Nothing is left of what was erased since.
+    return { ...asked, groups: groups.filter(({ before, after, to }) => before.length || after.length || to) }
+  },
+  /** The plan with this id, or the one that took its place. */
+  latestPlan: async (id: string): Promise<AskedPlan> => {
+    const plan = await api.plan(id)
+    return plan.state === "withdrawn" && plan.next ? api.latestPlan(plan.next) : plan
+  },
   /** Does these groups of it, and no others. */
   applyPlan: (plan: string, groups: number[]) =>
     call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "apply", groups }),

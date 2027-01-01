@@ -31,7 +31,7 @@ test("a plan says what it is about, what is there now, and what takes its place"
   await openPlan(page)
   await expect(title(page)).toHaveText(RENAMED)
   await expect(title(page)).toBeFocused()
-  await expect(sum(page)).toHaveText("23 memories become 204 merged2 reworded4 moved1 goes")
+  await expect(sum(page)).toHaveText("23 memories become 204 merged2 reworded16 moved1 goes")
   await expect(became(page)).toContainText("Claude suggests this, just now. Nothing has changed yet.")
   const kinds = page.locator(".change-top strong")
   await expect(kinds).toHaveText(["Rename", "Reword", "Reword", "Merge", "Merge", "Let go", "Move"])
@@ -84,6 +84,31 @@ test("one yes does all of it, and undo takes all of it back", async ({ page }) =
   await expect(page.locator(".plans")).toHaveCount(0)
 })
 
+test("undo leaves what was changed since, and says so", async ({ page }) => {
+  await open(page, "plan")
+  await openPlan(page)
+  await button(page, "Yes, do it").click()
+  await expect(became(page)).toContainText("Done.")
+  await forget(page, "Wind in knots")
+  await button(page, "Undo").click()
+  await expect(became(page)).toHaveText("Undone, except for what was changed since.")
+  const wind = page.locator(".change", { hasText: "Wind in knots" })
+  await expect(wind).toContainText("Changed since. It stays as it is.")
+  await expect(page.locator(".since")).toHaveCount(1)
+  const all = (await memories(page)).map(({ title }) => title)
+  expect(all).toContain("Works fully offline")
+  expect(all).not.toContain("Wind in metres per second")
+})
+
+test("single changes too many wait in a plan that has their names", async ({ page }) => {
+  await open(page, "demo")
+  const { id } = await titled(page, "Uses pnpm in every project")
+  await ask(page, "POST", "/api/tool", { name: "forget", arguments: { id, waits: true } })
+  await openPlan(page)
+  await expect(title(page)).toHaveText("Uses pnpm in every project")
+  await expect(sum(page)).toHaveText("1 memory goes")
+})
+
 test("what is left out is not counted and not done, and takes along what needs it", async ({ page }) => {
   await open(page, "plan")
   await openPlan(page)
@@ -126,6 +151,9 @@ test("simple moves are one line that opens", async ({ page }) => {
   await expect(toggle(page, "All moves")).toHaveAttribute("aria-checked", "true")
   await toggle(page, "All moves").click()
   await expect(toggle(page, "Opens on the last harbour")).toHaveAttribute("aria-checked", "false")
+  // They still go along with their topic, until it keeps its name too.
+  await expect(sum(page)).toContainText("16 moved")
+  await toggle(page, "Seamark").click()
   await expect(sum(page)).not.toContainText("moved")
 })
 
@@ -236,7 +264,7 @@ test("without the program nothing can be decided, and the plan stays", async ({ 
 test("a plan that is not there leads back", async ({ page }) => {
   await open(page, "demo")
   await page.goto("/#/plan/nothing")
-  await expect(page.getByRole("alert")).toContainText("This plan is not there any more")
+  await expect(page.getByRole("alert")).toContainText("This plan no longer exists")
   await button(page, "Back").click()
   await expect(page.locator(".map")).toBeVisible()
 })
@@ -271,7 +299,9 @@ test("before each plan that is done the map is kept, and the person can go back"
   await page.getByRole("button", { name: /^Checkpoints/ }).click()
   await page.getByRole("button", { name: new RegExp(`Before “${RENAMED}”`) }).click()
   await expect(became(page)).toContainText(`with ${before.length} memories. Nothing has changed yet.`)
-  await expect(page.locator(".change", { hasText: "Wind in knots" })).toContainText("Said as before")
+  await expect(page.locator(".change", { hasText: "Wind in knots" })).toContainText("Goes")
+  await expect(page.locator(".change", { hasText: "Wind in metres" })).toContainText("Comes back")
+  await expect(page.getByRole("radio", { name: new RegExp(`^After ${before.length}$`) })).toBeChecked()
   await expect(page.locator(".change", { hasText: "Version 3 ships" })).toContainText("Comes back")
   await button(page, "Go back to this").click()
   await expect(page.locator(".toast")).toContainText("You went back to this checkpoint")
@@ -288,8 +318,8 @@ test("before each plan that is done the map is kept, and the person can go back"
 test("what was saved after a checkpoint stays, unless the person says something else", async ({ page }) => {
   await open(page, "demo")
   await openCheckpoint(page)
-  const since = page.locator(".change", { hasText: "Saved since then" })
-  await expect(since).toContainText("They stay. Turn off what should go.")
+  const since = page.locator(".change", { hasText: "saved since then" })
+  await since.getByRole("button", { name: "They stay. Turn off what should go." }).click()
   await since.getByRole("switch", { name: "Summaries before code" }).click()
   await button(page, "Go back to this").click()
   await expect(page.locator(".toast")).toContainText("You went back")

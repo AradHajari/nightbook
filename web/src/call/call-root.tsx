@@ -17,6 +17,6 @@ export function CallRoot({ again }: { again: () => void }) {
     go(route)
     return askFor("fullscreen")
   }
-  if (read?.tool === "rearrange") return <PlanCard call={read} onOpen={open} />
+  if (read && (read.plan || read.tool === "rearrange")) return <PlanCard call={read} onOpen={open} />
   return <CallCard told={call!} call={read} onOpen={open} />
 }

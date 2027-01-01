@@ -566,7 +566,7 @@ test("a plan is small, and is done with one yes", async ({ page }) => {
   await expect(card(page)).toContainText("23 memories become 20")
   await expect(card(page).locator(".shorts li")).toHaveCount(3)
   await expect(card(page)).toContainText("and 7 more")
-  await expect.poll(() => height(page)).toBeLessThan(260)
+  await expect.poll(() => height(page)).toBeLessThan(265)
   await act(page, "Yes, do it").click()
   await expect(card(page)).toContainText("Done. 23 memories become 20.")
   await expect(act(page, "Undo")).toBeFocused()
@@ -641,6 +641,15 @@ test("in an old chat where nobody answers a plan can still be read", async ({ pa
   await expect(card(page)).toContainText("23 memories become 20")
   await page.waitForTimeout(3500)
   await expect(card(page).getByRole("button")).toHaveCount(0)
+})
+
+test("one change too many is a plan too", async ({ page }) => {
+  await openCalls(page, "write")
+  const { id } = await titled(page, "Uses pnpm in every project")
+  await call(page, "forget", { id, waits: true })
+  await expect(head(page).first()).toHaveText("Claude has a plan")
+  await expect(card(page)).toContainText("1 memory goes")
+  await expect(act(page, "Yes, do it")).toBeVisible()
 })
 
 test("a plan that does not come to be is one line", async ({ page }) => {

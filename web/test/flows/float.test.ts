@@ -549,6 +549,24 @@ test("a plan that is decided in the chat goes away here", async ({ page }) => {
   await expect(page.locator(".card")).toHaveCount(0)
 })
 
+test("a plan that grows with single changes does so where it stands", async ({ page }) => {
+  const forget = async (title: string) => {
+    const { notes } = await call<{ notes: Note[] }>(page, "GET", "map")
+    const { id } = notes.find((note) => note.title === title)!
+    await call(page, "POST", "tool", { name: "forget", arguments: { id, waits: true } })
+    await page.clock.runFor(1500)
+  }
+  await forget("Uses pnpm in every project")
+  await expect(page.locator(".plan-card h2")).toHaveText("Uses pnpm in every project")
+  await forget("Vegetarian")
+  await expect(page.locator(".plan-card h2")).toHaveText("Uses pnpm in every project and 1 more")
+  await expect(page.locator(".plan-card")).toContainText("2 memories go")
+  await page.getByRole("button", { name: "Later" }).click()
+  await page.clock.runFor(1500)
+  await forget("No tracking at all")
+  await expect(page.locator(".card")).toHaveCount(0)
+})
+
 test("a plan waits behind a new memory that waits for an answer", async ({ page }) => {
   await saved(page)
   await expect(page.getByRole("button", { name: "Approve" })).toBeVisible()

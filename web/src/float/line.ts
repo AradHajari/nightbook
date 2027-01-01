@@ -37,8 +37,10 @@ export class Line {
   private readonly results = new Map<string, number>()
 
   add(activity: Activity, now: number): Change {
-    const kind = KIND[activity.tool]
+    const kind = activity.plan ? "plan" : KIND[activity.tool]
     if (kind === "plan") {
+      // It was added to a plan that the person knows.
+      if (activity.tool !== "rearrange" && activity.plan!.groups.length > 1) return null
       this.plans.push(activity)
       return this.isBusy ? null : "next"
     }

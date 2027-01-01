@@ -144,6 +144,9 @@ export function What({ group, placeOf = (place) => place }: WhatProps) {
         <Memory of={{ ...old, text: old.title }} />
         {old.title !== next.title && <Memory of={{ ...next, text: next.title }} />}
         {topicId(old.place) !== topicId(next.place) && <Ways from={old.place} to={next.place} />}
+        {String(old.about) !== String(next.about) && (
+          <small>{next.about.length ? `Also about ${next.about.join(", ")}` : "About no other topic"}</small>
+        )}
       </>
     )
   const [inOld, inNext] = kind === "reword" ? differing(unmarked(old.text), unmarked(next.text)) : []

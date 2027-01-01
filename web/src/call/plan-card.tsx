@@ -6,7 +6,7 @@ import { useHost } from "../host/use-host"
 import { Icon } from "../parts/icon"
 import { Command, OPEN } from "../parts/parts"
 import { Sum } from "../plan/compare"
-import { possible, sumOf, titleOf } from "../plan/plan"
+import { possible, sumOf, titleOf, undoneOf } from "../plan/plan"
 import { Short } from "../plan/short"
 import type { Route } from "../route"
 import { useAct } from "../settings/use-act"
@@ -30,7 +30,13 @@ export function PlanCard({ call, onOpen }: Props) {
   return (
     <CardFrame card={card} is={plan ? "plan" : "line"} onLook={askIfOld}>
       {plan ? (
-        <Asked plan={plan} isKnown={fresh !== null && !offline} ask={ask} onOpen={onOpen} />
+        <Asked
+          plan={plan}
+          mayChange={fresh?.mayChange}
+          isKnown={fresh !== null && !offline}
+          ask={ask}
+          onOpen={onOpen}
+        />
       ) : (
         <p className="call-line">
           {state === "running"
@@ -50,18 +56,19 @@ const BECAME: Record<Exclude<Plan["state"], "waiting">, (plan: Plan) => string> 
   withdrawn: ({ next }) =>
     next ? "A newer plan took its place." : "It was taken back. Nothing was changed.",
   outdated: () => "The memory has changed since. Nothing was done.",
-  undone: () => "Undone. Everything is as it was before.",
+  undone: undoneOf,
 }
 
 type AskedProps = Pick<Props, "onOpen"> & {
   plan: Plan
+  mayChange?: boolean
   /** Whether it is sure that it stands so now. Nothing can be done here otherwise. */
   isKnown: boolean
   ask: () => Promise<unknown>
 }
 
-function Asked({ plan, isKnown, ask, onOpen }: AskedProps) {
-  const { canChange, canGrow } = useHost()
+function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
+  const { canGrow } = useHost()
   const { act, problem, busy } = useAct()
   const [isLater, setLater] = useState(false)
   const foot = useRef<HTMLDivElement>(null)
@@ -129,7 +136,7 @@ function Asked({ plan, isKnown, ask, onOpen }: AskedProps) {
       )}
       {isKnown && (
         <div className="actions" ref={foot}>
-          {waits && canChange && (
+          {waits && mayChange && (
             <button
               className="button strong"
               disabled={busy}
@@ -143,7 +150,7 @@ function Asked({ plan, isKnown, ask, onOpen }: AskedProps) {
               Review
             </button>
           )}
-          {waits && (canChange || canGrow) && (
+          {waits && (mayChange || canGrow) && (
             <button
               className="button"
               onClick={() => {
@@ -154,12 +161,12 @@ function Asked({ plan, isKnown, ask, onOpen }: AskedProps) {
               Not now
             </button>
           )}
-          {waits && !canChange && !canGrow && (
+          {waits && !mayChange && !canGrow && (
             <p className="call-note">
               To say yes, run <Command>{OPEN}</Command>
             </p>
           )}
-          {plan.state === "applied" && canChange && (
+          {plan.state === "applied" && mayChange && (
             <button
               className="button"
               disabled={busy}

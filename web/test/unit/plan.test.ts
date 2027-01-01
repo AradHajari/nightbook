@@ -24,7 +24,7 @@ const notes = [
   note("e", "Projects/Harbour/Tides"),
   note("f", "Taste"),
 ]
-const rename = group(0, "topic", { from: ["Projects", "Harbour"], to: ["Projects", "Port"], count: 5 })
+const rename = group(0, "topic", { from: ["Projects", "Harbour"], to: ["Projects", "Port"], count: 2 })
 const merge = group(1, "merge", {
   before: [seen("a", "Projects/Harbour"), seen("b", "Projects/Harbour")],
   after: [{ title: "Both", text: "Both of them", place: ["Projects", "Port"], about: [] }],
@@ -36,7 +36,7 @@ const move = group(2, "move", {
   with: [0],
 })
 const groups = [rename, merge, move]
-const counts = { ...NONE, before: 5, after: 4, merged: 2, moved: 1 }
+const counts = { ...NONE, before: 5, after: 4, merged: 2, moved: 3 }
 
 describe("what a plan does, in words", () => {
   test("is how many become how many, and what is not zero", () => {
@@ -54,15 +54,18 @@ describe("what a plan does, in words", () => {
     expect(words({ before: 20, after: 20 })).toEqual(["Only names change"])
   })
 
-  test("are its title too, if the agent gave none", () => {
-    expect(titleOf({ why: "Port, not Harbour", counts })).toBe("Port, not Harbour")
-    expect(titleOf({ why: null, counts })).toBe("5 memories become 4")
+  test("has the name of what is in it, if the agent said nothing", () => {
+    expect(titleOf({ why: "Port, not Harbour", groups })).toBe("Port, not Harbour")
+    expect(titleOf({ why: null, groups })).toBe("Port and 2 more")
+    expect(titleOf({ why: null, groups: [merge] })).toBe("Both")
+    expect(titleOf({ why: null, groups: [] })).toBe("All of this was erased")
   })
 
   test("do not count what the person leaves out", () => {
-    const plan = { counts, groups } as Plan
-    expect(countsWith(plan, groups)).toEqual(counts)
-    expect(countsWith(plan, [rename, move])).toEqual({ ...counts, after: 5, merged: 0 })
+    expect(countsWith(groups, groups)).toEqual(counts)
+    expect(countsWith(groups, [move])).toEqual({ ...NONE, before: 1, after: 1, moved: 1 })
+    // Both are still in the topic that gets its other name.
+    expect(countsWith(groups, [rename, move])).toEqual({ ...NONE, before: 5, after: 5, moved: 5 })
   })
 })
 

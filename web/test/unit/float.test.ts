@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import type { Activity, Named } from "../../src/api/types"
+import type { Activity, Named, Plan } from "../../src/api/types"
 import { Line } from "../../src/float/line"
 import { firstInView } from "../../src/float/steps"
 
@@ -46,6 +46,15 @@ describe("a plan", () => {
     expect(line.add(found("c"), 0)).toBe(null)
     expect(show()).toEqual(["b"])
     expect(line.next()?.kind).toBe("plan")
+  })
+
+  test("that single changes became comes with the first of them, and not with each", () => {
+    const changes = (many: number) =>
+      did({ tool: "move", notes: [named("a")], plan: { groups: Array(many).fill({}) } as unknown as Plan })
+    expect(line.add(changes(1), 0)).toBe("next")
+    expect(line.next()?.kind).toBe("plan")
+    expect(line.add(changes(2), 0)).toBe(null)
+    expect(line.next()).toBe(null)
   })
 
   test("is more than a lookup", () => {

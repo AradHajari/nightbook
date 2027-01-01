@@ -1,15 +1,14 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { changedHere } from "../api/changes"
 import { api } from "../api/client"
 import type { Checkpoint, Group, Seen, WayBack } from "../api/types"
 import { useLive } from "../api/use-live"
 import { Place } from "../branch/branch"
-import { useHost } from "../host/use-host"
-import { Elsewhere } from "../parts/elsewhere"
+import { topicId } from "../map/tree"
+import { Icon } from "../parts/icon"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Switch } from "../parts/parts"
 import { go } from "../route"
-import { nameOf } from "../settings/checkpoints"
 import { useAct } from "../settings/use-act"
 import { useVixiMemory } from "../vixi-memory"
 import { clock, count, onDay } from "../words"
@@ -31,32 +30,38 @@ export function CheckpointView({ id }: { id: string }) {
 }
 
 /** What goes back is a plan too: it is shown in the same way. */
-function groupsOf({ back, change, since }: WayBack) {
-  const group = (kind: Group["kind"], before: Seen[], after: Seen[]) => ({ kind, before, after })
-  const groups = [
-    ...change.map(({ now, then }) => group(now.text === then.text ? "move" : "reword", [now], [then])),
-    ...back.map((one) => group("add", [], [one])),
-    ...since.map((one) => group("forget", [one], [])),
-  ]
-  return groups.map((one, n): Group => ({ ...one, n, with: [], outdated: false }))
+function groupsOf({ back, change, goes, since }: WayBack) {
+  let n = 0
+  const group = (kind: Group["kind"], before: Seen[], after: Seen[]): Group => ({
+    ...{ n: n++, kind, before, after },
+    ...{ with: [], outdated: false },
+  })
+  const topic = ({ before, after }: Group) => topicId([...before, ...after][0].place)
+  return {
+    moves: change.map(({ now, then }) => group("move", [now], [then])),
+    // What goes stands beside what comes back in its place.
+    others: [
+      ...goes.map((one) => group("forget", [one], [])),
+      ...back.map((one) => group("add", [], [one])),
+    ].sort((a, b) => topic(a).localeCompare(topic(b))),
+    since: since.map((one) => group("forget", [one], [])),
+  }
 }
 
 function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) {
   const { notes, tell, fail } = useVixiMemory()
-  const { canChange } = useHost()
   const { act, problem, busy } = useAct("memory")
   /** What was saved since stays, unless the person says something else. */
   const [without, setWithout] = useState<ReadonlySet<string>>(new Set())
   const [near, setNear] = useState<Group[] | null>(null)
-  const groups = useMemo(() => groupsOf(back), [back])
+  const { moves, others, since } = useMemo(() => groupsOf(back), [back])
+  const groups = useMemo(() => [...moves, ...others, ...since], [moves, others, since])
   const chosen = useMemo(
-    () => groups.filter(({ kind, before }) => kind !== "forget" || without.has(before[0].id)),
-    [groups, without],
+    () => [...moves, ...others, ...since.filter(({ before: [one] }) => without.has(one.id))],
+    [moves, others, since, without],
   )
   const sidesWith = useMemo(() => sidesOf({ state: "waiting", groups }, notes.value!), [groups, notes.value])
   const sides = useMemo(() => sidesWith(chosen), [sidesWith, chosen])
-  const of = (...kinds: Group["kind"][]) => groups.filter(({ kind }) => kinds.includes(kind))
-  const [others, since] = [of("add", "reword"), of("forget")]
   const isSame = !groups.length
   const now = notes.value!.length
 
@@ -80,10 +85,10 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
   }
   return (
     <Compare
-      title={nameOf(checkpoint)}
+      title={checkpoint.why}
       names={[
         ["Now", now],
-        ["After", now + back.back.length - without.size],
+        ["After", now + back.back.length - back.goes.length - without.size],
       ]}
       sides={sides}
       groups={groups}
@@ -97,40 +102,23 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
         </p>
       }
       foot={
-        canChange ? (
-          <>
-            {problem && <Failed problem={problem} />}
-            <MemoryButtons>
-              {!isSame && (
-                <button className="button strong" data-key="g" disabled={busy} onClick={() => void goBack()}>
-                  Go back to this
-                </button>
-              )}
-              <button className="button" data-key="l" onClick={leave}>
-                {isSame ? "Close" : "Leave it as it is"}
+        <>
+          {problem && <Failed problem={problem} />}
+          <MemoryButtons>
+            {!isSame && (
+              <button className="button strong" data-key="g" disabled={busy} onClick={() => void goBack()}>
+                Go back to this
               </button>
-            </MemoryButtons>
-          </>
-        ) : (
-          <Elsewhere />
-        )
+            )}
+            <button className="button" data-key="l" onClick={leave}>
+              {isSame ? "Close" : "Leave it as it is"}
+            </button>
+          </MemoryButtons>
+        </>
       }
     >
-      {others.map((group) => (
-        <Line
-          key={group.n}
-          n={group.n}
-          kind={group.kind}
-          name={group.kind === "add" ? "Comes back" : "Said as before"}
-          about={<Place of={group.after[0].place} />}
-          onNear={(is) => setNear(is ? [group] : null)}
-        >
-          <What group={group} />
-        </Line>
-      ))}
-      <Moves name="Moves back" groups={of("move")} onNear={setNear} />
       {since.length > 0 && (
-        <Rest title="Saved since then" lead="They stay. Turn off what should go.">
+        <Rest name="saved since then" lead="They stay. Turn off what should go.">
           {since.map((group) => {
             const [one] = group.before
             const isOn = !without.has(one.id)
@@ -139,7 +127,7 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
                 key={one.id}
                 n={group.n}
                 isOff={!isOn}
-                control={canChange && <Switch label={one.title} on={isOn} onChange={(on) => keep(one, on)} />}
+                control={<Switch label={one.title} on={isOn} onChange={(on) => keep(one, on)} />}
               >
                 <Memory of={one} place={one.place} />
               </Inner>
@@ -147,8 +135,21 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
           })}
         </Rest>
       )}
+      {others.map((group) => (
+        <Line
+          key={group.n}
+          n={group.n}
+          kind={group.kind}
+          name={group.kind === "add" ? "Comes back" : "Goes"}
+          about={<Place of={(group.after[0] ?? group.before[0]).place} />}
+          onNear={(is) => setNear(is ? [group] : null)}
+        >
+          <What group={group} />
+        </Line>
+      ))}
+      <Moves name="Moves back" groups={moves} onNear={setNear} />
       {back.stays.length > 0 && (
-        <Rest title="Corrected by you since then" lead="They stay as you wrote them.">
+        <Rest name="corrected by you since then" lead="They stay as you wrote them.">
           {back.stays.map((one) => (
             <Inner key={one.id}>
               <Memory of={one} place={one.place} />
@@ -160,10 +161,27 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
   )
 }
 
-const Rest = ({ title, lead, children }: { title: string; lead: string; children: React.ReactNode }) => (
-  <li className="change">
-    <h2>{title}</h2>
-    <p className="quiet">{lead}</p>
-    <ul className="inners">{children}</ul>
-  </li>
-)
+/** So many stand there one by one. More are one line that opens, so that what follows is seen. */
+const FEW = 3
+
+type RestProps = { name: string; lead: string; children: ReactNode[] }
+
+function Rest({ name, lead, children }: RestProps) {
+  const [isOpen, setOpen] = useState(children.length <= FEW)
+  return (
+    <li className="change">
+      <h2>
+        {children.length.toLocaleString("en")} {name}
+      </h2>
+      {children.length <= FEW ? (
+        <p className="quiet">{lead}</p>
+      ) : (
+        <button className="fold" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          <span className="fold-said">{lead}</span>
+          <Icon name="open" size={16} />
+        </button>
+      )}
+      {isOpen && <ul className="inners">{children}</ul>}
+    </li>
+  )
+}

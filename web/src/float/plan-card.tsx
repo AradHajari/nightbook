@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react"
-import { api } from "../api/client"
 import { useLive } from "../api/use-live"
 import { agentName } from "../call/say"
 import { useCountdown } from "../parts/use-countdown"
 import { Sum } from "../plan/compare"
 import { titleOf } from "../plan/plan"
-import type { AskedFor } from "./content"
+import { planOf, type AskedFor } from "./content"
 import type { FloatActions } from "./use-float"
 import { useRoom } from "./use-window"
 
@@ -15,13 +14,15 @@ const TIME = 20_000
 type Props = { content: AskedFor; float: FloatActions; runs: boolean; over: boolean }
 
 /** Says that an agent wants to change several memories. The person decides where they see all of it, and never here. */
-export function PlanCard({ content: { plan, process }, float, runs, over }: Props) {
+export function PlanCard({ content, float, runs, over }: Props) {
+  const { activity, process } = content
   const box = useRef<HTMLElement>(null)
   useRoom(box, process)
-  useCountdown({ ms: TIME, what: plan.id, runs: runs && !over }, () => void float.next())
   // It may be decided in the chat meanwhile.
-  const { value } = useLive(`plan:${plan.id}`, ["memory", "activity"], () => api.plan(plan.id))
-  const isDecided = value !== null && value.state !== "waiting"
+  const { value } = useLive(`plan:${activity.id}`, ["memory", "activity"], () => planOf(activity))
+  const plan = value ?? content.plan
+  const isDecided = plan.state !== "waiting"
+  useCountdown({ ms: TIME, what: content.key, runs: runs && !over }, () => void float.next())
   useEffect(() => {
     if (isDecided) void float.next()
   }, [isDecided])
