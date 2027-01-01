@@ -216,8 +216,8 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     let new = found.split(['[', ']']).nth(1).unwrap().to_string();
     assert!(agent.tool("read", json!({"id": new})).contains("Before: "));
     agent.tool("forget", json!({"id": new}));
-    // With the correction gone, the older note is true again.
-    assert!(agent.tool("recall", json!({"query": "installs packages"})).contains("with npm"));
+    // What it had corrected does not come back in its place.
+    assert!(!agent.tool("recall", json!({"query": "installs packages"})).contains("with npm"));
     assert!(agent.tool("forget", json!({"id": "nothing1"})).contains("nothing with the id"));
 
     // Only the person confirms, and what they confirmed greets the next agent. An agent cannot hide it.
@@ -225,7 +225,8 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     let post = |path: &str, body: Value| {
         ureq::post(format!("{url}{path}")).header("Authorization", format!("Bearer {token}")).send_json(body).unwrap()
     };
-    post("/api/marks", json!({"marks": [{"id": old, "field": "confirmed", "on": true}]}));
+    let back = json!([{"id": old, "field": "hidden", "on": false}, {"id": old, "field": "confirmed", "on": true}]);
+    post("/api/marks", json!({"marks": back}));
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     assert!(hello["instructions"].as_str().unwrap().contains("Installs packages with npm."));
     assert!(agent.tool("forget", json!({"id": old})).contains("only they can"));
@@ -885,6 +886,45 @@ fn a_message_of_exactly_the_limit_and_the_next_one_are_answered() {
         assert!(line.contains(r#""result":{}"#), "{length}: {line}");
         agent.call("ping", json!({}));
     }
+}
+
+#[test]
+fn a_plan_waits_for_the_person_and_a_checkpoint_leads_back() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let saved = ["Harbor uses pnpm.", "Harbor uses Node 24."].map(|text| {
+        let said = agent.tool("remember", json!({"text": text, "title": "Tool", "place": "Projects/Harbor"}));
+        said.split(['[', ']']).nth(1).unwrap().to_string()
+    });
+    let change = json!({"from": saved, "to": [{"text": "Harbor uses pnpm with Node 24."}]});
+    let said = agent.tool("rearrange", json!({"why": "One for both tools", "changes": [change]}));
+    assert!(said.contains("2 memories become 1 (2 merged)"), "{said}");
+
+    let run = |words: &[&str]| {
+        let run = program(home.path()).args(words).output().unwrap();
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        String::from_utf8(run.stdout).unwrap()
+    };
+    assert!(run(&["status"]).contains("1 plan waits for you: vixi-memory review"));
+    // No terminal is there, so nobody can answer.
+    let seen = run(&["review"]);
+    assert!(
+        seen.contains("One for both tools")
+            && seen.contains("+ Projects › Harbor")
+            && seen.contains("- Projects › Harbor"),
+        "{seen}"
+    );
+    let plans = ask(home.path(), "GET", "plans", "").1;
+    assert_eq!(plans["plans"][0]["state"], "waiting");
+    let path = format!("plans/{}", plans["plans"][0]["id"].as_str().unwrap());
+    assert_eq!(ask(home.path(), "POST", &path, r#"{"do": "apply", "groups": [1]}"#).1["state"], "applied");
+    assert!(run(&["review"]).contains("No plan waits"));
+
+    let all = run(&["checkpoints"]);
+    assert!(all.contains("Before “One for both tools”, 2 memories"), "{all}");
+    let way = run(&["checkpoints", all.split(' ').next().unwrap()]);
+    assert!(way.contains("Comes back:") && way.contains("Goes:"), "{way}");
+    assert_eq!(ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len(), 1);
 }
 
 #[test]

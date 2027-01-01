@@ -136,12 +136,13 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
 
 /// `12 memories become 7 (3 merged, 2 reworded)`.
 pub fn in_short(counts: &Counts) -> String {
-    let Counts { before, after, merged, reworded, moved, split, forgotten, added } = *counts;
+    let Counts { before, after, merged, reworded, moved, renamed, split, forgotten, added } = *counts;
     let parts = [
         (merged, "merged"),
         (split, "split"),
         (reworded, "reworded"),
         (moved, "moved"),
+        (renamed, "renamed"),
         (forgotten, "forgotten"),
         (added, "added"),
     ];

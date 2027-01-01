@@ -73,7 +73,7 @@ pub enum Kind {
 }
 
 /// What the person sees, and says yes to.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Plan {
     pub id: Id,
     pub agent: String,
@@ -87,13 +87,15 @@ pub struct Plan {
 }
 
 /// Memories, not groups. `merged` and the others say what became of those that were there before.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counts {
     pub before: usize,
     pub after: usize,
     pub merged: usize,
     pub reworded: usize,
     pub moved: usize,
+    /// Another title, or about something else, in the same place.
+    pub renamed: usize,
     pub split: usize,
     pub forgotten: usize,
     pub added: usize,
@@ -815,6 +817,11 @@ impl From<Kept> for Plan {
             counts.before += many;
             counts.after += group.after.len() + moves;
             *match group.kind {
+                Kind::Move
+                    if group.before.iter().map(|seen| &seen.place).eq(group.after.iter().map(|after| &after.place)) =>
+                {
+                    &mut counts.renamed
+                }
                 Kind::Topic | Kind::Move => &mut counts.moved,
                 Kind::Merge => &mut counts.merged,
                 Kind::Reword => &mut counts.reworded,

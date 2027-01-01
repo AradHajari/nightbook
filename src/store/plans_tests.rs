@@ -420,7 +420,12 @@ fn going_back_takes_back_every_plan_since_and_its_checkpoint_says_what_for() {
         all.iter().map(|one| one.why.as_str()).collect::<Vec<_>>(),
         ["Before a rearrangement", "Before “One tool each”"]
     );
-    store.go_back(all[1].id.as_str(), &[]).unwrap();
+    let after = map(&store);
+    let undo = store.go_back(all[1].id.as_str(), &[]).unwrap().unwrap();
     assert_eq!(map(&store), before);
-    assert!(store.plans().unwrap().iter().all(|plan| plan.state == State::Undone));
+    let states = |store: &Store| store.plans().unwrap().iter().map(|plan| plan.state).collect::<Vec<_>>();
+    assert_eq!(states(&store), [State::Undone, State::Undone]);
+    // Who takes that back has the plans done again.
+    store.go_back(undo.as_str(), &[]).unwrap();
+    assert_eq!((map(&store), states(&store)), (after, vec![State::Applied, State::Applied]));
 }

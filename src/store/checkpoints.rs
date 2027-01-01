@@ -18,6 +18,8 @@ const TITLE: usize = 16;
 pub struct Map {
     notes: Vec<Kept>,
     projects: Vec<Id>,
+    /// The plans that were done and not undone.
+    plans: Vec<Id>,
 }
 
 /// A note without its text, which never changes.
@@ -35,7 +37,7 @@ struct Kept {
     stands: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Checkpoint {
     pub id: Id,
     pub at: i64,
@@ -45,7 +47,7 @@ pub struct Checkpoint {
 }
 
 /// What going back does.
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WayBack {
     /// Stands again.
     pub back: Vec<Seen>,
@@ -59,7 +61,7 @@ pub struct WayBack {
     pub stays: Vec<Seen>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Changed {
     pub now: Seen,
     pub then: Seen,
@@ -107,7 +109,12 @@ impl Store {
                 projects.push(project_id(&name));
             }
         }
-        Ok(Map { notes, projects })
+        let plans = self
+            .db
+            .prepare_cached("SELECT id FROM plan WHERE state='applied'")?
+            .query_map([], |row| read_id(row, 0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(Map { notes, projects, plans })
     }
 
     fn differ(&self, before: &Map) -> Result<usize> {
@@ -181,12 +188,12 @@ impl Store {
     pub fn go_back(&mut self, id: &str, without: &[Id]) -> Result<Option<Id>> {
         let Some(then) = self.checkpoint(id)? else { return Ok(None) };
         self.whole(|store| {
-            // What was rearranged since is taken back with this.
-            let sql = "UPDATE plan SET state='undone' WHERE state='applied' AND id IN (SELECT plan FROM checkpoint
-                       WHERE n>=(SELECT n FROM checkpoint WHERE id>=?1 AND id<?1||'~'))";
-            store.db.execute(sql, [id])?;
             let before = store.keep("Before going back", None, &store.map()?)?;
             let way = store.return_to(&then)?;
+            // What was rearranged since is taken back with this, and what was undone since is done again.
+            let sql = "UPDATE plan SET state=iif(id IN (SELECT value FROM json_each(?)), 'applied', 'undone')
+                       WHERE state IN ('applied', 'undone')";
+            store.db.execute(sql, [serde_json::to_string(&then.plans)?])?;
             if let Some(id) = without.iter().find(|id| !way.since.iter().any(|seen| seen.id == **id)) {
                 bail!("{id} was not saved since then. Look at the checkpoint again");
             }

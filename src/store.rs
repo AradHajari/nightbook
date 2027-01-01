@@ -24,7 +24,7 @@ use std::{
     time::Duration,
 };
 
-mod checkpoints;
+pub mod checkpoints;
 pub mod plans;
 mod repair;
 mod shared;

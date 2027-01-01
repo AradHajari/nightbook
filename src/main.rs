@@ -1,3 +1,4 @@
+mod review_command;
 mod share_command;
 
 use anyhow::{Result, bail};
@@ -91,6 +92,10 @@ enum Command {
         #[command(flatten)]
         way: share_command::Way,
     },
+    /// Decide on the plans of your AI apps: what becomes of what, and nothing changes before you say yes
+    Review,
+    /// List the maps that were kept before something changed many memories. With an id: go back to that one
+    Checkpoints { id: Option<String> },
     /// What is remembered, what is connected and what needs you
     Status,
     /// Make a new file from what can still be read in a damaged one
@@ -113,7 +118,8 @@ fn main() {
     let command = Line::parse().command;
     // `vixi-memory status | head` ends without a word when `head` has enough.
     #[cfg(unix)]
-    if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Status) {
+    if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Checkpoints { .. } | Command::Status)
+    {
         unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     }
     if let Err(error) = run(command) {
@@ -226,6 +232,8 @@ fn run(command: Command) -> Result<()> {
         Command::Share { way } => share_command::share(&client, way),
         Command::Join { code, folder } => share_command::join(&client, &code, folder.as_deref()),
         Command::Recover { way } => share_command::recover(&client, way),
+        Command::Review => review_command::review(&client),
+        Command::Checkpoints { id } => review_command::checkpoints(&client, id.as_deref()),
         Command::Status => status(&client),
         Command::Uninstall => {
             for agent in AGENTS.iter().filter(|agent| agent.is_connected()) {
@@ -462,6 +470,11 @@ fn status(client: &Client) -> Result<()> {
         0 => {}
         1 => println!("1 memory waits for you: vixi-memory open"),
         review => println!("{review} memories wait for you: vixi-memory open"),
+    }
+    match of("plans") {
+        0 => {}
+        1 => println!("1 plan waits for you: vixi-memory review"),
+        plans => println!("{plans} plans wait for you: vixi-memory review"),
     }
     if of("unsorted") > 0 {
         println!("{} not sorted: ask any of your AI apps to sort your unsorted memories", memories(of("unsorted")));
