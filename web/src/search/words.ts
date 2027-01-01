@@ -83,23 +83,28 @@ export const matchWords = (text: string, words: string[]) => find(plain(text), w
 /** Where the words are in the title, and in the sentence. */
 export type Found = { note: Note; title: Marks; text: Marks }
 
+/** Where a word can be found, what counts most first. */
+const PARTS = ["title", "place", "about", "text"] as const
+type Part = (typeof PARTS)[number]
+
 /** A memory is searched with every key, and its words never change. */
-const read = new WeakMap<Note, { title: Plain; around: Plain; text: Plain }>()
+const read = new WeakMap<Note, Record<Part, Plain>>()
 
 function plainOf(note: Note) {
   const known = read.get(note)
   if (known) return known
   const made = {
     title: plain(note.title),
-    around: plain([wayOf(note.place), ...note.about].join("\n")),
+    place: plain(wayOf(note.place)),
+    about: plain(note.about.join("\n")),
     text: plain(unmarked(note.text)),
   }
   read.set(note, made)
   return made
 }
 
-/** How much a word in the title counts, one in the names around it, and one in the sentence. A whole word counts more. */
-const WORTH = { title: 6, around: 3, text: 2 }
+/** How much a word counts there. A whole word counts more. */
+const WORTH: Record<Part, number> = { title: 6, place: 3.5, about: 3, text: 2 }
 const WHOLE = 1.5
 
 /** The memories that have all the words somewhere, the best first. */
@@ -108,10 +113,10 @@ export function findNotes(notes: Note[], words: string[]): Found[] {
   const found = notes.flatMap((note) => {
     const parts = plainOf(note)
     let worth = note.strength
-    const marks = { title: [] as Marks, around: [] as Marks, text: [] as Marks }
+    const marks: Record<Part, Marks> = { title: [], place: [], about: [], text: [] }
     for (const word of words) {
       let best = 0
-      for (const part of ["title", "around", "text"] as const) {
+      for (const part of PARTS) {
         const there = find(parts[part], [word])
         if (!there) continue
         best = Math.max(best, WORTH[part] * (there.whole ? WHOLE : 1))

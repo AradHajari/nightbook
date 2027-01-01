@@ -22,10 +22,11 @@ const listeners = new Set<() => void>()
 
 export const readKept = () => kept
 
-/** Takes over what the program has kept. What was changed here meanwhile is newer. */
+/** Takes over what the program has kept, without what older versions did. What was changed here meanwhile is newer. */
 export function takeKept(saved: Kept | null | undefined) {
   mayTell = true
-  show({ ...saved, ...changedHere })
+  const { look, view, started } = saved ?? {}
+  show({ look, view, started, ...changedHere })
 }
 
 export function keep(change: Kept) {

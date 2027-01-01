@@ -1,28 +1,24 @@
 # Nightbook
 
-**One memory for all your coding agents, on all your computers.** What you told Claude Code yesterday, Codex knows
-today, also on your other machine.
+**One map of what your coding agents know about you, shared by all of them, on all your computers.** Tell Claude Code
+once that you use pnpm, and Codex knows it too, also on your other machine.
 
-[![Tell Claude Code once, and Codex knows it](films/out/tell-one-ask-another.gif)](films/out/tell-one-ask-another.mp4)
+![One map: you in the middle, sections, topics, and a memory at each tip](docs/pictures/map.png)
 
-<sub>Played by Claude Opus 5.6 and GPT-6.3. [Video](films/out/tell-one-ask-another.mp4)</sub>
+You are in the middle. From there grow sections such as *Projects*, *How I work* and *Taste*, then topics, and at the
+tips your memories: each a few words, and the sentence behind them. What is used shines, what is not fades, and nothing
+is deleted for that. Press a topic to read what is in it, and edit, move or forget anything.
 
-Nightbook reads the sessions your agents already keep, and gives every agent a few small tools to search them and to save
-notes. One program, no account, no server, no API key. It runs on your computer, and your computers share it
-end-to-end encrypted.
-
-- **Short answers that quote.** About 1,000 tokens of what was really said, with who said it and when. Asked about
-  something that never came up, it says "Nothing relevant" or warns that the matches are weak, in 96 of 100 cases.
-  [How it compares](#benchmark).
-- **It keeps what was said, not summaries.** No language model runs when something is stored, so storing is free and
-  nothing is made up.
-- **Small.** 10,000 messages take about 30 MB on your disk. Reasoning and tool output stay in your agents' own logs.
-- **You decide what is true.** A note that an agent saves says "unconfirmed" until you approve it, and an agent cannot
-  hide or replace one you approved.
-- **Share it the way you like**: a private GitHub repository, Tailscale, a cloud folder, S3, or several at once. They see
-  only encrypted files.
-- **You see it work.** One map of everything that is remembered, by topic. A card in the chat when an agent uses the
-  memory, and a small window where you approve or forget what it saved.
+- **Only what was saved.** An agent saves one sentence at a time, and puts it where it belongs on the map. You never have to
+  look through old chats.
+- **You decide what is true.** What an agent saved has a hollow dot until you say yes, and an agent cannot hide or replace
+  what you approved.
+- **Few tokens.** A question that a memory answers takes about 70 tokens and a quarter of a second. Each chat begins with the
+  outline of your map and the memories that matter most there, in at most 400 tokens.
+- **Old chats are the second choice.** If nothing is saved about a question, the agent can still find what was said in your
+  past sessions, word for word. You do not see those, except in the settings, where you can erase them.
+- **Private.** One program, no account, no server, no API key. Your computers share the map end-to-end encrypted, over a private
+  GitHub repository, Tailscale, a cloud folder, S3, or several at once.
 
 ## Quick start
 
@@ -42,13 +38,12 @@ This downloads one program, checks it, and runs `nightbook setup`: it asks which
 Windows, whether you want the small window described below. Then it opens the window. Restart those agents. To update, run
 the same line again.
 
-To see that it works, run `nightbook status`: it says how many conversations were read. Then ask an agent about something you remember from an
-old chat, in a word or two that only that chat had. No old chats yet? Tell one agent "We never release on a Friday. Remember that.", and
-ask another one, in the same folder, whether you can release this Friday.
+To see that it works, tell one agent "I use pnpm in every project. Remember that.", and ask another one which package manager you
+like. `nightbook open` shows it on the map.
 
 An agent can install it for you too: the same line, and then `nightbook setup --yes`, which connects every agent it finds
-without asking. An agent you connect can search the whole memory, and its past conversations are read into it. For one that you do not
-connect, the setup asks.
+without asking. An agent you connect can search the whole memory, and its past sessions are read, so that they can be searched
+too. For one that you do not connect, the setup asks.
 
 The first minutes, search works by words only. In the background Nightbook downloads two small models (325 MB) and
 reads your sessions, after which it also understands meaning.
@@ -91,57 +86,34 @@ has to be left.
 
 | Tool | What it does |
 | --- | --- |
-| `recall` | Finds notes and passages, within a number of tokens |
-| `read` | Opens the conversation around one of them |
-| `remember` | Saves one sentence, with the words of yours that it comes from |
+| `recall` | Finds memories. Only if none fits, or with `chats: true`, what was said in past chats |
+| `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
-| `show` | Shows you the window, inside the chat in apps that can, such as T3 Code |
+| `read` | Opens one of them, with your words that it comes from |
+| `show` | Shows you the map, inside the chat in apps that can, such as T3 Code |
 
-Their descriptions cost a session about 640 tokens. Nothing else is added to your prompts, except notes you approved that
-hold everywhere, up to about 300 tokens.
+Their descriptions and the start of each chat cost about 800 tokens together. Nothing else is added to your prompts.
 
 ## What you see
 
-- **In the chat.** Apps that can show windows in a chat, such as T3 Code and Vixi, show a card where an agent used or saved
-  something: the memories, each at its place on the map. In Vixi you approve there too. Other apps cannot tell your
-  click from an agent's, so there you approve in the window, which `nightbook open` opens.
+- **The map**, with `nightbook open`. Zoom in and the memories say what they are called. There is a list of the same, too.
+- **In the chat.** Apps that can show windows in a chat, such as T3 Code and Vixi, show a small branch of the map where an
+  agent used or saved a memory. If nothing is saved about it, it is one line.
+
+  ![A card in a chat: the memories that were used, at their place on the map](docs/pictures/card.png)
+
 - **On your screen** (macOS and Windows, off until you turn it on). For a few seconds, a small window in the bottom
-  corner of the app your agent works in shows what it saved, used or forgot, one memory after the other. Approve or
-  forget it there, or go back and forth with the arrows. It never takes the focus, and its menu can keep it
-  out of screenshots and shared screens.
+  corner of the app your agent works in shows what it saved or used. Approve or forget it there, or go back and forth with
+  the arrows. It never takes the focus, and its menu can keep it out of screenshots and shared screens.
 - **Automatic approval** (off until you turn it on). Say nothing while that window shows a new memory, and it is approved. An
   agent that hears something newer can still correct such a memory, unlike one you approved yourself.
 
-All three are under **Settings**.
-
-## See it work
-
-**All of it in one film**, in six short chapters, from the installing to the second computer
-
-[![Nightbook from the first line to two computers](films/out/whole-story.jpg)](films/out/whole-story.mp4)
-
-**A fact changes, and the old one stays readable**
-
-[![Delivery moves from Tuesday to Thursday](films/out/a-fact-changes.gif)](films/out/a-fact-changes.mp4)
-
-**A new note shows itself for a few seconds, and is approved if you say nothing**
-
-[![The small window in the corner of the editor](films/out/approves-itself.gif)](films/out/approves-itself.mp4)
-
-**The window: every note, and the conversation it comes from**
-
-[![A new note is approved, a search, and where a note comes from](films/out/the-window.gif)](films/out/the-window.mp4)
-
-More: [setup](films/out/setup.mp4) · [undo what was approved by itself](films/out/undo.mp4) ·
-[what an agent found](films/out/finds.mp4)
-
-<sub>Click a film for the video. Played by Claude Opus 5.6, and in the long one GPT-6.3 too, in a made-up shop.
-[How they are made](films/README.md)</sub>
+The last three are under **Settings**.
 
 ## Benchmark
 
-235 questions about long coding sessions, the same sessions for every tool, one call to its search as an agent would make it. Does the
-answer hold the evidence?
+How good is the second choice, the search in past chats? 235 questions about long coding sessions, the same sessions for
+every tool, one call to its search (for Nightbook with `chats: true`). Does the answer hold the evidence?
 
 | | In its first 1,000 tokens | In the whole answer | Tokens of the whole answer |
 |---|--:|--:|--:|
@@ -161,7 +133,7 @@ sets, where Nightbook loses, and how everything was measured.
 ## Good to know
 
 - **Forget** hides and can be undone. **Erase** deletes the text on all your computers, and only you can do it. Before it does,
-  you see which notes go along, and which still have some of the same words. A shared place that none of your computers uses any
+  you see which memories go along, and which still have some of the same words. A shared place that none of your computers uses any
   more keeps what lies there, encrypted: delete that by hand.
 - **What only a tool printed is not in it.** In [our study](docs/PAPER.md#5-is-what-was-said-enough) on 1,143 questions about 59
   public projects, an index of the conversation answered 37%, and one of the whole log, 16 times as large, 38%, or 39% when
@@ -169,7 +141,7 @@ sets, where Nightbook loses, and how everything was measured.
   the answer, it was 15% against 29%. An agent that may read files can still look into its own logs.
 - **It cannot know what was never said.** A question about a known subject with an answer that was never given can still
   bring back passages. They are quotes, so the agent can see that they do not answer it.
-- **A new session is found by its words at once, and by its meaning within a minute or so.**
+- **What is new is found by its words at once, and by its meaning within a minute or so.**
 - **It needs 20 to 40 MB of memory at rest** on a Mac, as Activity Monitor counts it, and 50 to 120 on Linux. While the search models work and for five minutes
   after, that is about 500 MB on a Mac and 850 on Linux, and 1.1 GB for a moment while they load. A question then typically takes
   under half a second on a MacBook Air, and the first one a little over a second. [What it costs to run](docs/PAPER.md#8-what-it-costs-to-run)
