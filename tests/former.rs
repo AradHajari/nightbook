@@ -201,7 +201,7 @@ fn many_that_start_at_once_make_one_memory() {
         })
         .collect();
     let memories = if chat.is_some() { "10 memories" } else { "9 memories" };
-    for mut chat in chat {
+    if let Some(mut chat) = chat {
         let saved = chat.tool("remember", json!({"text": "Has a dog.", "title": "Has a dog", "place": "Me"}));
         assert!(saved.contains("Saved as"), "{saved}");
     }
@@ -234,17 +234,25 @@ fn an_open_chat_can_be_the_one_that_moves_the_memory() {
 fn a_start_that_is_killed_anywhere_leaves_the_memory_whole() {
     let first = Person::with_former();
     first.former().arg("stop").output().unwrap();
+    // It has ended when its lock is free. What it wrote last is still in `memory.db-wal` then.
+    fs::File::open(first.old().join("lock")).unwrap().lock().unwrap();
+    // They end together: a process that a killed start began can be late, and would begin after the end of this one.
+    let mut all = vec![];
     for round in 0..40 {
         let person = Person::new();
         fs::create_dir(person.old()).unwrap();
-        for name in ["memory.db", "settings.json"] {
-            fs::copy(first.old().join(name), person.old().join(name)).unwrap();
+        for entry in fs::read_dir(first.old()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_file() && entry.file_name() != "process.json" {
+                fs::copy(entry.path(), person.old().join(entry.file_name())).unwrap();
+            }
         }
         let mut start = person.program().arg("status").stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
         std::thread::sleep(Duration::from_millis(round));
         start.kill().unwrap();
         start.wait().unwrap();
         person.is_moved("1 memory");
+        all.push(person);
     }
     // The only moment in which something is there that does not belong there.
     first.former().arg("stop").output().unwrap();
@@ -386,7 +394,7 @@ fn what_starts_at_login_is_exchanged() {
     share.hear_about("vixi-memory join");
     let now = person.path(&place.replace("nightbook", "vixi-memory"));
     let start = Instant::now();
-    while former.exists() || !now.exists() {
+    while former.exists() || !fs::read_to_string(&now).is_ok_and(|text| text.contains(PROGRAM)) {
         assert!(
             start.elapsed() < Duration::from_secs(20),
             "{}",
@@ -394,7 +402,6 @@ fn what_starts_at_login_is_exchanged() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(fs::read_to_string(now).unwrap().contains(PROGRAM));
 }
 
 #[test]
