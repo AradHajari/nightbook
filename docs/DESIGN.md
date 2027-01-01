@@ -265,7 +265,8 @@ Memory is pulled: nothing is added to a prompt. The one exception is the short t
 at most about 400 tokens. After what the memory is for comes the outline of the map, at most 120 tokens, the strongest
 topics first, so that the agent knows what there is to ask for: `Map: Projects (Harbor, Kettle) · How I work (Testing) ·
 Me`. Then come the memories that matter most here: those in the topic that is called like the folder or project the agent
-runs in, then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
+runs in, or after which that is called with all its names (`harbor-pay` for `Harbor › Pay`, if only one topic can be
+meant and the person knows these names), then those in *How I work* and *Me*, and what is not sorted, the strongest first. When the first `recall` carries
 this text, it does not repeat what it found.
 
 **This text is read without anyone asking for it, so an agent must not be able to write into it.** Of a memory that the

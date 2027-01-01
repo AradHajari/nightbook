@@ -254,9 +254,18 @@ fn opening(store: &Store, client: &Client, most: usize, known: &[Id]) -> Result<
     let is_here = |name: &String| {
         here.is_some_and(|here| is_same(here, name)) || folder.as_ref().is_some_and(|folder| is_same(folder, name))
     };
+    // Only if the person knows the names, because an agent can make up one so that its memories are read here.
+    let is_known = |place: &[String]| -> Result<bool> {
+        place[1..].iter().try_fold(true, |all, name| Ok(all && store.has_mark(&name_id(name), Field::Confirmed)?))
+    };
+    let deeper = match folder.as_ref().and_then(|folder| topics.of_folder(folder)) {
+        Some(place) if is_known(&place)? => Some(place),
+        _ => None,
+    };
     // Its own topic first, then what holds everywhere.
     let group = |view: &NoteView| match view.spot.place.as_slice() {
         [_, topic, ..] if is_here(topic) => Some(0),
+        place if deeper.as_ref().is_some_and(|deeper| is_in(place, deeper)) => Some(0),
         [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 1),
         [] => None,
     };
@@ -1036,6 +1045,23 @@ mod tests {
             let expected = [places[4], places[2], places[1]].map(|place| format!("- Says something of {place}."));
             assert_eq!(lines, expected);
         }
+    }
+
+    #[test]
+    fn a_folder_can_be_called_after_a_topic_and_the_one_in_it() {
+        let mut store = Store::in_memory().unwrap();
+        let pay = saved("Pays out on Mondays.", "Projects/Harbor/Pay");
+        store.write(vec![mark(&pay, Field::Confirmed), Body::Note(pay)]).unwrap();
+        let is_there = |store: &Store, folder: &str| start(store, folder).contains("- Pays out");
+        assert!(!is_there(&store, "/home/ada/harbor-pay"), "an agent may have made up the name");
+        store.write(topics::know(&["Harbor".into(), "Pay".into()], true)).unwrap();
+        for (folder, is_it) in [("harbor-pay", true), ("Harbor_Pay", true), ("harbor-payments", false), ("pay", false)]
+        {
+            assert_eq!(is_there(&store, &format!("/home/ada/{folder}")), is_it, "{folder}");
+        }
+        // Now two can be meant.
+        store.write(vec![Body::Note(saved("Ships on Friday.", "Work/Harbor Pay"))]).unwrap();
+        assert!(!is_there(&store, "/home/ada/harbor-pay"));
     }
 
     #[test]
