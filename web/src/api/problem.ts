@@ -34,6 +34,11 @@ export class Problem extends Error {
     return this.status === 404
   }
 
+  /** Somebody else changed it since it was read. */
+  get conflict() {
+    return this.status === 409
+  }
+
   /** It cannot be reached, or `late`: it says nothing. */
   get offline() {
     return this.status === 0 || this.late

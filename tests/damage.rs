@@ -5,7 +5,7 @@ use nightbook::{
     home::Home,
     model::Models,
     reader::{Progress, Reader},
-    recall::lock,
+    recall::{Question, lock, recall},
     record::{Body, Field, Id, Message, Note, Record, Session, Stamp, Who, now},
     sources::{About, Batch, Source},
     store::{Among, DIMENSIONS, Found, Store},
@@ -161,6 +161,38 @@ fn a_damaged_vector_is_made_again() {
         assert_eq!(near.iter().map(|(passage, _)| passage.n).collect::<Vec<_>>(), [rows[1].0], "{damage}");
         assert_eq!(store.waiting(2).unwrap().1, 1, "{damage} waits to be made again");
         assert!(store.set_vectors(&[(rows[0].0, vec![1; 3])]).is_err(), "none is written damaged");
+    }
+}
+
+#[test]
+fn a_damaged_memory_is_passed_over_and_keeps_no_other_from_being_found_or_read() {
+    let long = format!("{} Quartz at last.", "Nothing here. ".repeat(300));
+    for damage in [
+        "UPDATE passage SET end=end+1 WHERE item=(SELECT n FROM item WHERE text LIKE 'Bad%')",
+        "UPDATE passage SET start=-1 WHERE item=(SELECT n FROM item WHERE text LIKE 'Bad%')",
+        "UPDATE item SET note=json_set(note,'$.text','x') WHERE text LIKE 'Bad%'",
+        "UPDATE item SET note='{}' WHERE text LIKE 'Bad%'",
+        // Of a long one, the passage that is whole still counts.
+        "UPDATE passage SET end=9999 WHERE start=0; DELETE FROM item WHERE text NOT LIKE 'Nothing%'",
+    ] {
+        let (_folder, mut store, other) = on_disk();
+        let all = ["Bad quartz.", "Good quartz.", &long].map(|text| Body::Note(note(text)));
+        store.write(all.into()).unwrap();
+        other.execute_batch(damage).unwrap();
+        let store = Mutex::new(store);
+        let found = recall(&store, None, &Question { text: "quartz".into(), ..Question::default() }).unwrap();
+        let found: Vec<_> = found
+            .iter()
+            .map(|hit| match &hit.found {
+                Found::Note(view) => view.note.text[hit.range.clone()].trim_end(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert!(!found.iter().any(|text| text.contains("Bad")), "{damage}: {found:?}");
+        assert!(found.iter().any(|text| text.ends_with("Quartz at last.")), "{damage}: {found:?}");
+        assert_eq!(found.len(), if damage.contains("DELETE") { 1 } else { 2 }, "{damage}");
+        let (waiting, many) = lock(&store).waiting(100).unwrap();
+        assert!(waiting.len() == many || damage.contains("DELETE"), "Each gets a vector, or it would stand in the way");
     }
 }
 

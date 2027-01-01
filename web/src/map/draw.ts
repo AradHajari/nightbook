@@ -124,7 +124,8 @@ function drawLinks(paint: Paint, scene: Scene) {
   for (const { from, to, shared } of linesOf(scene)) {
     const path = new Path2D()
     if (!rows || from.node !== open) thin(path, swung(from, to))
-    else if (!rows.isBoth) stemmed(path, from, curveOf(from, to, scene.stem * scene.camera.k))
+    // Past the dots of the rows that are between them.
+    else if (!rows.isBoth) hooked(path, from, to, scene.stem * scene.camera.k)
     else thin(path, hanging(from, to, from.r + (from.said ? from.said.placed.box.h + 9 : 3)))
     paint.lineWidth = min(4, 1 + 0.5 * sqrt(shared))
     paint.globalAlpha = 0.85 * min(from.seen, to.seen)

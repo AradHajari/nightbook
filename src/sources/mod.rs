@@ -190,7 +190,7 @@ impl Database {
 }
 
 /// Whether an error passes by itself. Anything else means that a database is not what we know.
-fn is_busy(error: &rusqlite::Error) -> bool {
+pub fn is_busy(error: &rusqlite::Error) -> bool {
     matches!(error.sqlite_error_code(), Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked))
 }
 

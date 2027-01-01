@@ -3,7 +3,7 @@
 
 import type { Box, Size } from "./camera"
 import type { Point } from "./layout"
-import { bySize, byStrength, isIn, type Node, type Topic } from "./tree"
+import { bySize, byStrength, isIn, type Leaf, type Node, type Topic } from "./tree"
 
 export type Row = Point & { side: 1 | -1; lines: string[] }
 export type Rows = {
@@ -42,8 +42,16 @@ export const BOTH = 600
 /** A little too long is not much of a loss. So much, and the topic stands at the top, and the rows go on below. */
 const LONG = 1.2
 
-export function rowsOf(topic: Topic, linked: Topic[], free: Size, measure: Measure): Rows {
-  const inside: Node[] = [...[...topic.topics].sort(bySize), ...[...topic.leaves].sort(byStrength)]
+/** `rankOf`: what a memory counted when it came to the map. So no row moves while somebody reads it. */
+export function rowsOf(
+  topic: Topic,
+  linked: Topic[],
+  free: Size,
+  measure: Measure,
+  rankOf: (leaf: Leaf) => number = () => 0,
+): Rows {
+  const leaves = [...topic.leaves].sort((a, b) => rankOf(b) - rankOf(a) || byStrength(a, b))
+  const inside: Node[] = [...[...topic.topics].sort(bySize), ...leaves]
   const own = measure(topic, OWN_NAME).width / 2
   const stem = own + BESIDE
   const near = stem + NEAR

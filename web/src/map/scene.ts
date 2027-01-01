@@ -8,7 +8,7 @@ import type { Look } from "./look"
 import type { Name } from "./paint"
 import type { Target } from "./picking"
 import { isFolded, type Rows } from "./rows"
-import type { Node, Topic, Tree } from "./tree"
+import type { Leaf, Node, Topic, Tree } from "./tree"
 
 const { max, min, sqrt } = Math
 
@@ -27,8 +27,33 @@ export type Spot = Target & {
   tidyTo: number
   seen: number
   wanted: number
+  /** How strong the memory was when its dot came. That one which replaces it stands in its row. */
+  rank: number
   /** What it is called, how large that is now, and how well it is to be seen. */
   said: { name: Name; placed: Placed; size: number; seen: number } | null
+}
+
+/**
+ * Where each node stood before. A memory that replaces another one of its topic takes over the dot of that one, and so
+ * does the old one when it comes back.
+ */
+export function spotsBefore(old: Map<string, Spot>, tree: Tree): Map<string, Spot> {
+  const before = new Map(old)
+  const free = new Map<string, Spot>()
+  const idsOf = ({ id, note }: Leaf) => [id, ...note.replaces.map((one) => one.id)]
+  for (const spot of old.values())
+    if (spot.node.kind === "leaf" && !tree.byId.has(spot.id))
+      for (const id of idsOf(spot.node)) free.set(id, spot)
+  if (!free.size) return before
+  for (const leaf of tree.leaves) {
+    if (old.has(leaf.id)) continue
+    const spot = idsOf(leaf).flatMap((id) => free.get(id) ?? [])[0]
+    if (!spot || spot.up?.id !== leaf.up.id) continue
+    before.set(leaf.id, spot)
+    // Only one of them.
+    for (const id of idsOf(spot.node as Leaf)) free.delete(id)
+  }
+  return before
 }
 
 export type Scene = {
@@ -70,6 +95,7 @@ export const newSpot = (node: Node, up: Spot | null, colour: Rgb, at: Point, kno
   tidyTo: 0,
   seen: 0,
   wanted: 1,
+  rank: node.kind === "leaf" ? node.note.strength : 0,
   said: null,
   ...known,
   id: node.id,

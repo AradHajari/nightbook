@@ -13,7 +13,7 @@ import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Loading } from "../parts/parts"
 import { Written } from "../parts/written"
 import { go } from "../route"
-import { count, date, onDay } from "../words"
+import { count, date, isOwnTitle, onDay } from "../words"
 import { draftOf, setDraft, useDraft } from "./drafts"
 import { EditMemory } from "./edit"
 import { Way } from "./way"
@@ -35,7 +35,7 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
   // The map has it already, so its words are there at once.
   const note = leaf?.note ?? story?.note
   if (!note) return <Missing problem={problem} again={again} />
-  if (canChange && draft) return <EditMemory key={id} note={note} draft={draft} tree={tree} />
+  if (canChange && draft) return <EditMemory key={id} draft={draft} tree={tree} />
 
   const others = tree.leaves.map((one) => one.note).filter((other) => note.conflictsWith.includes(other.id))
   return (
@@ -45,7 +45,7 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
       ) : (
         <>
           <h2 dir="auto">{note.title}</h2>
-          {!isSame(note) && (
+          {!isOwnTitle(note) && (
             <p className="sentence" dir="auto">
               <Written text={note.text} />
             </p>
@@ -69,9 +69,6 @@ export function MemoryPanel({ id, tree, onMove, check }: Props) {
     </article>
   )
 }
-
-/** A short sentence is its own title. */
-const isSame = ({ title, text }: Note) => text.trim().replace(/\.$/, "") === title
 
 function Missing({ problem, again }: { problem: Problem | null; again: () => void }) {
   if (problem?.gone) return <p className="quiet">This memory is not there any more.</p>
@@ -165,7 +162,7 @@ function Side({ note, children }: { note: Note; children: ReactNode }) {
   return (
     <section className="side" aria-label={note.title}>
       <h3 dir="auto">{note.title}</h3>
-      {!isSame(note) && (
+      {!isOwnTitle(note) && (
         <p className="sentence" dir="auto">
           <Written text={note.text} />
         </p>

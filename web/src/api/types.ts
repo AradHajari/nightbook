@@ -14,8 +14,8 @@ export type Note = {
   placed: boolean
   /** Where it was before its last change, if that moved it. */
   was: string[] | null
-  /** Another one after every change of it. */
-  changed: number
+  /** Its version: another one after every change of its title, place or `about`. */
+  changed: string
   /** 0 to 1: how much it is used, and how lately. */
   strength: number
   /** Other topics that it also concerns. */
@@ -284,8 +284,13 @@ export type Toll = {
 
 export type Topic = "memory" | "activity" | "sharing" | "models" | "agents" | "settings"
 
-/** `accepted`: the person was shown a note and said nothing. */
-export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean }
+/**
+ * `accepted`: the person was shown a note and said nothing. `changed`: the version they read, so that approving it also
+ * approves the names of its place.
+ */
+export type Mark = { id: string; field: "hidden" | "confirmed" | "accepted"; on: boolean; changed?: string }
+/** `changed`: those that were not so before. `hid`: what was forgotten with them, because it disagreed. */
+export type Marked = { hid: string[]; changed: Mark[] }
 
 export type NoteStory = {
   note: Note
@@ -298,12 +303,25 @@ export type NoteStory = {
 }
 /** What a person can change of a memory. */
 export type NoteChange = { text?: string; title?: string; place?: string[]; about?: string[] }
-/** How many memories moved, and how each of them was. Sent back, it undoes that, but not for those that were changed since. */
+/** How memories were before a change. Sent back, it undoes that, but not for those that were changed since. */
+export type Before = {
+  id: string
+  title: string
+  place: string[]
+  about: string[]
+  was: string[]
+  /** Its version after the change. */
+  changed: string
+  /** What takes back what the change marked, each with the version of that mark after it. Null: nobody has made it yet. */
+  marks?: [id: string, field: Mark["field"], on: boolean, changed: string | null][]
+}[]
+export type Edited = Note & { before: Before }
+/** How many memories moved. */
 export type Moved = {
   moved: number
   /** Those that were changed since, and stay. */
   left: number
-  before: { id: string; title?: string; place: string[]; about?: string[]; changed: number }[]
+  before: Before
 }
 /** A message that was forgotten by itself. */
 export type ForgottenMessage = { message: Message; session: Session }

@@ -114,6 +114,20 @@ test("what does not fit says how many more are below, and a press goes there", a
   }).toPass()
 })
 
+test("rows that are scrolled behind the search fade with their dots", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await open(page, "odd")
+  await openTopic(page, "Projects", "Harbour guide")
+  await settled(page)
+  const above = page.locator(".more-above")
+  await expect(above).toHaveCount(0)
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 300)
+  await expect(above).toBeVisible()
+  await page.mouse.wheel(0, -2000)
+  await expect(above).toHaveCount(0)
+})
+
 test("one steps in with a press, and out with Escape or on the empty map", async ({ page }) => {
   await open(page, "demo")
   const before = await said(page)
@@ -197,6 +211,30 @@ test("a new memory comes to its place, and nothing else moves", async ({ page })
   }
 })
 
+test("a memory that is replaced by a newer one changes its words, and no row moves", async ({ page }) => {
+  await open(page, "demo")
+  const old = (await memories(page)).find((note) => !note.confirmed && !note.conflictsWith.length)!
+  await openTopic(page, ...old.place)
+  const before = await names(page)
+  await page.evaluate(() => {
+    const { fillText } = CanvasRenderingContext2D.prototype
+    const seen = Object.assign(window, { least: 1 })
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+      if (text === "Something newer") seen.least = Math.min(seen.least, this.globalAlpha)
+      fillText.call(this, text, ...at)
+    }
+  })
+  const words = { text: "Something newer.", title: "Something newer" }
+  await ask(page, "POST", "/api/pretend", { ...words, place: old.place, replaces: [old.id] })
+  await expect.poll(() => said(page)).toContain("Something newer")
+  const isSame = ({ text }: { text: string }) => text === old.title || text === "Something newer"
+  const places = (all: typeof before) =>
+    all.map((one) => `${isSame(one) ? "This one" : one.text} ${Math.round(one.y)}`).sort()
+  expect(places(await names(page))).toEqual(places(before))
+  // It was there all the time, and did not fade in.
+  expect(await page.evaluate(() => (window as unknown as { least: number }).least)).toBeGreaterThan(0.9)
+})
+
 test("topics that share memories are joined while the pointer rests on one, and the rest fades", async ({
   page,
 }) => {
@@ -243,8 +281,9 @@ test("what a search found stays bright, and the rest is still there", async ({ p
   await search(page, "charts")
   await expect(page.getByRole("option").first()).toBeVisible()
   const bright = await said(page)
-  expect(bright).toContain("Projects")
-  expect(bright.some((text) => /charts/i.test(text))).toBe(true)
+  // The topic on the way there, and the memories.
+  expect(bright).toContain("Tidemark")
+  expect(bright.some((text) => /^charts are/i.test(text))).toBe(true)
   expect(bright).not.toContain("Coffee without milk")
 })
 

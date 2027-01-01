@@ -87,7 +87,8 @@ impl Report {
         let ends = |one: &Report, other: &Report| {
             one.gone && !other.gone && one.folders.iter().any(|folder| other.folders.contains(folder))
         };
-        ends(self, other) || !ends(other, self) && self.at > other.at
+        // What 0.1 kept of the same report has no version.
+        ends(self, other) || !ends(other, self) && (self.at, &self.version) > (other.at, &other.version)
     }
 
     pub fn close(&self, vault: &Id, by: &Keys, name: &str, to: &VaultKey) -> Result<Vec<u8>> {

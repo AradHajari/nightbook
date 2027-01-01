@@ -195,7 +195,9 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
     if (written) {
       if (!goal?.up) return
       setDraft(NEW, { ...written, place: placeToWrite(goal) })
-      return go({ page: "topic", place: goal.place })
+      // On the empty map there is nothing to open.
+      if (tree.byId.has(goal.id)) go({ page: "topic", place: goal.place })
+      return
     }
     if (!node) return close()
     // What is open already closes.
@@ -245,7 +247,7 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
       takesFocus={false}
       onClose={close}
     >
-      <EditMemory note={null} draft={written} tree={tree} />
+      <EditMemory draft={written} tree={tree} />
     </Panel>
   ) : id !== null ? (
     <Panel
@@ -359,7 +361,7 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
       <main className="main">
         {!isEmpty && <h1 className="unseen">Your memories</h1>}
         {isEmpty ? (
-          <EmptyMap state={state.value} />
+          <EmptyMap state={state.value} onPick={(node) => written && pick(node)} />
         ) : isList ? (
           <ListView tree={tree} look={look} isCovered={isFinding} onPick={pick} />
         ) : (

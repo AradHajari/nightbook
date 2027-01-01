@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { backFrom, withMarks } from "../../src/marks"
+import { asBefore, backFrom, withMarks } from "../../src/marks"
+import type { Mark } from "../../src/api/types"
 import { note } from "./make"
 
 const notes = [
@@ -22,10 +23,21 @@ describe("what the person does shows at once", () => {
   })
 })
 
+test("what was forgotten is there again as it was, and the others as they are", () => {
+  const marks = backFrom({ changed: [{ id: "near", field: "hidden", on: true }], hid: ["far"] })
+  const other = { ...notes[2], title: "Another title" }
+  expect(asBefore([other], notes, marks)).toEqual([other, notes[0], notes[1]])
+})
+
 test("a choice between two memories is taken back as a whole", () => {
-  expect(backFrom([{ id: "near", field: "confirmed", on: true }], ["far", "older"])).toEqual([
+  const changed: Mark[] = [{ id: "near", field: "confirmed", on: true }]
+  const back: Mark[] = [
     { id: "near", field: "confirmed", on: false },
     { id: "far", field: "hidden", on: false },
     { id: "older", field: "hidden", on: false },
-  ])
+  ]
+  expect(backFrom({ changed, hid: ["far", "older"] })).toEqual(back)
+  // Once is enough for one that is in both.
+  const far: Mark = { id: "far", field: "hidden", on: true }
+  expect(backFrom({ changed: [...changed, far], hid: ["far", "older"] })).toEqual(back)
 })

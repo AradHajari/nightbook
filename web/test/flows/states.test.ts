@@ -2,12 +2,13 @@ import { readdirSync, readFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
 import { expect } from "@playwright/test"
 import { test } from "./test"
+import { pressOn } from "./drawn"
 import { ask, memories, open, openTopic, panel, titled } from "./open"
 
 test("without a ticket the window says how to open it", async ({ page }) => {
   await page.goto("/")
   await expect(page.getByRole("heading", { name: "Open it from your terminal" })).toBeVisible()
-  await expect(page.getByText("nightbook open")).toBeVisible()
+  await expect(page.getByRole("button", { name: "nightbook open" })).toBeVisible()
 })
 
 test("the command is copied also where another app forbids it", async ({ page }) => {
@@ -16,7 +17,7 @@ test("the command is copied also where another app forbids it", async ({ page })
     addEventListener("copy", (event) => (document.title = event.clipboardData!.getData("text/plain")))
   })
   await open(page, "wrong")
-  await page.getByRole("button", { name: "Copy" }).click()
+  await page.getByRole("button", { name: "nightbook open" }).click()
   await expect(page.getByRole("status")).toHaveText("Copied")
   await expect(page).toHaveTitle("nightbook open")
 })
@@ -194,6 +195,18 @@ test("an empty memory says what to do, and shows the first one as soon as it is 
   await ask(page, "POST", "/api/pretend", { text: "Likes short answers.", place: ["How I work"] })
   await expect(page.getByRole("combobox", { name: "Search your memories" })).toBeVisible()
   expect(await memories(page)).toHaveLength(1)
+})
+
+test("the first memory goes where the person presses on the empty map", async ({ page }) => {
+  await open(page, "0", { started: true })
+  await page.getByRole("button", { name: "Write a memory" }).click()
+  await page.keyboard.type("Tea after lunch.")
+  // All sections are faint as long as nothing is in them.
+  await pressOn(page, "Taste", 0.2)
+  await expect(panel(page).getByRole("combobox", { name: "Place" })).toHaveValue("Taste")
+  await panel(page).getByRole("button", { name: "Save" }).click()
+  await expect(panel(page).getByRole("heading", { name: "Tea after lunch" })).toBeVisible()
+  expect((await memories(page)).map(({ place }) => place)).toEqual([["Taste"]])
 })
 
 test("where no agent is connected, that comes first", async ({ page }) => {

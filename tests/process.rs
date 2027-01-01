@@ -246,7 +246,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         "marks",
         &json!({"marks": [{"id": old, "field": "confirmed", "on": true}]}).to_string(),
     );
-    assert_eq!(kept.1, json!({"hid": [yarn["id"]]}));
+    assert_eq!(kept.1["hid"], json!([yarn["id"]]));
 
     // Without a name it would count as the person's own.
     assert_eq!(ask(home.path(), "POST", "notes", r#"{"text": "Likes tabs.", "agent": " "}"#).0, 400);
@@ -415,7 +415,7 @@ fn a_list_of_memories_is_sorted_in_one_go() {
     // What it lists can be changed and given back.
     let list = run(&["place"]).1;
     assert!(
-        list.contains(&format!("{tabs} | Unsorted | Uses tabs / not spaces | Uses tabs | not spaces.\n")),
+        list.contains(&format!("{tabs} | Unsorted | Uses tabs \\| not spaces | Uses tabs | not spaces.\n")),
         "{list}"
     );
     let file = home.path().join("list.txt");
@@ -423,6 +423,23 @@ fn a_list_of_memories_is_sorted_in_one_go() {
         std::fs::write(&file, text).unwrap();
         run(&["place", "--file", file.to_str().unwrap()])
     };
+    // What nobody changed in it is shown as before, also where only the program chose the place and the title.
+    let odd = json!({"text": "Red | green.", "project": "demo|pilot", "agent": "import", "made": 1});
+    let odd = ask(home.path(), "POST", "notes", &odd.to_string()).1["id"].as_str().unwrap()[..8].to_string();
+    let map = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().clone();
+    let places = || map().iter().map(|note| [&note["title"], &note["place"]].map(Value::to_string)).collect::<Vec<_>>();
+    let list = run(&["place"]).1;
+    assert!(list.contains(&format!("{odd} | Projects/demo\\|pilot | Red \\| green | Red | green.\n")), "{list}");
+    let before = places();
+    assert!(give(&list).0);
+    assert_eq!(places(), before);
+    // Somebody put one in its place since the list was made, so its line says nothing any more.
+    assert!(run(&["place", &odd, "Work/Events", "Cards for Friday"]).0);
+    assert_eq!(give(&list).1, "0 memories have their place now.\n1 was placed already, and stays as it is.\n");
+    let all = map();
+    let sorted = all.iter().find(|note| note["id"].as_str().unwrap().starts_with(&odd)).unwrap();
+    assert_eq!((&sorted["place"], &sorted["title"]), (&json!(["Work", "Events"]), &json!("Cards for Friday")));
+    let list = run(&["place"]).1;
     // All of it or nothing, and only the person makes sections.
     for (wrong, why) in [
         (format!("{tea} | Taste/Drinks\n\n{tabs} | a/b/c/d"), "Line 3 "),
@@ -445,7 +462,7 @@ fn a_list_of_memories_is_sorted_in_one_go() {
     assert!(found.starts_with(&format!("{tea} Taste › Drinks · Tea, not coffee\nDrinks tea.\n(")), "{found}");
 
     // It approved nothing, and what was approved is not approved under its new name.
-    assert_eq!(ask(home.path(), "GET", "state", "").1["counts"]["review"], 2);
+    assert_eq!(ask(home.path(), "GET", "state", "").1["counts"]["review"], 3);
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     let start = hello["instructions"].as_str().unwrap();
     assert!(start.ends_with("\n- Has two cats.") && start.contains("Map: Me (Cats)"), "It is in its words: {start}");
@@ -972,6 +989,8 @@ fn a_damaged_page_is_said_plainly_and_the_rest_can_be_read() {
     let found = agent.tool("recall", json!({"query": "tabs"}));
     assert!(found.contains("Uses tabs."), "{found}");
     save(&mut agent, "Drinks tea.");
+    let (code, saved) = ask(home.path(), "POST", "notes", r#"{"text": "Drinks coffee.", "place": ["Me", "Drinks"]}"#);
+    assert_eq!((code, &saved["place"]), (200, &json!(["Me", "Drinks"])), "{saved}");
 }
 
 /// Found by the last audit: an erased message came back, but only if the repair was made by the running process.

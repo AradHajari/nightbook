@@ -19,7 +19,7 @@ export type StoredSession = Session & { talk: Message[] }
 export type StoredNote = Omit<
   Note,
   "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was" | "changed"
-> & { title: string | null; place: string[] | null; was?: string[]; changed?: number; replaces: string[] }
+> & { title: string | null; place: string[] | null; was?: string[]; changed?: string; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 
 export const idOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 26)

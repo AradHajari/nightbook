@@ -45,7 +45,15 @@
   border-radius: 11px;
 }
 
-/* Rows that are longer than the window fade at its end, and say how many more there are. */
+/* Rows that are longer than the window fade beside the search, where their names have no room. */
+.more-above {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--page) 62%, transparent);
+}
+
+/* They fade at its end too, and say how many more there are. */
 .more-below {
   position: absolute;
   display: grid;

@@ -58,8 +58,13 @@ later time. It also says where the note was before, for the card in the chat tha
 approved note too, because the person asks for it in a chat ("put that under Harbor").
 
 Who renames a topic takes along everything in it, also what is hidden or was replaced, so that the old name does not
-come back with it, and the notes that are about this topic if no other has the same name. Going back brings all of that
-back as it was, except for the notes that were changed since.
+come back with it, and the notes that are about this topic if no other has the same name. What is hidden or was replaced
+counts for that too, because it can come back. If there is no room for it in the new place, it stays where it was.
+
+**Going back** from a new name, a move or an edit brings back what was stored, also that there was no title or place,
+and what was marked. A note that was changed since stays as it is, and the person is told. A mark that somebody made
+again since stays too. Every record has a stamp, its time and its computer, and the whole stamp is the version: two
+computers can write in the same millisecond.
 
 **Strength** says how large and bright a note is on the map, from 0 to 1. It is computed when somebody looks:
 
@@ -70,9 +75,10 @@ back as it was, except for the notes that were changed since.
   is dim, but larger than what was never used.
 - One that was never used gets up to 0.1 for being new, in the same way.
 
-A use is that `recall` returned a note that clearly answers, or that an agent wanted to save it once more. Every
-computer counts its own, writes that down at most once an hour for each note, and the sum counts, so the map looks the
-same everywhere. A correction inherits the uses of what it corrects.
+A use is that `recall` returned a note that clearly answers, or that an agent wanted to save it once more. No answer
+waits for the count: if the file is being written just then, it is counted the next time. Every computer counts its own,
+writes that down at most once an hour for each note, and the sum counts, so the map looks the same everywhere. A
+correction inherits the uses of what it corrects.
 
 ## 2. Records
 
@@ -119,13 +125,16 @@ clearly, because one that only shares a word with the question hid what was said
 ([measured](../bench/retrieval/RESULTS.md#9-when-past-chats-are-searched-too)). The answer says which part is which, and
 if past chats were not searched, that they can be.
 
-**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question back.
-Codex and OpenCode say with each call which session it is. Claude Code tells it to the programs that it starts, and T3
-Code tells its thread, which its database translates. If a newer chat of that agent about the same project has begun
-meanwhile, what such a program was told may be an old one (Claude keeps the program when the person clears the chat), and
-nothing is left out. Then, and with every other agent, only a passage that says the question itself and is not older than
-six hours is left out. What a helper asks is its own chat, so it still finds what the person said in the one that sent it.
-The other way around, what an agent wrote to its helpers is left out of their chats too.
+**Never the asker's own chat**, because it is in front of the agent already, and would only give it its own question
+back. Codex and OpenCode say with each call which session it is. Claude Code tells it to the programs that it starts,
+and T3 Code tells its thread, which its database translates; while that is being written, what it said last counts. Who
+asks is only looked up when past chats are searched. If a newer chat of that agent about the same project has begun
+meanwhile, what such a program was told may be an old one (Claude keeps the program when the person clears the chat),
+and nothing is left out. Then, and with every other agent, only a passage that says the question itself and is not older
+than six hours is left out. What a helper asks is its own chat, so it still finds what the person said in the one that
+sent it. The other way around, what an agent wrote to its helpers is left out of their chats too.
+
+What is left out has the same words with the same numbers and signs: "release at < 50" is no copy of "release at > 50".
 
 **Nothing twice.** What was said in the same words in several chats, a brief for four helpers or a pasted message, is
 shown once: where the person typed it, or else the oldest.
@@ -148,10 +157,12 @@ Both searches work in the same way:
    nearly always gets something.
 6. **Packing**: the best passages are taken until the token budget is full. From 1,000 tokens on, the best three come
    with the passage before and after them. What does not fit is cut around its match, at a sentence, and `…` marks the
-   cut. There is always room for the best one. The budget is 1,000 tokens unless the agent asks for less or more, from
-   200 to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
-   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of words, for o200k: in 40 of
-   the 376 answers of [the comparison](../bench/compare/README.md) the real number was higher, 1,065 at most.
+   cut. There is always room for the best one. If past chats were searched and one answers clearly, it has its room
+   before the memories that are not enough. The budget is 1,000 tokens unless the agent asks for less or more, from 200
+   to 4,000, and counts every line we add. It is 350 when nobody asked for past chats, and a note may say it already or
+   nothing in them is clearly about the question: a guess is not worth more. Tokens are estimated from the kinds of
+   words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
+   higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
    Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts
    of past chats, oldest first, and neighbours from the same day of one session share a header. Each excerpt carries its
@@ -172,15 +183,16 @@ weighs far more than a common one. The same rule lets in what is so new that it 
 cross-encoder does not see the answer in it. If the models fail, words go on alone. If the memory itself cannot be
 read, that is an error, never "Nothing about this".
 
-A note keeps looking for the message its quote is in, however old it is, each time new messages come from an agent's
-log or another computer. People type the same words in several projects, and erasing a message takes its notes along, so
-in doubt there is no link: the note of a project belongs only to a message typed there, the last one before the note was
+A note keeps looking for the message its quote is in, however old it is, each time new messages come from an agent's log
+or another computer. People type the same words in several projects, and erasing a message takes its notes along, so in
+doubt there is no link: the note of a project belongs only to a message typed there, the last one before the note was
 made, and a note that holds everywhere to one of the same day or of the only project that has it. Before something is
-erased, each link is asked for again, because a message can turn out to be from another project: a fork may be read before
-the conversation that it was copied from. The person sees the notes that go along, and those that stay although a
+erased, each link is asked for again, because a message can turn out to be from another project: a fork may be read
+before the conversation that it was copied from. The person sees the notes that go along, and those that stay although a
 sentence of theirs stands in what goes, or the other way around. A sentence of one or two words has to be a whole one in
-both. What an agent writes in words of its own is not found that way, and neither is a part of a sentence. If what goes
-changed while the question was open, nothing is erased and the person is asked again.
+both. The title of a memory that goes is looked for in the same way if it has more than three words. What an agent
+writes in words of its own is not found that way, and neither is a part of a sentence. If what goes changed while the
+question was open, nothing is erased and the person is asked again.
 
 ## 4. What agents see
 
@@ -214,10 +226,12 @@ this text, it does not repeat what it found.
 person confirmed it has the sentence, which no agent can change. One that was accepted is there with the whole sentence
 that the person typed, not with the agent's words, and not at all if that message was not found, is hidden or turned out
 to be from a program. Titles are never in it, because an agent can change them. A topic is named only if it holds
-something the person confirmed or typed, and if they know the name: they wrote it, or approved a memory that has it, or
-said the word themselves, or a project is called so. That is a mark on the name itself. So when an agent moves an approved
-memory, the new name has none, and who renames a section says nothing about the topics in it. What these rules leave out
-is still on the map and can be found.
+something the person confirmed or typed, and if they know the name: they wrote or picked it, or it was there when they
+approved a memory, or it stands in their own sentence letter for letter, or a project is called so. That is a mark on
+the name itself. A sentence of an agent that they approved counts as theirs here, so it and their own projects may name
+a topic. So when an agent moves an approved memory, the new name has none, and who renames a section says nothing about
+the topics in it. Nor does an approval if an agent moved the memory while the person read it: the sentence is approved,
+and the name is not. What these rules leave out is still on the map and can be found.
 
 For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. `read`
 returns up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little
@@ -331,17 +345,20 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
 
 - **No branch crosses another one.** Each section has a sector of the circle around the person, and each topic one of its
   own inside that, as wide as what is in it needs. All branches are straight, and none leaves its sector or runs through
-  another dot. Each section is always on the same side: Projects at the right, How I work at the left.
+  another dot. Each section is always on the same side: Projects at the right, How I work at the left. Of all ways to
+  spread out the topics of a section, one is taken where they are near and each has room for its name.
 - **From afar only sections and topics have names**, as far as there is room. The memories are dots, and get their names
   when one comes nearer, points, searches or opens. A map with few memories always has them all. A name never lies on
-  another one, on a dot that is not its own, or over an edge: one without room stays away until the pointer is on its dot.
-  Those that matter most choose first. Only a section may cover small dots, where it has no better place.
+  another one, on a dot or a branch that is not its own, or over an edge: one without room stays away until the pointer
+  is on its dot. Those that matter most choose first, and those with the most in them are the last to stay away. Only a
+  section may cover small dots or a branch, where it has no better place.
 - **What is open stands in rows**, a section with its topics as well as a topic with its memories, so that all names can
   be read, and the rest of the map steps back. Topics that share memories with it hang below, on dashed lines. What does
   not fit says how many more are below.
 - **Places stay.** A memory that grows keeps its sectors until it is twice as large, and the rooms for memories grow in
-  steps, so a new memory hardly ever moves another. Nothing is laid out by chance: the same memory makes the same map on
-  every computer, and no place has to be kept.
+  steps, so a new memory hardly ever moves another. One that replaces another in the same topic takes over its dot,
+  which only changes its words. Nothing is laid out by chance: the same memory makes the same map on every computer, and
+  no place has to be kept.
 - **Size and brightness say how often a memory is used.** A ring says that nobody has said yet that it is right, and nothing
   else asks for attention on the map.
 - **The list is the same tree in words.** On a phone it comes first, and a screen reader has all of it. The keys go through
@@ -350,6 +367,7 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
   topic at once if the person wants. Memories that disagree are one question: one of them is right, or neither. An answer
   that is taken back is asked again.
 - **The person can write a memory too**, with the + at the top or in an open topic, which is then its place.
+- **The seven sections keep their names**, because all agents know them. All other topics can be renamed.
 - **Words first, then meaning.** With each key the window finds the memories that have the words. Only when those are few it
   asks the program for what is close in meaning. The map goes to what was found, if that lies together. Before the first
   word the search shows the five memories that were saved or used last.

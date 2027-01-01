@@ -179,8 +179,7 @@ pub fn one_line(text: &str) -> String {
 
 /// Without the differences that do not matter: spaces, capitals and the last full stop.
 pub fn plain(text: &str) -> String {
-    let words = one_line(text).to_lowercase();
-    words.trim_end_matches(['.', '。']).to_string()
+    exact(text).trim_end_matches(['.', '。']).to_string()
 }
 
 /// Whether these words are in the text, in this order. Signs, spaces and capitals do not matter, because agents change
@@ -189,11 +188,24 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
-/// Whether a name is in a text, in any form of its words: "Testing" in "Run the tests first".
-pub fn names(text: &str, name: &str) -> bool {
-    let stems = |text: &str| words(&text.to_lowercase()).map(|word| stem(word).to_string()).collect::<Vec<_>>();
-    let (text, name) = (stems(text), stems(name));
-    !name.is_empty() && text.windows(name.len()).any(|some| some == name)
+/// A text letter for letter and sign for sign, for [`holds`]. Only capitals and the kind of spaces do not matter.
+pub fn exact(text: &str) -> String {
+    one_line(text).to_lowercase()
+}
+
+/// Whether these words stand in a text exactly so, and not as a part of another word or number: 5 is not in -5 or 5.5.
+/// Both are as [`exact`] gives them.
+pub fn holds(text: &str, words: &str) -> bool {
+    let is_edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && !is_accent(c));
+    let is_digit = |c: char| c.is_ascii_digit();
+    let is_whole = |at: usize| {
+        let (before, after) = (&text[..at], &text[at + words.len()..]);
+        let goes_on = after.starts_with('%') || after.trim_start_matches(['.', ',']).starts_with(is_digit);
+        let is_cut = words.starts_with(is_digit) && before.ends_with(['-', '−', '+', '.', ',', '<', '>', '='])
+            || words.ends_with(is_digit) && goes_on;
+        !is_cut && is_edge(before.chars().next_back()) && is_edge(after.chars().next())
+    };
+    !words.is_empty() && text.match_indices(words).any(|(at, _)| is_whole(at))
 }
 
 /// Whether these are the same words, whatever stands between them.
@@ -496,6 +508,20 @@ mod tests {
         let long: String = (0..150).map(|n| format!("p{n} ")).collect();
         let terms = terms(&(long + "otter"));
         assert_eq!((terms.len(), terms.last().unwrap().as_str()), (100, "otter"));
+    }
+
+    #[test]
+    fn a_name_is_in_a_text_only_as_it_is_written_there() {
+        let text = "The old script, pnpm-lock, deleted\nbackups by mistake. Push to main? Never!";
+        for name in ["script", "PNPM-lock", "deleted backups", "push to main", "Never!"] {
+            assert!(holds(&exact(text), &exact(name)), "{name}");
+        }
+        for name in ["", "delete backups", "deleted backup", "backups!", "by-mistake", "scripts", "old pnpm"] {
+            assert!(!holds(&exact(text), &exact(name)), "{name}");
+        }
+        for (text, is_in) in [("at 5, or", true), ("at 5.", true), ("at 5.5", false), ("at -5", false), ("5%", false)] {
+            assert_eq!(holds(text, "5"), is_in, "{text}");
+        }
     }
 
     #[test]

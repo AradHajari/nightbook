@@ -45,6 +45,7 @@ test("it is edited, saved once, and taken back", async ({ page }) => {
   await expect(sentence).toHaveValue("Uses pnpm 11 in every project, and never npm.")
 
   const saved = changes(page, /\/api\/notes\//)
+  const { changed } = await titled(page, "Uses pnpm in every project")
   await sentence.evaluate((element) => {
     for (let i = 0; i < 2; i++) {
       element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }))
@@ -53,7 +54,7 @@ test("it is edited, saved once, and taken back", async ({ page }) => {
   await expect(panel(page).getByRole("heading", { name: "Uses pnpm 11 everywhere" })).toBeVisible()
   await expect(panel(page).getByText(/^Replaced/)).toBeVisible()
   expect(saved).toEqual([
-    { title: "Uses pnpm 11 everywhere", text: "Uses pnpm 11 in every project, and never npm." },
+    { title: "Uses pnpm 11 everywhere", text: "Uses pnpm 11 in every project, and never npm.", changed },
   ])
   await undo(page)
   await expect(panel(page).getByRole("heading", { name: "Uses pnpm in every project" })).toBeVisible()
@@ -81,10 +82,39 @@ test("nothing moves away from under the hand while there is something to choose 
     await panel(page).getByRole("combobox", { name }).click()
     await expect(panel(page).getByRole("listbox", { name })).toBeVisible()
     expect(await cancel.boundingBox()).toEqual(before)
+    await page.keyboard.press("Escape")
+    await expect(panel(page).getByRole("listbox", { name })).toBeHidden()
   }
   await cancel.click()
   await expect(panel(page).getByRole("button", { name: "Edit" })).toBeVisible()
 })
+
+for (const [width, height, side] of [
+  [1100, 700, "below"],
+  [390, 640, "above"],
+] as const) {
+  test(`at ${width} by ${height} the places open ${side} the field, and all of them can be reached`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await open(page, "demo")
+    await page.getByRole("button", { name: "Write a memory" }).click()
+    const place = panel(page).getByRole("combobox", { name: "Place" })
+    await place.click()
+    const list = panel(page).getByRole("listbox", { name: "Place" })
+    await expect(list).toBeVisible()
+    await expect.poll(() => list.evaluate(() => document.getAnimations().length)).toBe(0)
+    const [field, box, top] = await Promise.all(
+      [place, list, panel(page).locator(".panel-top")].map(async (one) => (await one.boundingBox())!),
+    )
+    if (side === "below") expect(box.y).toBeGreaterThan(field.y + field.height)
+    else expect(box.y + box.height).toBeLessThan(field.y)
+    expect(box.y).toBeGreaterThan(top.y + top.height)
+    expect(box.y + box.height).toBeLessThan(height)
+    await list.getByRole("option").last().click()
+    await expect(place).not.toHaveValue("")
+  })
+}
 
 test("without a title it is called by its sentence again", async ({ page }) => {
   await open(page, "demo")
@@ -99,6 +129,52 @@ test("without a title it is called by its sentence again", async ({ page }) => {
   await undo(page)
   await expect.poll(async () => (await now()).title).toBe(title)
 })
+
+test("an edit is not taken back once somebody has changed the memory again", async ({ page }) => {
+  await open(page, "demo")
+  const { id, title } = await titled(page, "Secrets live in 1Password")
+  await openMemory(page, title)
+  await page.keyboard.press("e")
+  await panel(page).getByRole("textbox", { name: "Title" }).fill("Keeps secrets in 1Password")
+  await panel(page).getByRole("button", { name: "Save" }).click()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible()
+  await ask(page, "POST", "/api/places", { agent: "nightbook", notes: [{ id, place: ["Work"] }] })
+  await undo(page)
+  await expect(page.getByText("1 memory changed since then, and stayed")).toBeVisible()
+  await expect(panel(page).getByRole("heading", { name: "Keeps secrets in 1Password" })).toBeVisible()
+  await expect(panel(page).locator(".way")).toHaveText("Work")
+})
+
+for (const other of ["title", "text"] as const) {
+  test(`an edit keeps what was typed if somebody else changed the ${other} meanwhile`, async ({ page }) => {
+    await open(page, "demo")
+    const { id, title } = await titled(page, "Uses pnpm in every project")
+    await openMemory(page, title)
+    await page.keyboard.press("e")
+    const field = (name: string) => panel(page).getByRole("textbox", { name })
+    await field("Title").fill("Uses pnpm 11 everywhere")
+    const theirs = {
+      title: { title: "Uses pnpm and mise", place: ["Work"] },
+      text: { text: "Uses bun in every project.", place: ["Work"] },
+    }[other]
+    await ask(page, "PUT", `/api/notes/${id}`, theirs)
+    const saved = changes(page, /\/api\/notes\//)
+    await panel(page).getByRole("button", { name: "Save" }).click()
+    const said = panel(page).getByRole("alert")
+    await expect(said).toContainText("This memory was changed meanwhile.")
+    await expect(said).toContainText(other === "title" ? "Uses pnpm and mise" : "Uses bun in every project.")
+    await expect(said).toContainText("Work")
+    await expect(field("Title")).toHaveValue("Uses pnpm 11 everywhere")
+    await expect(panel(page).getByRole("combobox", { name: "Place" })).toHaveValue("Work")
+    await panel(page).getByRole("button", { name: "Save" }).click()
+    await expect(panel(page).getByRole("heading", { name: "Uses pnpm 11 everywhere" })).toBeVisible()
+    await expect(panel(page).locator(".way")).toHaveText("Work")
+    expect(saved.map((sent) => Object.keys(sent as object).sort())).toEqual([
+      ["changed", "title"],
+      ["changed", "title"],
+    ])
+  })
+}
 
 test("it is also about topics that are there, and about nothing else", async ({ page }) => {
   await open(page, "demo")
@@ -159,7 +235,7 @@ test("a topic that is pressed while one writes is its place, and what was writte
   await expect(place).toHaveValue("Taste › Cooking")
 })
 
-test("one that nobody approved can be moved, and is not approved when that is taken back", async ({
+test("one that nobody approved can be moved and taken back, and is not approved by that", async ({
   page,
 }) => {
   await open(page, "demo")
@@ -170,9 +246,10 @@ test("one that nobody approved can be moved, and is not approved when that is ta
   await pressOn(page, "Health")
   const now = async () => (await memories(page)).find(({ id }) => id === one.id)!
   await expect.poll(async () => (await now()).place).toEqual(["Me", "Health"])
+  expect((await now()).confirmed).toBe(false)
   await undo(page)
   await expect.poll(async () => (await now()).place).toEqual(one.place)
-  await expect.poll(async () => (await now()).confirmed).toBe(false)
+  expect((await now()).confirmed).toBe(false)
 })
 
 test("it is moved by pressing a topic on the map", async ({ page }) => {
@@ -270,6 +347,23 @@ test("neither of two that disagree is right, and both come back together", async
   await expect.poll(() => memories(page)).toEqual(before)
 })
 
+test("what was forgotten before stays so when neither of two is taken back", async ({ page }) => {
+  await open(page, "demo")
+  const old = await titled(page, "Coffee without milk")
+  const next = { place: ["Taste"], replaces: [old.id] }
+  await ask(page, "POST", "/api/pretend", { text: "Coffee with oat milk.", ...next })
+  await ask(page, "POST", "/api/pretend", { text: "Coffee with cream.", ...next })
+  await ask(page, "POST", "/api/marks", { marks: [{ id: old.id, field: "hidden", on: true }] })
+  const before = await memories(page)
+  await openMemory(page, "Coffee with cream")
+  await panel(page).getByRole("button", { name: "Neither" }).click()
+  await expect.poll(async () => (await memories(page)).length).toBe(before.length - 2)
+  await undo(page)
+  await expect.poll(() => memories(page)).toEqual(before)
+  const { note } = await ask(page, "GET", `/api/notes/${old.id}`)
+  expect(note.hidden).toBe(true)
+})
+
 test("those to check come one after the other, and each answer leads to the next", async ({ page }) => {
   await open(page, "demo")
   // Two that disagree are one question.
@@ -317,6 +411,33 @@ test("an answer that is taken back is asked again, also the last one", async ({ 
   await undo(page)
   await expect(heading).toHaveText(last)
   await expect(panel(page)).toContainText("5 of 5")
+})
+
+test("neither of two is taken back at once, and both are asked again", async ({ page }) => {
+  await open(page, "demo")
+  await page.getByRole("button", { name: /to check$/ }).click()
+  const heading = panel(page).getByRole("heading").first()
+  for (let i = 0; i < 5 && (await heading.textContent()) !== "Which one is right?"; i++)
+    await panel(page).getByRole("button", { name: "Later" }).click()
+  const said = (await panel(page).locator(".nth").textContent())!
+  /** All that the panel says on the way back. */
+  await page.evaluate(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    new MutationObserver(() => seen.push(document.querySelector(".panel")?.textContent ?? "")).observe(
+      document.querySelector(".frame")!,
+      { subtree: true, childList: true, characterData: true },
+    )
+  })
+  await panel(page).getByRole("button", { name: "Neither" }).click()
+  await undo(page)
+  await expect(heading).toHaveText("Which one is right?")
+  await expect(panel(page).locator(".nth")).toHaveText(said)
+  await page.waitForTimeout(1500)
+  await expect(heading).toHaveText("Which one is right?")
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.join())).not.toMatch(
+    /You forgot this|not there any more/,
+  )
 })
 
 test("all of a topic are right with one press, in one request, and that is taken back", async ({ page }) => {
@@ -379,6 +500,13 @@ test("a topic gets another name, with all that is in it", async ({ page }) => {
     .toEqual([])
 })
 
+test("a section that every agent knows keeps its name", async ({ page }) => {
+  await open(page, "demo")
+  await openTopic(page, "Projects")
+  await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
+  await expect(panel(page).getByRole("button", { name: "Rename" })).toHaveCount(0)
+})
+
 test("two topics become one, and are two again", async ({ page }) => {
   await open(page, "demo")
   const before = await memories(page)
@@ -399,11 +527,12 @@ test("a topic is moved on the map, but never into itself", async ({ page }) => {
   await openTopic(page, "Projects", "Kettle")
   await panel(page).getByRole("button", { name: "Move" }).click()
   await page.keyboard.type("Kettle")
-  await expect(page.getByRole("option")).toHaveText([/^KettleNew/])
+  await expect(page.getByRole("option")).toHaveCount(0)
   await panel(page).getByRole("combobox").fill("")
   // It cannot go into what is dark on the map.
-  const dark = (await page.evaluate(() => window.picture.texts)).filter(({ alpha }) => alpha < 0.6)
-  expect(dark.map(({ text }) => text)).toEqual(expect.arrayContaining(["Projects", "Unsorted", "Charts"]))
+  const dark = () =>
+    page.evaluate(() => window.picture.texts.filter(({ alpha }) => alpha < 0.6).map(({ text }) => text))
+  await expect.poll(dark).toEqual(expect.arrayContaining(["Projects", "Unsorted", "Charts"]))
   await pressOn(page, "Work")
   await expect(panel(page).locator(".way")).toHaveText("Work")
   await expect(panel(page).getByRole("heading", { name: "Kettle" })).toBeVisible()

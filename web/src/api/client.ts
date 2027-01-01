@@ -5,11 +5,14 @@ import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
+  Before,
+  Edited,
   ForgottenMessage,
   Found,
   JoinHelp,
   Lost,
   Mark,
+  Marked,
   Moved,
   Note,
   NoteChange,
@@ -61,10 +64,14 @@ export const api = {
   add: (text: string, place: string[]) =>
     call<Note>("POST", "/api/notes", { text, ...(place.length && { place }) }),
   /** What the person changes they also approve. Another sentence makes another memory, which replaces this one. */
-  change: (note: string, change: NoteChange) => call<Note>("PUT", `/api/notes/${id(note)}`, change),
+  change: ({ id: note, changed }: Note, change: NoteChange) =>
+    call<Edited>("PUT", `/api/notes/${id(note)}`, { ...change, changed }),
   /** Moves or renames a topic with all in it. If there is one with that name already they become one. */
   move: (from: string[], to: string[]) => call<Moved>("POST", "/api/places", { from, to }),
-  putBack: (notes: Moved["before"]) => call<Moved>("POST", "/api/places", { notes }),
+  /** Puts a memory somewhere else, and approves nothing with that. */
+  moveNote: (note: string, place: string[]) =>
+    call<Moved>("POST", "/api/places", { notes: [{ id: note, place }] }),
+  putBack: (notes: Before) => call<Moved>("POST", "/api/places", { notes }),
 
   /** Where past chats took place, and how many. */
   chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),
@@ -82,8 +89,12 @@ export const api = {
   /** Some memories, and a few that lie beside them. */
   around: (ids: string[]) => call<Around>("GET", `/api/around${query({ ids: ids.join(",") })}`),
 
-  /** All of them or none. Confirming a note that disagrees with others also forgets those, and answers which. */
-  mark: (marks: Mark[]) => call<{ hid: string[] }>("POST", "/api/marks", { marks }),
+  /** All of them or none. Confirming a note that disagrees with others also forgets those. */
+  mark: async (marks: Mark[]): Promise<Marked> => {
+    const did = await call<Partial<Marked> | null>("POST", "/api/marks", { marks })
+    // Some chats do not hand over the answer.
+    return { changed: marks, hid: [], ...did }
+  },
   toll: (target: string) => call<Toll>("GET", `/api/erase${query({ id: target })}`),
   erase: (target: string, notes: boolean, state: string) =>
     call<null>("POST", "/api/erase", { id: target, notes, state }),

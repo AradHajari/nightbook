@@ -869,7 +869,7 @@ fn a_computer_that_is_on_is_heard_of_every_day() {
 #[test]
 fn a_computer_with_an_older_version_is_known() {
     let place = place();
-    let (a, b) = (owner(&place), machine("Bee"));
+    let (mut a, b) = (owner(&place), machine("Bee"));
     add(&a, &b);
     settle(&[&a, &b]);
     let old = |machine: &Machine| {
@@ -877,6 +877,14 @@ fn a_computer_with_an_older_version_is_known() {
         computers.map(|computer| computer.id).collect::<Vec<_>>()
     };
     assert_eq!((old(&a), old(&b)), (vec![], vec![]));
+    // What 0.1 kept here of the newer one has no version either. The same report says it.
+    let mut kept = a.state();
+    kept["heard"][b.id().as_str()].as_object_mut().unwrap().remove("version").unwrap();
+    std::fs::write(a.home.path().join("state.json"), kept.to_string()).unwrap();
+    a.restart();
+    assert_eq!(old(&a), [b.id()]);
+    a.sync();
+    assert_eq!(old(&a), []);
     let (folder, name) = (b.folder(&place), format!("{REPORT}.{}", new_number()));
     let report = Report { at: now() + MINUTE, folders: vec![folder.clone()], ..Report::default() };
     let blob = report.close(&b.vault(), &b.keys(), &name, &b.ring()[0]).unwrap();

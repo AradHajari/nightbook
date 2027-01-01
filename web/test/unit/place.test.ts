@@ -14,9 +14,10 @@ const ids = (text: string, here = ["Projects", "Shop"], room = 3, topic: Topic |
   placesFor(text, tree, { here, room, topic }).map(({ text, isNew }) => (isNew ? `new: ${text}` : text))
 
 describe("where something can go", () => {
-  test("a place is read with any sign between the names, and never deeper than three", () => {
+  test("a place is read with either sign between the names, and never deeper than three", () => {
     expect(readPlace("Projects / Harbour")).toEqual(["Projects", "Harbour"])
-    expect(readPlace("Projects › Harbour > Tides/Deep")).toEqual(["Projects", "Harbour", "Tides"])
+    expect(readPlace("Projects › Harbour / Tides/Deep")).toEqual(["Projects", "Harbour", "Tides"])
+    expect(readPlace("Projects › Wind > 10")).toEqual(["Projects", "Wind > 10"])
     expect(readPlace(" / ")).toEqual([])
   })
 
@@ -50,9 +51,17 @@ describe("where something can go", () => {
     expect(ids("People/Elin", ["Projects"], 1)).toEqual([])
   })
 
+  test("its own name is no place for it, and neither is one that is too deep", () => {
+    const shop = at("Projects", "Shop")
+    for (const text of ["Shop", "shop", "Garden/Shop"]) expect(ids(text, ["Projects"], 2, shop)).toEqual([])
+    expect(ids("Garden", ["Projects"], 2, shop)).toEqual(["new: Projects › Garden", "new: Garden"])
+    expect(ids("Garden/Trees/Old", ["Projects"], 2, shop)).toEqual([])
+    expect(ids("Garden/Trees/Old")).toEqual(["new: Garden › Trees › Old"])
+    expect(ids("Garden/Trees/Old/Oaks")).toEqual([])
+  })
+
   test("a topic does not go into itself, whether it is chosen or written", () => {
     const shop = at("Projects", "Shop")
-    expect(ids("Shop", ["Projects"], 2, shop)).toEqual(["new: Shop"])
     expect(ids("Projects/Shop", ["Projects"], 2, shop)).toEqual([])
     const going = { here: ["Projects"], room: 2, topic: shop }
     const may = (...place: string[]) => mayGoTo(place, going)

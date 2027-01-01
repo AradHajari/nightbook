@@ -1,7 +1,7 @@
 import type { State } from "./api/types"
 import { MapView } from "./map/map-view"
 import { AT_REST } from "./map/look"
-import { faintTree } from "./map/tree"
+import { faintTree, type Node } from "./map/tree"
 import { Words } from "./parts/parts"
 import { useHost } from "./host/use-host"
 import { go } from "./route"
@@ -9,13 +9,13 @@ import { go } from "./route"
 const EXAMPLE = "Remember that I like short answers."
 
 /** Nothing is saved yet: the person in the middle, and where things will go. */
-export function EmptyMap({ state }: { state: State | null }) {
+export function EmptyMap({ state, onPick }: { state: State | null; onPick: (node: Node | null) => void }) {
   const { embedded } = useHost()
   // In a chat there is an agent already.
   const isAlone = !embedded && state !== null && !state.agents.some((agent) => agent.connected)
   return (
     <>
-      <MapView tree={FAINT} look={AT_REST} onPick={() => {}} onLeave={() => {}} />
+      <MapView tree={FAINT} look={AT_REST} onPick={onPick} onLeave={() => {}} />
       <section className="nothing" data-covers>
         {isAlone ? (
           <>

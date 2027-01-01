@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest"
-import { boxAt, placeNames, touch, type Dot, type Piece, type Side, type Wish } from "../../src/map/labels"
+import {
+  boxAt,
+  isCut,
+  placeNames,
+  touch,
+  type Dot,
+  type Piece,
+  type Side,
+  type Wish,
+} from "../../src/map/labels"
 import { range } from "./make"
 
 const size = { w: 1000, h: 700 }
@@ -68,15 +77,39 @@ describe("names", () => {
     expect(place([wish(dot("a", 500, 300))], { covered }).get("a")!.side).toBe("left")
   })
 
-  test("that of a memory rather stays away than on a branch, that of a topic does not", () => {
-    const branches = range(80).flatMap((i) => [
-      dot("x", 300 + i * 5, 294, { r: 0 }),
-      dot("x", 300 + i * 5, 312, { r: 0 }),
-      dot("x", 300 + i * 5, 280, { r: 0 }),
-    ])
+  test("rather stay away than on a branch of another one, but for that of a section", () => {
     const a = dot("a", 500, 300)
-    expect(place([wish(a, { clear: true })], { branches }).size).toBe(0)
-    expect(place([wish(a)], { branches }).size).toBe(1)
+    /** Level ones, all over the map. */
+    const through = (id: string, of?: string): Piece[] =>
+      range(70).map((i) => ({ id, of, r: 0, from: { x: 0, y: i * 10 }, to: { x: 1000, y: i * 10 } }))
+    expect(place([wish(a)], { branches: through("x") }).size).toBe(0)
+    expect(place([wish(a, { must: true })], { branches: through("x") }).size).toBe(1)
+    // Its own branch, and those of what is in it, go out from there.
+    expect(place([wish(a)], { branches: through("a") }).size).toBe(1)
+    expect(place([wish(a)], { branches: through("x", "a") }).size).toBe(1)
+    expect(place([wish(a, { clear: true })], { branches: through("x", "a") }).size).toBe(0)
+  })
+
+  test("those that found no room choose first the next time", () => {
+    // Only the left side of b is free, where a would stand too.
+    const [a, b] = [dot("a", 400, 300), dot("b", 590, 300)]
+    const covered = [{ x: 596, y: 0, w: 400, h: 700 }]
+    const [above, below] = [270, 324].map((y) => ({ x: 440, y, w: 200, h: 6 }))
+    const placed = place([wish(a), wish(b)], { dots: [a, b], covered: [...covered, above, below] })
+    expect(placed.get("b")!.side).toBe("left")
+    expect(placed.get("a")!.side).not.toBe("right")
+  })
+
+  test("a branch goes through a name, or beside it", () => {
+    const box = { x: 100, y: 100, w: 80, h: 16 }
+    const isOn = (ax: number, ay: number, bx: number, by: number) =>
+      isCut(box, { from: { x: ax, y: ay }, to: { x: bx, y: by } }, 0)
+    expect(isOn(0, 108, 300, 108)).toBe(true)
+    expect(isOn(90, 90, 110, 130)).toBe(true)
+    expect(isOn(140, 105, 142, 106)).toBe(true)
+    expect(isOn(0, 90, 300, 90)).toBe(false)
+    expect(isOn(90, 110, 99, 300)).toBe(false)
+    expect(isOn(90, 105, 105, 90)).toBe(false)
   })
 
   test("that of a section is always there, over the smallest harm", () => {

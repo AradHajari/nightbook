@@ -6,6 +6,8 @@ import type {
   Activity,
   Agent,
   Around,
+  Before,
+  Edited,
   Bucket,
   Former,
   Hit,
@@ -23,6 +25,7 @@ import type {
   State,
   Topic,
   Mark,
+  Marked,
   Moved,
   Named,
   NoteStory,
@@ -139,6 +142,8 @@ export class World {
   private words = WORDS
   /** Counts the changes of memories. */
   private version = 0
+  /** The version of each mark that somebody made. */
+  private marked = new Map<string, string>()
 
   constructor(scenario: Scenario) {
     this.scenario = scenario
@@ -447,7 +452,7 @@ export class World {
         place: note.place ?? guessed(note.project),
         placed: note.place !== null,
         was: note.was ?? null,
-        changed: note.changed ?? 0,
+        changed: note.changed ?? "0",
         strength: strengthOf(note),
         // One that was approved and still stands is no past.
         replaces: note.replaces.flatMap((id) => {
@@ -568,7 +573,7 @@ export class World {
         title: asks.title ?? note.title,
         place: place ?? note.place,
         about: asks.about ?? note.about,
-        changed: ++this.version,
+        changed: this.nextVersion(),
       })
       did.tool = "move"
       did.notes = [this.named(note.id)]
@@ -803,9 +808,20 @@ export class World {
     return note
   }
 
+  private nextVersion() {
+    return String(++this.version)
+  }
+
+  /** How a memory is, to go back to after it was `changed`. */
+  private before({ id, title, place, about, was }: StoredNote, changed: string) {
+    return { id, title: title ?? "", place: place ?? [], about, was: was ?? [], changed }
+  }
+
   /** Changes what the person says, and so approves it. Another sentence is another memory in its place. */
-  private change(id: string, { text, title, place, about }: Body): Note {
+  private change(id: string, { text, title, place, about, changed }: Body): Edited {
     const note = this.stored(id)
+    if (changed !== undefined && (changed !== (note.changed ?? "0") || this.findNote(id).replacedBy))
+      throw new Refusal("This memory was changed since you read it, so nothing was saved", null, 409)
     const next = {
       // Without one it is called by its sentence again.
       title: title === undefined ? note.title : title ? titleOf(String(title)) : null,
@@ -813,11 +829,22 @@ export class World {
       about: about === undefined ? note.about : (about as string[]),
     }
     if (text !== undefined && String(text).trim() !== note.text) {
-      return this.save({ ...next, text, project: note.project, replaces: id })
+      const saved = this.save({ ...next, text, project: note.project, replaces: id })
+      const before = this.before(this.stored(saved.id), saved.changed)
+      return { ...saved, before: [{ ...before, marks: [[saved.id, "hidden", true, null]] }] }
     }
-    Object.assign(note, next, { changed: ++this.version })
-    this.mark([{ id, field: "confirmed", on: true }])
-    return this.findNote(id)
+    const before = this.before(note, this.nextVersion())
+    const back: Mark[] = note.confirmed ? [] : [{ id, field: "confirmed", on: false }]
+    Object.assign(note, next, { changed: before.changed })
+    const { hid } = this.mark([{ id, field: "confirmed", on: true }])
+    back.push(...hid.map((id): Mark => ({ id, field: "hidden", on: false })))
+    const marks = back.map(({ id, field, on }): NonNullable<Before[number]["marks"]>[number] => [
+      id,
+      field,
+      on,
+      this.marked.get(`${id} ${field}`) ?? null,
+    ])
+    return { ...this.findNote(id), before: [{ ...before, marks }] }
   }
 
   /** One to three names, each spelled as it is there already. */
@@ -838,20 +865,28 @@ export class World {
     return settled
   }
 
-  /** A topic goes somewhere else with all in it, or each of these is again as it was. */
+  /** A topic goes somewhere else with all in it, one memory does, or each of these is again as it was. */
   private movePlaces({ from, to, notes }: Body): Moved {
     const goes = new Map<string, Partial<StoredNote>>()
-    const back = (notes ?? []) as Moved["before"]
-    for (const { id, changed, title, place, about } of back) {
-      const note = this.memory.notes.find((one) => one.id === id)
-      if (!note || (note.changed ?? 0) !== changed) continue
+    const list = (notes ?? []) as (Before[number] | { id: string; place: string[]; changed?: undefined })[]
+    for (const one of list) {
+      if (one.changed === undefined) {
+        goes.set(this.stored(one.id).id, { place: this.settled(one.place) })
+        continue
+      }
+      const { id, changed, title, place, about, was, marks = [] } = one
+      const note = this.memory.notes.find((other) => other.id === id)
+      if (!note || (note.changed ?? "0") !== changed) continue
+      for (const [id, field, on, version] of marks)
+        if ((this.marked.get(`${id} ${field}`) ?? null) === version) this.markOne(id, field, on)
       goes.set(id, {
-        title: title === undefined ? note.title : title || null,
+        title: title || null,
         place: place.length ? place : null,
-        about: about ?? note.about,
+        about,
+        was: was.length ? was : undefined,
       })
     }
-    const left = back.length - goes.size
+    const left = list.length - goes.size
     if (!notes) {
       const old = (from as string[]).map((name) => name.toLowerCase())
       const next = this.settled(to as string[])
@@ -864,17 +899,16 @@ export class World {
     }
     const before = [...goes].map(([id, next]) => {
       const note = this.stored(id)
-      const { title, place, about } = note
-      const changed = ++this.version
-      Object.assign(note, next, { changed })
-      return { id, title: title ?? "", place: place ?? [], about, changed }
+      const before = this.before(note, this.nextVersion())
+      Object.assign(note, next, { changed: before.changed })
+      return before
     })
     this.tell("memory")
     return { moved: this.live().filter(({ id }) => goes.has(id)).length, left, before }
   }
 
   /** All of them or none. */
-  private mark(marks: Mark[]) {
+  private mark(marks: Mark[]): Marked {
     if (!Array.isArray(marks)) throw new Refusal("Which marks?")
     const all = [...this.projects(), ...this.memory.notes, ...this.sessions, ...this.messages()]
     const known = new Set(all.map((one) => one.id))
@@ -886,13 +920,23 @@ export class World {
     const right = marks
       .filter((one) => one.field === "confirmed" && one.on && isNote(one))
       .map(({ id }) => id)
+    const isSo = ({ id, field }: Mark) => {
+      if (field === "hidden" && this.projects().some((one) => one.id === id && one.hidden)) return true
+      const note = this.memory.notes.find((one) => one.id === id)
+      const other = [...this.sessions, ...this.messages()].find((one) => one.id === id)
+      return note ? note[field] : field === "hidden" && other?.hidden === true
+    }
+    const changed = marks
+      .filter((one) => isSo(one) !== one.on)
+      .map(({ id, field, on }) => ({ id, field, on }))
     const hid = this.forgetRivals(right)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
-    return { hid }
+    return { hid, changed }
   }
 
   private markOne(id: string, field: Mark["field"], on: boolean) {
+    this.marked.set(`${id} ${field}`, this.nextVersion())
     const project = this.projects().find((one) => one.id === id)
     if (project && on) this.hiddenProjects.add(project.name)
     if (project && !on) this.hiddenProjects.delete(project.name)
@@ -907,8 +951,8 @@ export class World {
     const line = (id: string) => [id, ...this.memory.notes.find((note) => note.id === id)!.replaces]
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
-    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id)))
-    for (const note of this.memory.notes) if (losing.has(note.id)) note.hidden = true
+    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id) && !this.stored(id).hidden))
+    for (const id of losing) this.markOne(id, "hidden", true)
     return [...losing]
   }
 

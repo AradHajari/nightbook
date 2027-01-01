@@ -6,6 +6,7 @@ import {
   glide,
   onScreen,
   panned,
+  wholeOf,
   zoomed,
   type Box,
   type Camera,
@@ -20,7 +21,7 @@ import { nameAll, nameOf, placeHint } from "./names"
 import { sizeOf } from "./paint"
 import { next, pick, REACH, type Way } from "./picking"
 import { BOTH, placeRows, rowsOf, type Rows } from "./rows"
-import { isThere, newSpot, radiusOf, type Scene, type Spot } from "./scene"
+import { isThere, newSpot, radiusOf, spotsBefore, type Scene, type Spot } from "./scene"
 import { brightness, linkedTo } from "./seen"
 import { forgetWidths } from "./text"
 import { isIn, type Node, type Topic, type Tree } from "./tree"
@@ -32,8 +33,8 @@ type Events = {
   pick: (node: Node | null) => void
   /** The person went so far away from what is open that it closes. */
   leave: () => void
-  /** So many rows are below what can be seen now. */
-  below: (count: number) => void
+  /** So many rows are below what can be seen now, and whether there are some above it. */
+  more: (below: number, isAbove: boolean) => void
 }
 
 const GLIDE = 460
@@ -45,7 +46,7 @@ const REST = 130
 const LINKED = 4
 /** The buttons of the map are so wide. */
 const TOOLS = 48
-/** At the end of rows that are longer than the window so much of them fades. */
+/** At both ends of rows that are longer than the window so much of them fades. */
 export const FADED = 56
 /** The memories get their names when somebody comes nearer: so much, and so much nearer than the whole map. */
 const NEAR = 1.4
@@ -98,7 +99,7 @@ export class MemoryMap {
 
   private rows: Rows | null = null
   private stem = 0
-  private below = 0
+  private more = ""
   private linked: { topic: Topic; shared: number }[] = []
   private pointed: Spot | null = null
   private pointedAt = 0
@@ -207,7 +208,7 @@ export class MemoryMap {
     this.isNew = !this.tree?.leaves.length
     this.tree = tree
     if (this.size.w) this.layout = layoutOf(tree, this.wide, this.isNew ? undefined : this.layout)
-    const old = this.byId
+    const old = spotsBefore(this.byId, tree)
     this.byId = new Map()
     this.spots = []
     const add = (node: Node) => {
@@ -259,10 +260,12 @@ export class MemoryMap {
     let places = this.home
     if (open) {
       const linked = this.linked.map(({ topic }) => topic)
-      this.rows = rowsOf(open, linked, { w: free.w - 24, h: free.h - 24 }, (node, room) => {
+      const measure = (node: Node, room: number) => {
         const name = nameOf(this.scene, node, room)
         return { lines: name.lines, width: sizeOf(name).w }
-      })
+      }
+      const rankOf = ({ id }: Node) => this.byId.get(id)!.rank
+      this.rows = rowsOf(open, linked, { w: free.w - 24, h: free.h - 24 }, measure, rankOf)
       this.stem = this.rows.stem
       const { w, h } = this.rows.box
       if (this.size.w >= LARGE) this.grown = max(1, min(GROWN, (free.w - 24) / w, (free.h - 20) / h))
@@ -322,13 +325,9 @@ export class MemoryMap {
     this.showChosen()
   }
 
-  private edge(): Size {
-    return { w: min(76, this.free.w * 0.07), h: min(34, this.free.h * 0.06) }
-  }
-
   private whole() {
     const points = this.spots.length > 1 ? [...this.home.values()] : [{ x: 0, y: 0 }]
-    return fit(boxOf(points), this.free, this.size, this.edge())
+    return wholeOf(points, this.free, this.size)
   }
 
   /** A map that grew a little and is still seen as a whole does not move. */
@@ -424,12 +423,15 @@ export class MemoryMap {
   }
 
   /** How many rows are farther down than the window goes. Half a row says enough by itself. */
-  private countBelow() {
+  private countMore() {
     const { rows, free, size, aimed } = this
     const end = free.y + free.h - FADED
-    const isBelow = (id: string) => onScreen(aimed, size, this.byId.get(id)!.to).y > end
-    const count = rows ? [...rows.rows.keys()].filter(isBelow).length : 0
-    if (count !== this.below) this.events.below((this.below = count))
+    const all = [...(rows?.rows.keys() ?? [])].map((id) => onScreen(aimed, size, this.byId.get(id)!.to).y)
+    const below = all.filter((y) => y > end).length
+    const isAbove = all.some((y) => y < free.y)
+    const more = `${below} ${isAbove}`
+    if (more !== this.more) this.events.more(below, isAbove)
+    this.more = more
   }
 
   /** Rows do not leave the window. */
@@ -562,7 +564,7 @@ export class MemoryMap {
     const isFading = this.fade(part)
     const { scene, pointed } = this
     if (this.mustName) nameAll(scene, this.areNamesNew)
-    if (this.mustName) this.countBelow()
+    if (this.mustName) this.countMore()
     if (this.mustName || !this.hint) this.hint = pointed && placeHint(scene, pointed)
     this.mustName = this.areNamesNew = false
     this.toScreen()

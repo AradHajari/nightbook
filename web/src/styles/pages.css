@@ -41,6 +41,9 @@
 }
 
 .stage .name {
+  display: flex;
+  gap: 9px;
+  align-items: center;
   margin-bottom: 26px;
 }
 

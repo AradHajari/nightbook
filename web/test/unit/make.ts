@@ -11,7 +11,7 @@ export function note(id: string, place = "Unsorted", more: Partial<Note> = {}): 
     place: place.split("/"),
     placed: place !== "Unsorted",
     was: null,
-    changed: 0,
+    changed: "",
     strength: 0.5,
     about: [],
     project: null,

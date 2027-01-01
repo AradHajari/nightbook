@@ -57,7 +57,8 @@ enum Command {
         #[arg(requires = "id")]
         place: Option<String>,
         title: Option<String>,
-        /// Do that for each line of a file: id | place | title
+        /// Do that for each line of a file, as `nightbook place` lists them: id | place | title. A | in a name is written
+        /// \|. Those that have a place by now stay there
         #[arg(long, conflicts_with = "id")]
         file: Option<std::path::PathBuf>,
     },
@@ -163,31 +164,24 @@ fn run(command: Command) -> Result<()> {
         }
         Command::Place { id: Some(id), place, title, .. } => {
             let Some(place) = place else { bail!("Say where it belongs: nightbook place {id} \"Section/Topic\"") };
-            sort(&client, vec![sorted(&id, &place, title.as_deref())?])
+            sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?], false)
         }
         Command::Place { file: Some(file), .. } => {
             let text = std::fs::read_to_string(file)?;
             let mut all = vec![];
             for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
-                let mut parts = line.splitn(4, '|').map(str::trim);
-                let (id, place, title) = (parts.next(), parts.next().unwrap_or_default(), parts.next());
-                let one = sorted(id.unwrap_or_default(), place, title);
+                let one = read_line(line);
                 all.push(
                     one.map_err(|error| error.context(format!("Line {} has a mistake, and nothing was moved", n + 1)))?,
                 );
             }
-            sort(&client, all)
+            // The list can be old, and somebody else may have put one in its place since.
+            sort(&client, all, true)
         }
         Command::Place { .. } => {
-            // As the file has it, with the sentence after that.
-            for note in client.ask("GET", "/api/map", None)?["notes"].as_array().into_iter().flatten() {
-                if note["placed"] == false {
-                    let [title, words] =
-                        ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
-                    let title = title.replace('|', "/");
-                    println!("{} | {} | {title} | {words}", short(&note["id"]), place_of(note).join("/"));
-                }
-            }
+            let map = client.ask("GET", "/api/map", None)?;
+            let notes = map["notes"].as_array().into_iter().flatten();
+            notes.filter(|note| note["placed"] == false).for_each(|note| println!("{}", write_line(note)));
             Ok(())
         }
         Command::Import { file } => import(&client, &file),
@@ -277,21 +271,68 @@ fn place_of(note: &Value) -> Vec<&str> {
     note["place"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
 }
 
-/// One memory with its place and title, as the background process takes it.
-fn sorted(id: &str, place: &str, title: Option<&str>) -> Result<Value> {
-    let names = topics::parse(place)?;
-    // A line that broke off must not take a memory out of its place.
-    if names.is_empty() && !topics::is_same(place, topics::UNSORTED) {
-        bail!("It has no place. Write {} if it belongs nowhere", topics::UNSORTED);
-    }
-    Ok(json!({"id": id, "place": names, "title": title.filter(|title| !title.is_empty())}))
+/// A memory with the place and title that it is shown with, as [`read_line`] reads it, and its sentence after that.
+fn write_line(note: &Value) -> String {
+    let [title, words] = ["title", "text"].map(|name| one_line(note[name].as_str().unwrap_or_default()));
+    let place: Vec<String> = place_of(note).iter().map(|name| escaped(name, &['\\', '|', '/', '›'])).collect();
+    format!("{} | {} | {} | {words}", short(&note["id"]), place.join("/"), escaped(&title, &['\\', '|']))
 }
 
-/// Puts memories where they belong. A list can come from an agent, so this approves nothing.
-fn sort(client: &Client, notes: Vec<Value>) -> Result<()> {
-    let answer = client.ask("POST", "/api/places", Some(&json!({"notes": notes, "agent": "nightbook"})))?;
-    let moved = answer["moved"].as_i64().unwrap_or_default();
+fn read_line(line: &str) -> Result<Value> {
+    let mut parts = pieces(line, &['|']);
+    let [id, place, title] = [(); 3].map(|()| parts.next().unwrap_or_default());
+    sorted(id.trim(), place, unescaped(title))
+}
+
+/// One memory with its place and title, as the background process takes it.
+fn sorted(id: &str, place: &str, title: String) -> Result<Value> {
+    let names: Vec<String> = pieces(place, &['/', '›']).map(unescaped).collect();
+    let place = topics::checked(&names)?;
+    // A line that broke off must not take a memory out of its place.
+    if place.is_empty() && !topics::is_same(&names.concat(), topics::UNSORTED) {
+        bail!("It has no place. Write {} if it belongs nowhere", topics::UNSORTED);
+    }
+    Ok(json!({"id": id, "place": place, "title": Some(title).filter(|title| !title.is_empty())}))
+}
+
+/// With a `\` before each of these signs, so that no piece ends there.
+fn escaped(text: &str, signs: &[char]) -> String {
+    text.chars().flat_map(|c| signs.contains(&c).then_some('\\').into_iter().chain([c])).collect()
+}
+
+/// What stands between these signs, still [`escaped`].
+fn pieces<'a>(text: &'a str, signs: &'a [char]) -> impl Iterator<Item = &'a str> {
+    let mut is_escaped = false;
+    text.split(move |c| {
+        let was_escaped = is_escaped;
+        is_escaped = c == '\\' && !was_escaped;
+        signs.contains(&c) && !was_escaped
+    })
+}
+
+fn unescaped(piece: &str) -> String {
+    let mut chars = piece.trim().chars().peekable();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        // Any other `\` is one, as in a path of Windows.
+        let sign = chars.next_if(|next| c == '\\' && ['\\', '|', '/', '›'].contains(next));
+        out.push(sign.unwrap_or(c));
+    }
+    out
+}
+
+/// Puts memories where they belong, or only those that are `unplaced`. A list can come from an agent, so this approves
+/// nothing.
+fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
+    let body = json!({"notes": notes, "agent": "nightbook", "unplaced": unplaced});
+    let answer = client.ask("POST", "/api/places", Some(&body))?;
+    let [moved, left] = ["moved", "left"].map(|name| answer[name].as_i64().unwrap_or_default());
     println!("{} {} place now.", memories(moved), if moved == 1 { "has its" } else { "have their" });
+    match left {
+        0 => {}
+        1 => println!("1 was placed already, and stays as it is."),
+        _ => println!("{left} were placed already, and stay as they are."),
+    }
     Ok(())
 }
 
@@ -500,6 +541,26 @@ fn encode(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn what_is_listed_is_read_as_it_is(
+            names in prop::collection::vec("[a-z|\\\\ .›/-]{0,5}[a-z|\\\\]", 1..4),
+            title in "[a-z|\\\\ .›/-]{0,9}[a-z|\\\\]",
+            text in "[a-z|\\\\ ]{0,9}",
+        ) {
+            let names: Vec<String> = names.iter().map(|name| one_line(name)).collect();
+            let line = write_line(&json!({"id": "k3ts8x2m", "place": names, "title": title, "text": text}));
+            match read_line(&line) {
+                Ok(read) => prop_assert_eq!(read, json!({"id": "k3ts8x2m", "place": names, "title": one_line(&title)})),
+                // Agents and people write a place with them, so a name cannot have them.
+                Err(_) => prop_assert!(names.iter().any(|name| name.contains(['/', '›'])), "{}", line),
+            }
+        }
+    }
+
     #[test]
     fn enter_alone_gives_the_answer_in_capitals_and_silence_is_no() {
         for (answer, usual, is_yes) in [

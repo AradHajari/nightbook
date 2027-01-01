@@ -156,14 +156,14 @@ function useActs(ask: () => Promise<unknown>) {
     if (isBusy.current) return
     isBusy.current = true
     try {
-      const { hid = [] } = (await api.mark(marks)) ?? {}
+      const did = await api.mark(marks)
       pressed.current = id
       await ask()
       changed("memory")
       setUndos((old) => {
         const next = new Map(old)
         if (label === "Undo") next.delete(id)
-        else next.set(id, { label: "Undo", marks: backFrom(marks, hid) })
+        else next.set(id, { label: "Undo", marks: backFrom(did) })
         return next
       })
     } catch (cause) {

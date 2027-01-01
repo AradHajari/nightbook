@@ -53,6 +53,11 @@ const did = (tool: string, notes: string[], more: Asked = {}) => ({
 const card = (page: Page, n = 0) => page.frameLocator("iframe").nth(n).locator(".call")
 const head = (page: Page, n = 0) => card(page, n).getByRole("heading")
 const titles = (page: Page, n = 0) => card(page, n).locator(".memory-title")
+/** Nothing fades in any more, and the card is as high as it will be. */
+const arrived = async (page: Page) => {
+  await expect(titles(page).first()).toBeVisible()
+  await expect.poll(() => card(page).evaluate(() => document.getAnimations().length)).toBe(0)
+}
 const height = (page: Page, n = 0) =>
   page
     .locator("iframe")
@@ -122,7 +127,7 @@ test("a title opens its sentence, and the map opens there", async ({ page }) => 
   await openCalls(page)
   await call(page, "recall", CHARTS)
   const [first, second] = [FOUND[0], FOUND[2]].map((name) => card(page).getByRole("button", { name }))
-  await expect(first).toBeVisible()
+  await arrived(page)
   const before = await height(page)
   await first.click()
   await expect(first).toHaveAttribute("aria-expanded", "true")
@@ -160,6 +165,7 @@ test("of many the first six are shown, and the others with one click", async ({ 
 test("everything in a card is reached with the keyboard", async ({ page }) => {
   await openCalls(page)
   await call(page, "recall", CHARTS)
+  await arrived(page)
   await card(page).getByRole("button", { name: "Open map" }).focus()
   for (const name of FOUND) {
     await page.keyboard.press("Tab")
@@ -366,6 +372,9 @@ test("twenty cards ask only for what is seen, and then less and less", async ({ 
     )
     .toBe(true)
   await page.clock.runFor(400)
+  // The titles are there before the answers, so these have to come in first.
+  before = -1
+  await expect.poll(async () => before === (before = await reads()), { intervals: [200] }).toBe(true)
   const [read, drawn] = [await reads(), await framesDrawn(cards(page))]
   await page.clock.runFor(1500)
   expect([await reads(), await framesDrawn(cards(page))]).toEqual([read, drawn])

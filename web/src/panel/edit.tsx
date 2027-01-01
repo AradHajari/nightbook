@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from "react"
-import { asProblem, type Problem } from "../api/client"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { api, asProblem, type Problem } from "../api/client"
 import type { Note, NoteChange } from "../api/types"
 import { inkOf } from "../map/colours"
 import { topicId, type Tree } from "../map/tree"
@@ -7,11 +7,12 @@ import { useNightbook } from "../nightbook"
 import { Choice } from "../parts/choice"
 import { Icon } from "../parts/icon"
 import { Failed } from "../parts/parts"
+import { Written } from "../parts/written"
 import { go } from "../route"
 import { matchWords, wordsOf } from "../search/words"
-import { count } from "../words"
-import { leaveOut, NEW, setDraft, type Draft } from "./drafts"
-import { asWritten, DEEPEST, placesFor, readPlace, type Option } from "./place"
+import { count, isOwnTitle, wayOf } from "../words"
+import { changeOf, leaveOut, NEW, onNewer, placeOf, setDraft, type Draft } from "./drafts"
+import { asWritten, DEEPEST, placesFor, type Option } from "./place"
 
 /** The program takes no more. */
 const LONGEST_TITLE = 60
@@ -19,28 +20,22 @@ const LONGEST_TEXT = 1000
 /** How much is left is only said near the end. */
 const NEAR = 60
 
-type Props = {
-  /** Without one the person writes a new memory. */
-  note: Note | null
-  draft: Draft
-  tree: Tree
-}
-
 /** Another sentence makes another memory, and the old one stays readable as what it replaced. */
-export function EditMemory({ note, draft, tree }: Props) {
+export function EditMemory({ draft, tree }: { draft: Draft; tree: Tree }) {
   const { actions, tell } = useNightbook()
+  const note = draft.from
   const id = note?.id ?? NEW
   const [problem, setProblem] = useState<Problem | null>(null)
   const [isSaving, setSaving] = useState(false)
   // Two keys in a row are faster than the next picture.
   const sent = useRef(false)
   const change = (part: Partial<Draft>) => setDraft(id, { ...draft, ...part })
-  const place = readPlace(draft.place)
+  const place = placeOf(draft)
   const left = LONGEST_TEXT - [...draft.text.trim()].length
-  const mayNot = !draft.text.trim() || left < 0 || (note !== null && !place.length)
+  const mayNot = !draft.text.trim() || left < 0 || (note !== undefined && !place.length)
 
-  const next = note && changeOf(note, draft, tree)
-  const isSame = next !== null && !Object.keys(next).length
+  const next = note && changeOf(draft, note, tree)
+  const isSame = next !== undefined && !Object.keys(next).length
 
   const close = () => {
     if (sent.current) return
@@ -63,6 +58,15 @@ export function EditMemory({ note, draft, tree }: Props) {
     })
     return saved
   }
+  /** Somebody else was faster: shows how it is now, and keeps what the person typed. */
+  const meet = async (note: Note) => {
+    const story = await api.note(note.id)
+    const now = story.newer ?? story.note
+    setDraft(now.id, onNewer(draft, note, now))
+    if (now.id === note.id) return
+    go({ page: "note", id: now.id })
+    setDraft(note.id, null)
+  }
   const save = async () => {
     if (sent.current || mayNot) return
     if (isSame) return setDraft(id, null)
@@ -74,8 +78,10 @@ export function EditMemory({ note, draft, tree }: Props) {
       go({ page: "note", id: saved.id })
       setDraft(id, null)
     } catch (cause) {
+      const problem = asProblem(cause)
+      if (note && problem.conflict) await meet(note).catch((cause) => setProblem(asProblem(cause)))
+      else setProblem(problem)
       sent.current = false
-      setProblem(asProblem(cause))
       setSaving(false)
     }
   }
@@ -140,6 +146,7 @@ export function EditMemory({ note, draft, tree }: Props) {
       {note && (
         <About about={draft.about} tree={tree} own={note.place} onChange={(about) => change({ about })} />
       )}
+      {note && draft.isNewer && <Meanwhile note={note} />}
       {problem && <Failed problem={problem} />}
       <div className="actions">
         <button className="button strong" disabled={isSaving || mayNot}>
@@ -163,17 +170,26 @@ export function PlaceOption({ option }: { option: Option }) {
   )
 }
 
-/** Only what is something else than before. An empty title is made from the sentence again. */
-function changeOf(note: Note, draft: Draft, tree: Tree): NoteChange {
-  const [title, text] = [draft.title.trim(), draft.text.trim()]
-  const place = readPlace(draft.place)
-  const written = place.length ? asWritten(place, tree) : note.place
-  return {
-    ...(title !== note.title && { title }),
-    ...(text !== note.text && { text }),
-    ...(written.join("\n") !== note.place.join("\n") && { place: written }),
-    ...(draft.about.join("\n") !== note.about.join("\n") && { about: draft.about }),
-  }
+/** How the memory is since somebody else has changed it. */
+function Meanwhile({ note }: { note: Note }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // On a phone the end of the form is further down now, with the buttons.
+    const panel = box.current!.closest(".panel")!
+    panel.scrollTop = panel.scrollHeight
+  }, [note])
+  return (
+    <div className="attention" role="alert" ref={box}>
+      <p>This memory was changed meanwhile.</p>
+      <h3 dir="auto">{note.title}</h3>
+      {!isOwnTitle(note) && (
+        <p dir="auto">
+          <Written text={note.text} />
+        </p>
+      )}
+      <small dir="auto">{wayOf(note.place)}</small>
+    </div>
+  )
 }
 
 type AboutProps = { about: string[]; tree: Tree; own: string[]; onChange: (about: string[]) => void }
