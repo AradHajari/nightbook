@@ -1309,6 +1309,12 @@ mod tests {
         assert!(said.contains("is full: 12 come with every answer"), "{said}");
         let text = agent.call("recall", json!({"query": "fact 3"})).0;
         assert!((0..recall::MUST_KNOW).all(|n| text.contains(&format!("Approved {n}."))), "{text}");
+        // What answers is still in the person's own words, and not as an agent turned it round.
+        let latex =
+            json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know", "quote": quote});
+        agent.remember(latex);
+        let text = agent.call("recall", json!({"query": "Is latex fine?"})).0;
+        assert!(text.contains("severe latex allergy") && !text.contains("fine for them"), "{text}");
         let more = json!({"text": "No grapefruit.", "title": "Grapefruit", "place": "Me/Must know/Food"});
         let said = agent.remember(more).1;
         assert!(said.contains("is full, with 12 that the user approved"), "{said}");

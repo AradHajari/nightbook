@@ -290,9 +290,11 @@ impl Agent {
     fn set_on(&self, text: &str, name: &str) -> Result<Vec<(String, String)>> {
         let all: Vec<(String, String)> = if matches!(self.shape, Shape::Toml) {
             let all = Document::parse(text).context("It is not valid TOML")?;
-            let entry = all.get("mcp_servers").and_then(|servers| servers.get(name)).and_then(Item::as_table_like);
-            let entry = entry.into_iter().flat_map(|entry| entry.iter());
-            entry.map(|(key, value)| (key.into(), value.to_string().trim().into())).collect()
+            let mut out = vec![];
+            if let Some(entry) = all.get("mcp_servers").and_then(|servers| servers.get(name)) {
+                values("", entry, &mut out);
+            }
+            out
         } else {
             let all = json::parse(text)?;
             let entry = all.get(self.key())?.context("It has no servers")?.get(name)?.context("It has no entry")?;
@@ -516,6 +518,20 @@ fn remove_table(old: &str, name: &str) -> Result<String> {
         }
     }
     Ok(new + &old[from..])
+}
+
+/// Every value in a table and in the tables in it, each with its path.
+fn values(path: &str, item: &Item, out: &mut Vec<(String, String)>) {
+    let inner = |key: &str| if path.is_empty() { key.to_string() } else { format!("{path}.{key}") };
+    if let Some(table) = item.as_table_like() {
+        table.iter().for_each(|(key, item)| values(&inner(key), item, out));
+    } else if let Some(all) = item.as_array_of_tables() {
+        for (n, table) in all.iter().enumerate() {
+            table.iter().for_each(|(key, item)| values(&inner(&format!("{n}.{key}")), item, out));
+        }
+    } else {
+        out.push((path.into(), item.to_string().trim().into()));
+    }
 }
 
 /// Where a table is, from its header to its last value, and where the tables in it are.
@@ -836,6 +852,14 @@ mod tests {
             assert_eq!(new.is_ok(), is_same, "{both}");
             assert!(new.map_or_else(|error| error.to_string().contains("Delete one"), |new| new.contains(rule)));
             assert!(!is_on(codex(), &off(codex(), &both)));
+        }
+        // Also deep in it, where each tool has a table of its own.
+        let tool = |name: &str, tool: &str| format!("[mcp_servers.{name}.tools.{tool}]\napproval_mode = \"prompt\"");
+        for (at, is_same) in [("forget", true), ("recall", false)] {
+            let both = entry(FORMER, &tool(FORMER, "forget")) + &entry(NAME, &tool(NAME, at));
+            let new = codex().edit(&both, here);
+            assert_eq!(new.as_ref().is_ok_and(|new| new.contains(&tool(NAME, "forget"))), is_same, "{both}");
+            assert_eq!(new.is_ok(), is_same, "{both}");
         }
         for agent in json_agents() {
             let now = on(agent, "");
