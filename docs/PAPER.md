@@ -111,13 +111,13 @@ person had typed, never in the agent's words.
 **Since 0.2, what was saved comes first.** This paper describes and measures the search in what was said, as the first release had it, and
 sections 4 to 8 are about that search alone. In daily use, that release mostly showed old conversations, while its first user wanted to see what
 the agents know. So each note now has a title and one place on a map of sections and topics, which an agent chooses when it
-saves the note. `recall` first looks at the notes, and searches the conversations only when no note clearly fits, or when it is asked to. The
-search itself is the same. In 30 questions of our own, 23 were answered by notes alone, and the median answer took 71 tokens instead of 719. That says
-what it costs, not that it is right more often: 19 of the 30 got the note they should have.
+saves the note. `recall` first looks at the notes, and searches the conversations only when it finds no note relevant, or when it is asked to. The
+search itself is the same. Of 30 questions of our own, 19 got the note they should have, and for 16 the notes were enough
+([how](../bench/retrieval/RESULTS.md#4-notes)).
 
 **Since 0.3, what is near comes too.** "Is vegetarian" does not answer "What should I cook tonight?", so a search for answers leaves out what matters.
-An agent now gets the nearest notes as well, 16 in all. Of what matters to 105 everyday requests of two made-up people it gets 77 to 97%, before
-2 to 53%, in about 450 tokens ([how](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)).
+An agent now gets the nearest notes as well, 16 in all. Of what matters to 105 everyday requests of two made-up people it gets 77 to 97%
+with the models, before 2 to 53%, in about 450 tokens. Most of the 16 do not matter: that is the price ([how](../bench/retrieval/RESULTS.md#10-what-matters-without-being-asked-for)).
 
 ## 4. What should small models read?
 

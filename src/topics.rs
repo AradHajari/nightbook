@@ -13,8 +13,8 @@ pub const SECTIONS: [&str; 7] = ["Me", "How I work", "Taste", "People", "Work", 
 /// What nobody has put anywhere yet.
 pub const UNSORTED: &str = "Unsorted";
 const PROJECTS: &str = "Projects";
-/// What is in this topic every app learns in every chat, whatever that is about: no search finds an allergy for "Where
-/// shall we eat?" every time.
+/// What is in this topic comes with every answer, whatever that is about: no search finds an allergy for "Where shall we
+/// eat?" every time.
 pub const MUST_KNOW: [&str; 2] = ["Me", "Must know"];
 
 const TITLE: usize = 60;
@@ -176,7 +176,12 @@ pub fn names(about: Vec<String>) -> Vec<String> {
 
 /// The names without spaces around them. Empty if it says that the memory is not sorted.
 pub fn checked(place: &[String]) -> Result<Vec<String>> {
-    let place: Vec<String> = place.iter().map(|name| text::one_line(name)).filter(|name| !name.is_empty()).collect();
+    let mut place: Vec<String> =
+        place.iter().map(|name| text::one_line(name)).filter(|name| !name.is_empty()).collect();
+    // Somebody who names only the topic means this one.
+    if place.first().is_some_and(|name| is_same(name, MUST_KNOW[1])) {
+        place.splice(..1, MUST_KNOW.map(String::from));
+    }
     if place.len() > DEEP {
         bail!("A place has at most {DEEP} names, such as Projects/Harbor/Payments");
     }
