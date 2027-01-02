@@ -19,7 +19,8 @@ pub const SETTINGS: &str = "settings.json";
 /// How the name of a file that is still being written begins. One stays behind if the program is killed then. Version
 /// 0.2 had the other one.
 const UNFINISHED: [&str; 2] = [".vixi-memory-", ".nightbook-"];
-const FILES: [&str; 9] = [crate::card::PORT, "lock", "log.txt", "models", "process.json", SETTINGS, "share", "token.json", ".DS_Store"];
+const FILES: [&str; 9] =
+    [crate::card::PORT, "lock", "log.txt", "models", "process.json", SETTINGS, "share", "token.json", ".DS_Store"];
 
 #[derive(Clone, Debug)]
 pub struct Home(PathBuf);

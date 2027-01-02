@@ -165,3 +165,34 @@ fn undo(app: &App, did: &Did) -> Result<Value> {
 fn person(app: &App, method: &str, path: &str, body: &Value) -> Result<Value> {
     api::handle(app, Viewer::Person, method, path, &HashMap::new(), body)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_opens_only_what_it_was_made_for() {
+        let store = Store::in_memory().unwrap();
+        let door = Door::new(&store, 20_001).unwrap();
+        let [one, two] = ["one", "two"].map(|id| Did::Saved(Id::of(&[id])));
+        let (key, other) = (door.key(&one), door.key(&two));
+        assert_eq!((door.open(&key), door.open(&other)), (Some(one.clone()), Some(two)));
+        let ((did, proof), (another, _)) = (key.split_once('.').unwrap(), other.split_once('.').unwrap());
+        let plan = BASE64URL_NOPAD.encode(json!(Did::Plan(Id::of(&["one"]))).to_string().as_bytes());
+        for wrong in ["", ".", did, &format!("{did}."), &format!("{another}.{proof}"), &format!("{plan}.{proof}")] {
+            assert_eq!(door.open(wrong), None, "{wrong}");
+        }
+        // The next process has the same secret, and a key is good for nothing at another port or in another memory.
+        assert_eq!(Door::new(&store, 20_001).unwrap().open(&key), Some(one));
+        assert_eq!(Door::new(&store, 20_002).unwrap().open(&key), None);
+        assert_eq!(Door::new(&Store::in_memory().unwrap(), 20_001).unwrap().open(&key), None);
+    }
+
+    #[test]
+    fn the_secret_is_in_nothing_that_is_shared() {
+        let (store, other) = (Store::in_memory().unwrap(), Store::in_memory().unwrap());
+        let secret = Door::new(&store, 20_001).unwrap().secret;
+        assert!(secret.len() > 30 && secret != Door::new(&other, 20_001).unwrap().secret);
+        assert!(!format!("{:?}", store.records().unwrap()).contains(&secret));
+    }
+}

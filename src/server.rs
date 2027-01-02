@@ -452,10 +452,8 @@ async fn with_key(State(server): Shared, ConnectInfo(them): ConnectInfo<SocketAd
         return fail(StatusCode::FORBIDDEN, "This is not for you", None);
     };
     server.app.touch();
-    asked(server, request, "/card/", move |app, method, path, query, _| {
-        card::handle(app, &did, method, path, query)
-    })
-    .await
+    asked(server, request, "/card/", move |app, method, path, query, _| card::handle(app, &did, method, path, query))
+        .await
 }
 
 // ---- answers ----

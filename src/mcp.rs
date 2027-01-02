@@ -2,10 +2,10 @@
 //! process, which answers here.
 
 use crate::{
-    card::{Did, Door},
     api::{self, LONGEST_NOTE, Viewer, strength, typed_words},
     app::{Activity, App, Named},
     asker::asker,
+    card::{Did, Door},
     project,
     recall::{self, Asker, Question, answer, lock, message_line, note_line, telling},
     record::{Body, Field, Id, Message, Note, now},
@@ -118,7 +118,8 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
                         // For the card. The agent does not see it.
                         result["_meta"] = json!({"vixi-memory/activity": did});
                         if let Some(door) = app.door.get().filter(|_| lock(&app.settings).cards) {
-                            result["_meta"]["vixi-memory/card"] = json!({"at": door.address(), "key": door.key(&Did::of(&did))});
+                            result["_meta"]["vixi-memory/card"] =
+                                json!({"at": door.address(), "key": door.key(&Did::of(&did))});
                         }
                         app.did(Activity { process: client.process, ..did });
                     }

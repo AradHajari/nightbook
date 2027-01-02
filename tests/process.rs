@@ -952,6 +952,173 @@ fn a_plan_waits_for_the_person_and_a_checkpoint_leads_back() {
     assert_eq!(ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len(), 1);
 }
 
+/// Asks as a card in a chat does, with the key that came with its call, and gives the status and the answer.
+fn press(card: &Value, key: &str, method: &str, path: &str) -> (u16, Value) {
+    let http = ureq::Agent::config_builder().http_status_as_error(false).build().new_agent();
+    let request = ureq::http::Request::builder().method(method).uri(format!("{}{path}", card["at"].as_str().unwrap()));
+    let mut answer = http.run(request.header("x-card", key).body(String::new()).unwrap()).unwrap();
+    let text = answer.body_mut().read_to_string().unwrap();
+    (answer.status().as_u16(), serde_json::from_str(&text).unwrap_or_default())
+}
+
+/// What one call gives its card alone, and what it did.
+fn card_of(agent: &mut Agent, name: &str, arguments: Value) -> (Value, Value) {
+    let result = agent.call("tools/call", json!({"name": name, "arguments": arguments}));
+    let meta = &result["_meta"];
+    (meta["vixi-memory/card"].clone(), meta["vixi-memory/activity"].clone())
+}
+
+#[test]
+fn a_card_takes_back_what_it_shows_and_nothing_else() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let new = |text: &str| json!({"text": text, "title": text, "place": "Me"});
+    let (one, did) = card_of(&mut agent, "remember", new("Likes tea."));
+    let (two, _) = card_of(&mut agent, "remember", new("Has a boat."));
+    let [one_key, two_key] = [&one, &two].map(|card| card["key"].as_str().unwrap().to_string());
+    let id = did["notes"][0]["id"].as_str().unwrap().to_string();
+    let standing = || {
+        let all = ask(home.path(), "GET", "map", "").1;
+        let mut all: Vec<_> = all["notes"].as_array().unwrap().iter().map(|note| note["text"].to_string()).collect();
+        all.sort();
+        all
+    };
+
+    // Without the right key nobody hears more than that, and also the window's own key is a wrong one here.
+    let mixed = format!("{}.{}", two_key.split('.').next().unwrap(), one_key.split('.').nth(1).unwrap());
+    for key in ["", "x", &mixed, &one_key[1..], &address(home.path()).1] {
+        for (method, path) in
+            [("GET", "/card/this"), ("POST", "/card/undo"), ("GET", "/card/map"), ("GET", "/api/state")]
+        {
+            let (status, answer) = press(&one, key, method, path);
+            assert_eq!((status, &answer["error"]), (403, &json!("This is not for you")), "{key} {method} {path}");
+        }
+    }
+    // With it a card reads what an agent reads, and changes nothing but what it shows.
+    assert_eq!(press(&one, &one_key, "GET", "/card/this").1["state"], "done");
+    assert_eq!(press(&one, &one_key, "GET", "/card/map").0, 200);
+    for (method, path) in [
+        ("GET", "/card/chats"),
+        ("GET", "/card/checkpoints"),
+        ("POST", "/card/marks"),
+        ("POST", "/card/settings"),
+        ("POST", "/card/notes"),
+        ("POST", "/card/erase"),
+        ("POST", "/card/tool"),
+    ] {
+        assert_eq!(press(&one, &one_key, method, path).0, 404, "{method} {path}");
+    }
+    assert_eq!(standing().len(), 2);
+
+    // The process ends and another one starts: the card is still good, at the same address.
+    ask(home.path(), "POST", "stop", "");
+    while home.path().join("process.json").exists() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (edit, did) = card_of(&mut agent, "remember", json!({"text": "Likes green tea.", "replaces": id}));
+    assert_eq!((&edit["at"], &did["plan"]["state"]), (&one["at"], &json!("applied")));
+
+    // A memory that another one replaced is no longer what the card of the first call shows. So that does nothing.
+    assert_eq!(press(&one, &one_key, "POST", "/card/undo").1["state"], "changed");
+    assert_eq!(standing(), [r#""Has a boat.""#, r#""Likes green tea.""#]);
+    let edit_key = edit["key"].as_str().unwrap();
+    for _ in 0..2 {
+        // The second time there is nothing left to take back.
+        assert_eq!(press(&edit, edit_key, "POST", "/card/undo").1["state"], "undone");
+        assert_eq!(standing(), [r#""Has a boat.""#, r#""Likes tea.""#]);
+    }
+    for _ in 0..2 {
+        assert_eq!(press(&one, &one_key, "POST", "/card/undo").1["state"], "undone");
+        assert_eq!(standing(), [r#""Has a boat.""#]);
+    }
+}
+
+#[test]
+fn what_a_card_took_back_can_still_be_had() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let undo = |card: &Value| {
+        let (status, answer) = press(card, card["key"].as_str().unwrap(), "POST", "/card/undo");
+        assert_eq!((status, &answer["state"]), (200, &json!("undone")), "{answer}");
+    };
+    // A new memory is among the forgotten ones, and comes back from there.
+    let (card, did) = card_of(&mut agent, "remember", json!({"text": "Likes tea.", "title": "Tea", "place": "Me"}));
+    undo(&card);
+    let id = &did["notes"][0]["id"];
+    assert_eq!(&ask(home.path(), "GET", "notes?hidden=true", "").1["notes"][0]["id"], id);
+    let back = json!({"marks": [{"id": id, "field": "hidden", "on": false}]}).to_string();
+    assert_eq!(ask(home.path(), "POST", "marks", &back).0, 200);
+    assert_eq!(&ask(home.path(), "GET", "map", "").1["notes"][0]["id"], id);
+
+    // Before an undo of a rearrangement the map is kept, and that leads back to it.
+    let saved = ["Harbor uses pnpm.", "Harbor uses Node 24."].map(|text| save(&mut agent, text));
+    let change = json!({"from": saved, "to": [{"text": "Harbor uses pnpm with Node 24."}]});
+    let (card, _) = card_of(&mut agent, "rearrange", json!({"why": "One for both tools", "changes": [change]}));
+    undo(&card);
+    let standing = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();
+    assert_eq!(standing(), 3);
+    let all = ask(home.path(), "GET", "checkpoints", "").1;
+    let path = format!("checkpoints/{}", all["checkpoints"][0]["id"].as_str().unwrap());
+    let way = ask(home.path(), "GET", &path, "").1;
+    assert_eq!(ask(home.path(), "POST", &path, &json!({"mark": way["mark"]}).to_string()).0, 200);
+    assert_eq!(standing(), 2);
+}
+
+#[test]
+fn nothing_that_can_be_read_has_the_secret_of_the_cards() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let (card, did) = card_of(&mut agent, "remember", json!({"text": "Likes tea.", "title": "Tea", "place": "Me"}));
+    let key = card["key"].as_str().unwrap();
+    let id = did["notes"][0]["id"].clone();
+    let secret: String = rusqlite::Connection::open(home.path().join("memory.db"))
+        .unwrap()
+        .query_row("SELECT value FROM meta WHERE key = 'card secret'", [], |row| row.get(0))
+        .unwrap();
+    let mut heard = vec![];
+    let mut call = |method: &str, params: Value| {
+        let mut answer = agent.answer(method, params);
+        // The key of each call is for its card, and nowhere else.
+        if let Some(meta) = answer["result"]["_meta"].as_object_mut() {
+            meta.remove("vixi-memory/card");
+        }
+        heard.push(answer.to_string());
+        answer
+    };
+    for list in ["tools/list", "resources/list", "resources/templates/list", "prompts/list"] {
+        call(list, json!({}));
+    }
+    for (name, arguments) in [
+        ("recall", json!({"query": "tea"})),
+        ("recall", json!({"query": "card secret"})),
+        ("read", json!({"id": id})),
+        ("read", json!({"id": "map"})),
+        ("show", json!({})),
+        ("remember", json!({})),
+        ("remember", json!({"id": id, "place": "Taste"})),
+        ("rearrange", json!({"changes": [{"from": [id], "to": []}]})),
+        ("forget", json!({"id": "nothing1"})),
+        ("undo", json!({"key": key})),
+        ("window", json!({"method": "GET", "path": "/api/state"})),
+    ] {
+        call("tools/call", json!({"name": name, "arguments": arguments}));
+    }
+    for uri in ["card", "window", "api/state", "api/map", "api/this", "api/undo", "api/activity", "api/settings"] {
+        call("resources/read", json!({"uri": format!("ui://vixi-memory/{uri}")}));
+    }
+    for path in ["state", "activity", "map", "settings", "sharing", "checkpoints", "nothing"] {
+        heard.push(ask(home.path(), "GET", path, "").1.to_string());
+    }
+    for path in ["/card/this", "/card/state", "/card/nothing"] {
+        heard.push(press(&card, key, "GET", path).1.to_string());
+    }
+    heard.push(std::fs::read_to_string(home.path().join("log.txt")).unwrap_or_default());
+    let proof = key.split('.').nth(1).unwrap();
+    for text in heard {
+        assert!(!text.contains(&secret) && !text.contains(proof), "{text}");
+    }
+}
+
 #[test]
 fn a_relative_home_is_one_folder() {
     let folder = tempfile::tempdir().unwrap();
