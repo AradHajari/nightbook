@@ -1,6 +1,7 @@
 //! Everything the background process shares between the window, the agents and its own loops.
 
 use crate::{
+    card::Door,
     float,
     home::{Home, NotWritten},
     mcp::Chat,
@@ -18,7 +19,7 @@ use std::{
     collections::{BTreeSet, HashMap, VecDeque},
     io,
     sync::{
-        Arc, Condvar, Mutex, PoisonError,
+        Arc, Condvar, Mutex, OnceLock, PoisonError,
         atomic::{AtomicBool, Ordering::Relaxed},
         mpsc,
     },
@@ -58,6 +59,8 @@ pub struct App {
     damaged: AtomicBool,
     /// When a chat last fetched the map to show it, or a browser was opened with it.
     pub shown: Mutex<Option<Instant>>,
+    /// How the cards in the chats reach this process. Nobody can where that failed.
+    pub door: OnceLock<Door>,
     /// When somebody last asked for something, or something new was read.
     used: Mutex<Instant>,
     /// When this computer last shared over every way.
@@ -241,6 +244,7 @@ impl App {
             download: Mutex::default(),
             damaged: AtomicBool::new(false),
             shown: Mutex::default(),
+            door: OnceLock::new(),
             used: Mutex::new(Instant::now()),
             shared: Mutex::default(),
             read_now: Bell::default(),

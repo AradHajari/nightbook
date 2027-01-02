@@ -2,6 +2,7 @@
 //! process, which answers here.
 
 use crate::{
+    card::{self, Door, Names},
     api::{self, LONGEST_NOTE, Viewer, strength, typed_words},
     app::{Activity, App, Named},
     asker::asker,
@@ -111,11 +112,14 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
         "tools/call" => {
             let answer = use_tool(app, params, client);
             match answer.map_err(|error| app.explain(error)) {
-                Ok(Answer { text, did }) => {
+                Ok(Answer { text, did, card }) => {
                     let mut result = json!({"content": [{"type": "text", "text": text}], "isError": false});
                     if let Some(did) = did {
                         // For the card. The agent does not see it.
                         result["_meta"] = json!({"vixi-memory/activity": did});
+                        if let Some(door) = app.door.get().filter(|_| lock(&app.settings).cards) {
+                            result["_meta"]["vixi-memory/card"] = json!({"at": door.address(), "key": door.key(&card)});
+                        }
                         app.did(Activity { process: client.process, ..did });
                     }
                     result
@@ -227,8 +231,16 @@ fn resource(app: &App, uri: &str) -> Result<Value> {
         let page = page.context("This program was built without its window")?;
         // Known from the first moment, so that a card never begins as a whole window.
         let page = if now == CARD_URI { page.replacen("<html", "<html data-call", 1) } else { page.into() };
-        // No `csp`: the page asks nobody but the app that shows it.
-        let look = json!({"ui": {"prefersBorder": false, "permissions": {"clipboardWrite": {}}}});
+        let mut look = json!({"ui": {"prefersBorder": false, "permissions": {"clipboardWrite": {}}}});
+        // A page that no call belongs to has no key, and asks nobody but the app that shows it.
+        let door = app.door.get().filter(|_| now == CARD_URI).map(Door::address);
+        let page = match &door {
+            Some(door) => page.replacen("connect-src 'self'", &format!("connect-src {door}"), 1),
+            None => page,
+        };
+        if let Some(door) = door {
+            look["ui"]["csp"] = json!({"connectDomains": [door]});
+        }
         return Ok(json!({"uri": uri, "mimeType": "text/html;profile=mcp-app", "text": page, "_meta": look}));
     }
     // A chat of Claude reads nothing but `ui://`. The other spelling is what pages of older versions ask for.
@@ -377,11 +389,13 @@ fn is_settled(store: &Store, view: &NoteView) -> Result<bool> {
 struct Answer {
     text: String,
     did: Option<Activity>,
+    /// What Undo on that card takes back.
+    card: card::Did,
 }
 
 impl From<String> for Answer {
     fn from(text: String) -> Answer {
-        Answer { text, did: None }
+        Answer { text, did: None, card: card::Did::Nothing }
     }
 }
 
@@ -485,7 +499,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             arrange::has_read(app, &chat, shown.iter().filter_map(|hit| memory(hit)).filter(is_whole));
             let used = shown.iter().filter(|hit| hit.sure).filter_map(|hit| memory(hit));
             lock(&app.store).use_notes(&used.map(|view| view.note.id.clone()).collect::<Vec<_>>(), did.at)?;
-            Ok(Answer { text, did: Some(did) })
+            Ok(Answer { did: Some(did), ..text.into() })
         }
         "read" => {
             let what = id_in("id").context("Which id, or which topic?")?;
@@ -517,11 +531,15 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let corrects = id.filter(|_| first.as_ref().is_some_and(says_more));
             let replaces = replaces.filter(|old| Some(*old) != id).or(corrects);
             if let Some(id) = id.filter(|_| replaces.is_none()) {
-                let (mut text, view, plan) = rename(app, client, &chat, id, text("text"), change)?;
+                let (mut text, old, view, plan) = rename(app, client, &chat, id, text("text"), change)?;
                 text += &must_say(&lock(&app.store), &view)?;
                 arrange::has_read(app, &chat, [&view]);
+                let card = match &plan {
+                    Some(plan) => card::Did::Plan(plan.id.clone()),
+                    None => card::Did::Moved { id: view.note.id.clone(), from: old, to: Names::from(&view.note) },
+                };
                 let did = Activity { notes: vec![Named::from(&view)], plan, ..did("move") };
-                return Ok(Answer { text, did: Some(did) });
+                return Ok(Answer { text, did: Some(did), card });
             }
             let words = text("text").or(first.as_ref().map(|note| note.text.as_str()));
             let words = words.context("Say what to remember in text")?;
@@ -543,8 +561,14 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let (mut text, view, known, plan) = remember(app, &chat, note, change, replaces, named)?;
             arrange::has_read(app, &chat, [&view]);
             text += &must_say(&lock(&app.store), &view)?;
+            let id = view.note.id.clone();
+            let card = match view.note.replaces.first() {
+                _ if known => card::Did::Nothing,
+                Some(old) => card::Did::Changed { id, old: old.clone() },
+                None => card::Did::Saved(id),
+            };
             let did = Activity { notes: vec![Named::from(&view)], known, plan, ..did("remember") };
-            Ok(Answer { text, did: Some(did) })
+            Ok(Answer { text, did: Some(did), card })
         }
         "forget" => {
             let id = id_in("id").context("Which id?")?;
@@ -584,18 +608,22 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 let (plan, text) = arrange::add_to_plan(&mut store, &chat, &client.agent, forget)?;
                 drop(store);
                 app.tell("memory");
-                return Ok(Answer { text, did: Some(Activity { plan: Some(plan), ..did }) });
+                let card = card::Did::Plan(plan.id.clone());
+                return Ok(Answer { text, did: Some(Activity { plan: Some(plan), ..did }), card });
             }
             let left = beside(&store, &target)?;
             arrange::has_read(app, &chat, left.iter().filter(|view| is_whole(view)));
             let text = format!("Forgotten. The user can bring it back in Vixi Memory.{}", left_beside(&left));
             drop(store);
             app.changed();
-            Ok(Answer { text, did: Some(did) })
+            // A passage of a past chat is on no card.
+            let card = if did.notes.is_empty() { card::Did::Nothing } else { card::Did::Removed(target) };
+            Ok(Answer { text, did: Some(did), card })
         }
         "rearrange" => {
             let (text, plan) = arrange::rearrange(app, client, &chat, arguments)?;
-            Ok(Answer { text, did: Some(Activity { plan: Some(plan), ..did("rearrange") }) })
+            let card = card::Did::Plan(plan.id.clone());
+            Ok(Answer { text, did: Some(Activity { plan: Some(plan), ..did("rearrange") }), card })
         }
         "show" => {
             let text = "The map is opening: here in the chat if this app can show it, otherwise in the browser of the \
@@ -640,7 +668,8 @@ fn whereabouts(before: &Topics, place: &[String]) -> String {
     format!("{written} (new topic).{others}")
 }
 
-/// Gives a memory another title or place, or says what else it is about. Answers with the memory too.
+/// Gives a memory another title or place, or says what else it is about. Answers with what it was called and with the
+/// memory too.
 fn rename(
     app: &App,
     client: &Client,
@@ -648,7 +677,7 @@ fn rename(
     id: &str,
     words: Option<&str>,
     change: Change,
-) -> Result<(String, NoteView, Option<Plan>)> {
+) -> Result<(String, Names, NoteView, Option<Plan>)> {
     let mut store = lock(&app.store);
     let find = |store: &Store, id: &str| match store.find(id)? {
         Some(Found::Note(view)) if !view.hidden => Ok(view),
@@ -666,17 +695,17 @@ fn rename(
         bail!("Say what changes: title, place or about");
     }
     may_move(&store, &old, &change)?;
-    let before = store.topics()?;
+    let (before, names) = (store.topics()?, Names::from(&old.note));
     let (new, plan) = put(app, &mut store, chat, &client.agent, old, change)?;
     drop(store);
     if let Some((plan, text)) = plan {
         app.tell("memory");
-        return Ok((text, new, Some(plan)));
+        return Ok((text, names, new, Some(plan)));
     }
     app.changed();
     let text =
         format!("[{}] is now \"{}\" in {}", new.note.id.short(), new.spot.title, whereabouts(&before, &new.spot.place));
-    Ok((text, new, None))
+    Ok((text, names, new, None))
 }
 
 /// Gives a memory its new title and place, or proposes that. Gives it as it is then, and the plan with what to say about it.

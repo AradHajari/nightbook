@@ -408,7 +408,7 @@ fn may_see(viewer: Viewer, hidden: bool) -> bool {
     viewer == Viewer::Person || !hidden
 }
 
-fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
+pub fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
     let note = &view.note;
     let mut replaces = vec![];
     for id in store.came_from(note)? {
@@ -434,7 +434,7 @@ fn notes_json(store: &Store, viewer: Viewer, views: &[NoteView]) -> Result<Vec<V
     views.iter().map(|view| note(store, viewer, view)).collect()
 }
 
-fn find_note(store: &Store, id: &str) -> Result<NoteView> {
+pub fn find_note(store: &Store, id: &str) -> Result<NoteView> {
     match store.find(id)? {
         Some(Found::Note(view)) => Ok(view),
         _ => bail!(Missing("This memory no longer exists".into())),
