@@ -235,7 +235,7 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     assert!(!agent.tool("recall", json!({"query": "installs packages"})).contains("with npm"));
     assert!(agent.tool("forget", json!({"id": "nothing1"})).contains("nothing with the id"));
 
-    // Only the person confirms, and what they confirmed greets the next agent. An agent cannot hide it.
+    // Only the person confirms, and what they confirmed greets the next agent.
     let (url, token) = address(home.path());
     let post = |path: &str, body: Value| {
         ureq::post(format!("{url}{path}")).header("Authorization", format!("Bearer {token}")).send_json(body).unwrap()
@@ -244,17 +244,22 @@ fn an_agent_saves_finds_corrects_and_forgets() {
     post("/api/marks", json!({"marks": back}));
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     assert!(hello["instructions"].as_str().unwrap().contains("Installs packages with npm."));
-    assert!(agent.tool("forget", json!({"id": old})).contains("only they can"));
 
-    // An agent that disagrees does not silence the person. They decide.
+    // What an agent writes in its place greets nobody before the person approves it, and they can undo it.
     agent.tool("remember", json!({"text": "Uses yarn.", "title": "Uses yarn", "replaces": old}));
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     let standing = hello["instructions"].as_str().unwrap();
-    assert!(standing.contains("Installs packages with npm.") && !standing.contains("yarn"), "{standing}");
+    assert!(!standing.contains("Installs packages with npm.") && !standing.contains("yarn"), "{standing}");
+    let plan = &ask(home.path(), "GET", "activity", "").1["activity"][0]["plan"];
+    post(&format!("/api/plans/{}", plan["id"].as_str().unwrap()), json!({"do": "undo", "mark": plan["mark"]}));
+    let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
+    assert!(hello["instructions"].as_str().unwrap().contains("Installs packages with npm."));
 
+    // What comes from an import stands beside it until the person decides.
+    post("/api/notes", json!({"text": "Uses yarn by now.", "replaces": old, "agent": "codex"}));
     // Their choice settles it, and the answer says what it hid.
     let all = ask(home.path(), "GET", "notes", "").1;
-    let yarn = all["notes"].as_array().unwrap().iter().find(|note| note["text"] == "Uses yarn.").unwrap();
+    let yarn = all["notes"].as_array().unwrap().iter().find(|note| note["text"] == "Uses yarn by now.").unwrap();
     assert_eq!(yarn["conflictsWith"].as_array().unwrap().len(), 1);
     let kept = ask(
         home.path(),
@@ -692,7 +697,7 @@ fn a_word_is_found_however_its_accents_are_written() {
 #[test]
 fn an_approved_note_that_stands_is_not_past() {
     let home = Home::new();
-    let mut agent = Agent::start(home.path());
+    let _agent = Agent::start(home.path());
     let write =
         |note: Value| ask(home.path(), "POST", "notes", &note.to_string()).1["id"].as_str().unwrap().to_string();
     let first = write(json!({"text": "Releases on Mondays."}));
@@ -705,8 +710,8 @@ fn an_approved_note_that_stands_is_not_past() {
         "marks",
         &json!({"marks": [{"id": approved, "field": "confirmed", "on": true}]}).to_string(),
     );
-    let other = json!({"text": "Releases on Sundays.", "about": [], "scope": "everywhere", "replaces": approved});
-    let other = agent.tool("remember", other).split(['[', ']']).nth(1).unwrap().to_string();
+    // From an import. What an agent saves takes its place.
+    let other = write(json!({"text": "Releases on Sundays.", "replaces": approved, "agent": "codex"}));
     let shown = ask(home.path(), "GET", &format!("notes/{other}"), "").1;
     assert_eq!(shown["note"]["conflictsWith"], json!([approved]));
     let past = |entry: &Value| (entry["note"]["text"].clone(), entry["until"].clone());
@@ -913,7 +918,7 @@ fn a_message_of_exactly_the_limit_and_the_next_one_are_answered() {
 }
 
 #[test]
-fn a_plan_waits_for_the_person_and_a_checkpoint_leads_back() {
+fn a_change_is_undone_and_a_checkpoint_leads_back() {
     let home = Home::new();
     let mut agent = Agent::start(home.path());
     let saved = ["Harbor uses pnpm.", "Harbor uses Node 24."].map(|text| {
@@ -929,27 +934,19 @@ fn a_plan_waits_for_the_person_and_a_checkpoint_leads_back() {
         assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
         String::from_utf8(run.stdout).unwrap()
     };
-    assert!(run(&["status"]).contains("1 plan waits for you: vixi-memory review"));
-    // No terminal is there, so nobody can answer.
-    let seen = run(&["review"]);
-    assert!(
-        seen.contains("One for both tools")
-            && seen.contains("+ Projects › Harbor")
-            && seen.contains("- Projects › Harbor"),
-        "{seen}"
-    );
-    let plans = ask(home.path(), "GET", "plans", "").1;
-    assert_eq!(plans["plans"][0]["state"], "waiting");
-    let path = format!("plans/{}", plans["plans"][0]["id"].as_str().unwrap());
-    let yes = format!(r#"{{"do": "apply", "groups": [1], "mark": {}}}"#, plans["plans"][0]["mark"]);
-    assert_eq!(ask(home.path(), "POST", &path, &yes).1["state"], "applied");
-    assert!(run(&["review"]).contains("No plan waits"));
-
     let all = run(&["checkpoints"]);
     assert!(all.contains("Before “One for both tools”, 2 memories"), "{all}");
     let way = run(&["checkpoints", all.split(' ').next().unwrap()]);
     assert!(way.contains("Comes back:") && way.contains("Goes:"), "{way}");
-    assert_eq!(ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len(), 1);
+    let many = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();
+    assert_eq!(many(), 1);
+    let plan = &ask(home.path(), "GET", "activity", "").1["activity"][0]["plan"];
+    let undo = format!(r#"{{"do": "undo", "mark": {}}}"#, plan["mark"]);
+    assert_eq!(
+        ask(home.path(), "POST", &format!("plans/{}", plan["id"].as_str().unwrap()), &undo).1["state"],
+        "undone"
+    );
+    assert_eq!(many(), 2);
 }
 
 #[test]
@@ -1659,9 +1656,6 @@ fn a_fact_from_its_first_day_to_its_last() {
     assert!(find(&mut codex).contains("due on Fridays"));
     let newer = json!({"text": "The honey invoice is due on Mondays.", "about": ["invoice"], "scope": "everywhere", "replaces": old});
     let new = codex.tool("remember", newer).split(['[', ']']).nth(1).unwrap().to_string();
-    assert!(find(&mut claude).contains("due on Fridays"), "what the person approved stands until they decide");
-    let marks = json!([{"id": new, "field": "confirmed", "on": true}, {"id": old, "field": "hidden", "on": true}]);
-    assert_eq!(post("marks", json!({"marks": marks})).0, 200);
     let found = find(&mut claude);
     assert!(found.contains("due on Mondays") && !found.contains("] The honey invoice is due on Fridays"), "{found}");
 

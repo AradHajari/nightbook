@@ -1,4 +1,4 @@
-mod review_command;
+mod checkpoints_command;
 mod share_command;
 
 use anyhow::{Result, bail, ensure};
@@ -94,8 +94,6 @@ enum Command {
         #[command(flatten)]
         way: share_command::Way,
     },
-    /// Decide on the plans of your AI apps: what becomes of what, and nothing changes before you say yes
-    Review,
     /// List the maps that were kept before something changed many memories. With an id: go back to that one
     Checkpoints { id: Option<String> },
     /// What is remembered, what is connected and what needs you
@@ -139,7 +137,7 @@ fn run(command: Command) -> Result<()> {
         Command::Float => vixi_memory::float::run(home),
         Command::Mcp => vixi_memory::client::pipe(home),
         Command::Setup { yes } => setup(&client, &home, yes),
-        Command::Open { print } => open(&client, print, ""),
+        Command::Open { print } => open(&client, print),
         Command::Recall { question } => {
             let path = format!("/api/search?near=true&q={}", encode(&question.join(" ")));
             let answer = client.ask("GET", &path, None)?;
@@ -244,8 +242,7 @@ fn run(command: Command) -> Result<()> {
         Command::Share { way } => share_command::share(&client, way),
         Command::Join { code, folder } => share_command::join(&client, &code, folder.as_deref()),
         Command::Recover { way } => share_command::recover(&client, way),
-        Command::Review => review_command::review(&client),
-        Command::Checkpoints { id } => review_command::checkpoints(&client, id.as_deref()),
+        Command::Checkpoints { id } => checkpoints_command::checkpoints(&client, id.as_deref()),
         Command::Status => status(&client),
         Command::Uninstall => {
             let mut left = vec![];
@@ -499,14 +496,13 @@ fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
     {
         client.ask("POST", "/api/settings", Some(&json!({"floating": true})))?;
     }
-    if is_terminal { open(client, false, "") } else { Ok(()) }
+    if is_terminal { open(client, false) } else { Ok(()) }
 }
 
-/// `page`: such as `/plan/` and an id. Empty is the map.
-fn open(client: &Client, print: bool, page: &str) -> Result<()> {
+fn open(client: &Client, print: bool) -> Result<()> {
     let answer = client.ask("POST", "/api/ticket", None)?;
-    let url = format!("{}{page}", answer["url"].as_str().unwrap_or_default());
-    if print || browser::open(&url).is_err() {
+    let url = answer["url"].as_str().unwrap_or_default();
+    if print || browser::open(url).is_err() {
         println!("{url}");
     }
     Ok(())
@@ -524,11 +520,6 @@ fn status(client: &Client) -> Result<()> {
         0 => {}
         1 => println!("1 memory waits for you: vixi-memory open"),
         review => println!("{review} memories wait for you: vixi-memory open"),
-    }
-    match of("plans") {
-        0 => {}
-        1 => println!("1 plan waits for you: vixi-memory review"),
-        plans => println!("{plans} plans wait for you: vixi-memory review"),
     }
     if of("unsorted") > 0 {
         println!("{} not sorted: ask any of your AI apps to sort your unsorted memories", memories(of("unsorted")));

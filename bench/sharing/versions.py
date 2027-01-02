@@ -66,7 +66,7 @@ class Computer:
         return self.ask("POST", "notes", {"text": text, "place": ["Projects", "Harbor"], "title": text, **more})["id"]
 
     def rearrange(self, **wish):
-        """An agent proposes it, and the person says yes."""
+        """An agent does it."""
         calls = [("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "test"}, "capabilities": {}})]
         calls += [("tools/call", {"name": "read", "arguments": {"id": "Projects/Harbor"}}),
                   ("tools/call", {"name": "rearrange", "arguments": wish})]
@@ -77,11 +77,10 @@ class Computer:
             said = agent.stdout.readline()
         agent.stdin.close()
         agent.wait(20)
-        plan = next((plan for plan in self.ask("GET", "plans")["plans"] if plan["state"] == "waiting"), None)
-        if not plan:
+        plan = self.ask("GET", "activity")["activity"][0].get("plan")
+        if not plan or '"isError":false' not in said.replace(" ", ""):
             raise SystemExit(said)
-        groups = [group["n"] for group in plan["groups"]]
-        return self.ask("POST", f"plans/{plan['id']}", {"do": "apply", "groups": groups, "mark": plan["mark"]})["id"]
+        return plan["id"]
 
     def undo(self, plan):
         mark = self.ask("GET", f"plans/{plan}")["mark"]

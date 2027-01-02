@@ -144,8 +144,6 @@ pub struct Store {
     watch: Option<effects::Watch>,
     /// Nothing of what is written now stays.
     is_trial: bool,
-    /// The plans as they were looked at, and at which revision.
-    looked: (i64, HashMap<Id, plans::Looked>),
 }
 
 /// All vectors, side by side, so that a question can be compared with every one of them in a few milliseconds.
@@ -351,7 +349,6 @@ impl Store {
             uncounted: vec![],
             watch: None,
             is_trial: false,
-            looked: Default::default(),
         }
     }
 
@@ -736,11 +733,11 @@ impl Store {
         Ok(())
     }
 
-    /// Whether this was erased, or the conversation or note that it belongs to. What a note became is known all the same: it
-    /// says that something is left of what had become that note.
+    /// Whether this was erased, or the conversation or note that it belongs to. That a note is hidden is known all the same: it
+    /// can say what it became, and so that something is left of what had become that note.
     fn is_covered(&self, body: &Body) -> Result<bool> {
         let (id, session) = match body {
-            Body::Mark { into, .. } if !into.is_empty() => return Ok(false),
+            Body::Mark { field: Field::Hidden, .. } => return Ok(false),
             Body::Message(message) => (&message.id, Some(&message.session)),
             Body::Session(Session { id, .. }) | Body::Note(Note { id, .. }) => (id, None),
             Body::Link(Link { note: id, .. }) | Body::Mark { target: id, .. } => (id, None),
@@ -781,7 +778,9 @@ impl Store {
                 };
                 self.db.prepare_cached(void)?.execute([old.as_str()])?;
                 self.db.prepare_cached(on)?.execute([old.as_str()])?;
-                self.refresh("id=?", &old)?;
+                // No program of ours writes this about a chat or a project, but it has to be the same in every order.
+                self.refresh("id=?1 OR session=?1", &old)?;
+                self.refresh_project(&old)?;
             }
         }
         Ok(())
@@ -821,7 +820,7 @@ impl Store {
             + self.db.execute("DELETE FROM session WHERE id=?", [id])?;
         applied.erased |= removed > 0;
         for sql in [
-            "DELETE FROM mark WHERE target=? AND NOT (field='hidden' AND target IN (SELECT old FROM became))",
+            "DELETE FROM mark WHERE target=? AND field<>'hidden'",
             "DELETE FROM link WHERE note=?",
             "DELETE FROM taken WHERE note=?",
             "DELETE FROM used WHERE note=?",
@@ -1559,6 +1558,12 @@ impl Store {
                         && into.iter().map(stands).collect::<Result<Vec<_>>>()?.contains(&true) =>
                 {
                     Body::Mark { target: target.clone(), field: *field, on: true, used: None, into }
+                }
+                // One that is void says what became of it, and not that somebody forgets it now.
+                Some(Body::Mark { on: true, .. })
+                    if (*field, *on) == (Field::Hidden, true) && !self.is_hidden(&[target.as_str()])? =>
+                {
+                    mark
                 }
                 Some(Body::Mark { on: true, used, into, .. }) => {
                     Body::Mark { target: target.clone(), field: *field, on: *on, used: used.filter(|_| *on), into }

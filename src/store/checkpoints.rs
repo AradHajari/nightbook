@@ -18,8 +18,9 @@ const TITLE: usize = 16;
 pub struct Map {
     pub(super) notes: Vec<Memory>,
     pub(super) projects: Vec<Id>,
-    /// The plans that were done and not undone.
-    plans: Vec<Id>,
+    /// The groups of plans that were done and not undone.
+    #[serde(default)]
+    done: Vec<(Id, usize)>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -75,12 +76,7 @@ impl Store {
             let Ok(note) = serde_json::from_str::<Note>(row.get_ref(0)?.as_str()?) else { continue };
             notes.push(self.as_memory(note)?);
         }
-        let plans = self
-            .db
-            .prepare_cached("SELECT id FROM plan WHERE state='applied'")?
-            .query_map([], |row| read_id(row, 0))?
-            .collect::<rusqlite::Result<_>>()?;
-        Ok(Map { notes, projects: self.hidden_projects()?, plans })
+        Ok(Map { notes, projects: self.hidden_projects()?, done: self.done()? })
     }
 
     pub(super) fn keep(&self, why: &str, plan: Option<&Id>, map: &Map) -> Result<Id> {
@@ -100,7 +96,7 @@ impl Store {
 
     /// The newest first.
     pub fn checkpoints(&self) -> Result<Vec<Checkpoint>> {
-        let sql = "SELECT id, at, why, memories, (SELECT json_extract(body, '$[0]') FROM plan WHERE id=plan)
+        let sql = "SELECT id, at, why, memories, (SELECT json_extract(body, '$[0]') FROM rearranged WHERE id=plan)
                    FROM checkpoint ORDER BY n DESC";
         let mut query = self.db.prepare_cached(sql)?;
         let read = |row: &Row| {
@@ -160,10 +156,7 @@ impl Store {
             }
             let before = store.keep("Before going back", None, &store.map()?)?;
             store.return_to(&then)?;
-            // What was rearranged since is taken back with this, and what was undone since is done again.
-            let sql = "UPDATE plan SET state=iif(id IN (SELECT value FROM json_each(?)), 'applied', 'undone')
-                       WHERE state IN ('applied', 'undone')";
-            store.db.execute(sql, [serde_json::to_string(&then.plans)?])?;
+            store.set_done(&then.done)?;
             store.mark(&without.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())?;
             Ok(Some(before))
         })
@@ -198,7 +191,9 @@ impl Store {
             let mut decided = vec![];
             for note in family.iter().filter(|id| !by_plan.contains(id)).filter_map(|id| now.get(id)) {
                 let is_new = !old.get(&note.id).is_some_and(|was| was.confirmed || was.stands && !note.stands);
-                if is_new && note.confirmed && (note.stands || self.replaced_by(&note.id)?.is_some()) {
+                // What it became since may not be in the person's words. If that is forgotten, so is this.
+                let stands = |id: &Id| now.get(id).is_some_and(|note| note.stands);
+                if is_new && note.confirmed && self.later(&note.id)?.iter().any(stands) {
                     decided.push(note);
                 }
             }
@@ -329,10 +324,7 @@ impl Store {
     /// New rules know more secrets.
     pub(super) fn clean_checkpoints(&self) -> Result<()> {
         self.each_checkpoint(|map| {
-            for note in &mut map.notes {
-                let names = note.about.iter_mut().chain(&mut note.place).chain(&mut note.was).chain(&mut note.former);
-                names.chain(&mut note.title).for_each(|name| *name = redact(name).into_owned());
-            }
+            map.notes.iter_mut().for_each(Memory::clean);
             Ok(true)
         })
     }

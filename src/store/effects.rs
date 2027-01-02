@@ -18,11 +18,16 @@ pub struct Memory {
     pub confirmed: bool,
     pub stands: bool,
     /// What it disagrees with.
-    #[serde(default)]
     pub rivals: Vec<Id>,
 }
 
 impl Memory {
+    /// New rules know more secrets.
+    pub fn clean(&mut self) {
+        let names = self.about.iter_mut().chain(&mut self.place).chain(&mut self.was).chain(&mut self.former);
+        names.chain(&mut self.title).for_each(|name| *name = redact(name).into_owned());
+    }
+
     /// Whether the map shows both in the same way. Who approved it is not said there.
     pub fn is_same(&self, other: &Memory) -> bool {
         let seen = |one: &Memory| (one.title.clone(), one.place.clone(), one.about.clone(), one.rivals.clone());
@@ -31,7 +36,7 @@ impl Memory {
 }
 
 /// A memory before and after a change. `None` if it was not there.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Difference {
     pub id: Id,
     pub was: Option<Memory>,
