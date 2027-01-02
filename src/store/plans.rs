@@ -2,8 +2,11 @@
 //! chose happens in one step. Plans are only on this computer. What a yes writes are ordinary records. docs/DESIGN.md,
 //! section 1.
 
-use super::{effects::Memory, *};
-use crate::{api::LONGEST_NOTE, app::is_ours};
+use super::{
+    effects::{Difference, Effect, Memory},
+    *,
+};
+use crate::{api::LONGEST_NOTE, app::is_ours, recall::MUST_KNOW};
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "
@@ -174,9 +177,6 @@ pub struct Step {
     /// Every memory that this made another one, as it was before and after this step.
     #[serde(default)]
     did: Vec<(Id, Option<Memory>, Option<Memory>)>,
-    /// The names that the person knows by this yes, and the version of the mark that says so.
-    #[serde(default)]
-    names: Vec<(Id, String)>,
 }
 
 /// A plan as it is kept.
@@ -427,6 +427,64 @@ impl Store {
         Ok(moves)
     }
 
+    /// Does all of this in one step, or nothing. What it did is measured and kept, for the person and for the way back.
+    pub fn rearrange(&mut self, agent: &str, why: Option<&str>, mut steps: Vec<Step>) -> Result<Plan> {
+        self.whole(|store| {
+            number(&mut steps);
+            let all: Vec<usize> = steps.iter().map(|step| step.group.n).collect();
+            // What else goes is described as it is before.
+            store.look_at(&mut steps, &all)?;
+            steps.iter_mut().for_each(|step| step.group.outdated = false);
+            let (effects, effect) = store.effect(|store| store.perform(&mut steps, &all, &mut None))?;
+            store.must_know_stays(&effect)?;
+            for (at, effect) in effects {
+                steps[at].did = effect.all.into_iter().map(|one| (one.id, one.was, one.is)).collect();
+            }
+            let id = Id::random();
+            let why = why.map(|why| redact(&text::one_line(why)).into_owned()).filter(|why| !why.is_empty());
+            let sql = "INSERT INTO plan(id, at, agent, chat, state, body) VALUES(?,?,?,'','applied',?)";
+            store.db.execute(sql, params![id.as_str(), now(), agent, serde_json::to_string(&(why, steps))?])?;
+            let before = store.map_before(&effect)?;
+            store.keep("Before a change", Some(&id), &before)?;
+            let sql = "DELETE FROM plan WHERE n<=(SELECT max(n) FROM plan)-?
+                       AND id NOT IN (SELECT plan FROM checkpoint WHERE plan IS NOT NULL)";
+            store.db.execute(sql, [LAST])?;
+            store.plan(id.as_str())?.context("What was done was not kept")
+        })
+    }
+
+    /// What no AI may miss is the person's: no app changes what they approved there, takes something out, or puts more there
+    /// than comes with every answer.
+    fn must_know_stays(&self, effect: &Effect) -> Result<()> {
+        let there = |one: &Option<Memory>| {
+            one.clone().filter(|one| one.stands && topics::is_must_know(&one.place)).map(|one| (one.title, one.place))
+        };
+        let (mut out, mut new, mut approved) = (0, 0, 0);
+        for Difference { was, is, .. } in &effect.all {
+            let is_approved = was.as_ref().is_some_and(|was| was.confirmed);
+            let is_left = is.as_ref().is_some_and(|is| is.stands);
+            match (there(was), there(is)) {
+                (Some(was), is) if is_approved && is.as_ref() != Some(&was) => out += 2,
+                (Some(_), None) => out += 1 + usize::from(is_left),
+                (None, Some(_)) => (new, approved) = (new + 1, approved + usize::from(is_approved)),
+                _ => {}
+            }
+        }
+        let place = topics::write(&topics::MUST_KNOW.map(String::from));
+        if out > new {
+            bail!("Only the user can change what is in {place}, in Vixi Memory. Nothing was changed");
+        }
+        if approved > 0 {
+            let all = self.standing()?;
+            let all = all.iter().filter(|view| view.confirmed && topics::is_must_know(&view.spot.place));
+            if all.count() > MUST_KNOW {
+                bail!("{place} is full. Only the user can make room there, in Vixi Memory. Nothing was changed");
+            }
+        }
+        Ok(())
+    }
+
+    /// OLD
     /// Keeps a plan until the person decides. `adds` puts it behind what already waits from the single changes of this chat.
     /// At most one plan is open for the same memories: an older one of the same chat is withdrawn, and one of another chat
     /// has to be decided first. Answers with the plan, and the one that it took the place of.
@@ -745,33 +803,19 @@ impl Store {
                 continue;
             }
             *failed = Some(at);
-            let step = &mut steps[at];
-            let (names, effect) = self.effect(|store| store.perform_one(step, &places, &moves))?;
-            steps[at].names = names;
+            let step = &steps[at];
+            let ((), effect) = self.effect(|store| store.perform_one(step, &places, &moves))?;
             effects.push((at, effect));
         }
         Ok(effects)
     }
 
-    fn perform_one(&mut self, step: &Step, places: &Places, moves: &Moves) -> Result<Vec<(Id, String)>> {
+    /// Nothing that an agent writes is approved by that. What was approved goes all the same: what came of it says so.
+    fn perform_one(&mut self, step: &Step, places: &Places, moves: &Moves) -> Result<()> {
         let Step { group, notes, .. } = step;
-        let names: Vec<String> = match &group.to {
-            Some(to) => to.clone(),
-            None => group.after.iter().flat_map(|after| after.place.clone()).collect(),
-        };
-        let mut known = topics::know(&names, true);
-        let mut new = vec![];
-        for body in &known {
-            if let Body::Mark { target, .. } = body
-                && !self.has_mark(target, Field::Confirmed)?
-            {
-                new.push(target.clone());
-            }
-        }
-        known.retain(|body| matches!(body, Body::Mark { target, .. } if new.contains(target)));
         let olds: Vec<Id> = group.before.iter().map(|seen| seen.id.clone()).collect();
         let news: Vec<Id> = notes.iter().map(|note| note.id.clone()).collect();
-        let mut bodies = known;
+        let mut bodies = vec![];
         match group.kind {
             Kind::Topic => {
                 // What only names it, from elsewhere, goes with the first one.
@@ -787,23 +831,13 @@ impl Store {
             Kind::Forget => {
                 self.mark(&olds.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())?;
             }
-            Kind::Reword | Kind::Add => {
-                for link in olds.first().map(|old| self.links_of(old)).transpose()?.unwrap_or_default() {
-                    bodies.push(Body::Link(Link { note: news[0].clone(), ..link }));
-                }
-            }
-            Kind::Merge | Kind::Split => bodies.extend(self.give_way(&olds, &news)?),
+            Kind::Add => {}
+            Kind::Reword | Kind::Merge | Kind::Split => bodies.extend(self.give_way(&olds, &news)?),
         }
         if group.kind != Kind::Move {
-            for note in notes {
-                bodies.push(Body::Note(Note { made: now(), ..note.clone() }));
-                bodies.push(Body::mark(note.id.clone(), Field::Confirmed, true));
-            }
+            bodies.extend(notes.iter().map(|note| Body::Note(Note { made: now(), ..note.clone() })));
         }
-        self.write(bodies)?;
-        let version =
-            |id: Id| Ok((id.clone(), self.marked(&id, Field::Confirmed)?.map_or(String::new(), |at| at.word())));
-        new.into_iter().map(version).collect()
+        self.write(bodies).map(drop)
     }
 
     pub fn refuse_plan(&mut self, id: &str) -> Result<Option<Plan>> {
@@ -917,11 +951,6 @@ impl Store {
                     _ => {}
                 }
             }
-            for (id, version) in &step.names {
-                if self.marked(id, Field::Confirmed)?.is_some_and(|at| at.word() == *version) {
-                    bodies.push(Body::mark(id.clone(), Field::Confirmed, false));
-                }
-            }
         }
         self.write(bodies).map(drop)
     }
@@ -1014,6 +1043,15 @@ impl Store {
     }
 }
 
+impl Step {
+    /// The new memory of this step, as the agent wrote it.
+    pub fn says(&mut self, note: Note, spot: Spot) {
+        let Spot { title, place, .. } = spot;
+        self.group.after = vec![After { title, place, text: note.text.clone(), about: note.about.clone() }];
+        self.notes = vec![note];
+    }
+}
+
 impl Group {
     fn new(kind: Kind, before: Vec<Seen>) -> Group {
         let (from, to, count) = (None, None, None);
@@ -1025,7 +1063,7 @@ impl Group {
 impl Default for Step {
     fn default() -> Step {
         let group = Group::new(Kind::Add, vec![]);
-        Step { group, versions: vec![], notes: vec![], did: vec![], names: vec![] }
+        Step { group, versions: vec![], notes: vec![], did: vec![] }
     }
 }
 

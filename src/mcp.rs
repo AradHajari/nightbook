@@ -13,7 +13,7 @@ use crate::{
     sources::t3,
     store::{
         Among, Change, Found, NoteView, Store,
-        plans::{Part, Plan, Wanted},
+        plans::{Part, Plan, Wanted, Wish},
         with_subjects,
     },
     text,
@@ -185,7 +185,7 @@ pub fn tools(cards: bool) -> Value {
         },
         {
             "name": "rearrange",
-            "description": "Propose several changes at once, or one to a memory that the user approved. Read the topic first.",
+            "description": "Make several changes at once. Read the topic first. The user sees it and can undo it.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
                 "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge what says the same, text keeps all of both. Two to: split. No to: forget. No from: add."},
@@ -517,7 +517,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let corrects = id.filter(|_| first.as_ref().is_some_and(says_more));
             let replaces = replaces.filter(|old| Some(*old) != id).or(corrects);
             if let Some(id) = id.filter(|_| replaces.is_none()) {
-                let (mut text, view, plan) = rename(app, client, &chat, id, text("text"), change)?;
+                let (mut text, view, plan) = rename(app, client, id, text("text"), change)?;
                 text += &must_say(&lock(&app.store), &view)?;
                 arrange::has_read(app, &chat, [&view]);
                 let did = Activity { notes: vec![Named::from(&view)], plan, ..did("move") };
@@ -565,12 +565,6 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                     let new = saved(&store, &new)?;
                     return Ok(format!("That was replaced already, by: {}", note_line(&new)).into());
                 }
-                Some(Found::Note(NoteView { confirmed: true, .. })) => {
-                    bail!(
-                        "The user approved this memory, so only they can forget it. If it is no longer true, remember what is \
-                         true now, with replaces. If they want it gone: rearrange, with this id in from and nothing in to"
-                    )
-                }
                 Some(Found::Note(view)) => {
                     did.notes.push(Named::from(&view));
                     view.note.id
@@ -578,13 +572,10 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 Some(Found::Message(message)) => message.id,
                 _ => bail!("There is nothing with the id {id}"),
             };
-            let hide = [(target.clone(), Field::Hidden, true)];
-            if arrange::at_once(app, &mut store, &chat, None, |store| store.mark(&hide))?.is_none() {
-                let forget = Wanted { from: vec![target.to_string()], to: vec![] };
-                let (plan, text) = arrange::add_to_plan(&mut store, &chat, &client.agent, forget)?;
-                drop(store);
-                app.tell("memory");
-                return Ok(Answer { text, did: Some(Activity { plan: Some(plan), ..did }) });
+            if did.notes.is_empty() {
+                store.mark(&[(target.clone(), Field::Hidden, true)])?;
+            } else {
+                did.plan = Some(arrange::change(&mut store, &client.agent, vec![target.to_string()], vec![])?);
             }
             let left = beside(&store, &target)?;
             arrange::has_read(app, &chat, left.iter().filter(|view| is_whole(view)));
@@ -644,7 +635,6 @@ fn whereabouts(before: &Topics, place: &[String]) -> String {
 fn rename(
     app: &App,
     client: &Client,
-    chat: &str,
     id: &str,
     words: Option<&str>,
     change: Change,
@@ -665,64 +655,27 @@ fn rename(
     if change.title.is_none() && change.place.is_none() && change.about.is_none() {
         bail!("Say what changes: title, place or about");
     }
-    may_move(&store, &old, &change)?;
     let before = store.topics()?;
-    let (new, plan) = put(app, &mut store, chat, &client.agent, old, change)?;
+    let (new, plan) = put(&mut store, &client.agent, old, change)?;
     drop(store);
-    if let Some((plan, text)) = plan {
-        app.tell("memory");
-        return Ok((text, new, Some(plan)));
-    }
     app.changed();
     let text =
         format!("[{}] is now \"{}\" in {}", new.note.id.short(), new.spot.title, whereabouts(&before, &new.spot.place));
-    Ok((text, new, None))
+    Ok((text, new, plan))
 }
 
-/// Gives a memory its new title and place, or proposes that. Gives it as it is then, and the plan with what to say about it.
-fn put(
-    app: &App,
-    store: &mut Store,
-    chat: &str,
-    agent: &str,
-    old: NoteView,
-    change: Change,
-) -> Result<(NoteView, Option<(Plan, String)>)> {
-    let id = &old.note.id;
-    let new = arrange::at_once(app, store, chat, None, |store| {
-        store.change(vec![(id.clone(), change.clone())])?;
-        saved(store, id)
-    })?;
-    if let Some(new) = new {
-        return Ok((new, None));
+/// Gives a memory its new title and place. Gives it as it is then, and what that did, if it is another one.
+fn put(store: &mut Store, agent: &str, old: NoteView, change: Change) -> Result<(NoteView, Option<Plan>)> {
+    let id = old.note.id.clone();
+    if change.clone().of(&old) == old.note {
+        return Ok((old, None));
     }
-    let wanted = Wanted { from: vec![id.to_string()], to: vec![part(change)] };
-    let plan = arrange::add_to_plan(store, chat, agent, wanted)?;
-    Ok((old, Some(plan)))
+    let plan = arrange::change(store, agent, vec![id.to_string()], vec![part(change)])?;
+    Ok((saved(store, &id)?, Some(plan)))
 }
 
 fn part(Change { title, place, about, .. }: Change) -> Part {
     Part { title, place: place.map(|place| place.join("/")), about, ..Part::default() }
-}
-
-/// What the person approved as something that no AI may miss stays there, and no other one may push it out.
-fn may_move(store: &Store, old: &NoteView, change: &Change) -> Result<()> {
-    let Some(place) = &change.place else { return Ok(()) };
-    let (is_there, comes) = (topics::is_must_know(&old.spot.place), topics::is_must_know(place));
-    if !old.confirmed || is_there == comes {
-        return Ok(());
-    }
-    if is_there {
-        bail!("The user approved this as something that no AI may miss. To propose that it moves: rearrange");
-    }
-    let approved = approved_in(&recall::must_know(store)?);
-    if approved >= recall::MUST_KNOW {
-        bail!(
-            "{} is full: {approved} come with every answer. Ask the user which one may go. They can move it in Vixi Memory",
-            topics::MUST_KNOW.join("/")
-        );
-    }
-    Ok(())
 }
 
 fn approved_in(all: &[recall::Hit]) -> usize {
@@ -856,8 +809,7 @@ fn remember(
             if !is_sorted {
                 return Ok((known, None));
             }
-            may_move(store, &known, &change)?;
-            put(app, store, chat, note.agent.as_deref().unwrap_or_default(), known, change)
+            put(store, note.agent.as_deref().unwrap_or_default(), known, change)
         })?;
         if is_sorted {
             drop(store);
@@ -867,8 +819,6 @@ fn remember(
             Some(Found::Note(new)) => format!("That was replaced since by: {}", note_line(&new)),
             _ => format!("Already known: {}", note_line(&known)),
         };
-        let (plan, waits) = plan.unzip();
-        let text = waits.map_or(text.clone(), |waits| format!("{text}\n{waits}"));
         return Ok((text, known, true, plan));
     }
     let link = store.typed(&note)?;
@@ -903,27 +853,24 @@ fn remember(
         copy.stands() && is_mine && (is_here && named.is_none() || is_new)
     };
     let copy = copy.filter(is_copy).map(|copy| copy.note.id);
-    let bodies: Vec<Body> = [Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect();
-    let save = |store: &mut Store| {
-        store.write(bodies.clone())?;
-        store.mark(&copy.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())
-    };
+    let replaced = old.as_ref().map(|old| saved(&store, old)).transpose()?.filter(NoteView::stands);
     let mut plan = None;
-    if let Some(old) = &old {
-        if arrange::at_once(app, &mut store, chat, copy.as_ref(), save)?.is_none() {
-            // It is saved all the same. That both become one waits.
-            store.write(vec![Body::Note(Note { replaces: vec![], ..note.clone() })])?;
-            let Note { text, title, place, about, agent, .. } = note;
-            let place = Some(place).filter(|place| !place.is_empty());
-            let change = Change { title, place, about: Some(about), ..Change::default() };
-            let from = [old, &id].into_iter().chain(&copy).map(Id::to_string).collect();
-            let both = Wanted { from, to: vec![Part { text: Some(text), ..part(change) }] };
-            let (waits, text) = arrange::add_to_plan(&mut store, chat, &agent.unwrap_or_default(), both)?;
-            out += &format!("\nIt does not replace {} yet. {text}", old.short());
-            plan = Some(waits);
+    if let Some(replaced) = replaced {
+        let from = [&replaced.note.id].into_iter().chain(&copy).map(Id::to_string).collect();
+        let to = vec![Part { text: Some(note.text.clone()), ..Part::default() }];
+        let agent = note.agent.clone().unwrap_or_default();
+        let mut steps = store.draft(&Wish { changes: vec![Wanted { from, to }], ..Default::default() }, &agent)?;
+        steps[0].says(note.clone(), spot.clone());
+        plan = Some(store.whole(|store| {
+            let plan = store.rearrange(&agent, None, steps)?;
+            store.write(link.map(Body::Link).into_iter().collect())?;
+            Ok(plan)
+        })?);
+        if replaced.confirmed {
+            out += " It took the place of one that the user had approved. They can undo that.";
         }
     } else {
-        store.write(bodies)?;
+        store.write([Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect())?;
     }
     // Not in one step: who meets a damaged page while writing can save nothing.
     let view = saved(&store, &id)?;
@@ -955,8 +902,8 @@ fn saved(store: &Store, id: &Id) -> Result<NoteView> {
 
 /// What the answer to a saved memory says before it names the ones close to it.
 const STILL_THERE: &str = "\nYou are not done: these older memories are close to it, and every AI still reads them. One is wrong \
-in part: correct it with replaces, and keep the rest of what it says. All wrong, or said twice: forget it. Several are wrong, \
-or the user approved one: rearrange, all at once. Still right: leave it.\n";
+in part: correct it with replaces, and keep the rest of what it says. All wrong, or said twice: forget it. Several are wrong: \
+rearrange, all at once. Still right: leave it.\n";
 
 /// What is left in the topic of a memory that was just forgotten, if it is little enough to look through: who stops a
 /// project or sells a car mostly leaves more than one memory behind.
@@ -1846,7 +1793,7 @@ mod tests {
 
     fn propose(agent: &Agent, arguments: Value) -> (String, Value) {
         let (text, did) = agent.call("rearrange", arguments);
-        assert!(did["tool"] == "rearrange" && did["plan"]["state"] == "waiting", "{text}");
+        assert!(did["tool"] == "rearrange" && did["plan"]["state"] == "applied", "{text}");
         (text, did["plan"].clone())
     }
 
@@ -2186,5 +2133,70 @@ mod tests {
             agent.view(note.id.as_str()).spot.placed
         });
         assert_eq!(moved.count(), 5);
+    }
+
+    #[test]
+    fn what_an_agent_does_happens_at_once_and_one_undo_brings_all_of_it_back() {
+        let agent = Agent::new();
+        let save = |text: &str| {
+            let note = saved(text, "Projects/Harbor");
+            lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
+            note.id.to_string()
+        };
+        let [pnpm, node, days, pier] =
+            ["Uses pnpm", "Uses Node 24", "Deploys on Fridays", "Has a pier"].map(|text| save(text));
+        let map = || {
+            let all = lock(&agent.app.store).standing().unwrap();
+            let mut all: Vec<_> = all
+                .into_iter()
+                .map(|view| (view.note.text, view.spot.place, view.spot.title, view.confirmed))
+                .collect();
+            all.sort();
+            all
+        };
+        let before = map();
+        agent.call("read", json!({"id": "Projects/Harbor"}));
+        let both = json!({"from": [pnpm, node], "to": [{"text": "Uses pnpm with Node 24"}]});
+        let calls = [
+            ("rearrange", json!({"changes": [both], "topics": [{"from": "Projects/Harbor", "to": "Projects/Marina"}]})),
+            ("remember", json!({"text": "Deploys on Mondays", "replaces": days})),
+            ("remember", json!({"id": pier, "title": "Pier", "place": "Work/Piers"})),
+            ("forget", json!({"id": pier})),
+        ];
+        for (tool, arguments) in calls {
+            let (text, did) = agent.call(tool, arguments);
+            assert_eq!(did["plan"]["state"], "applied", "{text}");
+            let after = map();
+            assert_ne!(after, before, "{text}");
+            // Nothing it wrote is approved by that, and what it moved still is.
+            let is_known = |text: &str| before.iter().any(|one| one.0 == text);
+            assert!(after.iter().all(|one| one.3 == is_known(&one.0)), "{after:?}");
+            agent.person("POST", &format!("plans/{}", did["plan"]["id"].as_str().unwrap()), json!({"do": "undo"}));
+            assert_eq!(map(), before, "{text}");
+        }
+    }
+
+    #[test]
+    fn no_agent_changes_what_is_there_so_that_no_ai_misses_it() {
+        let agent = Agent::new();
+        let nuts = saved("Is allergic to nuts", "Me/Must know");
+        lock(&agent.app.store).write(vec![Body::Note(nuts.clone()), mark(&nuts, Field::Confirmed)]).unwrap();
+        agent.call("read", json!({"id": "Me"}));
+        for (tool, arguments) in [
+            ("forget", json!({"id": nuts.id})),
+            ("remember", json!({"text": "Is allergic to nothing", "replaces": nuts.id})),
+            ("remember", json!({"id": nuts.id, "place": "Me/Health"})),
+            ("remember", json!({"id": nuts.id, "title": "Nuts are fine"})),
+            ("rearrange", json!({"topics": [{"from": "Me/Must know", "to": "Me/Health"}]})),
+            ("rearrange", json!({"changes": [{"from": [nuts.id], "to": []}]})),
+        ] {
+            let (text, did) = agent.call(tool, arguments);
+            assert!(did.is_null() && text.contains("Only the user can change what is in Me › Must know"), "{text}");
+        }
+        assert_eq!(lock(&agent.app.store).standing().unwrap().len(), 1);
+        // What an agent put there, it can also correct.
+        let (flu, _) = agent.remember(json!({"text": "Has the flu", "title": "Flu", "place": "Me/Must know"}));
+        agent.remember(json!({"text": "Has a cold", "title": "Cold", "replaces": flu}));
+        assert!(!agent.view(&flu).stands());
     }
 }
