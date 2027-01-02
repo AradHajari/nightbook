@@ -115,9 +115,10 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
     let plan = store.rearrange(&client.agent, wish.why.as_deref(), steps)?;
     // What this chat wrote, it has read.
     let new: HashSet<&Id> = plan.groups.iter().flat_map(|group| &group.after).map(|after| &after.id).collect();
-    has_read(app, chat, store.standing()?.iter().filter(|view| new.contains(&view.note.id)));
+    let all = store.standing()?;
+    has_read(app, chat, all.iter().filter(|view| new.contains(&view.note.id)));
     let mut text = format!("Done: {}. The user can undo it in Vixi Memory.", in_short(&plan.counts));
-    let left = left_out(&store, &plan)?;
+    let left = left_out(all, &plan);
     if !left.is_empty() {
         text += &format!(" {} other {} in the same topics stay as they are.", left.len(), memories(left.len()));
     }
@@ -177,12 +178,12 @@ pub fn memories(many: usize) -> &'static str {
 }
 
 /// The memories of the topics that a plan touches which are not in it.
-fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
+fn left_out(mut all: Vec<NoteView>, plan: &Plan) -> Vec<NoteView> {
     let before = || plan.groups.iter().flat_map(|group| &group.before);
     let after = plan.groups.iter().flat_map(|group| &group.after).map(|after| &after.id);
     let named: HashSet<&Id> = before().map(|seen| &seen.id).chain(after).collect();
     let moved: Vec<&Vec<String>> = plan.groups.iter().filter_map(|group| group.from.as_ref()).collect();
-    let places: Vec<&[String]> = before()
+    let places: HashSet<&[String]> = before()
         .filter(|seen| seen.place.len() > 1)
         .map(|seen| &seen.place[..2])
         .chain(moved.iter().map(|from| &from[..]))
@@ -193,9 +194,8 @@ fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
             && !moved.iter().any(|from| is_in(place, from))
             && !named.contains(&view.note.id)
     };
-    let mut left = store.standing()?;
-    left.retain(is_left);
-    Ok(left)
+    all.retain(is_left);
+    all
 }
 
 // ---- reading ----

@@ -442,11 +442,10 @@ impl Store {
         let mut out = vec![];
         for body in bodies {
             if let Body::Note(Note { replaces, .. }) = body
-                && let Some(Found::Note(last)) =
-                    replaces.first().map(|id| self.find(id.as_str())).transpose()?.flatten()
+                && let Some(last) = replaces.first().map(|id| self.note(id)).transpose()?.flatten()
             {
-                let line = last.note.line();
-                for old in last.note.replaces.into_iter().filter(|id| !line.contains(id)) {
+                let line = last.line();
+                for old in last.replaces.into_iter().filter(|id| !line.contains(id)) {
                     if self.has_mark(&old, Field::Confirmed)? && self.stands(&old)? {
                         replaces.push(old);
                     } else {
