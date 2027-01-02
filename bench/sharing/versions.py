@@ -104,8 +104,12 @@ def add(owner, new):
         until("the computer is added", stage(computer, "done", "none"))
 
 
+# What an agent wrote is not approved by that.
+BY_AGENT = ["Uses pnpm with Node 24.", "Deploys on Mondays.", "Tests with Vitest."]
+
+
 def same(what, wanted, *computers):
-    wanted = sorted((text, True, 0) for text in wanted)
+    wanted = sorted((text, text not in BY_AGENT, 0) for text in wanted)
 
     def look():
         for computer in computers:
