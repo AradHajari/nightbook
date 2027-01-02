@@ -56,9 +56,9 @@ answer. This is the user's memory, shared by all their AI apps. Memories are rec
 /// Ends the first answer of a session. Most models that looked, and were told something new in passing, saved nothing.
 const BEFORE_ANSWERING: &str = "Before you answer, read the user's message once more. Does it tell something about them, their \
 people or their work that is not here, or that makes one of these wrong, even in half a sentence (\"by the way, I quit smoking\")? \
-Then change the memory first. New: remember. Changed or no longer true: remember what is true now, with replaces. In the wrong \
-place: remember with id. Two memories say the same: forget one. Several at once, such as a new name: rearrange. If it only \
-asks, save nothing.";
+Then change the memory first. New: remember. Changed: remember what is true now, with replaces. Over, and nothing takes its \
+place: forget. In the wrong place: remember with id. Two memories say the same: forget one. Several at once, such as a new \
+name: rearrange. If it only asks, save nothing.";
 /// A memory whose meaning is at least so near to a new one is named to the agent that saved that, and so many at most.
 const CLOSE: f32 = 0.35;
 const MOST_CLOSE: usize = 6;
@@ -179,7 +179,7 @@ pub fn tools(cards: bool) -> Value {
                 "about": {"type": "array", "items": {"type": "string"}, "description": "Other topics it concerns."},
                 "quote": {"type": "string", "description": "The user's own words, copied exactly."},
                 "replaces": {"type": "string", "description": "Id of a memory that this corrects. text then repeats all of it that is still true."},
-                "id": {"type": "string", "description": "Only to move or rename a memory: its id, with its place and without text."}
+                "id": {"type": "string", "description": "To move or rename a memory: its id, with its place and without text."}
             }}
         },
         {
@@ -193,7 +193,7 @@ pub fn tools(cards: bool) -> Value {
             "description": "Make several changes at once. Read the topic first. The user sees it and can undo it.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
-                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge what says the same, text keeps all of both. Two to: split. No to: forget. No from: add."},
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge, text keeps all that each says. Two to: split. No to: forget. No from: add."},
                 "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join places."},
                 "why": {"type": "string"}
             }}
@@ -914,8 +914,8 @@ fn saved(store: &Store, id: &Id) -> Result<NoteView> {
 
 /// What the answer to a saved memory says before it names the ones close to it.
 const STILL_THERE: &str = "\nYou are not done: these older memories are close to it, and every AI still reads them. One is wrong \
-in part: correct it with replaces, and keep the rest of what it says. All wrong, or said twice: forget it. Several are wrong: \
-rearrange, all at once. Still right: leave it.\n";
+in part: remember again, with its id in replaces and the new one in id, and keep the rest of what it says. All wrong, or said \
+twice: forget it. Several are wrong: rearrange, all at once. Still right: leave it.\n";
 
 /// What is left in the topic of a memory that was just forgotten, if it is little enough to look through: who stops a
 /// project or sells a car mostly leaves more than one memory behind.

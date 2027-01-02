@@ -185,11 +185,15 @@ impl Store {
         Ok(map)
     }
 
-    pub(super) fn memory(&self, id: &Id) -> Result<Option<Memory>> {
+    pub(super) fn note(&self, id: &Id) -> Result<Option<Note>> {
         let sql = "SELECT note FROM item WHERE id=? AND note IS NOT NULL";
         let note: Option<String> =
             self.db.prepare_cached(sql)?.query_row([id.as_str()], |row| row.get(0)).optional()?;
-        note.map(|note| self.as_memory(serde_json::from_str(&note)?)).transpose()
+        Ok(note.map(|note| serde_json::from_str(&note)).transpose()?)
+    }
+
+    pub(super) fn memory(&self, id: &Id) -> Result<Option<Memory>> {
+        self.note(id)?.map(|note| self.as_memory(note)).transpose()
     }
 
     pub(super) fn as_memory(&self, Note { id, title, place, about, was, former, .. }: Note) -> Result<Memory> {
