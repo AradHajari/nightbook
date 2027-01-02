@@ -13,7 +13,6 @@ const KEYS: [keys: string[], does: string, changes?: true][] = [
   [["M"], "Move", true],
   [["F"], "Forget", true],
   [["L"], "Later", true],
-  [["R"], "Refuse a plan", true],
   [[`${COMMAND}Z`], "Undo", true],
 ]
 

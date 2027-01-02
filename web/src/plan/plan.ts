@@ -57,7 +57,9 @@ const renamed = (notes: Note[], from: string[], to: string[]) =>
 function without(notes: Note[], groups: Group[]) {
   const old = new Map(groups.flatMap((one) => [...one.before, ...goesWith(one)].map((was) => [was.id, was])))
   const made = new Set(groups.flatMap(({ after }) => after.map(({ id }) => id)))
-  let rest = notes.filter(({ id }) => !old.has(id) && !made.has(id))
+  // What took the place of one of them since is not there beside it.
+  const isLater = ({ replaces }: Note) => replaces.some(({ id }) => old.has(id) || made.has(id))
+  let rest = notes.filter((note) => !old.has(note.id) && !made.has(note.id) && !isLater(note))
   for (const { from, to } of groups) if (from && to) rest = renamed(rest, to, from)
   return [...rest, ...[...old.values()].map(noteOfSeen)]
 }

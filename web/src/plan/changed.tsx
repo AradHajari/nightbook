@@ -1,7 +1,7 @@
 import { Branches } from "../branch/branch"
 import { branchesOf } from "../branch/branch-of"
 import type { Plan } from "../api/types"
-import { becameOf, headOf, leafOfOne, ONE, oneOf, rowsOfPlan } from "./plain"
+import { becameOf, headOf, leafOfOne, ONE, oneOf, rowsOfPlan, sumOf } from "./plain"
 import { Rows } from "./rows"
 
 /** So many changes are all on a card, and of more only the first ones. */
@@ -16,9 +16,12 @@ export function Changed({ plan, agent, head: Head, arrives }: Props) {
   const one = oneOf(plan)
   const rows = rowsOfPlan(plan)
   const isAll = rows.length <= MOST
+  // Nothing that comes with every answer from now on is only counted.
+  const first = isAll ? rows : rows.slice(0, Math.max(FEW, rows.filter(({ isOpen }) => isOpen).length))
+  const others = sumOf(rows) - sumOf(first)
   return (
     <div data-undone={isUndone || undefined}>
-      <header>
+      <header aria-live="polite">
         <Head>{isUndone ? "Undone" : headOf(plan, agent)}</Head>
       </header>
       {one ? (
@@ -26,8 +29,8 @@ export function Changed({ plan, agent, head: Head, arrives }: Props) {
       ) : (
         <>
           {!isAll && becameOf(plan) && <p className="became">{becameOf(plan)}</p>}
-          <Rows of={isAll ? rows : rows.slice(0, FEW)} />
-          {!isAll && <p className="rows-more">and {(rows.length - FEW).toLocaleString("en")} more</p>}
+          <Rows of={first} isStill />
+          {others > 0 && <p className="rows-more">and {others.toLocaleString("en")} more</p>}
         </>
       )}
     </div>

@@ -16,7 +16,7 @@ export type Call = {
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
   chats: boolean
-  /** What the agent wants to change, and what waits for the person. */
+  /** What the agent changed. */
   plan: Plan | null
   /** When it was done, if the program said so. */
   at: number | null

@@ -2,7 +2,7 @@ import { useRef, useState } from "react"
 import { api, asProblem } from "../api/client"
 import type { Plan } from "../api/types"
 import { Changed } from "../plan/changed"
-import { savedPlan, undoable } from "../plan/plain"
+import { savedPlan, staysOf, undoable } from "../plan/plain"
 import type { Route } from "../route"
 import type { Props } from "./card"
 import { Foot } from "./foot"
@@ -22,10 +22,11 @@ export function ChangeCard({ call, isNew, onOpen }: Props) {
   const { fresh, offline, ask, askIfOld } = useFresh(plan.id, card, () => asItIs(plan))
   const now = fresh?.plan ?? plan
   const state = !fresh ? "wait" : !fresh.plan ? "gone" : undoable(now).length ? "done" : "over"
+  const over = state === "over" ? staysOf(now) : null
   // Of several, some can have been undone alone.
   const groups = plan.groups.map((one) => {
-    const { undone = false } = now.groups.find(({ n }) => n === one.n) ?? one
-    return { ...one, undone }
+    const { undone = false, outdated = false } = now.groups.find(({ n }) => n === one.n) ?? one
+    return { ...one, undone, outdated }
   })
   return (
     <CardFrame card={card} is="branches" onLook={askIfOld}>
@@ -38,7 +39,8 @@ export function ChangeCard({ call, isNew, onOpen }: Props) {
       <Foot
         state={state}
         offline={offline}
-        said={state === "gone" ? (call.plan ? tooOld(plan) : "This memory was erased.") : leftOf(now)}
+        said={state === "gone" ? (call.plan ? tooOld(plan) : "This memory was erased.") : over}
+        undo={() => api.undoCard(now)}
         ask={ask}
         onView={fresh?.route && (async () => setStuck(!(await onOpen(fresh.route!))))}
         isStuck={isStuck}
@@ -62,8 +64,3 @@ async function asItIs(plan: Plan): Promise<{ plan?: Plan; route?: Route }> {
 /** Its checkpoint went before it. */
 const tooOld = ({ groups }: Plan) =>
   `This is too old to undo here.${groups.some(({ kind }) => kind === "forget") ? " What was removed may still be under Forgotten." : ""}`
-
-const leftOf = (now: Plan) => {
-  if (now.state !== "undone") return undoable(now).length ? null : "It was changed since, and that stays."
-  return now.groups.some(({ outdated }) => outdated) ? "What was changed since stays." : null
-}

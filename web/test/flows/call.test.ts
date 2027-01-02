@@ -579,15 +579,16 @@ test.describe("in an app that ended the program of a quiet chat", () => {
 
     await expect(card(page)).toContainText(`Claude saved a memoryPeople › Jonas${BOAT.title}${BOAT.text}`)
     await expect(head(page, 1)).toHaveText("Claude changed a memory")
-    await expect(card(page, 1)).not.toContainText(noor.text)
-    await act(page, "Noor looks at each new screen.", 1).click()
-    await expect(card(page, 1)).toContainText(`Before: ${noor.text}`)
+    await expect(card(page, 1).locator(".memory-below")).toHaveText(`Was: ${noor.text}`)
     await expect(head(page, 2)).toHaveText("Claude moved a memory")
     await expect(card(page, 2).locator(".memory-below")).toHaveText("Was in Taste › Cooking")
     await expect(head(page, 3)).toHaveText("Claude removed a memory")
     await expect(titles(page, 3)).toHaveCSS("text-decoration-line", "line-through")
-    await expect(head(page, 4)).toHaveText("Claude changed a memory")
-    await expect(rows(page, 4)).toHaveText(["Wind in knotsClearer words", "Tides in metresNew"])
+    await expect(head(page, 4)).toHaveText("Claude changed 2 memories")
+    await expect(rows(page, 4)).toHaveText([
+      "Wind in knotsWas called “Wind in metres per second”",
+      "Tides in metresNew in Me",
+    ])
     for (let n = 0; n < 5; n++) {
       await expect(buttons(page, n)).toHaveText(["Undo", "View map"])
       const before = await height(page, n)
@@ -611,7 +612,7 @@ test.describe("in an app that ended the program of a quiet chat", () => {
     await expect(head(page)).toHaveText("Claude changed 24 memories")
     await expect(card(page)).toContainText("24 became 21")
     await expect(rows(page)).toHaveCount(3)
-    await expect(card(page)).toContainText("and 8 more")
+    await expect(card(page)).toContainText("and 9 more")
     await act(page, "View map").click()
     const view = page.frameLocator("iframe")
     await expect(view.locator(".compare h1")).toHaveText("Claude changed 24 memories")
@@ -646,9 +647,17 @@ test("what was changed since stays, and the card says so", async ({ page }) => {
   await call(page, "rearrange", { changes: ids.map((id) => ({ from: [id], to: [{ place: "Me/Food" }] })) })
   await expect(act(page, "Undo")).toBeVisible()
   await ask(page, "POST", "/api/marks", { marks: [{ id: ids[0], field: "hidden", on: true }] })
+  // The card showed something else, so nothing is done yet, and then it shows that.
+  await act(page, "Undo").click()
+  await expect(card(page).getByRole("status")).toContainText("changed since")
+  await expect(rows(page)).toHaveText([
+    "VegetarianChanged since, stays",
+    "Coffee without milkNow under Me › Food",
+  ])
   await act(page, "Undo").click()
   await expect(head(page)).toHaveText("Undone")
   await expect(card(page).getByRole("status")).toHaveText("What was changed since stays.")
+  await expect(rows(page)).toHaveText(["VegetarianChanged since, stays", "Coffee without milkUndone"])
   expect((await titled(page, "Coffee without milk")).place).toEqual(["Taste", "Cooking"])
   expect(await isThere(page, "Vegetarian")).toBe(false)
 })
@@ -706,9 +715,58 @@ test("what comes with every answer from now on is open from the start", async ({
     { from: [other], to: [{ place: "Me" }] },
   ]
   await call(page, "rearrange", { changes })
-  await expect(rows(page).first()).toContainText(text)
-  await expect(rows(page).getByRole("button").first()).toHaveAttribute("aria-expanded", "true")
-  await expect(rows(page).getByRole("button").last()).toHaveAttribute("aria-expanded", "false")
+  await expect(rows(page)).toHaveText([
+    `VegetarianNow in Must know${text}`,
+    "Coffee without milkNow under Me",
+  ])
+  // Nothing on a card hides behind a press.
+  await expect(rows(page).getByRole("button")).toHaveCount(0)
+})
+
+test("what goes into Must know is never only counted", async ({ page }) => {
+  await openCalls(page)
+  const all = (await memories(page)).filter(({ confirmed, place }) => confirmed && place[0] === "Projects")
+  const moves = all.slice(0, 6).map(({ id }) => ({ from: [id], to: [{ place: "Work" }] }))
+  const latex = { title: "Allergic to latex", text: "Has a mild latex allergy.", place: "Me/Must know" }
+  await call(page, "rearrange", { changes: [...moves, { from: [], to: [latex] }] })
+  await expect(head(page)).toHaveText("Claude changed 7 memories")
+  await expect(rows(page).first()).toHaveText(`${latex.title}New in Must know${latex.text}`)
+  await expect(rows(page)).toHaveCount(3)
+  await expect(card(page)).toContainText("and 4 more")
+})
+
+test("a saved memory is not taken back after the person decided something about it", async ({ page }) => {
+  await openCalls(page)
+  const { notes } = await call(page, "remember", BOAT)
+  await expect(act(page, "Undo")).toBeVisible()
+  await ask(page, "POST", "/api/marks", { marks: [{ id: notes[0].id, field: "confirmed", on: true }] })
+  // The card has not heard of it yet.
+  await act(page, "Undo").click()
+  await expect(card(page).getByRole("status")).toHaveText("It was changed since, and that stays.")
+  await expect(buttons(page)).toHaveText(["View map"])
+  expect(await isThere(page, BOAT.title)).toBe(true)
+})
+
+test("with the keys, Undo says what it did, and the focus stays in the card", async ({ page }) => {
+  await openCalls(page)
+  await call(page, "remember", BOAT)
+  await act(page, "Undo").press("Enter")
+  await expect(card(page).locator("[aria-live]")).toHaveText("Undone")
+  await expect(card(page)).toBeFocused()
+})
+
+test("a title that is the sentence is there once", async ({ page }) => {
+  await openCalls(page)
+  const { notes } = await call(page, "remember", {
+    title: "Likes black tea",
+    text: "Likes black tea.",
+    place: "Me",
+  })
+  const change = { from: [notes[0].id], to: [{ title: "Likes green tea", text: "Likes green tea." }] }
+  await call(page, "rearrange", { changes: [change] })
+  await expect(card(page, 1)).toHaveText(
+    /^Claude changed a memoryMeLikes green teaWas: Likes black tea\.Undo/,
+  )
 })
 
 test("a change that does not come to be is one line", async ({ page }) => {

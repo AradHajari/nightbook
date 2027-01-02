@@ -10,7 +10,7 @@ export type Route =
   | { page: "way"; known: string | null }
   /** The settings, and which part of them the person came for. */
   | { page: "settings"; at: Part | null }
-  /** What an agent wants to change, or how the map was before such a change. */
+  /** What an agent changed, or how the map was before such a change. */
   | { page: "plan" | "checkpoint"; id: string }
   | { page: Plain }
 

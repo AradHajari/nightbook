@@ -62,7 +62,7 @@
   border-radius: 6px;
 }
 
-.memory-title .icon {
+:is(.memory-title, .row-head) .icon {
   width: 0.875rem;
   height: 1.375rem;
   color: var(--quiet);
@@ -70,11 +70,11 @@
   transition: rotate 0.15s;
 }
 
-.memory-title button:hover .icon {
+:is(.memory-title button, .row-head):hover .icon {
   opacity: 1;
 }
 
-.memory-title [aria-expanded="true"] .icon {
+:is(.memory-title, .rows) [aria-expanded="true"] .icon {
   rotate: 90deg;
 }
 
@@ -84,22 +84,6 @@
   line-height: 1.25rem;
   color: color-mix(in srgb, var(--text) 78%, var(--ground));
   text-wrap: pretty;
-}
-
-.memory-text button {
-  display: block;
-  width: 100%;
-  text-align: start;
-  border-radius: 4px;
-}
-
-.memory-text button:hover {
-  color: var(--text);
-}
-
-.memory-old {
-  margin-top: 0.25rem;
-  color: var(--quiet);
 }
 
 .memory-below {
@@ -116,11 +100,18 @@
 }
 
 /* "Was in Writing" is one line of words. */
-.memory-below:has(.place) {
+.memory-below:has(.place),
+.memory-old {
   display: block;
   margin-top: 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
+}
+
+.memory-old {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :is(.memory-below, .row-line) .place {

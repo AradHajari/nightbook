@@ -1,6 +1,5 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { inkOf } from "../map/colours"
-import { isInMustKnow } from "../panel/place"
 import { Icon } from "../parts/icon"
 import type { Below, Branch, Leaf } from "./branch-of"
 import { taper, type Spot } from "./taper"
@@ -62,7 +61,6 @@ export function Place({ of, section = of[0] }: { of: string[]; section?: string 
 
 function Memory({ leaf, open, onPress, onAct, lines, onCut, oneByOne }: Shown & { leaf: Leaf }) {
   const { id, title, text, isStart, below, old } = leaf
-  const [isBefore, setBefore] = useState(isInMustKnow(leaf.place))
   const isOpen = open.has(id)
   const say = (words: string) =>
     lines && isOpen ? <Cut text={words} lines={lines} onCut={onCut} /> : <span dir="auto">{words}</span>
@@ -85,18 +83,11 @@ function Memory({ leaf, open, onPress, onAct, lines, onCut, oneByOne }: Shown & 
           name
         )}
       </p>
-      {isOpen && text && !isStart && !old && <p className="memory-text">{say(text)}</p>}
+      {isOpen && text && !isStart && <p className="memory-text">{say(text)}</p>}
       {old && (
-        <div className="memory-text">
-          <button aria-expanded={isBefore} onClick={() => setBefore(!isBefore)}>
-            {say(text ?? title)}
-          </button>
-          {isBefore && (
-            <p className="memory-old" dir="auto">
-              Before: {old}
-            </p>
-          )}
-        </div>
+        <p className="memory-below memory-old">
+          Was: <bdi>{old}</bdi>
+        </p>
       )}
       {below && (isOpen || below.loud) && (
         <Small below={below} role={oneByOne && isOpen ? "status" : undefined} onAct={() => onAct?.(id)} />

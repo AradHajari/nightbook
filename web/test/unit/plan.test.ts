@@ -77,6 +77,12 @@ describe("the two maps", () => {
     for (const id of ["d", "e"]) expect(standing(rest)(id)).toEqual(standing(after)(id))
   })
 
+  test("show what was there then, and not beside it what took its place since", () => {
+    const now = [note("x", "Projects/Harbour", { replaces: [{ id: "new", text: "", made: 0 }] })]
+    const since = [{ ...merge, outdated: true }]
+    for (const { tree } of sidesOf(since, now, true)(since)) expect(tree.byId.has("x")).toBe(false)
+  })
+
   test("show what goes with something else, and that it goes", () => {
     const also = [{ ...seen("f", "Taste", { state: "approved" }), goes: true }]
     const all = [rename, { ...merge, also }]

@@ -11,7 +11,7 @@ const KNOWN: Record<string, Colour> = {
   "How I work": { light: "#005726", dark: "#6bec97" },
   Taste: { light: "#940470", dark: "#df65a7" },
   People: { light: "#7a5bc0", dark: "#b8a8fd" },
-  Work: { light: "#971a12", dark: "#de5d36" },
+  Work: { light: "#971a12", dark: "#e86c45" },
   Projects: { light: "#0046b8", dark: "#3f9cff" },
   "Devices & tools": { light: "#017a87", dark: "#26cbc7" },
 }

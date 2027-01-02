@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { changed } from "../api/changes"
-import { api, asProblem } from "../api/client"
+import { asProblem } from "../api/client"
 import { useHost } from "../host/use-host"
 import { Command, OPEN } from "../parts/parts"
 
@@ -11,6 +11,7 @@ type Props = {
   offline: boolean
   /** What else there is to say about it. */
   said: string | null
+  undo: () => Promise<unknown>
   ask: () => Promise<unknown>
   /** Missing if none of it is on the map. */
   onView?: () => Promise<void>
@@ -19,16 +20,16 @@ type Props = {
 }
 
 /** What can be done on a card that changed something. Its room is there from the start, so nothing jumps. */
-export function Foot({ state, offline, said, ask, onView, isStuck }: Props) {
+export function Foot({ state, offline, said, undo, ask, onView, isStuck }: Props) {
   const { canGrow } = useHost()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const undo = async () => {
+  const press = async () => {
     if (busy) return
     setBusy(true)
     setProblem(null)
     try {
-      await api.undoCard()
+      await undo()
       changed("memory")
     } catch (cause) {
       setProblem(asProblem(cause).message)
@@ -37,11 +38,12 @@ export function Foot({ state, offline, said, ask, onView, isStuck }: Props) {
     setBusy(false)
   }
   const hasMap = canGrow && !isStuck
-  const words = state === "gone" ? said : (problem ?? said)
+  // What it is now says more than why nothing was done.
+  const words = said ?? (state === "done" ? problem : null)
   return (
     <div className="actions call-foot">
       {!offline && state === "done" && (
-        <button className="button" aria-disabled={busy} onClick={() => void undo()}>
+        <button className="button" aria-disabled={busy} onClick={() => void press()}>
           Undo
         </button>
       )}
