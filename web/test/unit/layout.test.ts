@@ -3,7 +3,7 @@ import { madeUpMemory, memoryOf } from "../../mock/memory"
 import type { Note } from "../../src/api/types"
 import { EVEN, HIGH, layoutOf, WIDE, type Places, type Point } from "../../src/map/layout"
 import { treeOf, type Node, type Topic, type Tree } from "../../src/map/tree"
-import { many, note } from "./make"
+import { anyMap, many, note, range } from "./make"
 
 /** The made-up memories of the tests in the browser, as far as the map needs them. */
 const mara = (count?: number) =>
@@ -167,6 +167,38 @@ describe("the layout", () => {
   test("on a large map the sections stand farther from the person", () => {
     const [few, all] = [100, 5000].map((count) => placesOf(treeOf(many(count))))
     expect(far(all, "/", "/projects")).toBeGreaterThan(2 * far(few, "/", "/projects"))
+  })
+
+  /** How far the farthest thing is from the person, on a map that is not drawn out to the sides. */
+  const reach = (tree: Tree, wide: number) =>
+    Math.max(
+      ...[...placesOf(tree, wide).values()].map(({ x, y }) =>
+        Math.hypot(x / Math.sqrt(wide), y * Math.sqrt(wide)),
+      ),
+    )
+
+  test("no map is larger than what is on it needs, so all of it can be read", () => {
+    const large = range(40).flatMap((seed) => {
+      const tree = treeOf(anyMap(seed))
+      const needed = 250 + 60 * Math.sqrt(tree.leaves.length + tree.topics.length)
+      return [WIDE, EVEN, HIGH].flatMap((wide) => {
+        const far = reach(tree, wide)
+        return far < 2 * needed ? [] : `map ${seed}: ${Math.round(far)}, needed are ${Math.round(needed)}`
+      })
+    })
+    expect(large).toEqual([])
+  })
+
+  test("one memory right in a narrow section does not send its topics far away", () => {
+    const topics = range(21).map((i) => note(`t${i}`, `How I work/Topic ${i % 7}`))
+    const others = ["Projects", "Work", "Me", "Taste", "People", "Devices & tools"].flatMap((section) =>
+      range(10).map((i) => note(`${section} ${i}`, `${section}/Topic ${i % 2}`)),
+    )
+    const notes = [...topics, ...others]
+    const [without, withIt] = [notes, [...notes, note("one", "How I work")]].map((all) =>
+      reach(treeOf(all), EVEN),
+    )
+    expect(withIt).toBeLessThan(2 * without)
   })
 
   test("1,000 memories are laid out in under 100 ms", () => {

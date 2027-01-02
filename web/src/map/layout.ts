@@ -212,6 +212,8 @@ const ENDLESS = 20_000
 /** What is worth a larger map: that the branches are short. */
 const SHORT = 0.8
 const NEAR = 0.4
+/** A branch may go so far through nothing. If it has to go farther, its section looks for room farther from the person. */
+const EMPTY = 560
 /** Beside topics, the memories of a topic are one of them, and get so much room to the side. */
 const sideOfFan = (count: number) => 16 + 9 * sqrt(stepOf(count))
 const FANS = [24, 44, 64, 84].map(degrees)
@@ -419,7 +421,14 @@ function shapeOf(topic: Topic): Shape {
   return shapeWith(topic, spreadOut(topic, topic.topics.map(shapeOf), 1)!.ways)
 }
 
-/** A section in its sector, and how far it stands from the person. */
+/** How far the longest branch goes before anything of its topic is there. */
+const emptyIn = (ways: Way[]) =>
+  max(...ways.map(({ shape, far }) => far && far + min(...shape.discs.map(({ x, r }) => x - r))))
+
+/**
+ * A section in its sector, and how far it stands from the person. The farther, the wider is its sector there, so somewhere
+ * there is room for all of it, and no section has to put its topics far outside.
+ */
 function sectionOf(
   section: Topic,
   inner: Shape[],
@@ -430,7 +439,9 @@ function sectionOf(
 ) {
   let best: Spread & { trunk: number } = { ways: [], cost: Infinity, trunk: 0 }
   const farthest = (wide < EVEN ? 3.2 : 1.5) * TRUNK * scale
-  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < farthest; trunk *= 1.2) {
+  // Once the way there alone costs as much, nothing can be better.
+  const goesOn = (trunk: number) => emptyIn(best.ways) > EMPTY * scale && trunk < best.cost
+  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < farthest || goesOn(trunk); trunk *= 1.2) {
     const slice = { ...sector, trunk, wide, others }
     const keep = (one: Spread | null) => {
       if (one && one.cost + trunk * NEAR < best.cost) best = { ...one, cost: one.cost + trunk * NEAR, trunk }
