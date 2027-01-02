@@ -89,14 +89,6 @@ impl Effect {
         self.all.iter().filter(|one| !one.stood() && one.stands())
     }
 
-    /// How many memories are another one now. A correction counts as one, and a new disagreement does not count.
-    pub fn size(&self) -> usize {
-        let plain =
-            |one: &Option<Memory>| one.clone().map(|one| Memory { rivals: vec![], was: vec![], former: vec![], ..one });
-        let stayed = self.all.iter().filter(|one| one.stood() && one.stands());
-        stayed.filter(|one| plain(&one.was) != plain(&one.is)).count() + self.went().count().max(self.came().count())
-    }
-
     /// Another word for every effect that looks different to the person.
     pub fn word(&self) -> String {
         let seen = |one: &Option<Memory>| {
@@ -162,17 +154,30 @@ impl Store {
         })
     }
 
-    /// Makes a change as a whole, and keeps the map from before it if more than one memory is another one then. In a
-    /// damaged file the change is worth more than the way back.
+    /// Makes a change as a whole, and keeps the map from before it if that was several. In a damaged file the change is worth
+    /// more than the way back.
     pub fn keeping<T>(&mut self, why: &str, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
         self.whole(|store| {
             let (done, effect) = store.effect(change)?;
-            if effect.size() > 1 && !effect.is_blind {
+            if !effect.is_blind && store.is_several(&effect)? {
                 let before = store.map_before(&effect)?;
                 store.keep(why, None, &before)?;
             }
             Ok(done)
         })
+    }
+
+    /// Whether this changed memories that have nothing to do with each other. A correction or a merge is one change, and its
+    /// own way back is enough for it.
+    pub(super) fn is_several(&self, effect: &Effect) -> Result<bool> {
+        let plain = |one: &Option<Memory>| {
+            let one = one.clone().filter(|one| one.stands)?;
+            Some((one.title, one.place, one.about, one.confirmed))
+        };
+        let mut changed = effect.all.iter().filter(|one| plain(&one.was) != plain(&one.is)).map(|one| &one.id);
+        let Some(first) = changed.next() else { return Ok(false) };
+        let family = self.family(first)?;
+        Ok(changed.any(|id| !family.contains(id)))
     }
 
     /// The map as it was before a change that was made in this transaction.
@@ -266,12 +271,24 @@ impl Store {
         Ok(all)
     }
 
-    /// To 0.3, what was merged or split is only hidden. So where it stands again because nothing is left of what was made of
-    /// it, that is written too.
-    pub fn say_what_came(&mut self, effect: &Effect) -> Result<()> {
-        let came: Vec<_> = effect.came().map(|one| (one.id.clone(), Field::Hidden, false)).collect();
-        let mut bodies = self.marks(&came)?;
-        bodies.retain(|body| matches!(body, Body::Mark { into, .. } if !into.is_empty()));
+    /// To 0.3, what was merged or split is only hidden. So what follows from it here is written too, whoever did what it
+    /// follows from: that one stands again, as nothing is left of what was made of it, or that an older version went along.
+    pub fn tell_older(&mut self) -> Result<()> {
+        let void = self.all_ids("SELECT target FROM void")?;
+        let void: Vec<_> = void.into_iter().map(|id| (id, Field::Hidden, false)).collect();
+        let mut bodies = self.marks(&void)?;
+        let sql = "SELECT DISTINCT r.old FROM replaces r JOIN instead i ON i.old=r.new WHERE NOT EXISTS
+                   (SELECT 1 FROM mark WHERE target=r.old AND field='hidden' AND is_on)";
+        for old in self.all_ids(sql)? {
+            if let Some(new) = self.replaced_by(&old)?.filter(|_| !void.iter().any(|(id, ..)| *id == old)) {
+                bodies.extend(self.give_way(&[old], &[new])?);
+            }
+        }
         self.write(bodies).map(drop)
+    }
+
+    fn all_ids(&self, sql: &str) -> Result<Vec<Id>> {
+        let mut query = self.db.prepare_cached(sql)?;
+        Ok(query.query_map([], |row| read_id(row, 0))?.collect::<rusqlite::Result<_>>()?)
     }
 }

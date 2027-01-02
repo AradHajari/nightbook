@@ -1061,9 +1061,8 @@ fn part_of(store: &Store, id: &str) -> Result<Vec<Id>> {
     }
 }
 
-/// What counts again when these are erased, and what would and must not: what was merged into a forgotten memory was
-/// forgotten with it.
-fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<(HashSet<Id>, HashSet<Id>)> {
+/// What counts again when these are erased.
+fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<HashSet<Id>> {
     let mut notes = vec![];
     for id in gone {
         if let Some(Found::Note(_)) = store.find(id.as_str())? {
@@ -1071,11 +1070,7 @@ fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<(HashSet<Id>, Has
         }
     }
     let (_, effect) = store.trial(|store| store.write(notes))?;
-    let came = effect.came().map(|one| Ok((one.id.clone(), find_note(store, one.id.as_str())?.hidden)));
-    let (hidden, again): (Vec<_>, Vec<_>) =
-        came.collect::<Result<Vec<_>>>()?.into_iter().partition(|(_, hidden)| *hidden);
-    let ids = |all: Vec<(Id, bool)>| all.into_iter().map(|(id, _)| id).collect();
-    Ok((ids(again), ids(hidden)))
+    Ok(effect.came().map(|one| one.id.clone()).collect())
 }
 
 /// How much an erasure would take, for the question before it: whatever can still be read of it afterwards is named.
@@ -1093,8 +1088,8 @@ pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
     }
     let along = store.along(&targets)?;
     let gone: HashSet<Id> = targets.into_iter().collect();
-    let (again, _) = comes_back(store, &gone)?;
-    let (again_with_notes, _) = comes_back(store, &(&gone | &along.taken))?;
+    let again = comes_back(store, &gone)?;
+    let again_with_notes = comes_back(store, &(&gone | &along.taken))?;
     let texts = |ids: &HashSet<Id>, is_past: bool| -> Result<Vec<String>> {
         let found = ids.iter().map(|id| store.find(id.as_str())).collect::<Result<Vec<_>>>()?;
         let mut found: Vec<_> = found
@@ -1133,15 +1128,9 @@ pub fn erase_all(store: &mut Store, id: &str, notes: bool) -> Result<()> {
         let targets = part_of(store, id)?;
         let along = if notes { store.along(&targets)? } else { Along::default() };
         let mut before = store.names()?;
-        let gone: HashSet<Id> = targets.iter().cloned().chain(along.taken).collect();
-        let mut hide = HashSet::new();
-        for id in comes_back(store, &gone)?.1 {
-            hide.extend(store.past(&id)?.into_keys().filter(|old| !gone.contains(old)));
-        }
-        store.write(hide.into_iter().map(|id| Body::mark(id, Field::Hidden, true)).collect())?;
         let erasures = targets.into_iter().chain(along.erasures).map(|target| Body::Erased { target });
-        let (_, effect) = store.effect(|store| store.write(erasures.collect()))?;
-        store.say_what_came(&effect)?;
+        store.write(erasures.collect())?;
+        store.tell_older()?;
         // A forgotten project of which nothing is left begins anew. Nobody could bring it back any more, and what comes
         // would be dropped unseen.
         let left = store.names()?;
@@ -1237,7 +1226,7 @@ mod tests {
         assert!(status(&error) == 409 && error.is::<Otherwise>());
 
         let all = ask(&app, "GET", "checkpoints", Value::Null).unwrap();
-        let point = format!("checkpoints/{}", all["checkpoints"][1]["id"].as_str().unwrap());
+        let point = format!("checkpoints/{}", all["checkpoints"][0]["id"].as_str().unwrap());
         let way = ask(&app, "GET", &point, Value::Null).unwrap();
         assert_eq!((way["back"].as_array().unwrap().len(), &way["back"][0]["text"]), (1, &json!(one.text)));
         let back = ask(&app, "POST", &point, json!({"mark": way["mark"]})).unwrap();

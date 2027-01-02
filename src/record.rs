@@ -368,6 +368,11 @@ impl Note {
     pub fn line(&self) -> Vec<Id> {
         std::iter::once(&self.id).chain(&self.replaces).take(LINE).cloned().collect()
     }
+
+    /// Whether this was made of the words of an older one. A correction that quotes something else is from there.
+    pub fn is_from(&self, old: &Note) -> bool {
+        self.quote == old.quote || !self.replaces.contains(&old.id)
+    }
 }
 
 /// A note was taken from this message. Links are only ever added: two computers can find the words of a note in two

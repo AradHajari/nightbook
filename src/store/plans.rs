@@ -5,7 +5,10 @@ use super::{
     effects::{Difference, Effect, Memory},
     *,
 };
-use crate::{api::LONGEST_NOTE, recall::MUST_KNOW};
+use crate::{
+    api::{LONGEST_NOTE, typed_words},
+    recall::MUST_KNOW,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -413,12 +416,15 @@ impl Store {
             let topics = store.topics()?;
             let (effects, effect) = store.effect(|store| store.perform(&steps))?;
             let effect = effect.whole()?;
-            store.must_know_stays(&effect)?;
+            // The name of a topic can change wherever it stands.
+            let topics_of = steps.iter().zip(&effects).filter(|(step, _)| step.group.kind == Kind::Topic);
+            let named = topics_of.flat_map(|(_, effect)| &effect.all).filter_map(|one| one.is.as_ref());
+            store.must_know_stays(&effect, &named.map(|is| (&is.id, &is.about)).collect())?;
             steps.iter_mut().zip(effects).for_each(|(step, effect)| step.did = effect.all);
             store.show(&mut steps, &topics)?;
             link(&mut steps);
             let id = Id::random();
-            if effect.size() > 1 {
+            if store.is_several(&effect)? {
                 let before = store.map_before(&effect)?;
                 store.keep("Before a change", Some(&id), &before)?;
             }
@@ -432,28 +438,31 @@ impl Store {
         })
     }
 
-    /// What no AI may miss is the person's: no app changes what they approved there, takes something out, or puts more there
-    /// than comes with every answer.
-    fn must_know_stays(&self, effect: &Effect) -> Result<()> {
-        let there = |one: &Option<Memory>| {
-            one.clone().filter(|one| one.stands && topics::is_must_know(&one.place)).map(|one| (one.title, one.place))
-        };
-        let (mut is_changed, mut out, mut new, mut approved) = (false, 0, 0, 0);
-        for Difference { was, is, .. } in &effect.all {
-            let is_approved = was.as_ref().is_some_and(|was| was.confirmed);
-            let is_left = is.as_ref().is_some_and(|is| is.stands);
-            match (there(was), there(is)) {
-                (Some(was), is) if is_approved && is.as_ref() != Some(&was) => is_changed = true,
-                (Some(_), None) => out += 1 + usize::from(is_left),
-                (None, Some(_)) => (new, approved) = (new + 1, approved + usize::from(is_approved)),
-                _ => {}
+    /// What no AI may miss is the person's. An app changes nothing that they approved there, and puts no more there than
+    /// comes with every answer. Of the rest, each goes only for something that is there in its place, and the words of the
+    /// person only for other words of theirs. `named` has what some are about since their topic has another name.
+    pub fn must_know_stays(&self, effect: &Effect, named: &HashMap<&Id, &Vec<String>>) -> Result<()> {
+        let there = |one: &Option<Memory>| one.clone().filter(|one| one.stands && topics::is_must_know(&one.place));
+        let place = topics::write(&topics::MUST_KNOW.map(String::from));
+        let mut is_fuller = false;
+        for Difference { id, was, is } in &effect.all {
+            let stays = match (there(was), there(is)) {
+                (Some(was), Some(is)) if was.confirmed => {
+                    let is_about = is.about == was.about || named.get(id) == Some(&&is.about);
+                    is_about && (is.title, is.place) == (was.title, was.place)
+                }
+                (Some(was), None) => !was.confirmed && self.is_replaced_there(id)?,
+                (None, Some(is)) => {
+                    is_fuller |= is.confirmed;
+                    true
+                }
+                _ => true,
+            };
+            if !stays {
+                bail!("Only the user can change what is in {place}, in Vixi Memory. Nothing was changed");
             }
         }
-        let place = topics::write(&topics::MUST_KNOW.map(String::from));
-        if is_changed || out > new {
-            bail!("Only the user can change what is in {place}, in Vixi Memory. Nothing was changed");
-        }
-        if approved > 0 {
+        if is_fuller {
             let all = self.standing()?;
             let all = all.iter().filter(|view| view.confirmed && topics::is_must_know(&view.spot.place));
             if all.count() > MUST_KNOW {
@@ -461,6 +470,21 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    fn is_replaced_there(&self, old: &Id) -> Result<bool> {
+        let (mut is_there, mut must, mut is_heard) = (false, false, false);
+        for id in self.later(old)? {
+            let Some(Found::Note(view)) = self.find(id.as_str())? else { continue };
+            let is_known = view.confirmed || typed_words(self, &view)?.is_some();
+            if id == *old {
+                must = is_known;
+            } else if view.stands() && topics::is_must_know(&view.spot.place) {
+                is_there = true;
+                is_heard |= is_known;
+            }
+        }
+        Ok(is_there && (is_heard || !must))
     }
 
     /// Does these steps, one after the other. Gives what each did.
@@ -500,6 +524,11 @@ impl Store {
             Kind::Reword if !self.has_mark(&olds[0], Field::Confirmed)? => {}
             Kind::Reword | Kind::Merge | Kind::Split => bodies.extend(self.give_way(&olds, &news)?),
             Kind::Add => {}
+        }
+        if group.kind != Kind::Move {
+            for old in &olds {
+                bodies.extend(self.note(old)?.map(|old| self.links_on(&old, notes)).transpose()?.into_iter().flatten());
+            }
         }
         if group.kind != Kind::Move {
             bodies.extend(notes.iter().map(|note| Body::Note(Note { made: now(), ..note.clone() })));
@@ -630,8 +659,9 @@ impl Store {
             }
             let same = store.still_same(&chosen)?;
             let ((), effect) = store.effect(|store| store.take_back(&chosen, &same))?;
-            let before = store.map_before(&effect)?;
-            store.keep("Before an undo", None, &before)?;
+            if store.is_several(&effect)? {
+                store.keep("Before an undo", None, &store.map_before(&effect)?)?;
+            }
             chosen.iter_mut().for_each(|step| step.group.undone = !step.group.outdated);
             plan.steps = in_order(others, chosen);
             if plan.steps.iter().all(|step| step.group.undone || step.group.outdated) {
@@ -733,12 +763,6 @@ impl Store {
         Ok(())
     }
 
-    /// The memories that plans of this computer made.
-    pub(super) fn made_by_plans(&self) -> Result<HashSet<Id>> {
-        let steps = self.kept("", [])?.into_iter().flat_map(|plan| plan.steps);
-        Ok(steps.flat_map(|step| step.did).filter(|one| one.was.is_none()).map(|one| one.id).collect())
-    }
-
     /// The groups that are done, of every plan.
     pub(super) fn done(&self) -> Result<Vec<(Id, usize)>> {
         let plans = self.kept("WHERE state='applied'", [])?.into_iter();
@@ -746,15 +770,37 @@ impl Store {
         Ok(groups.filter(|(_, group)| !group.undone).map(|(id, group)| (id, group.n)).collect())
     }
 
-    /// The map is as it was when these were done. So the others are undone, and what was undone since is done again.
+    /// The map is as it was when these were done. So the others are undone, unless something is still there as they left it,
+    /// and what was undone since is done again.
     pub(super) fn set_done(&self, done: &[(Id, usize)]) -> Result<()> {
         for mut plan in self.kept("", [])? {
-            let of: HashSet<usize> = done.iter().filter(|(id, _)| *id == plan.id).map(|(_, n)| *n).collect();
-            plan.state = if of.is_empty() { State::Undone } else { State::Applied };
-            plan.steps.iter_mut().for_each(|step| step.group.undone = !of.contains(&step.group.n));
+            plan.state = State::Undone;
+            for step in &mut plan.steps {
+                let is_done = done.contains(&(plan.id.clone(), step.group.n));
+                step.group.undone = !is_done && (step.group.undone || !self.is_left(step)?);
+                if !step.group.undone {
+                    plan.state = State::Applied;
+                }
+            }
             self.decide(&plan)?;
         }
         Ok(())
+    }
+
+    /// Whether the person still sees something as this left it, or something that it made.
+    fn is_left(&self, step: &Step) -> Result<bool> {
+        for Difference { id, was, is } in &step.did {
+            if was.is_none() && self.stands(id)? {
+                return Ok(true);
+            }
+            let Some(left) = is.as_ref().filter(|is| was.as_ref().map_or(is.stands, |was| !was.is_same(is))) else {
+                continue;
+            };
+            if self.memory(id)?.is_some_and(|now| left.is_same(&now) && left.into == now.into) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// After an erasure, nothing of what was erased stays in a plan either. What is left of a group cannot be undone.

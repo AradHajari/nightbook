@@ -786,7 +786,8 @@ impl Store {
     }
 
     /// Whether nothing is left of a note that others were merged or split into at this time: it was taken back after that,
-    /// or erased, and the same is true of all that came of it.
+    /// or erased, and the same is true of all that came of it. What somebody forgot before it was erased, they forgot with
+    /// all that it was made of.
     fn is_over(&self, id: &Id, at: i64, seen: &mut HashSet<Id>) -> Result<bool> {
         let sql = "SELECT 1 FROM became JOIN mark ON target=old AND field='hidden' AND is_on
                    WHERE old=?1 AND new=?1 AND at>?2";
@@ -794,7 +795,9 @@ impl Store {
             return Ok(true);
         }
         let newer = "SELECT new FROM replaces WHERE old=?1 UNION SELECT new FROM instead WHERE old=?1";
-        let mut is_over = self.is_erased(id)?;
+        let forgotten = "SELECT 1 FROM mark WHERE target=?1 AND field='hidden' AND is_on
+                         AND NOT EXISTS (SELECT 1 FROM became WHERE old=?1)";
+        let mut is_over = self.is_erased(id)? && !self.db.prepare_cached(forgotten)?.exists([id.as_str()])?;
         for new in if is_over { self.ids(newer, id)? } else { vec![] } {
             is_over = is_over && self.is_over(&new, at, seen)?;
         }
@@ -1574,8 +1577,7 @@ impl Store {
     }
 
     /// What to write when these notes are merged or split `into` others. Their older versions go with them, because to 0.3
-    /// nothing else would stand in their place, and each of the others goes when the words that one of these came from are
-    /// erased.
+    /// nothing else would stand in their place.
     pub fn give_way(&self, notes: &[Id], into: &[Id]) -> Result<Vec<Body>> {
         let mut bodies = vec![];
         for id in notes {
@@ -1588,9 +1590,16 @@ impl Store {
             let into = into.to_vec();
             let hide = |target| Body::Mark { target, field: Field::Hidden, on: true, used: None, into: into.clone() };
             bodies.extend(line.into_iter().map(hide));
-            for link in self.links_of(id)? {
-                bodies.extend(into.iter().map(|new| Body::Link(Link { note: new.clone(), ..link.clone() })));
-            }
+        }
+        Ok(bodies)
+    }
+
+    /// Where a note came from, its new ones came from too, so that each goes when those words are erased.
+    pub fn links_on(&self, old: &Note, new: &[Note]) -> Result<Vec<Body>> {
+        let mut bodies = vec![];
+        for link in self.links_of(&old.id)? {
+            let same = new.iter().filter(|new| new.is_from(old));
+            bodies.extend(same.map(|new| Body::Link(Link { note: new.id.clone(), ..link.clone() })));
         }
         Ok(bodies)
     }
@@ -1628,10 +1637,10 @@ impl Store {
         self.ids(sql, id)
     }
 
-    /// The note that takes this one's place. What the person confirmed gives way only to what they confirmed too. A
-    /// forgotten note passes its place on to the one that replaced it.
+    /// The note that takes this one's place. What the person confirmed gives way only to what they confirmed too, or to what
+    /// it was merged or split into. A forgotten note passes its place on to the one that replaced it.
     fn successor(&self, id: &Id) -> Result<Option<Id>> {
-        let must = self.has_mark(id, Field::Confirmed)?;
+        let must = self.has_mark(id, Field::Confirmed)? && !self.gave_way(id.as_str())?;
         let mut line = VecDeque::from(self.newer(id)?);
         let mut seen = HashSet::new();
         while let Some(new) = line.pop_front() {
@@ -2131,14 +2140,17 @@ impl Store {
         Ok(along)
     }
 
-    /// What these notes were merged or split into, and that again.
+    /// What these notes were merged or split into, or a correction with the same quote that nobody linked, and that again.
     fn made_of(&self, notes: &[Id]) -> Result<Vec<Id>> {
         let (mut line, mut out) = (notes.to_vec(), vec![]);
         while let Some(id) = line.pop() {
-            for new in self.ids("SELECT new FROM instead WHERE old=?", &id)? {
-                if !out.contains(&new) && !notes.contains(&new) {
-                    line.push(new.clone());
-                    out.push(new);
+            let Some(old) = self.note(&id)? else { continue };
+            for new in self.newer(&id)? {
+                let Some(new) = self.note(&new)? else { continue };
+                let is_known = new.replaces.contains(&id) && !self.links_of(&new.id)?.is_empty();
+                if !is_known && new.is_from(&old) && !out.contains(&new.id) && !notes.contains(&new.id) {
+                    line.push(new.id.clone());
+                    out.push(new.id);
                 }
             }
         }
