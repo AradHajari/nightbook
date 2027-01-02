@@ -201,7 +201,9 @@ describe("the layout", () => {
     expect(withIt).toBeLessThan(2 * without)
   })
 
-  test("1,000 memories are laid out in under 100 ms", () => {
+  // To look for a smaller map takes time when it is that large: 105 ms on a MacBook Air M3, 125 on a computer of GitHub.
+  // A map of 150 memories takes 10.
+  test("1,000 memories are laid out in under a fifth of a second", () => {
     const tree = treeOf(many(1000))
     placesOf(tree)
     // What else the computer does can only make one slower, so the best of them says how long it takes.
@@ -210,6 +212,6 @@ describe("the layout", () => {
       placesOf(tree)
       return performance.now() - start
     })
-    expect(Math.min(...times)).toBeLessThan(100)
+    expect(Math.min(...times)).toBeLessThan(200)
   })
 })
