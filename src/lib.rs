@@ -24,3 +24,6 @@ pub mod sources;
 pub mod store;
 pub mod text;
 pub mod topics;
+
+#[cfg(test)]
+mod random_tests;

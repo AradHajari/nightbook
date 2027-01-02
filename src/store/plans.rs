@@ -638,9 +638,15 @@ impl Store {
 
     /// Puts what was measured into the groups: each memory once, where it goes, or where it changes last.
     fn show(&self, steps: &mut [Step], effects: &[(usize, Effect)]) -> Result<()> {
-        let mut taken: HashSet<Id> =
-            effects.iter().flat_map(|(at, _)| &steps[*at].group.before).map(|seen| seen.id.clone()).collect();
-        let made: HashSet<&Id> = effects.iter().flat_map(|(at, _)| &steps[*at].notes).map(|note| &note.id).collect();
+        let all = |is_moved: bool| {
+            let groups = effects.iter().map(|(at, _)| &steps[*at].group);
+            let groups = groups.filter(move |group| (group.kind == Kind::Move) == is_moved);
+            groups.flat_map(|group| &group.before).map(|seen| seen.id.clone()).collect::<HashSet<Id>>()
+        };
+        // One that only moves can still go with another group.
+        let (mut taken, moves) = (all(false), all(true));
+        let new = effects.iter().map(|(at, _)| &steps[*at]).filter(|step| step.group.kind != Kind::Move);
+        let made: HashSet<&Id> = new.flat_map(|step| &step.notes).map(|note| &note.id).collect();
         let from: Vec<Vec<String>> = effects.iter().filter_map(|(at, _)| steps[*at].group.from.clone()).collect();
         let places: Vec<_> = from.into_iter().map(|from| (from, vec![])).collect();
         let mut stood = HashMap::new();
@@ -648,7 +654,7 @@ impl Store {
         let mut moved: HashMap<usize, usize> = HashMap::new();
         for (at, effect) in effects.iter().rev() {
             for one in effect.all.iter().filter(|one| one.stood() && one.is_seen() && !made.contains(&one.id)) {
-                if taken.contains(&one.id) {
+                if taken.contains(&one.id) || one.stands() && moves.contains(&one.id) {
                     continue;
                 }
                 let Some(Found::Note(view)) = self.find(one.id.as_str())? else { continue };
@@ -698,7 +704,7 @@ impl Store {
             }
             // Without the others, a group can do more than the person saw.
             let shown: Vec<Vec<Also>> = plan.steps.iter().map(|step| step.group.also.clone()).collect();
-            let seen = std::mem::replace(&mut plan.mark, String::new());
+            let seen = std::mem::take(&mut plan.mark);
             plan.mark = store.look_at(&mut plan.steps, groups)?;
             if plan.steps.iter().any(is_old) {
                 bail!(Otherwise(Box::new(plan.into())));
@@ -885,7 +891,7 @@ impl Store {
                     // Of one that was erased since, nothing is left to do.
                     (_, None) => {}
                     (Some(left), Some(now)) if left.is_same(&now) && left.into == now.into => {
-                        drop(same.insert(id.clone()))
+                        same.insert(id.clone());
                     }
                     _ => is_all = false,
                 }
@@ -968,7 +974,8 @@ impl Store {
                 // Nor the name of a topic in which nothing is left.
                 let is_gone =
                     |place: &Option<Vec<String>>| place.as_ref().is_some_and(|place| topics.count(place) == 0);
-                plan.steps.retain(|Step { group, .. }| !(is_gone(&group.from) && is_gone(&group.to)));
+                plan.steps
+                    .retain(|Step { group, did, .. }| !(did.is_empty() && is_gone(&group.from) && is_gone(&group.to)));
                 // Nobody knows what the agent wrote there.
                 plan.why = None;
                 self.decide(&plan)?;
