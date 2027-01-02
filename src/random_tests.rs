@@ -11,7 +11,7 @@ use crate::{
     home::Home,
     mcp::{self, Client},
     recall::{self, lock},
-    record::{Body, Field, Id, Message, Note, Record, Session, Who, now},
+    record::{Body, Field, Id, Message, Note, Record, Session, Who, now, project_id},
     store::{
         Found, NoteView, Store,
         checkpoints::{Checkpoint, WayBack},
@@ -325,7 +325,8 @@ impl World {
                 let title = format!("Title {}", self.said);
                 if what == What::Write {
                     let place: Vec<&str> = to.split('/').collect();
-                    pc.ask("POST", "notes", json!({"text": text, "title": title, "place": place}))?;
+                    let project = chance.random_bool(0.3).then_some("kettle");
+                    pc.ask("POST", "notes", json!({"text": text, "title": title, "place": place, "project": project}))?;
                     self.own.extend(words(&text, 's'));
                 } else {
                     let about = if chance.random_bool(0.3) { vec!["Harbor"] } else { vec![] };
@@ -486,8 +487,11 @@ impl World {
         gone.retain(|view| pc.view(&view.note.id).is_none());
         let went: BTreeSet<&str> =
             gone.iter().map(|view| &view.note).filter(|note| note.id != *id).map(|note| note.text.as_str()).collect();
-        let listed = toll["taken"].as_array().unwrap().iter().filter_map(Value::as_str).filter(|_| with_notes);
-        let listed: BTreeSet<&str> = listed.map(|text| text.trim_end_matches(" (replaced since)")).collect();
+        let all = |list: &str| toll[list].as_array().unwrap().iter().filter_map(Value::as_str);
+        let listed = all("goes").chain(all("taken").filter(|_| with_notes));
+        let bare = |text: &str| text.trim_end_matches(" (replaced since)").trim_end_matches(" (forgotten)").to_owned();
+        let listed: BTreeSet<String> = listed.map(bare).collect();
+        let went: BTreeSet<String> = went.into_iter().map(String::from).collect();
         must!(went == listed, "Went for good: {went:?}, was shown: {listed:?}");
         let alike = toll["alike"].as_array().unwrap().iter().filter_map(Value::as_str);
         self.stays = alike.flat_map(|text| words(text, 's')).collect();
@@ -498,28 +502,40 @@ impl World {
         Ok(gone.into_iter().map(|view| view.note).collect())
     }
 
-    /// The person erases what they typed once, or the chat that it is in, with all that came of it or without.
+    /// The person erases what they typed once, or the chat that it is in, with all that came of it or without. Or it is a
+    /// whole project, with the memories that they saved there.
     fn erase_said(&mut self, pc: &Computer, me: usize, chance: &mut StdRng) -> Checked {
         let typed = pc.typed();
         let Some(message) = typed.get(chance.random_range(0..typed.len().max(1))) else { return Ok(()) };
-        let id = if chance.random_bool(0.5) { &message.id } else { &message.session };
+        let in_kettle = |one: &&Message| {
+            let chat = lock(&pc.app.store).find(one.session.as_str()).unwrap();
+            matches!(chat, Some(Found::Session(view)) if view.session.project == "kettle")
+        };
+        let kettle = typed.iter().filter(in_kettle).flat_map(|one| words(&one.text, 't')).collect();
+        let (id, which) = match chance.random_range(0..5) {
+            0 if lock(&pc.app.store).names().unwrap().iter().any(|name| name == "kettle") => {
+                (&project_id("kettle"), kettle)
+            }
+            1 | 2 => (&message.id, words(&message.text, 't')),
+            _ => (&message.session, words(&message.text, 't')),
+        };
         let with_notes = chance.random_bool(0.7);
         let toll: Value = pc.get(&format!("erase?id={id}"), "");
         for note in self.erase(pc, id, with_notes, &toll)? {
             self.touch(me, &facts(&note.text));
             self.gone.extend(self.near.last().unwrap().0.clone());
         }
-        for said in words(&message.text, 't').into_iter().filter(|_| with_notes) {
+        for said in which.iter().filter(|_| with_notes) {
             // Also if the memory has not arrived here yet.
-            self.touch(me, &self.rests[&said].clone());
+            self.touch(me, &self.rests[said].clone());
             self.gone.extend(self.near.last().unwrap().0.clone());
-            if self.typed[&said].len() == 1 {
-                self.unsaid.insert(said, id.clone());
+            if self.typed[said].len() == 1 {
+                self.unsaid.insert(said.clone(), id.clone());
             }
         }
         // Of a memory that arrived alone, without what it was made of, nobody knows yet that it goes.
         // Nor, if only the message goes here, what somebody decided elsewhere.
-        if self.heard_all[me] && with_notes { self.is_unsaid(pc, &words(&message.text, 't')) } else { Ok(()) }
+        if self.heard_all[me] && with_notes { self.is_unsaid(pc, &which) } else { Ok(()) }
     }
 
     /// What was erased is in no copy.

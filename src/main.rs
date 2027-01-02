@@ -212,6 +212,17 @@ fn run(command: Command) -> Result<()> {
             let of =
                 |name: &str| toll[name].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
             let (notes, alike, again) = (of("taken"), of("alike"), of("againWithNotes"));
+            let [chats, forgotten] = ["sessions", "forgotten"].map(|what| toll[what].as_i64().unwrap_or_default());
+            if chats > 0 {
+                let some = if forgotten > 0 { format!(" ({forgotten} forgotten)") } else { String::new() };
+                println!("This erases {}{some}.\n", count(chats, "chat"));
+            }
+            let goes = of("goes");
+            if !goes.is_empty() {
+                println!("This erases {}:", memories(goes.len() as i64));
+                goes.iter().for_each(|note| println!("- {note}"));
+                println!();
+            }
             if !alike.is_empty() {
                 println!("These have some of the same words, and stay:");
                 alike.iter().for_each(|note| println!("- {note}"));

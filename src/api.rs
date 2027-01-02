@@ -1089,10 +1089,10 @@ fn part_of(store: &Store, id: &str) -> Result<Vec<Id>> {
     }
 }
 
-/// What an erasure takes besides its `targets`, and what counts again then. It is done on trial, by what does it later.
+/// The notes that an erasure takes, and those that count again then. It is done on trial, by what does it later.
 fn toll(store: &mut Store, targets: &[Id], along: &Along) -> Result<(HashSet<Id>, HashSet<Id>)> {
     let (_, effect) = store.trial(|store| erase_these(store, targets, along))?;
-    let gone = effect.all.iter().filter(|one| one.is.is_none() && !targets.contains(&one.id));
+    let gone = effect.all.iter().filter(|one| one.is.is_none());
     Ok((gone.map(|one| one.id.clone()).collect(), effect.came().map(|one| one.id.clone()).collect()))
 }
 
@@ -1105,20 +1105,25 @@ fn erase_these(store: &mut Store, targets: &[Id], along: &Along) -> Result<()> {
 /// How much an erasure would take, for the question before it: whatever can still be read of it afterwards is named.
 pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
     let targets = part_of(store, id)?;
-    let (mut sessions, mut messages, mut notes) = (0, 0, 0);
+    let (mut sessions, mut messages, mut forgotten) = (0, 0, 0);
     for target in &targets {
         match store.find(target.as_str())? {
-            Some(Found::Session(view)) => (sessions, messages) = (sessions + 1, messages + view.messages),
+            Some(Found::Session(view)) => {
+                (sessions, messages) = (sessions + 1, messages + view.messages);
+                forgotten += i64::from(view.hidden);
+            }
             Some(Found::Message(_)) => messages += 1,
-            // Its older versions go too, and nobody knows them as notes.
-            Some(Found::Note(view)) => notes += i64::from(view.replaced_by.is_none()),
-            None => {}
+            Some(Found::Note(_)) | None => {}
         }
     }
     let mut along = store.along(&targets)?;
-    let (alone, again) = toll(store, &targets, &Along::default())?;
-    let (taken, again_with_notes) = toll(store, &targets, &along)?;
+    let (mut goes, again) = toll(store, &targets, &Along::default())?;
+    let (mut taken, again_with_notes) = toll(store, &targets, &along)?;
     along.alike.retain(|note| !taken.contains(note));
+    taken.retain(|note| !goes.contains(note));
+    let notes = goes.len();
+    // The person sees already which one they chose, maybe by the beginning of its id.
+    goes.retain(|note| !note.as_str().starts_with(id));
     let gone: HashSet<Id> = targets.into_iter().collect();
     let texts = |ids: &HashSet<Id>, is_past: bool| -> Result<Vec<String>> {
         let found = ids.iter().map(|id| store.find(id.as_str())).collect::<Result<Vec<_>>>()?;
@@ -1130,6 +1135,7 @@ pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
         let text = |view: NoteView| match view.replaced_by {
             // It is still read as the past of the one that replaced it.
             Some(_) if is_past => format!("{} (replaced since)", view.note.text),
+            None if is_past && view.hidden => format!("{} (forgotten)", view.note.text),
             _ => view.note.text,
         };
         Ok(found.into_iter().map(text).collect())
@@ -1141,12 +1147,12 @@ pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
         let version = if let Some(Found::Note(view)) = found { view.changed.word() } else { String::new() };
         Ok((id.clone(), version))
     };
-    let state = [&gone, &alone, &taken, &along.alike, &again, &again_with_notes];
+    let state = [&gone, &goes, &taken, &along.alike, &again, &again_with_notes];
     let state: Vec<BTreeSet<_>> =
         state.map(|ids| ids.iter().map(version).collect()).into_iter().collect::<Result<_>>()?;
     Ok(json!({
-        "sessions": sessions, "messages": messages, "notes": notes,
-        "taken": texts(&taken, true)?, "alike": texts(&along.alike, true)?,
+        "sessions": sessions, "messages": messages, "forgotten": forgotten, "notes": notes,
+        "goes": texts(&goes, true)?, "taken": texts(&taken, true)?, "alike": texts(&along.alike, true)?,
         "again": texts(&again, false)?, "againWithNotes": texts(&again_with_notes, false)?,
         "state": text::number(&state).to_string(),
     }))

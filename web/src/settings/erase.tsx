@@ -54,6 +54,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
           <p>
             Erases {sayToll(toll, what)}, {where}. This cannot be undone.
           </p>
+          {toll.goes.length > 0 && <Texts name="These go" texts={toll.goes} />}
           {toll.taken.length > 0 && (
             <>
               <label className="check">
@@ -116,11 +117,15 @@ function Texts({ name, texts }: { name: string; texts: string[] }) {
   )
 }
 
-/** What goes in any case, in numbers. */
-function sayToll({ sessions, messages, notes }: Toll, what: Erased["what"]) {
-  if (what === "memory") return "this memory"
-  if (what === "message") return "this message"
-  if (what === "chat") return `this chat with its ${count(messages, "message")}`
-  const parts = [sessions && count(sessions, "chat"), notes && memories(notes)]
-  return join(parts.filter((part) => part !== 0)) || "everything in it"
+/** What goes in any case, in numbers. The memories stand below it. */
+function sayToll({ sessions, messages, forgotten, goes }: Toll, what: Erased["what"]) {
+  const some = forgotten > 0 && forgotten < sessions ? ` (${forgotten} forgotten)` : ""
+  const itself = {
+    memory: "this memory",
+    message: "this message",
+    chat: `this chat with its ${count(messages, "message")}`,
+    folder: sessions > 0 && count(sessions, "chat") + some,
+  }[what]
+  const parts = [itself, goes.length > 0 && memories(goes.length)]
+  return join(parts.filter((part) => part !== false)) || "everything in it"
 }

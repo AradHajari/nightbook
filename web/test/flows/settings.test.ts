@@ -53,24 +53,37 @@ test("past chats are only here: how many, where from, and a search of their own"
   await expect(forgotten).toHaveCount(0)
 })
 
-test("all of a folder is erased, and before that it is said how much that is", async ({ page }) => {
+test("all of a folder is erased, and before that each memory is named that goes", async ({ page }) => {
   await open(page, "demo")
   const { projects } = await ask(page, "GET", "/api/chats")
   const folder = projects.find(({ name }: { name: string }) => name.endsWith("/tidemark"))
-  const { sessions, notes, taken } = await ask(page, "GET", `/api/erase?id=${folder.id}`)
-  const before = (await memories(page)).length
+  const all = await memories(page)
+  const [old, forgotten] = all.filter((note) => note.project === folder.name)
+  const { sessions: talks } = await ask(page, "GET", "/api/sessions")
+  const chat = talks.find((one: { project: string }) => one.project === folder.name)
+  const hide = [forgotten, chat].map(({ id }) => ({ id, field: "hidden", on: true }))
+  await ask(page, "POST", "/api/marks", { marks: hide })
+  const text = "The tide tables are from the harbour office."
+  await ask(page, "PUT", `/api/notes/${old.id}`, { text })
+
   await chats(page)
   const line = page.getByRole("listitem").filter({ hasText: /^tidemark\d/ })
-  await expect(line).toContainText(`${sessions} chats and ${notes} memories, last`)
+  await expect(line).toContainText(`${folder.sessions - 1} chats and ${folder.notes - 1} memories, last`)
   await line.getByRole("button").first().click()
   await line.getByRole("button", { name: "Erase for good" }).click()
   const warning = page.getByRole("dialog")
-  await expect(warning).toContainText(`Erases ${sessions} chats and ${notes} memories`)
-  await expect(warning.getByRole("checkbox")).toHaveCount(taken.length ? 1 : 0)
+  await expect(warning.locator("blockquote")).toHaveText("All chats in tidemark")
+  const going = warning.getByRole("list", { name: "These go" }).getByRole("listitem")
+  for (const one of [text, `${old.text} (replaced since)`, `${forgotten.text} (forgotten)`])
+    await expect(going.getByText(one, { exact: true })).toBeVisible()
+  const both = `${folder.sessions} chats (1 forgotten) and ${await going.count()} memories`
+  await expect(warning).toContainText(`Erases ${both}, on`)
   await warning.getByRole("button", { name: "Erase for good" }).click()
   await expect(warning).toBeHidden()
   await expect(line).toHaveCount(0)
-  expect(await memories(page)).toHaveLength(before - notes)
+  expect(await memories(page)).toHaveLength(all.length - folder.notes)
+  for (const { id } of [old, forgotten])
+    expect((await ask(page, "GET", `/api/notes/${id}`)).error).toBeTruthy()
 })
 
 test("the button that forgets a folder says what goes with it, and all of it comes back", async ({

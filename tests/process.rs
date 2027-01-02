@@ -807,13 +807,16 @@ fn the_person_is_told_what_an_erasure_takes() {
         takes.as_object_mut().map(|takes| takes.remove("state"));
         (status, takes)
     };
-    let alone =
-        json!({"sessions": 0, "messages": 0, "notes": 1, "taken": [], "alike": [], "again": [], "againWithNotes": []});
-    assert_eq!(takes(&id), (200, alone.clone()));
+    let goes = |goes: &[&str]| {
+        let many = goes.len().max(1);
+        json!({"sessions": 0, "messages": 0, "forgotten": 0, "notes": many, "goes": goes, "taken": [], "alike": [],
+               "again": [], "againWithNotes": []})
+    };
+    assert_eq!(takes(&id), (200, goes(&[])));
     assert_eq!(ask(home.path(), "GET", "erase?id=nothing1", "").0, 404);
 
-    // A note is one, however often it was corrected, and also when its project is forgotten.
-    let first = json!({"text": "Reads charts.", "project": "app"});
+    // Of a project each is named, also what was corrected, and also when the project is forgotten.
+    let first = json!({"text": "Reads charts.", "project": "app", "made": 1_700_000_000_000i64});
     let first = ask(home.path(), "POST", "notes", &first.to_string()).1["id"].clone();
     let next = json!({"text": "Reads old charts.", "project": "app", "replaces": first});
     let next = ask(home.path(), "POST", "notes", &next.to_string()).1["id"].clone();
@@ -822,7 +825,8 @@ fn the_person_is_told_what_an_erasure_takes() {
     for hidden in [false, true] {
         let app = app();
         assert_eq!((&app["notes"], &app["hidden"]), (&json!(1), &json!(hidden)));
-        assert_eq!(takes(app["id"].as_str().unwrap()).1, alone);
+        let newest = if hidden { "Reads old charts. (forgotten)" } else { "Reads old charts." };
+        assert_eq!(takes(app["id"].as_str().unwrap()).1, goes(&[newest, "Reads charts. (replaced since)"]));
         ask(home.path(), "POST", "marks", &forget.to_string());
     }
     // As many as were shown, but others: the question stands no more.
@@ -839,6 +843,41 @@ fn the_person_is_told_what_an_erasure_takes() {
     ask(home.path(), "POST", "marks", &forget.to_string());
     let forgotten = ask(home.path(), "GET", "notes?project=app&hidden=true", "").1["notes"].clone();
     assert_eq!((forgotten.as_array().unwrap().len(), &forgotten[0]["id"]), (1, &next));
+}
+
+/// A memory of it that became a part of one from elsewhere is gone for good as well, and so is what was forgotten.
+#[test]
+fn the_question_for_a_project_names_all_that_goes() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let save = |text: &str, project: Option<&str>, made: i64| {
+        let note = json!({"text": text, "project": project, "made": made});
+        ask(home.path(), "POST", "notes", &note.to_string()).1["id"].as_str().unwrap().to_string()
+    };
+    let pier = save("Moor at pier 17 on the south side.", Some("riverworks"), 1_700_000_000_000);
+    let fuel = save("Riverworks sells fuel until four.", Some("riverworks"), 1_700_000_000_001);
+    let oars = save("Spare oars are in the shed.", None, 1_700_000_000_002);
+    let id = ask(home.path(), "GET", "chats", "").1["projects"][0]["id"].as_str().unwrap().to_string();
+    let change = json!({"from": [oars, pier], "to": [{"text": "Oars and a mooring are at the south side."}]});
+    let change = json!({"why": "One for the boat", "changes": [change]});
+    // The first time it is shown what it did not read.
+    agent.tool("rearrange", change.clone());
+    let said = agent.tool("rearrange", change);
+    assert!(said.contains("2 memories become 1"), "{said}");
+    let hide = json!({"marks": [{"id": fuel, "field": "hidden", "on": true}]});
+    assert_eq!(ask(home.path(), "POST", "marks", &hide.to_string()).0, 200);
+
+    let toll = ask(home.path(), "GET", &format!("erase?id={id}"), "").1;
+    let goes = ["Riverworks sells fuel until four. (forgotten)", "Moor at pier 17 on the south side. (replaced since)"];
+    assert_eq!((&toll["notes"], &toll["goes"]), (&json!(2), &json!(goes)));
+    let asked = program(home.path()).args(["erase", &id]).output().unwrap();
+    let asked = String::from_utf8(asked.stdout).unwrap();
+    assert!(asked.contains(&format!("This erases 2 memories:\n- {}\n- {}\n", goes[0], goes[1])), "{asked}");
+
+    let erase = json!({"id": id, "notes": false, "state": toll["state"]}).to_string();
+    assert_eq!(ask(home.path(), "POST", "erase", &erase).0, 200);
+    let is_there = |id: &str| ask(home.path(), "GET", &format!("notes/{id}"), "").0 == 200;
+    assert_eq!([&pier, &fuel, &oars].map(|id| is_there(id)), [false, false, true]);
 }
 
 /// Only the person's own folder can be the reason, so another question would not help.

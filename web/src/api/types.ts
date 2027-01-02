@@ -274,7 +274,12 @@ export type JoinHelp = { value?: string; s3?: Pick<Bucket, "key" | "secret">; an
 export type Toll = {
   sessions: number
   messages: number
+  /** So many of the chats are among the forgotten ones. */
+  forgotten: number
+  /** All memories that go in any case. */
   notes: number
+  /** What those say, without the one that was chosen itself. */
+  goes: string[]
   /** They came from it, and go too if the person wants that. */
   taken: string[]
   /** They only have some of the same words, and stay. */

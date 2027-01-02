@@ -1418,11 +1418,17 @@ proptest! {
         // Every note has a text of its own.
         let named = |list: &str| -> HashSet<Id> {
             let texts = toll[list].as_array().unwrap().iter().map(|text| text.as_str().unwrap());
-            let texts: HashSet<&str> = texts.map(|text| text.trim_end_matches(" (replaced since)")).collect();
+            let bare = |text| str::trim_end_matches(str::trim_end_matches(text, " (replaced since)"), " (forgotten)");
+            let texts: HashSet<&str> = texts.map(bare).collect();
             notes.iter().filter(|note| texts.contains(note.text.as_str())).map(|note| note.id.clone()).collect()
         };
         let (taken, alike) = (named("taken"), named("alike"));
         prop_assert!(taken.is_disjoint(&alike));
+        // Whatever goes in any case is named too, and counted.
+        let mut own: HashSet<Id> = notes.iter().map(|note| note.id.clone()).filter(|id| targets.contains(id)).collect();
+        prop_assert_eq!(&toll["notes"], &json!(own.len()));
+        own.remove(&id);
+        prop_assert_eq!(named("goes"), own);
         for note in notes.iter().filter(|note| !targets.contains(&note.id)) {
             let says = |message: &&Message| quotes(note, &message.text);
             let mine: Vec<_> = links

@@ -1054,10 +1054,13 @@ export class World {
       const isBack = ({ id }: StoredNote) => old.has(id) && !left.some((note) => note.replaces.includes(id))
       return left.filter(isBack).map(({ text }) => text)
     }
+    const say = (note: StoredNote) =>
+      note.text + (old.has(note.id) ? " (replaced since)" : this.isForgotten(note) ? " (forgotten)" : "")
     const toll = {
-      // Older versions go too, and are no notes of their own.
-      notes: notes.filter(({ id }) => !old.has(id)).length,
-      taken: taken.map(({ id, text }) => (old.has(id) ? `${text} (replaced since)` : text)),
+      forgotten: sessions.filter((session) => this.isForgotten(session)).length,
+      notes: notes.length,
+      goes: notes.filter((note) => note.id !== id).map(say),
+      taken: taken.map(say),
       alike: [],
       again: again(notes),
       againWithNotes: again([...notes, ...taken]),
