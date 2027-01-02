@@ -306,10 +306,35 @@ pub fn heard(store: &Store, view: &NoteView) -> Result<Option<String>> {
 }
 
 /// Whether an agent put this where no AI may miss it, and the person let the words go that it is from. What is left is only
-/// what the agent made of them, and that can be the opposite.
+/// what the agent made of them, and that can be the opposite. So no AI reads it: whatever gives an agent the words of a
+/// memory asks this, or [`find`], or [`readable`].
 pub fn is_unsaid(store: &Store, view: &NoteView) -> Result<bool> {
-    let is_theirs = view.confirmed || !topics::is_must_know(&view.spot.place) || view.note.quote.is_none();
-    let Some(source) = view.source.as_ref().filter(|_| !is_theirs) else { return Ok(false) };
+    let is_theirs = view.confirmed || !topics::is_must_know(&view.spot.place);
+    Ok(!is_theirs && is_quote_gone(store, view)?)
+}
+
+/// What has this id, if an AI may read it.
+pub fn find(store: &Store, id: &str) -> Result<Option<Found>> {
+    Ok(match store.find(id)? {
+        Some(Found::Note(view)) if is_unsaid(store, &view)? => None,
+        found => found,
+    })
+}
+
+/// Those of them that an AI may read.
+pub fn readable(store: &Store, all: Vec<NoteView>) -> Result<Vec<NoteView>> {
+    let mut out = vec![];
+    for view in all {
+        if !is_unsaid(store, &view)? {
+            out.push(view);
+        }
+    }
+    Ok(out)
+}
+
+/// Whether the person let the words go that this quotes.
+pub fn is_quote_gone(store: &Store, view: &NoteView) -> Result<bool> {
+    let Some(source) = view.source.as_ref().filter(|_| view.note.quote.is_some()) else { return Ok(false) };
     match store.find(source.as_str())? {
         Some(Found::Message(message)) => store.is_message_hidden(&message),
         _ => store.is_erased(source),

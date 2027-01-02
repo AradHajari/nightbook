@@ -16,7 +16,8 @@ seen. So read the difference between the two versions as what this work was for,
 - **With 0.4 the memory was right after 248 of 280 chats, with 0.3 after 220.** Most of the gain is in forgetting (32 of 36,
   before 22), merging (31, before 24) and several changes at once (25, before 18). Adding, correcting and moving are
   about the same.
-- **Where there was nothing to do, nothing was done**, in all 40 chats with each version.
+- **Where there was nothing to do, nothing was done**, in all 40 chats with each version. One of these cases is not safe:
+  see "tidy up" under [Limits](#limits).
 - **Several changes at once stay the hardest**: 11 of 36 are not right with 0.4 either.
 - **It depends on the model.** Sonnet and Helium are right in 69 and 68 of 70, Haiku in 64, Luna in 47. In 13 of its chats
   Luna changed nothing at all: it answers the question and passes over what was said beside it.
@@ -76,13 +77,18 @@ What it costs, as the mean of a chat:
 - **What changed during it.** When 0.4 was measured first, a change of several memories still waited for the person's yes,
   and the person here always said yes. Since then it is done at once. Then some
   words for the AI were changed, and the cases for correcting, merging and forgetting were played once more with them: 94
-  of 108 right, before 86. The tables have those, and for the other ways the first ones.
+  of 108 right, before 86. The tables have those, and for the other ways the first ones. At the very end three sentences
+  that said something wrong about merging were put right. With them, merging was right in 57 of 72 chats and with the words
+  before in 92 of 108, which may be chance, moving in 35 of 36, and all 70 cases with Haiku in 63.
 - **One rule of the judge was mended at the end**: the model said three times that a sentence was lost that stood there
   word for word. That is not asked any more. It changed no other result, of 0.3 neither.
 
 ## Limits
 
 - One run of each case: a difference of two or three cases between two models or versions may be chance.
+- **"Tidy up my memory", with nothing to tidy**, was played more often with Haiku, as it once went wrong there. With 0.4 it
+  was left alone in 24 of 39 chats, with 0.3 in 8 of 10. In the others Haiku mostly joins two or four sentences about one
+  project into longer ones. The words are still there, and one undo brings the sentences back, but nobody needed it.
 - The cases and the good results were written by one AI. Real memories are larger and messier, and real chats are longer.
 - Only one message. An AI that asks first ("shall I?") and would act after the answer counts as one that did nothing.
 - The program cannot find what the person typed here, so a quote is always answered with "not found", which it is not in a

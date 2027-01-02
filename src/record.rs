@@ -473,6 +473,11 @@ pub fn notes_of(target: &Id) -> Id {
     Id::of(&["notes", target.as_str()])
 }
 
+/// A [`Link`] with this as message and session says that a note was made of another one.
+pub fn origin(note: &Id) -> Id {
+    Id::of(&["origin", note.as_str()])
+}
+
 /// The mark target that stands for a whole project.
 pub fn project_id(name: &str) -> Id {
     Id::of(&["project", name])

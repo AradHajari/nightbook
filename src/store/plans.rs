@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     api::{LONGEST_NOTE, typed_words},
-    recall::MUST_KNOW,
+    recall::{self, MUST_KNOW},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -38,7 +38,7 @@ pub struct Renaming {
 }
 
 /// What is to become of some memories.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Wanted {
     #[serde(default)]
     pub from: Vec<String>,
@@ -176,6 +176,9 @@ pub struct Step {
     notes: Vec<Note>,
     /// Every memory that this made another one.
     did: Vec<Difference>,
+    /// What the person had decided by then that came of those which went.
+    #[serde(default)]
+    known: Vec<Id>,
 }
 
 /// A plan as it is kept.
@@ -237,11 +240,18 @@ impl Store {
                 places.push((from, to));
             }
         }
-        let moves = self.moved(&places)?;
+        let moves = self.moved_by_app(&places)?;
         let moved: HashMap<&Id, &Note> = moves.iter().map(|(view, note)| (&view.note.id, note)).collect();
         let mut changes = vec![];
         let mut named = HashSet::new();
-        for wanted in &wish.changes {
+        // Each that is new can be undone alone.
+        let apart = |wanted: &Wanted| match wanted {
+            Wanted { from, to } if from.is_empty() && !to.is_empty() => {
+                to.iter().map(|part| Wanted { from: vec![], to: vec![part.clone()] }).collect()
+            }
+            wanted => vec![wanted.clone()],
+        };
+        for wanted in wish.changes.iter().flat_map(apart) {
             let mut views = vec![];
             for id in &wanted.from {
                 let Some(Found::Note(view)) = self.find(id)? else { bail!("There is no memory with the id {id}") };
@@ -256,7 +266,7 @@ impl Store {
                 }
                 views.push(view);
             }
-            changes.extend(self.change_of(wanted, views, agent, &places, &moved)?);
+            changes.extend(self.change_of(&wanted, views, agent, &places, &moved)?);
         }
 
         let mut steps = vec![];
@@ -408,6 +418,15 @@ impl Store {
         Ok(moves)
     }
 
+    /// The same by an app. What the person approved where no AI may miss it is still about what they approved.
+    fn moved_by_app(&self, places: &Places) -> Result<Moves> {
+        let mut moves = self.moved(places)?;
+        moves.retain(|(view, note)| {
+            note.place != view.note.place || !view.confirmed || !topics::is_must_know(&view.spot.place)
+        });
+        Ok(moves)
+    }
+
     /// Does all of this in one step, or nothing. What it did is measured and kept, for the person and for the way back.
     /// Topics come first, so that what comes after them is in the new ones.
     pub fn rearrange(&mut self, agent: &str, why: Option<&str>, mut steps: Vec<Step>) -> Result<Plan> {
@@ -416,11 +435,13 @@ impl Store {
             let topics = store.topics()?;
             let (effects, effect) = store.effect(|store| store.perform(&steps))?;
             let effect = effect.whole()?;
-            // The name of a topic can change wherever it stands.
-            let topics_of = steps.iter().zip(&effects).filter(|(step, _)| step.group.kind == Kind::Topic);
-            let named = topics_of.flat_map(|(_, effect)| &effect.all).filter_map(|one| one.is.as_ref());
-            store.must_know_stays(&effect, &named.map(|is| (&is.id, &is.about)).collect())?;
-            steps.iter_mut().zip(effects).for_each(|(step, effect)| step.did = effect.all);
+            store.must_know_stays(&effect)?;
+            for (step, effect) in steps.iter_mut().zip(effects) {
+                for one in effect.went() {
+                    step.known.extend(store.decided_since(&one.id)?);
+                }
+                step.did = effect.all;
+            }
             store.show(&mut steps, &topics)?;
             link(&mut steps);
             let id = Id::random();
@@ -440,16 +461,15 @@ impl Store {
 
     /// What no AI may miss is the person's. An app changes nothing that they approved there, and puts no more there than
     /// comes with every answer. Of the rest, each goes only for something that is there in its place, and the words of the
-    /// person only for other words of theirs. `named` has what some are about since their topic has another name.
-    pub fn must_know_stays(&self, effect: &Effect, named: &HashMap<&Id, &Vec<String>>) -> Result<()> {
+    /// person only for other words of theirs.
+    pub fn must_know_stays(&self, effect: &Effect) -> Result<()> {
         let there = |one: &Option<Memory>| one.clone().filter(|one| one.stands && topics::is_must_know(&one.place));
         let place = topics::write(&topics::MUST_KNOW.map(String::from));
         let mut is_fuller = false;
         for Difference { id, was, is } in &effect.all {
             let stays = match (there(was), there(is)) {
                 (Some(was), Some(is)) if was.confirmed => {
-                    let is_about = is.about == was.about || named.get(id) == Some(&&is.about);
-                    is_about && (is.title, is.place) == (was.title, was.place)
+                    (is.title, is.place, is.about) == (was.title, was.place, was.about)
                 }
                 (Some(was), None) => !was.confirmed && self.is_replaced_there(id)?,
                 (None, Some(is)) => {
@@ -467,6 +487,20 @@ impl Store {
             let all = all.iter().filter(|view| view.confirmed && topics::is_must_know(&view.spot.place));
             if all.count() > MUST_KNOW {
                 bail!("{place} is full. Only the user can make room there, in Vixi Memory. Nothing was changed");
+            }
+        }
+        Ok(())
+    }
+
+    /// Nor does an app take away the words that one of these rests on.
+    pub fn must_know_keeps(&self, message: &Id) -> Result<()> {
+        for id in self.ids("SELECT note FROM link WHERE source=?", message)? {
+            if let Some(Found::Note(view)) = self.find(id.as_str())?
+                && view.stands()
+                && topics::is_must_know(&view.spot.place)
+            {
+                let place = topics::write(&view.spot.place);
+                bail!("A memory in {place} rests on this, so only the user can forget it, in Vixi Memory");
             }
         }
         Ok(())
@@ -491,7 +525,7 @@ impl Store {
     fn perform(&mut self, steps: &[Step]) -> Result<Vec<Effect>> {
         let places = steps.iter().filter_map(|Step { group, .. }| group.from.clone().zip(group.to.clone()));
         let places: Vec<_> = places.collect();
-        let moves = self.moved(&places)?;
+        let moves = self.moved_by_app(&places)?;
         let mut effects = vec![];
         for step in steps {
             effects.push(self.effect(|store| store.perform_one(step, &places, &moves))?.1);
@@ -589,7 +623,7 @@ impl Store {
         let Some(mut plan) = self.plan(id)? else { return Ok(None) };
         let mut is_whole = true;
         let mut may_see = |id: &Id| {
-            let may = matches!(self.find(id.as_str()), Ok(Some(Found::Note(view))) if !view.hidden);
+            let may = matches!(recall::find(self, id.as_str()), Ok(Some(Found::Note(view))) if !view.hidden);
             is_whole &= may;
             may
         };
@@ -719,13 +753,25 @@ impl Store {
         // One group can change what another one did, so the last one left it as it was then.
         let left: HashMap<&Id, &Option<Memory>> =
             steps.iter().flat_map(|step| &step.did).map(|one| (&one.id, &one.is)).collect();
-        for Step { group, did, .. } in steps {
+        for Step { group, did, known, .. } in steps {
             let (mut same, mut is_all) = (HashSet::new(), true);
-            for Difference { id, .. } in did.iter().filter(|_| !group.outdated) {
+            for Difference { id, was, is } in did.iter().filter(|_| !group.outdated) {
+                // What the person corrected on another computer meanwhile does not come back, whatever became of that.
+                let comes = was.as_ref().is_some_and(|was| was.stands) && !is.as_ref().is_some_and(|is| is.stands);
+                let since = if comes { self.decided_since(id)? } else { vec![] };
+                if since.iter().any(|new| !left.contains_key(new) && !known.contains(new)) {
+                    is_all = false;
+                    continue;
+                }
                 match (left[id], self.memory(id)?) {
                     // Of one that was erased since, nothing is left to do.
                     (_, None) => {}
-                    (Some(left), Some(now)) if left.is_same(&now) && left.into == now.into => {
+                    // What is not in the map can have got another name elsewhere, and would lose it.
+                    (Some(left), Some(now))
+                        if left.is_same(&now)
+                            && left.into == now.into
+                            && (!comes && group.kind != Kind::Topic || left.names() == now.names()) =>
+                    {
                         same.insert(id.clone());
                     }
                     _ => is_all = false,
@@ -738,6 +784,13 @@ impl Store {
             same.retain(|id| !is_kept(steps, &all, at, id) || !left[id].as_ref().is_some_and(|left| left.stands));
             all[at] = same;
         }
+        Ok(all)
+    }
+
+    /// What came of a memory, and is the person's.
+    fn decided_since(&self, id: &Id) -> Result<Vec<Id>> {
+        let mut all = self.later(id)?;
+        all.retain(|new| new != id && self.has_mark(new, Field::Confirmed).unwrap_or(true));
         Ok(all)
     }
 
@@ -885,7 +938,7 @@ impl Group {
 impl Default for Step {
     fn default() -> Step {
         let group = Group::new(Kind::Add, vec![]);
-        Step { group, needs: vec![], notes: vec![], did: vec![] }
+        Step { group, needs: vec![], notes: vec![], did: vec![], known: vec![] }
     }
 }
 

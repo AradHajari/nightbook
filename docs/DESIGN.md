@@ -58,9 +58,9 @@ with. No search finds "is allergic to shellfish" every time somebody asks for a 
 enough to do harm. The limit is 12, the approved ones first and then the newest, and both the agent that saves one more
 and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
 what the person did not approve is there only in the words that they typed themselves, or not at all. That is so for
-one too many as well, when a question finds it. If the person forgets those words, no answer has what an agent made of them.
+one too many as well, when a question finds it. If the person forgets those words, no AI reads what an agent made of them, in no answer and not by its id.
 It is the one place where agents only add, and correct what nobody approved. They cannot take anything out, change what the
-person approved there, or move more in than the 12. Each memory there is checked against what takes its place, and words
+person approved there, forget a message on which one of these rests, or move more in than the 12. Each memory there is checked against what takes its place, and words
 that the person typed give way only to others that they typed. Recognising such sentences
 by their meaning was tried and is not built: it missed insulin and epilepsy.
 
@@ -75,7 +75,8 @@ approved note too, because the person asks for it in a chat ("put that under Har
 
 Who renames a topic takes along everything in it, also what is hidden or was replaced, so that the old name does not
 come back with it, and the notes that are about this topic if no other has the same name. What is hidden or was replaced
-counts for that too, because it can come back. If there is no room for it in the new place, it stays where it was.
+counts for that too, because it can come back. If an agent renames the topic, what the person approved in *Me › Must know*
+stays about what they approved. If there is no room for it in the new place, it stays where it was.
 
 **Going back** from a new name, a move or an edit brings back what was stored, also that there was no title or place,
 and what was marked. A note that was changed since stays as it is, and the person is told. A mark that somebody made
@@ -103,15 +104,16 @@ is there against it:
 How it works:
 
 - **One call is one step.** All of it is done in one transaction, or nothing. What it did is kept as a *plan*, in
-  groups: a merge is one, a topic with another name is one. Plans stay in the database of this computer, the last 200.
+  groups: a merge is one, a topic with another name is one, each new memory is one. Plans stay in the database of this computer, the last 200.
   What they write are ordinary records.
 - **What it did is measured and not worked out.** Before a record is written, the program notes how everything was that
   hangs together with it, and afterwards it compares. That difference is what the person sees, what the numbers count,
   and what an undo takes back. An erasure and the way back to a checkpoint say beforehand what they will do, and for
   that they are done in the same way and taken back in the same transaction.
 - **Undo takes back one plan, or one group of it**, and nothing else. Later groups of the same plan that needed it or
-  changed the same memories go with it, and the window says how many before. A group in which something was changed since stays as
-  it is, and the person is told. Who undoes it says which state of it they saw. If it is another one by now, nothing is
+  changed the same memories go with it, and the window says how many before. A group in which something was changed since
+  stays as it is, and the person is told. What the person corrected on another computer since does not come back by it, also
+  if that correction was forgotten. Who undoes it says which state of it they saw. If it is another one by now, nothing is
   done, and they see that one.
 
 **Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because
@@ -122,16 +124,19 @@ them was corrected on another computer meanwhile, that correction and the merged
 the correction, the other memories that had been merged come back. If everything that was made of them is erased, they
 come back too, in whatever order the records arrive: then the mark is still there, and a list of this computer says that
 it does not count. Older versions do not work that out, so the next time that this computer shares, it writes for them
-what came of it. What the person forgot before it was erased stays away with all that it was made of. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
+what came of it. What the person forgot before it was erased stays away with all that it was made of. If the
+person had corrected the merged one on another computer before it was erased here, their correction takes the place of
+what came back as soon as it arrives. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
 as something that the person forgot. If two computers rearrange the same memory at the same time, both results stand and
 nothing is lost, but only the later one is known to come from it, so that is not always shown as a conflict.
 
 **Checkpoints.** Before everything that changes memories which do not belong together, also by an undo, the map is kept. A
 correction or a merge is one change, and its own undo is enough. The checkpoint has which memories stand, with title,
 place, subjects and marks, without their sentences, which never change. It is a few kilobytes, only on this computer,
-and the last 50 stay. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
+and the last 50 stay. What was merged, and is not any more, does not belong together. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
 it out. What the person corrected or approved since stays, with all that belongs to it. If that correction was forgotten,
-it comes back, and not what it corrected. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
+it comes back, and not what it corrected, for each part of a split alone. Nor does anything come back from a merge
+that the person decided against since. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
 and writes ordinary records, so the other computers follow.
 
 What is erased goes from plans and checkpoints as well, with the reason that the agent gave for the plan.
@@ -175,7 +180,9 @@ across.
 | `erased` | hash of the target's identity | nothing |
 
 Links are only ever added. Two computers can find the words of a note in two messages, and erasing either message with
-its notes has to find the note, whatever arrives first.
+its notes has to find the note, whatever arrives first. A note can be merged or split on a computer that does not
+know yet which message its quote is from. So what is made of it gets a second link, to the note itself, in which message and
+session are both the hash of that note, and goes as soon as the two computers hear of each other.
 
 Only text, dates and names are shared. The word index and the vectors are rebuilt on each computer.
 

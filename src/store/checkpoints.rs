@@ -171,7 +171,7 @@ impl Store {
         let old: HashMap<&Id, &Memory> = then.notes.iter().map(|note| (&note.id, note)).collect();
         let now: HashMap<Id, Memory> = self.map()?.notes.into_iter().map(|note| (note.id.clone(), note)).collect();
         let (mut stays, mut settled, mut goes): (HashSet<Id>, HashSet<Id>, HashSet<Id>) = Default::default();
-        let mut bodies = vec![];
+        let (mut bodies, mut beside) = (vec![], vec![]);
         // First those that stood. Of the others, only what came of them since matters.
         let (stood, others): (Vec<_>, Vec<_>) = then.notes.iter().partition(|note| note.stands);
         for was in stood.into_iter().chain(others) {
@@ -196,20 +196,36 @@ impl Store {
                     decided.push(note);
                 }
             }
-            // Of several that the person wrote one after the other, the last.
+            // Of several that the person wrote one after the other, the last, also if it was there then.
             for note in decided.clone() {
                 let later = self.later(&note.id)?;
-                if decided.iter().any(|other| other.id != note.id && later.contains(&other.id)) {
+                let is_theirs = |id: &Id| *id != note.id && now.get(id).is_some_and(|other| other.confirmed);
+                if later.iter().any(is_theirs) {
                     decided.retain(|other| other.id != note.id);
                 }
             }
-            // One that is forgotten comes back too, because what it corrected is not true any more.
-            if decided.iter().any(|note| note.stands) {
-                decided.retain(|note| note.stands);
+            // One that is forgotten comes back too, because what it corrected is not true any more, unless another one that
+            // the person decided stands in its place.
+            let stand = decided.iter().filter(|note| note.stands).map(|note| self.past(&note.id));
+            let stand = stand.collect::<Result<Vec<_>>>()?;
+            for note in decided.clone().into_iter().filter(|note| !note.stands) {
+                let past = self.past(&note.id)?;
+                if stand.iter().any(|other| is_one_place(&past, other)) {
+                    decided.retain(|other| other.id != note.id);
+                }
             }
             if decided.is_empty() {
                 goes.extend(since);
                 continue;
+            }
+            for id in family.iter().filter(|id| now.get(id).is_some_and(|is| !is.stands)) {
+                let (past, mut new) = (self.past(id)?, vec![]);
+                for note in decided.iter().filter(|note| note.id != *id) {
+                    if is_one_place(&past, &self.past(&note.id)?) {
+                        new.push(note.id.clone());
+                    }
+                }
+                beside.push((id.clone(), new));
             }
             for note in decided {
                 // What became of its words without the person goes. Its words stay, and its topic has the name it had.
@@ -227,6 +243,24 @@ impl Store {
             settled.extend(family);
         }
 
+        // With a merge that goes, nothing comes back that the person decided against. What came of a merge can say more.
+        for (old, new) in beside {
+            let into = &now[&old].into;
+            let mut is_merged = false;
+            for id in self.past(&old)?.keys() {
+                is_merged |= !self.ids("SELECT old FROM became WHERE new=?", id)?.is_empty();
+            }
+            if !new.is_empty() && !is_merged && !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
+                bodies.extend(self.give_way(&[old], &new)?);
+            }
+        }
+        // Of a split that had not arrived whole by then, the rest belongs to it too.
+        let parts = then.notes.iter().filter(|was| was.hidden).flat_map(|was| &was.into);
+        for id in parts.filter(|id| !old.contains_key(id)) {
+            if now.get(id).is_some_and(|is| is.hidden && is.into == [id.clone()]) {
+                bodies.push(Body::mark(id.clone(), Field::Hidden, false));
+            }
+        }
         // Also those of which only the marks came until now.
         bodies.extend(goes.into_iter().map(Body::taken_back));
         for (was, is) in then.notes.iter().filter_map(|was| Some((was, now.get(&was.id)?))) {

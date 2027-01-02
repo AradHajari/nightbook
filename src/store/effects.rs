@@ -30,8 +30,11 @@ impl Memory {
 
     /// Whether the map shows both in the same way. Who approved it is not said there.
     pub fn is_same(&self, other: &Memory) -> bool {
-        let seen = |one: &Memory| (one.title.clone(), one.place.clone(), one.about.clone(), one.rivals.clone());
-        self.stands == other.stands && (!self.stands || seen(self) == seen(other))
+        self.stands == other.stands && (!self.stands || (self.names(), &self.rivals) == (other.names(), &other.rivals))
+    }
+
+    pub fn names(&self) -> (&Option<String>, &[String], &[String]) {
+        (&self.title, &self.place, &self.about)
     }
 }
 
@@ -176,8 +179,43 @@ impl Store {
         };
         let mut changed = effect.all.iter().filter(|one| plain(&one.was) != plain(&one.is)).map(|one| &one.id);
         let Some(first) = changed.next() else { return Ok(false) };
-        let family = self.family(first)?;
-        Ok(changed.any(|id| !family.contains(id)))
+        let known: HashMap<&Id, &Difference> = effect.all.iter().map(|one| (&one.id, one)).collect();
+        // Before it, and now.
+        let stands = |id: &Id| match known.get(id) {
+            Some(one) => Ok([one.stood(), one.stands()]),
+            None => self.stands(id).map(|stands| [stands; 2]),
+        };
+        let counts = |id: &Id| {
+            let was = known.get(id).and_then(|one| one.was.as_ref());
+            Ok::<_, Error>(was.is_some_and(|was| !was.hidden) || !self.is_hidden(&[id.as_str()])?)
+        };
+        let into = |one: &Difference| one.was.iter().flat_map(|was| was.into.clone()).collect::<Vec<_>>();
+        let (mut line, mut all) = (vec![first.clone()], HashSet::from([first.clone()]));
+        while let Some(id) = line.pop() {
+            let mut near =
+                self.ids("SELECT new FROM instead WHERE old=?1 UNION SELECT old FROM instead WHERE new=?1", &id)?;
+            near.extend(known.get(&id).map(|one| into(one)).unwrap_or_default());
+            near.extend(effect.all.iter().filter(|one| into(one).contains(&id)).map(|one| one.id.clone()));
+            // A correction that was taken back replaces nothing.
+            if counts(&id)? {
+                near.extend(self.ids("SELECT old FROM replaces WHERE new=?", &id)?);
+            }
+            for new in self.ids("SELECT new FROM replaces WHERE old=?", &id)? {
+                if counts(&new)? {
+                    near.push(new);
+                }
+            }
+            let here = stands(&id)?;
+            for other in near {
+                // Two parts of what was split long ago have nothing to do with each other any more.
+                let is_old =
+                    matches!((here, stands(&other)?), ([true, true], [false, false]) | ([false, false], [true, true]));
+                if !is_old && all.insert(other.clone()) {
+                    line.push(other);
+                }
+            }
+        }
+        Ok(changed.any(|id| !all.contains(id)))
     }
 
     /// The map as it was before a change that was made in this transaction.
@@ -275,12 +313,36 @@ impl Store {
     /// follows from: that one stands again, as nothing is left of what was made of it, or that an older version went along.
     pub fn tell_older(&mut self) -> Result<()> {
         let void = self.all_ids("SELECT target FROM void")?;
-        let void: Vec<_> = void.into_iter().map(|id| (id, Field::Hidden, false)).collect();
-        let mut bodies = self.marks(&void)?;
-        let sql = "SELECT DISTINCT r.old FROM replaces r JOIN instead i ON i.old=r.new WHERE NOT EXISTS
-                   (SELECT 1 FROM mark WHERE target=r.old AND field='hidden' AND is_on)";
+        let mut bodies = vec![];
+        for id in &void {
+            if let Some(Record { body: Body::Mark { target, into, .. }, .. }) =
+                self.stored(&Body::mark(id.clone(), Field::Hidden, false))?
+            {
+                bodies.push(Body::Mark { target, field: Field::Hidden, on: false, used: None, into });
+            }
+        }
+        // It stood again because what was made of it was erased. If the person had corrected that on another computer, their
+        // correction takes its place when it comes. Who brings it back themselves says nothing of what it had become.
+        let sql = "SELECT DISTINCT old FROM became JOIN erased e ON e.target=new JOIN mark m ON m.target=old
+                   WHERE field='hidden' AND NOT is_on AND m.at>=e.at";
         for old in self.all_ids(sql)? {
-            if let Some(new) = self.replaced_by(&old)?.filter(|_| !void.iter().any(|(id, ..)| *id == old)) {
+            let mut new = vec![];
+            for id in self.ids("SELECT new FROM became WHERE old=?", &old)? {
+                new.extend(self.later(&id)?);
+            }
+            new.retain(|id| *id != old && self.stands(id).unwrap_or(false));
+            new.retain(|id| self.has_mark(id, Field::Confirmed).unwrap_or(false));
+            if !new.is_empty() && self.stands(&old)? {
+                bodies.extend(self.give_way(&[old], &new)?);
+            }
+        }
+        // However long ago they were replaced: not every version names the whole line.
+        let sql = "WITH RECURSIVE line(id) AS
+                   (SELECT old FROM instead UNION SELECT r.old FROM replaces r JOIN line ON r.new=line.id)
+                   SELECT id FROM line WHERE NOT EXISTS
+                   (SELECT 1 FROM mark WHERE target=id AND field='hidden' AND is_on)";
+        for old in self.all_ids(sql)? {
+            if let Some(new) = self.replaced_by(&old)?.filter(|_| !void.contains(&old)) {
                 bodies.extend(self.give_way(&[old], &[new])?);
             }
         }
