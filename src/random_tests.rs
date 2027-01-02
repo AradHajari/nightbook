@@ -874,9 +874,6 @@ impl World {
         }
         let plans = &self.plans[me];
         if let Some(plan) = plans.get(chance.random_range(0..plans.len().max(1))) {
-            let path = format!("plans/{plan}");
-            let asked = api::handle(&pc.app, Viewer::Agent, "GET", &path, &HashMap::new(), &Value::Null);
-            answers.push(asked.unwrap().to_string());
             let own = serde_json::to_string(&pc.plan(plan)).unwrap();
             must!(words(&own, 's').is_disjoint(&erased), "An erased sentence is in a plan: {own}");
         }

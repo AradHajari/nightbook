@@ -204,7 +204,8 @@ describe("the layout", () => {
   test("1,000 memories are laid out in under 100 ms", () => {
     const tree = treeOf(many(1000))
     placesOf(tree)
-    const times = [0, 1, 2].map(() => {
+    // What else the computer does can only make one slower, so the best of them says how long it takes.
+    const times = range(5).map(() => {
       const start = performance.now()
       placesOf(tree)
       return performance.now() - start

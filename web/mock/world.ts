@@ -270,8 +270,7 @@ export class World {
     if (parts[0] === "sharing") return this.share(method, parts.slice(1), query, body)
     if (at === "GET state") return this.state()
     // What agents may read is said in docs/API.md, and past chats are not in it.
-    const isForAll =
-      ["state", "map", "notes", "search", "around"].includes(parts[0]) || (parts[0] === "plans" && parts[1])
+    const isForAll = ["state", "map", "notes", "search", "around"].includes(parts[0])
     if (method === "GET" && query.get("viewer") === "agent" && !isForAll)
       throw new Refusal(`There is nothing at ${path}`, null, 404)
     if (at === "GET map") return { notes: this.live() }
@@ -281,8 +280,7 @@ export class World {
     if (at === "GET messages") return this.messagePage(query)
     if (at === "GET search") return this.search(query)
     if (at === "GET around") return this.around(query)
-    if (at === "GET plans" && parts[1])
-      return { ...this.plan(parts[1]), mayChange: query.get("viewer") !== "agent" }
+    if (at === "GET plans" && parts[1]) return this.plan(parts[1])
     if (at === "POST plans") return this.undoPlan(parts[1], body)
     if (at === "GET checkpoints")
       return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
@@ -592,7 +590,7 @@ export class World {
     if (plan.state === "undone" || mark !== plan.mark) throw changedSince({ plan })
     this.plans.undo(id, groups as number[] | undefined)
     this.tell("memory", "activity")
-    return { ...this.plan(id), mayChange: true }
+    return this.plan(id)
   }
 
   /** What a card shows, and only that, may be taken back with its key: a plan, or a memory that was saved. */

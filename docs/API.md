@@ -2,8 +2,8 @@
 
 The window of Vixi Memory talks to the background process over HTTP on `127.0.0.1`. AI apps do not use this; they use MCP. The
 window in a chat reads the same addresses as MCP resources (`ui://vixi-memory/api/map`). Because an AI can do that too,
-there is only `state`, `map`, `notes`, `search`, `around` and one of the `plans` by its id, all without past chats and without
-anything that was forgotten.
+there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was
+forgotten.
 
 - `vixi-memory open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
   to `POST /api/session` `{ticket}`, gets `{token}`, keeps that in `sessionStorage` and clears the address bar. Every
@@ -110,7 +110,7 @@ type Project = { id: string; name: string; sessions: number; messages: number; n
 | `GET /api/around?ids&near` | `Around`, below: a small piece of the map for one call. `ids`, with commas, are of notes, whole or as agents see them. What is gone is left out. `near`: how many others at most, 12 if not given, up to 500 |
 | `GET /api/changes` | Server-sent events, read with `fetch` because `EventSource` cannot send the token: `{"what": "memory" \| "activity" \| "sharing" \| "models" \| "agents" \| "settings" \| "all"}`. Fetch again. `"all"`: this window was too slow to hear everything |
 | `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out. A `plan` is as it is now |
-| `GET /api/plans/{id}` | `Plan & { mayChange: boolean }`: `false` for an agent, and so in most chats |
+| `GET /api/plans/{id}` | `Plan`. Only for the person |
 | `GET /api/checkpoints` | `{ checkpoints: { id, at, why, memories: number }[] }`, newest first, the last 50: the map as it was before every change on this computer of memories that do not belong together, an undo too. A correction or a merge alone keeps none. Of an agent's, `why` has the `why` of its plan: `Before “…”`. `memories`: how many there were. Only for the person |
 | `GET /api/checkpoints/{id}` | What going back would do: `{ back: Seen[], change: { now: Seen, then: Seen }[], goes: Seen[], since: Seen[], stays: Seen[], mark: string }`. `mark` stands for all of this. `back` stands again, `goes` does not any more, `change` gets its title, place or `about` back. `since` was saved after that and stays, unless it is named in `without`. `stays`: the person corrected it since, so neither its older version nor what belongs to that comes back |
 
@@ -247,6 +247,6 @@ from any page. Whatever is wrong with the key, the status is 403 and the error s
 
 | Request | |
 |---|---|
-| `GET /card/this` | What the card shows, as it is now: the `Plan & { mayChange: boolean }`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: the person approved, renamed, moved or edited it since, so it stays. `null` for a card that only shows memories |
+| `GET /card/this` | What the card shows, as it is now: the `Plan`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: the person approved, renamed, moved or edited it since, so it stays. `null` for a card that only shows memories |
 | `POST /card/undo` `{mark, groups?: number[]}` | Takes that back, or only these groups of a plan, and answers as `this`. Of a plan only if `mark` is still the one that `this` gave. A new memory is forgotten, if it is still as it was saved and nobody brought it back since. Otherwise nothing is done, and the status is 409 |
-| `GET /card/{state, map, notes, search, around, plans/{id}}` | What an agent can read at `/api/` |
+| `GET /card/{state, map, notes, search, around}` | What an agent can read at `/api/` |

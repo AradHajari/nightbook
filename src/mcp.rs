@@ -2010,16 +2010,6 @@ mod tests {
         forgotten_merge(&agent);
         let (text, _) = agent.call("recall", json!({"query": "Which package manager does Harbor use? pnpm"}));
         assert!(!text.contains("Harbor uses"), "{text}");
-        // Nor in what was done.
-        let (id, _) = agent.remember(json!({"text": "Uses the amberboat", "title": "Boat", "place": "Projects/Boat"}));
-        let (_, plan) = rearrange(
-            &agent,
-            json!({"changes": [{"from": [id], "to": []}, {"to": [{"text": "Uses a raft", "title": "Raft", "place": "Projects/Boat"}]}]}),
-        );
-        let path = format!("plans/{}", plan["id"].as_str().unwrap());
-        let of =
-            |viewer| api::handle(&agent.app, viewer, "GET", &path, &HashMap::new(), &Value::Null).unwrap().to_string();
-        assert!(!of(Viewer::Agent).contains("amberboat") && of(Viewer::Person).contains("amberboat"));
     }
 
     #[test]

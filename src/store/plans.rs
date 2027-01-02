@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     api::{LONGEST_NOTE, typed_words},
-    recall::{self, MUST_KNOW},
+    recall::MUST_KNOW,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -617,24 +617,6 @@ impl Store {
     }
 
     // ---- looking ----
-
-    /// A plan as an agent may see it: without what is forgotten, replaced or erased.
-    pub fn plan_for_agent(&mut self, id: &str) -> Result<Option<Plan>> {
-        let Some(mut plan) = self.plan(id)? else { return Ok(None) };
-        let mut is_whole = true;
-        let mut may_see = |id: &Id| {
-            let may = matches!(recall::find(self, id.as_str()), Ok(Some(Found::Note(view))) if !view.hidden);
-            is_whole &= may;
-            may
-        };
-        for group in &mut plan.groups {
-            group.before.retain(|seen| may_see(&seen.id));
-            group.also.retain(|also| may_see(&also.seen.id));
-            group.after.retain(|after| may_see(&after.id));
-        }
-        plan.why.take_if(|_| !is_whole);
-        Ok(Some(plan))
-    }
 
     pub fn plan(&mut self, id: &str) -> Result<Option<Plan>> {
         Ok(self.kept_plan(id)?.map(Plan::from))

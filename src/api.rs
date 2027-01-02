@@ -73,7 +73,7 @@ pub fn status(error: &Error) -> u16 {
 }
 
 /// What an agent may read.
-const FOR_AGENTS: [&str; 6] = ["state", "map", "notes", "search", "around", "plans"];
+const FOR_AGENTS: [&str; 5] = ["state", "map", "notes", "search", "around"];
 
 /// Answers one request. `path` is what follows `/api/`.
 pub fn handle(
@@ -178,8 +178,7 @@ pub fn handle(
             app.changed();
             Ok(json!({"hid": hid, "changed": changed}))
         }
-        ("GET", ["plans", id]) if viewer == Viewer::Agent => plan_json(viewer, lock(&app.store).plan_for_agent(id)?),
-        ("GET", ["plans", id]) => plan_json(viewer, lock(&app.store).plan(id)?),
+        ("GET", ["plans", id]) => plan_json(lock(&app.store).plan(id)?),
         ("POST", ["plans", id]) => undo(app, id, body),
         ("GET", ["checkpoints"]) => Ok(json!({"checkpoints": lock(&app.store).checkpoints()?})),
         ("GET", ["checkpoints", id]) => {
@@ -278,11 +277,8 @@ fn no_checkpoint(id: &str) -> Missing {
 }
 
 /// With it, whether this viewer may decide.
-fn plan_json(viewer: Viewer, plan: Option<Plan>) -> Result<Value> {
-    let plan = plan.with_context(|| Missing("This plan no longer exists".into()))?;
-    let mut json = serde_json::to_value(plan)?;
-    json["mayChange"] = (viewer == Viewer::Person).into();
-    Ok(json)
+fn plan_json(plan: Option<Plan>) -> Result<Value> {
+    Ok(serde_json::to_value(plan.with_context(|| Missing("This plan no longer exists".into()))?)?)
 }
 
 fn undo(app: &App, id: &str, body: &Value) -> Result<Value> {
@@ -291,7 +287,7 @@ fn undo(app: &App, id: &str, body: &Value) -> Result<Value> {
     }
     let groups: Option<Vec<usize>> = serde_json::from_value(body["groups"].clone()).context("Which groups?")?;
     let plan = lock(&app.store).undo_plan(id, groups.as_deref(), mark_in(body)?);
-    let plan = plan_json(Viewer::Person, plan?)?;
+    let plan = plan_json(plan?)?;
     app.changed();
     app.tell("activity");
     Ok(plan)
@@ -1233,13 +1229,11 @@ mod tests {
         let path = format!("plans/{id}");
         let ask_as =
             |viewer, method: &str, path: &str, body: Value| handle(&app, viewer, method, path, &HashMap::new(), &body);
-        let seen = ask_as(Viewer::Agent, "GET", &path, Value::Null).unwrap();
-        assert_eq!((&seen["mayChange"], &seen["state"]), (&json!(false), &json!("applied")));
-        for (method, path) in [("POST", path.as_str()), ("GET", "checkpoints")] {
+        let seen = ask(&app, "GET", &path, Value::Null).unwrap();
+        for (method, path) in [("GET", path.as_str()), ("POST", path.as_str()), ("GET", "checkpoints")] {
             let error = ask_as(Viewer::Agent, method, path, json!({"do": "undo", "mark": seen["mark"]})).unwrap_err();
             assert_eq!(status(&error), 404);
         }
-        let seen = ask(&app, "GET", &path, Value::Null).unwrap();
         assert_eq!(
             seen["counts"],
             json!({"before": 2, "after": 1, "merged": 0, "reworded": 1, "moved": 0, "renamed": 0, "split": 0,
@@ -1249,7 +1243,7 @@ mod tests {
         assert_eq!(status(&ask(&app, "POST", &path, json!({"do": "undo"})).unwrap_err()), 400);
         let yes = json!({"do": "undo", "groups": [2], "mark": seen["mark"]});
         let now = ask(&app, "POST", &path, yes.clone()).unwrap();
-        assert_eq!((&now["state"], &now["mayChange"]), (&json!("applied"), &json!(true)));
+        assert_eq!(now["state"], "applied");
         assert!(now["groups"][1]["undone"] == true && !view(&app, &one).stands() && view(&app, &two).stands());
         let error = ask(&app, "POST", &path, yes).unwrap_err();
         assert!(status(&error) == 409 && error.is::<Otherwise>());
