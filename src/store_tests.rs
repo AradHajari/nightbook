@@ -686,8 +686,8 @@ fn notes_go_with_what_they_were_taken_from_whichever_comes_first() {
             let mut store = Store::in_memory().unwrap();
             store.apply(&order).unwrap();
             assert_eq!(store.counts().unwrap().2, 0);
-            // This computer tells the others, in case they do not know where the note came from.
-            assert_eq!(store.written_by(&[store.me().clone()], 0).unwrap().len(), 1);
+            // This computer tells the others, in case they do not know where the note came from, nor what they made of it.
+            assert_eq!(store.written_by(&[store.me().clone()], 0).unwrap().len(), 2);
         }
     }
 }

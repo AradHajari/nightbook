@@ -696,6 +696,19 @@ fn what_a_memory_quotes_goes_with_the_message_from_all_that_was_made_of_it() {
 }
 
 #[test]
+fn what_is_erased_takes_nothing_that_was_made_of_a_correction_said_elsewhere() {
+    let (mut store, [.., kettle]) = harbor();
+    let said = crate::store::tests::typed(&mut store, "My locker code is heron seven");
+    let old = Note { quote: Some("locker code is heron".into()), ..at("Has a locker code", "Me/Gym") };
+    let new = Note { quote: Some("I left the gym".into()), replaces: old.line(), ..at("Left the gym", "Me/Gym") };
+    store.write(vec![Body::Note(old), Body::Note(new.clone())]).unwrap();
+    store.link_quotes().unwrap();
+    let (_, both) = merge(&mut store, &new, &kettle);
+    crate::api::erase_all(&mut store, said.as_str(), true).unwrap();
+    assert!(view(&store, &both).stands());
+}
+
+#[test]
 fn going_back_never_brings_back_what_the_person_corrected() {
     let mut store = Store::in_memory().unwrap();
     let red = at("The gate is red", "Work/Yard");
@@ -903,6 +916,21 @@ fn what_came_back_by_an_erasure_gives_way_to_a_correction_that_arrives_later() {
 }
 
 #[test]
+fn an_erasure_says_that_nothing_comes_back_where_a_correction_from_elsewhere_stands() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let (_, both) = merge(&mut store, &pnpm, &node);
+    let mut far = other(&store);
+    approved(&mut far, &Note { place: both.place.clone(), ..note("Harbor uses bun with Node 24", &[&both]) });
+    crate::api::erase_all(&mut store, both.id.as_str(), false).unwrap();
+    let npm = Note { place: pnpm.place.clone(), ..note("Harbor uses npm", &[&pnpm]) };
+    approved(&mut store, &npm);
+    store.apply(&far.records().unwrap()).unwrap();
+    assert_eq!(crate::api::would_erase(&mut store, npm.id.as_str()).unwrap()["again"], json!([]));
+    crate::api::erase_all(&mut store, npm.id.as_str(), false).unwrap();
+    assert!(!view(&store, &pnpm).stands());
+}
+
+#[test]
 fn an_undo_does_not_bring_back_what_the_person_corrected_elsewhere_meanwhile() {
     let (mut store, [.., kettle]) = harbor();
     let mut far = other(&store);
@@ -948,4 +976,85 @@ fn going_back_leaves_what_was_corrected_before_also_if_it_was_approved_elsewhere
     change(&mut store, reword(&now.id, "Rust is for Kettle"));
     go_back(&mut store, point.as_str(), &[]).unwrap();
     assert!(view(&store, &now).stands() && !view(&store, &kettle).stands());
+}
+
+#[test]
+fn erased_words_go_from_what_was_made_of_them_where_nobody_knew_their_message() {
+    let old = Note { quote: Some("locker code is heron".into()), ..at("Has a locker code", "Me/Gym") };
+    let tea = at("Drinks tea", "Me/Food");
+    let mut far = Store::in_memory().unwrap();
+    far.write([&old, &tea].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+    for is_undone in [false, true] {
+        let mut store = other(&far);
+        let (plan, both) = merge(&mut store, &old, &tea);
+        let parts = json!([{"text": "Has a locker"}, {"text": "Drinks green tea"}]);
+        let parts = change(&mut store, json!({"changes": [{"from": [both.id], "to": parts}]}));
+        if is_undone {
+            undo(&mut store, &parts.id).unwrap();
+            undo(&mut store, &plan.id).unwrap();
+        }
+        let mut home = other(&far);
+        let said = crate::store::tests::typed(&mut home, "My locker code is heron seven");
+        home.link_quotes().unwrap();
+        crate::api::erase_all(&mut home, said.as_str(), true).unwrap();
+        let mut third = other(&home);
+        third.apply(&store.records().unwrap()).unwrap();
+        store.apply(&home.records().unwrap()).unwrap();
+        for store in [&store, &third] {
+            assert!(!format!("{:?}", store.records().unwrap()).contains("heron"), "undone: {is_undone}");
+            standing(store, [&tea]);
+        }
+    }
+}
+
+#[test]
+fn an_undo_leaves_the_name_that_a_merged_memory_got_elsewhere() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let mut far = other(&store);
+    let wish = json!({"topics": [{"from": "Projects/Harbor", "to": "Projects/Marina"}],
+        "changes": [{"from": [pnpm.id, node.id], "to": [{"text": "Both in one"}]}]});
+    let plan = change(&mut store, wish);
+    far.write(vec![Body::Note(Note { title: Some("Packages".into()), ..pnpm.clone() })]).unwrap();
+    store.apply(&far.records().unwrap()).unwrap();
+    let plan = store.plan(plan.id.as_str()).unwrap().unwrap();
+    assert_eq!(plan.groups.iter().map(|group| group.outdated).collect::<Vec<_>>(), [false, true]);
+    undo(&mut store, &plan.id).unwrap();
+    assert!(!view(&store, &pnpm).stands());
+    assert_eq!(view(&store, &pnpm).spot.title, "Packages");
+}
+
+#[test]
+fn going_back_brings_nothing_back_that_the_person_decided_against_elsewhere() {
+    let (mut store, [pnpm, .., kettle]) = harbor();
+    let point = store.keep("", None, &store.map().unwrap()).unwrap();
+    let [npm, yarn] =
+        ["Harbor uses npm", "Harbor uses yarn"].map(|text| Note { place: pnpm.place.clone(), ..note(text, &[&pnpm]) });
+    store.write([&npm, &yarn].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+    let rust = Note { place: kettle.place.clone(), ..note("Kettle is written in Rust", &[&kettle]) };
+    approved(&mut store, &rust);
+    // Of the two they choose one, while here the other is merged.
+    let mut far = other(&store);
+    far.mark(&[(yarn.id.clone(), Field::Confirmed, true), (npm.id.clone(), Field::Hidden, true)]).unwrap();
+    merge(&mut store, &npm, &rust);
+    store.apply(&far.records().unwrap()).unwrap();
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    assert_eq!([&npm, &yarn, &rust].map(|note| view(&store, note).stands()), [false, true, true]);
+}
+
+#[test]
+fn going_back_to_half_a_split_brings_back_all_of_it() {
+    let (mut store, [pnpm, ..]) = harbor();
+    let mut far = other(&store);
+    let parts = json!([{"text": "Harbor has packages"}, {"text": "They are from pnpm"}]);
+    let plan = change(&mut far, json!({"changes": [{"from": [pnpm.id], "to": parts}]}));
+    let parts = made(&far, &plan);
+    let records = far.records().unwrap();
+    let is_late = |record: &Record| matches!(&record.body, Body::Note(note) if note.id == parts[1].id);
+    store.apply(&records.iter().filter(|record| !is_late(record)).cloned().collect::<Vec<_>>()).unwrap();
+    let point = store.keep("", None, &store.map().unwrap()).unwrap();
+    undo(&mut far, &plan.id).unwrap();
+    store.apply(&[records, far.records().unwrap()].concat()).unwrap();
+    assert!(view(&store, &pnpm).stands());
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    assert!(parts.iter().all(|part| view(&store, part).stands()) && !view(&store, &pnpm).stands());
 }

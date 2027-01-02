@@ -766,7 +766,12 @@ impl Store {
                 match (left[id], self.memory(id)?) {
                     // Of one that was erased since, nothing is left to do.
                     (_, None) => {}
-                    (Some(left), Some(now)) if left.is_same(&now) && left.into == now.into => {
+                    // What is not in the map can have got another name elsewhere, and would lose it.
+                    (Some(left), Some(now))
+                        if left.is_same(&now)
+                            && left.into == now.into
+                            && (!comes && group.kind != Kind::Topic || left.names() == now.names()) =>
+                    {
                         same.insert(id.clone());
                     }
                     _ => is_all = false,

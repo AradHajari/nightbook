@@ -10,7 +10,7 @@ use crate::{
     home::Home,
     mcp::{self, Client},
     recall::{self, lock},
-    record::{Body, Field, Id, Message, Note, Session, Who, now},
+    record::{Body, Field, Id, Message, Note, Record, Session, Who, now},
     store::{
         Found, NoteView, Store,
         checkpoints::{Checkpoint, WayBack},
@@ -214,10 +214,14 @@ struct World {
     erased: BTreeMap<String, Id>,
     /// What the person typed and then erased with all that came of it.
     unsaid: BTreeMap<String, Id>,
+    /// The facts of the memory that an agent saved of what the person typed.
+    rests: BTreeMap<String, BTreeSet<String>>,
     /// Which sentence the person corrected, and with what.
     corrected: BTreeMap<String, Id>,
     /// What agents did on each computer.
     plans: [Vec<Id>; 3],
+    /// Which computers heard nothing since but all that the others knew.
+    heard_all: [bool; 3],
 }
 
 /// Something that may not be.
@@ -316,7 +320,9 @@ impl World {
                     let about = if chance.random_bool(0.3) { vec!["Harbor"] } else { vec![] };
                     let mut new = json!({"text": text, "title": title, "place": to, "about": about});
                     if chance.random_bool(0.5) {
-                        new["quote"] = json!(self.types(pc));
+                        let quote = self.types(pc);
+                        self.rests.extend(words(&quote, 't').into_iter().map(|said| (said, facts(&text))));
+                        new["quote"] = json!(quote);
                     }
                     let said = pc.call(chat, "remember", new);
                     must!(said.1, "{}", said.0);
@@ -387,7 +393,10 @@ impl World {
                 }
                 let now = pc.map();
                 for (gone, _) in map.iter().filter(|(id, _)| !now.contains_key(id)) {
-                    must!(gone == id, "{gone} went with {id}");
+                    // Or a correction of it came back, which had been merged.
+                    let by = pc.view(gone).and_then(|view| view.replaced_by);
+                    let is_back = by.is_some_and(|by| now.contains_key(&by) && !map.contains_key(&by));
+                    must!(gone == id || is_back, "{gone} went with {id}");
                 }
                 let came: BTreeSet<&str> =
                     now.iter().filter(|(id, _)| !map.contains_key(id)).map(|(_, one)| one.text.as_str()).collect();
@@ -407,12 +416,24 @@ impl World {
             What::Older => self.older(pc, me, &notes, &mut chance),
             What::Hear => {
                 let from = (me + chance.random_range(1..3)) % 3;
-                let mut records = lock(&all[from].app.store).records().unwrap();
-                records.shuffle(&mut chance);
-                records.truncate(chance.random_range(0..=records.len()));
+                // What is written at once arrives together. One erasure can be noted by several.
+                let records = lock(&all[from].app.store).records().unwrap();
+                let (erased, mut records): (Vec<_>, Vec<_>) =
+                    records.into_iter().partition(|record| matches!(record.body, Body::Erased { .. }));
+                records.sort_by_key(|record| (record.stamp.by.clone(), record.stamp.at));
+                let is_near =
+                    |one: &Record, next: &Record| one.stamp.by == next.stamp.by && next.stamp.at - one.stamp.at <= 1;
+                let mut parts: Vec<Vec<Record>> = records.chunk_by(is_near).map(<[Record]>::to_vec).collect();
+                parts.shuffle(&mut chance);
+                parts.truncate(chance.random_range(0..=parts.len()));
+                records = parts.concat();
+                if chance.random_bool(0.5) {
+                    records.extend(erased);
+                }
                 let mut store = lock(&pc.app.store);
                 store.apply(&records).unwrap();
                 store.link_quotes().unwrap();
+                self.heard_all[me] = false;
             }
             What::HearAll => self.hear_all(all)?,
             _ => {}
@@ -451,11 +472,17 @@ impl World {
             self.touch(me, &facts(&note.text));
             self.gone.extend(self.near.last().unwrap().0.clone());
         }
-        self.unsaid.extend(words(&message.text, 't').into_iter().map(|said| (said, message.id.clone())));
-        self.is_unsaid(pc)
+        for said in words(&message.text, 't') {
+            // Also if the memory has not arrived here yet.
+            self.touch(me, &self.rests[&said].clone());
+            self.gone.extend(self.near.last().unwrap().0.clone());
+            self.unsaid.insert(said, message.id.clone());
+        }
+        // Of a memory that arrived alone, without what it was made of, nobody knows yet that it goes.
+        if self.heard_all[me] { self.is_unsaid(pc) } else { Ok(()) }
     }
 
-    /// What was erased is in no copy, as far as this computer heard.
+    /// What was erased is in no copy.
     fn is_unsaid(&self, pc: &Computer) -> Checked {
         let ids: Vec<Id> =
             pc.get::<Vec<Checkpoint>>("checkpoints", "checkpoints").into_iter().map(|one| one.id).collect();
@@ -773,6 +800,7 @@ impl World {
             store.link_quotes().unwrap();
             store.repack().unwrap();
         }
+        self.heard_all = [true; 3];
         let map = all[0].map();
         // To an older version nothing became something else, and two that were made of the same do not disagree.
         let old = as_older(&lock(&all[0].app.store));

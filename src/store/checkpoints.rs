@@ -171,7 +171,7 @@ impl Store {
         let old: HashMap<&Id, &Memory> = then.notes.iter().map(|note| (&note.id, note)).collect();
         let now: HashMap<Id, Memory> = self.map()?.notes.into_iter().map(|note| (note.id.clone(), note)).collect();
         let (mut stays, mut settled, mut goes): (HashSet<Id>, HashSet<Id>, HashSet<Id>) = Default::default();
-        let mut bodies = vec![];
+        let (mut bodies, mut beside) = (vec![], vec![]);
         // First those that stood. Of the others, only what came of them since matters.
         let (stood, others): (Vec<_>, Vec<_>) = then.notes.iter().partition(|note| note.stands);
         for was in stood.into_iter().chain(others) {
@@ -218,6 +218,15 @@ impl Store {
                 goes.extend(since);
                 continue;
             }
+            for id in family.iter().filter(|id| now.get(id).is_some_and(|is| !is.stands)) {
+                let (past, mut new) = (self.past(id)?, vec![]);
+                for note in decided.iter().filter(|note| note.id != *id) {
+                    if is_one_place(&past, &self.past(&note.id)?) {
+                        new.push(note.id.clone());
+                    }
+                }
+                beside.push((id.clone(), new));
+            }
             for note in decided {
                 // What became of its words without the person goes. Its words stay, and its topic has the name it had.
                 let later = self.later(&note.id)?;
@@ -234,6 +243,24 @@ impl Store {
             settled.extend(family);
         }
 
+        // With a merge that goes, nothing comes back that the person decided against. What came of a merge can say more.
+        for (old, new) in beside {
+            let into = &now[&old].into;
+            let mut is_merged = false;
+            for id in self.past(&old)?.keys() {
+                is_merged |= !self.ids("SELECT old FROM became WHERE new=?", id)?.is_empty();
+            }
+            if !new.is_empty() && !is_merged && !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
+                bodies.extend(self.give_way(&[old], &new)?);
+            }
+        }
+        // Of a split that had not arrived whole by then, the rest belongs to it too.
+        let parts = then.notes.iter().filter(|was| was.hidden).flat_map(|was| &was.into);
+        for id in parts.filter(|id| !old.contains_key(id)) {
+            if now.get(id).is_some_and(|is| is.hidden && is.into == [id.clone()]) {
+                bodies.push(Body::mark(id.clone(), Field::Hidden, false));
+            }
+        }
         // Also those of which only the marks came until now.
         bodies.extend(goes.into_iter().map(Body::taken_back));
         for (was, is) in then.notes.iter().filter_map(|was| Some((was, now.get(&was.id)?))) {

@@ -30,8 +30,11 @@ impl Memory {
 
     /// Whether the map shows both in the same way. Who approved it is not said there.
     pub fn is_same(&self, other: &Memory) -> bool {
-        let seen = |one: &Memory| (one.title.clone(), one.place.clone(), one.about.clone(), one.rivals.clone());
-        self.stands == other.stands && (!self.stands || seen(self) == seen(other))
+        self.stands == other.stands && (!self.stands || (self.names(), &self.rivals) == (other.names(), &other.rivals))
+    }
+
+    pub fn names(&self) -> (&Option<String>, &[String], &[String]) {
+        (&self.title, &self.place, &self.about)
     }
 }
 

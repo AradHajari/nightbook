@@ -5,7 +5,8 @@ use crate::{
     home::create_private,
     project::NONE,
     record::{
-        Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Used, Who, notes_of, now, project_id,
+        Body, Field, Id, Identity, Link, Message, Note, Record, Session, Stamp, Used, Who, notes_of, now, origin,
+        project_id,
     },
     redact::{self, redact},
     share::{Trouble, limits},
@@ -615,10 +616,15 @@ impl Store {
 
     /// Merges one record.
     fn apply_one(&mut self, record: &Record, applied: &mut Applied) -> Result<()> {
-        if let Body::Link(Link { note, source, session }) = &record.body
-            && (self.is_erased(&notes_of(source))? || self.is_erased(&notes_of(session))?)
-        {
-            self.bury(note, applied)?;
+        if let Body::Link(Link { note, source, session }) = &record.body {
+            // Also of a note that is not there any more: what was made of it can come later.
+            for target in [notes_of(source), notes_of(session)] {
+                let sql = "INSERT OR IGNORE INTO taken VALUES(?,?)";
+                self.db.prepare_cached(sql)?.execute([target.as_str(), note.as_str()])?;
+                if self.is_erased(&target)? {
+                    self.bury(note, applied)?;
+                }
+            }
         }
         if self.is_covered(&record.body)? {
             return Ok(());
@@ -692,10 +698,6 @@ impl Store {
                 self.refresh("id=?", &note.id)?;
             }
             Body::Link(Link { note, source, session }) => {
-                for target in [notes_of(source), notes_of(session)] {
-                    let sql = "INSERT OR IGNORE INTO taken VALUES(?,?)";
-                    self.db.prepare_cached(sql)?.execute([target.as_str(), note.as_str()])?;
-                }
                 let link = params![note.as_str(), source.as_str(), session.as_str(), at, by];
                 self.db.prepare_cached("INSERT INTO link VALUES(?,?,?,?,?)")?.execute(link)?;
             }
@@ -723,7 +725,7 @@ impl Store {
             }
             Body::Erased { target } => {
                 self.erase(target, *at, by, applied)?;
-                for note in self.ids("SELECT note FROM taken WHERE target=?", target)? {
+                for note in self.taken_from(target)? {
                     self.bury(&note, applied)?;
                 }
             }
@@ -824,7 +826,6 @@ impl Store {
         for sql in [
             "DELETE FROM mark WHERE target=? AND field<>'hidden'",
             "DELETE FROM link WHERE note=?",
-            "DELETE FROM taken WHERE note=?",
             "DELETE FROM used WHERE note=?",
         ] {
             self.db.prepare_cached(sql)?.execute([id])?;
@@ -833,15 +834,27 @@ impl Store {
         self.forget_past(target)
     }
 
+    /// The notes that go when this is erased.
+    fn taken_from(&self, target: &Id) -> Result<Vec<Id>> {
+        self.ids("SELECT note FROM taken WHERE target=?", target)
+    }
+
     /// Erases a note because what it came from was erased. This computer says so, for those that do not know where the
     /// note came from.
     fn bury(&mut self, note: &Id, applied: &mut Applied) -> Result<()> {
-        if !self.is_erased(note)? {
-            let at = self.next_time()?;
-            self.use_time(at)?;
-            let me = self.me.clone();
-            self.erase(note, at, me.as_str(), applied)?;
-            applied.changed += 1;
+        // What was made of it where nobody knew yet what it came from goes too.
+        let made = notes_of(&origin(note));
+        for target in [note, &made] {
+            if !self.is_erased(target)? {
+                let at = self.next_time()?;
+                self.use_time(at)?;
+                let me = self.me.clone();
+                self.erase(target, at, me.as_str(), applied)?;
+                applied.changed += 1;
+                for new in if *target == made { self.taken_from(target)? } else { vec![] } {
+                    self.bury(&new, applied)?;
+                }
+            }
         }
         Ok(())
     }
@@ -1360,7 +1373,8 @@ impl Store {
         let accepted = !confirmed && conflicts_with.is_empty() && self.has_mark(&note.id, Field::Accepted)?;
         // Of several one that is still there and the person's, and rather one of its own project.
         let sql = "SELECT l.source FROM link l LEFT JOIN item i ON i.id=l.source LEFT JOIN session s ON s.id=l.session
-                   WHERE l.note=? ORDER BY i.who IS NOT 0, i.id IS NULL, coalesce(s.project<>?,0), l.source LIMIT 1";
+                   WHERE l.note=? AND l.source<>l.session
+                   ORDER BY i.who IS NOT 0, i.id IS NULL, coalesce(s.project<>?,0), l.source LIMIT 1";
         let mut query = self.db.prepare_cached(sql)?;
         let source = query.query_row(params![note.id.as_str(), note.project], |row| read_id(row, 0)).optional()?;
         let spot = self.topics()?.spot(&note);
@@ -1601,10 +1615,17 @@ impl Store {
         Ok(bodies)
     }
 
-    /// Where a note came from, its new ones came from too, so that each goes when those words are erased.
+    /// Where a note came from, its new ones came from too, so that each goes when those words are erased. If it quotes
+    /// something, they also came from the note itself: perhaps another computer knows where that is from, see
+    /// [`record::origin`].
     pub fn links_on(&self, old: &Note, new: &[Note]) -> Result<Vec<Body>> {
+        let mut links = self.all_links(&old.id)?;
+        if old.quote.is_some() {
+            let id = origin(&old.id);
+            links.push(Link { note: old.id.clone(), source: id.clone(), session: id });
+        }
         let mut bodies = vec![];
-        for link in self.links_of(&old.id)? {
+        for link in links {
             let same = new.iter().filter(|new| new.is_from(old));
             bodies.extend(same.map(|new| Body::Link(Link { note: new.id.clone(), ..link.clone() })));
         }
@@ -2082,7 +2103,12 @@ impl Store {
             .collect())
     }
 
+    /// The messages that a note is from.
     pub fn links_of(&self, note: &Id) -> Result<Vec<Link>> {
+        Ok(self.all_links(note)?.into_iter().filter(|link| link.source != link.session).collect())
+    }
+
+    fn all_links(&self, note: &Id) -> Result<Vec<Link>> {
         let mut query = self.db.prepare_cached("SELECT source, session FROM link WHERE note=?")?;
         let links = query.query_map([note.as_str()], |row| {
             Ok(Link { note: note.clone(), source: read_id(row, 0)?, session: read_id(row, 1)? })
@@ -2098,8 +2124,10 @@ impl Store {
             // What was made of a note that is from there has its words, also if nobody linked it.
             let made = self.made_of(&from)?;
             along.taken.extend(from.iter().chain(&made).cloned());
-            along.erasures.extend(if doubtful.is_empty() { vec![notes_of(target)] } else { from });
-            along.erasures.extend(made);
+            if doubtful.is_empty() {
+                along.erasures.push(notes_of(target));
+            }
+            along.erasures.extend(from.into_iter().chain(made).flat_map(|id| [notes_of(&origin(&id)), id]));
             along.alike.extend(doubtful);
         }
         // The words of the notes that go are among those that can still be read elsewhere.
@@ -2152,7 +2180,11 @@ impl Store {
         let (mut line, mut out) = (notes.to_vec(), vec![]);
         while let Some(id) = line.pop() {
             let Some(old) = self.note(&id)? else { continue };
-            for new in self.newer(&id)? {
+            // Through a correction only if that is from there itself: its older versions are marked as merged too.
+            let sql =
+                "SELECT new FROM replaces WHERE old=?1 UNION SELECT i.new FROM instead i WHERE i.old=?1 AND NOT EXISTS
+                       (SELECT 1 FROM replaces r JOIN instead n ON n.old=r.new WHERE r.old=?1 AND n.new=i.new)";
+            for new in self.ids(sql, &id)? {
                 let Some(new) = self.note(&new)? else { continue };
                 let is_known = new.replaces.contains(&id) && !self.links_of(&new.id)?.is_empty();
                 if !is_known && new.is_from(&old) && !out.contains(&new.id) && !notes.contains(&new.id) {
@@ -2168,7 +2200,7 @@ impl Store {
     /// elsewhere, or perhaps from elsewhere.
     fn notes_from(&self, target: &Id) -> Result<(Vec<Id>, Vec<Id>)> {
         let (mut from, mut doubtful) = (vec![], vec![]);
-        for id in self.ids("SELECT note FROM taken WHERE target=?", &notes_of(target))? {
+        for id in self.taken_from(&notes_of(target))? {
             let mut is_from = true;
             if let Some(Found::Note(view)) = self.find(id.as_str())? {
                 is_from = false;
@@ -2310,7 +2342,8 @@ WHERE words MATCH ?1 AND i.who=?2 AND (?3 IS NULL OR s.project=?3) ORDER BY i.sa
 const LOOKING: &str =
     "SELECT at,by,tag,cuts,id,session,seq,who,said,text,note FROM item WHERE json_extract(note,'$.quote') IS NOT NULL
                        AND NOT EXISTS (SELECT 1 FROM link l LEFT JOIN session s ON s.id=l.session
-                                       WHERE l.note=item.id AND coalesce(s.project=item.project,1)
+                                       WHERE l.note=item.id AND l.source<>l.session
+                                       AND coalesce(s.project=item.project,1)
                                        AND NOT EXISTS (SELECT 1 FROM erased WHERE target IN (l.source,l.session)))";
 /// What a note came from. With each, which split lies between, if one does.
 type Past = HashMap<Id, HashSet<Option<Id>>>;

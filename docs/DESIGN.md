@@ -134,7 +134,8 @@ correction or a merge is one change, and its own undo is enough. The checkpoint 
 place, subjects and marks, without their sentences, which never change. It is a few kilobytes, only on this computer,
 and the last 50 stay. What was merged, and is not any more, does not belong together. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
 it out. What the person corrected or approved since stays, with all that belongs to it. If that correction was forgotten,
-it comes back, and not what it corrected, for each part of a split alone. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
+it comes back, and not what it corrected, for each part of a split alone. Nor does anything come back from a merge
+that the person decided against since. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
 and writes ordinary records, so the other computers follow.
 
 What is erased goes from plans and checkpoints as well, with the reason that the agent gave for the plan.
@@ -178,7 +179,9 @@ across.
 | `erased` | hash of the target's identity | nothing |
 
 Links are only ever added. Two computers can find the words of a note in two messages, and erasing either message with
-its notes has to find the note, whatever arrives first.
+its notes has to find the note, whatever arrives first. A note can be merged or split on a computer that does not
+know yet which message its quote is from. So what is made of it gets a second link, to the note itself, in which message and
+session are both the hash of that note, and goes as soon as the two computers hear of each other.
 
 Only text, dates and names are shared. The word index and the vectors are rebuilt on each computer.
 

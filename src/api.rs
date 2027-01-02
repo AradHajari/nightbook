@@ -8,7 +8,7 @@ use crate::{
     cuts::GONE,
     project::NONE,
     recall::{self, Hit, Question, heard, is_weak, lock, recall, same, shown, telling, words_of},
-    record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
+    record::{Body, Field, Id, Message, Note, Stamp, Who, now, project_id},
     share::{Needs, Trouble},
     store::{
         Along, Change, Found, Marked, NoteView, Page, ProjectView, SessionView, Store,
@@ -863,9 +863,8 @@ fn save_note(app: &App, body: &Value) -> Result<Value> {
 /// about, and where it came from. What the person writes is confirmed, and they know these `names`; what an agent wrote
 /// waits for them.
 fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change, names: &[String]) -> Result<Id> {
-    let (id, mut links) = (new.id.clone(), vec![]);
+    let id = new.id.clone();
     if let Some(NoteView { note: old, .. }) = old {
-        links = store.links_of(&old.id)?;
         new.replaces = old.line();
         new.replaces.retain(|old| *old != id);
         new = Note { title: old.title.clone(), place: old.place.clone(), about: old.about.clone(), ..new };
@@ -876,7 +875,10 @@ fn save(store: &mut Store, mut new: Note, old: Option<&NoteView>, change: Change
         (_, place) => spelled(store, Change { place, ..change })?,
     };
     change.apply(&mut new);
-    let mut bodies: Vec<Body> = links.into_iter().map(|link| Body::Link(Link { note: id.clone(), ..link })).collect();
+    let mut bodies = match old {
+        Some(old) => store.links_on(&old.note, std::slice::from_ref(&new))?,
+        None => vec![],
+    };
     if new.agent.is_none() {
         bodies.push(Body::mark(id.clone(), Field::Confirmed, true));
     }
@@ -1093,7 +1095,10 @@ fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<HashSet<Id>> {
             notes.push(Body::Erased { target: id.clone() });
         }
     }
-    let (_, effect) = store.trial(|store| store.write(notes))?;
+    let (_, effect) = store.trial(|store| {
+        store.write(notes)?;
+        store.tell_older()
+    })?;
     Ok(effect.came().map(|one| one.id.clone()).collect())
 }
 
