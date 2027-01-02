@@ -146,7 +146,7 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
           />
         </Rest>
       )}
-      <Rows of={rowsOf([...others, ...moves]).map(asThen)} onNear={setNear} />
+      <Rows of={rowsOf([...others, ...moves]).map(asThen)} sides={["Now", "After"]} onNear={setNear} />
       {back.stays.length > 0 && (
         <Rest
           name="corrected by you since then"

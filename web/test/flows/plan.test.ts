@@ -305,6 +305,19 @@ test("the map before a change is kept, also after an undo, and the person can go
   expect(await placeOf(page, "Wind in knots")).toBe("Projects/Seamark")
 })
 
+test("a row of a checkpoint says now and after, as the map beside it", async ({ page }) => {
+  await open(page, "demo")
+  const ids = await Promise.all(["Vegetarian", "Coffee without milk"].map((one) => titled(page, one)))
+  const changes = ids.map(({ id }, i) => ({ from: [id], to: [{ title: `Food ${i}`, place: "Me/Food" }] }))
+  await openPlan(page, { why: "Food in one place", changes })
+  await page.goto("/#/checkpoints")
+  await page.getByRole("button", { name: /Food in one place/ }).click()
+  await page.getByRole("button", { name: /^Vegetarian/ }).click()
+  await expect(row(page, "Vegetarian").locator("small")).toHaveText(["Now", "After"])
+  await expect(row(page, "Vegetarian")).toContainText(/Now\s*Food 0.*After/)
+  await expect(page.getByRole("radio")).toHaveCount(2)
+})
+
 test("what the person corrected since a checkpoint stays, each in a row of its own", async ({ page }) => {
   await open(page, "demo")
   await openPlan(page)

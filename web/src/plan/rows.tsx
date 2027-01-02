@@ -13,6 +13,8 @@ type Shown = {
   controlOf?: (row: Row) => ReactNode
   /** Is under it once it is open. */
   insideOf?: (row: Row) => ReactNode
+  /** What its two sides are called. */
+  sides?: [string, string]
 }
 
 /** What changed, a row for each. A press on one shows more of it. */
@@ -26,7 +28,7 @@ export function Rows({ of, ...shown }: Shown & { of: Row[] }) {
   )
 }
 
-function One({ row, isStill, onNear, controlOf, insideOf }: Shown & { row: Row }) {
+function One({ row, isStill, onNear, controlOf, insideOf, sides = ["Before", "Now"] }: Shown & { row: Row }) {
   const { n, section, title, isGone, line, place, old, now, isOpen } = row
   const [wantsOpen, setOpen] = useState(isOpen)
   const inside = insideOf?.(row)
@@ -75,8 +77,8 @@ function One({ row, isStill, onNear, controlOf, insideOf }: Shown & { row: Row }
         </div>
       )}
       {controlOf?.(row)}
-      {isShown && <Side of={old} name={now.length ? "Before" : null} />}
-      {isShown && <Side of={now} name={old.length ? "Now" : null} />}
+      {isShown && <Side of={old} name={now.length ? sides[0] : null} />}
+      {isShown && <Side of={now} name={old.length ? sides[1] : null} />}
       {isShown && inside}
     </li>
   )
