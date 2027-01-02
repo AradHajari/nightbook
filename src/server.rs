@@ -9,7 +9,7 @@ use crate::{
     mcp,
     recall::lock,
     share::{Needs, Trouble},
-    store::{Saved, Store, plans::Otherwise},
+    store::{Saved, Store, checkpoints::AnotherWay, plans::Otherwise},
 };
 use anyhow::{Context, Result};
 use axum::{
@@ -425,6 +425,9 @@ async fn window(State(server): Shared, request: Request) -> Response {
             let mut answer = json!({"error": text, "help": help, "needs": needs});
             if let Some(Otherwise(plan)) = error.downcast_ref() {
                 (answer["needs"], answer["plan"]) = (json!(Needs::Reading), json!(plan));
+            }
+            if let Some(AnotherWay(way)) = error.downcast_ref() {
+                (answer["needs"], answer["checkpoint"]) = (json!(Needs::Reading), json!(way));
             }
             (status, axum::Json(answer)).into_response()
         }

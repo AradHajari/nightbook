@@ -516,7 +516,7 @@ fn damage(home: &Home) -> Trouble {
     Trouble { text: "The file with your memory is damaged.".into(), help: Some(help), needs: None }
 }
 
-fn is_damage(error: &Error) -> bool {
+pub fn is_damage(error: &Error) -> bool {
     matches!(sqlite_code(error), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase))
 }
 

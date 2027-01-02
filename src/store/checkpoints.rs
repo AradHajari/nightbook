@@ -1,7 +1,7 @@
 //! The map as it was before something changed several memories, so that there is a way back of which nobody has to think.
 //! It is small and only on this computer. Going back writes ordinary records. docs/DESIGN.md, section 1.
 
-use super::{plans::Seen, *};
+use super::{effects::Memory, plans::Seen, *};
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "
@@ -16,25 +16,10 @@ const TITLE: usize = 16;
 /// All notes, also those that do not stand, and the projects that are hidden.
 #[derive(Serialize, Deserialize)]
 pub struct Map {
-    notes: Vec<Kept>,
-    projects: Vec<Id>,
+    pub(super) notes: Vec<Memory>,
+    pub(super) projects: Vec<Id>,
     /// The plans that were done and not undone.
     plans: Vec<Id>,
-}
-
-/// A note without its text, which never changes.
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct Kept {
-    id: Id,
-    title: Option<String>,
-    place: Vec<String>,
-    about: Vec<String>,
-    was: Vec<String>,
-    former: Vec<String>,
-    hidden: bool,
-    into: Vec<Id>,
-    confirmed: bool,
-    stands: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -47,8 +32,10 @@ pub struct Checkpoint {
 }
 
 /// What going back does.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct WayBack {
+    /// Another word when it would do something else. Who says yes says with it what they saw.
+    pub mark: String,
     /// Stands again.
     pub back: Vec<Seen>,
     /// Has another title or place, or is about something else.
@@ -61,79 +48,39 @@ pub struct WayBack {
     pub stays: Vec<Seen>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Changed {
     pub now: Seen,
     pub then: Seen,
 }
 
-impl Store {
-    /// Makes a change as a whole, and keeps the map from before it if more than one memory is another one then. A
-    /// correction counts as one. In a damaged file the change is worth more than the way back.
-    pub fn keeping<T>(&mut self, why: &str, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
-        self.whole(|store| {
-            let before = store.map().ok();
-            let done = change(store)?;
-            if let Some(before) = before
-                && store.differ(&before)? > 1
-            {
-                store.keep(why, None, &before)?;
-            }
-            Ok(done)
-        })
-    }
+/// Going back does something else by now than the person saw, so nothing was done. This is what it would do.
+#[derive(Debug)]
+pub struct AnotherWay(pub Box<WayBack>);
 
+impl std::fmt::Display for AnotherWay {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("Something changed since you looked at this checkpoint, so nothing was done")
+    }
+}
+
+impl std::error::Error for AnotherWay {}
+
+impl Store {
     pub(super) fn map(&self) -> Result<Map> {
         let mut query = self.db.prepare_cached("SELECT note FROM item WHERE note IS NOT NULL")?;
         let mut rows = query.query([])?;
-        let (mut notes, mut projects) = (vec![], vec![]);
+        let mut notes = vec![];
         while let Some(row) = rows.next()? {
             let Ok(note) = serde_json::from_str::<Note>(row.get_ref(0)?.as_str()?) else { continue };
-            let mark = self.stored(&Body::mark(note.id.clone(), Field::Hidden, true))?.map(|mark| mark.body);
-            let into = if let Some(Body::Mark { on: true, into, .. }) = mark { Some(into) } else { None };
-            notes.push(Kept {
-                hidden: into.is_some(),
-                into: into.unwrap_or_default(),
-                confirmed: self.has_mark(&note.id, Field::Confirmed)?,
-                stands: self.stands(&note.id)?,
-                id: note.id,
-                title: note.title,
-                place: note.place,
-                about: note.about,
-                was: note.was,
-                former: note.former,
-            });
-        }
-        for name in self.names()? {
-            if self.is_project_hidden(&name)? {
-                projects.push(project_id(&name));
-            }
+            notes.push(self.as_memory(note)?);
         }
         let plans = self
             .db
             .prepare_cached("SELECT id FROM plan WHERE state='applied'")?
             .query_map([], |row| read_id(row, 0))?
             .collect::<rusqlite::Result<_>>()?;
-        Ok(Map { notes, projects, plans })
-    }
-
-    fn differ(&self, before: &Map) -> Result<usize> {
-        let after = self.map()?;
-        let old: HashMap<&Id, &Kept> = before.notes.iter().map(|note| (&note.id, note)).collect();
-        let is_same = |one: &Kept, other: &Kept| {
-            (&one.title, &one.place, &one.about, one.confirmed)
-                == (&other.title, &other.place, &other.about, other.confirmed)
-        };
-        let (mut came, mut went, mut changed) = (0, 0, 0);
-        for new in &after.notes {
-            match (old.get(&new.id).filter(|old| old.stands), new.stands) {
-                (None, true) => came += 1,
-                (Some(_), false) => went += 1,
-                (Some(old), true) => changed += usize::from(!is_same(old, new)),
-                (None, false) => {}
-            }
-        }
-        Ok(changed + went.max(came))
+        Ok(Map { notes, projects: self.hidden_projects()?, plans })
     }
 
     pub(super) fn keep(&self, why: &str, plan: Option<&Id>, map: &Map) -> Result<Id> {
@@ -175,109 +122,117 @@ impl Store {
     /// what happens. `None` if there is no such checkpoint.
     pub fn look_back(&mut self, id: &str) -> Result<Option<WayBack>> {
         let Some(then) = self.checkpoint(id)? else { return Ok(None) };
-        let mut found = Ok(WayBack::default());
-        let _ = self.whole(|store| {
-            found = store.return_to(&then);
-            bail!("This was only to look") as Result<()>
-        });
-        found.map(Some)
+        // What goes is only there before, and what comes back only after.
+        let now: HashMap<Id, NoteView> =
+            self.standing()?.into_iter().map(|view| (view.note.id.clone(), view)).collect();
+        let ((stays, after), effect) = self.trial(|store| Ok((store.return_to(&then)?, store.standing()?)))?;
+        let effect = effect.whole()?;
+        let old: HashSet<&Id> = then.notes.iter().map(|note| &note.id).collect();
+        let mut way = WayBack { mark: effect.word(), ..WayBack::default() };
+        way.goes.extend(effect.went().filter_map(|one| now.get(&one.id)).map(Seen::from));
+        for view in &after {
+            let (id, seen) = (&view.note.id, Seen::from(view));
+            if stays.contains(id) {
+                way.stays.push(seen);
+            } else if !old.contains(id) {
+                way.since.push(seen);
+            } else if let Some(now) = now.get(id).map(Seen::from) {
+                if (&now.title, &now.place, &now.about) != (&seen.title, &seen.place, &seen.about) {
+                    way.change.push(Changed { now, then: seen });
+                }
+            } else {
+                way.back.push(seen);
+            }
+        }
+        Ok(Some(way))
     }
 
-    /// Makes the map as it was then, and hides of what was saved since those `without` which the person wants it. Answers
-    /// with a checkpoint of how it was until now.
-    pub fn go_back(&mut self, id: &str, without: &[Id]) -> Result<Option<Id>> {
-        let Some(then) = self.checkpoint(id)? else { return Ok(None) };
+    /// Makes the map as it was then, and hides of what was saved since those `without` which the person wants it. Only if it
+    /// still does what the person saw, which `mark` says. Answers with a checkpoint of how it was until now.
+    pub fn go_back(&mut self, id: &str, mark: &str, without: &[Id]) -> Result<Option<Id>> {
         self.whole(|store| {
+            let (Some(way), Some(then)) = (store.look_back(id)?, store.checkpoint(id)?) else { return Ok(None) };
+            if way.mark != mark {
+                bail!(AnotherWay(Box::new(way)));
+            }
+            if let Some(id) = without.iter().find(|id| !way.since.iter().any(|seen| seen.id == **id)) {
+                bail!("{id} was not saved since then. Look at the checkpoint again");
+            }
             let before = store.keep("Before going back", None, &store.map()?)?;
-            let way = store.return_to(&then)?;
+            store.return_to(&then)?;
             // What was rearranged since is taken back with this, and what was undone since is done again.
             let sql = "UPDATE plan SET state=iif(id IN (SELECT value FROM json_each(?)), 'applied', 'undone')
                        WHERE state IN ('applied', 'undone')";
             store.db.execute(sql, [serde_json::to_string(&then.plans)?])?;
-            if let Some(id) = without.iter().find(|id| !way.since.iter().any(|seen| seen.id == **id)) {
-                bail!("{id} was not saved since then. Look at the checkpoint again");
-            }
             store.mark(&without.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())?;
             Ok(Some(before))
         })
     }
 
-    fn return_to(&mut self, then: &Map) -> Result<WayBack> {
-        let now: HashMap<Id, NoteView> =
-            self.every_note()?.into_iter().map(|view| (view.note.id.clone(), view)).collect();
-        let old: HashMap<&Id, &Kept> = then.notes.iter().map(|note| (&note.id, note)).collect();
-        let stands = |id: &Id| now.get(id).is_some_and(NoteView::stands);
-        // What the person decided since about one that stood then stays, with all it is connected to: never a half of it.
+    /// Makes the map as it was then. What was saved since and came of nothing that was there stays. Of what came of something,
+    /// only what the person decided stays, with all it is connected to: never a half of it. Gives the former.
+    fn return_to(&mut self, then: &Map) -> Result<HashSet<Id>> {
+        let old: HashMap<&Id, &Memory> = then.notes.iter().map(|note| (&note.id, note)).collect();
+        let now: HashMap<Id, Memory> = self.map()?.notes.into_iter().map(|note| (note.id.clone(), note)).collect();
         let by_plan = self.made_by_plans()?;
-        let is_decided = |view: &NoteView| {
-            view.stands()
-                && view.confirmed
-                && !old.get(&view.note.id).is_some_and(|note| note.confirmed)
-                && !by_plan.contains(&view.note.id)
-        };
-        let (mut stays, mut settled, mut goes) = (vec![], HashSet::new(), HashSet::new());
+        let (mut stays, mut settled, mut goes): (HashSet<Id>, HashSet<Id>, HashSet<Id>) = Default::default();
+        let mut bodies = vec![];
         // First those that stood. Of the others, only what came of them since matters.
         let (stood, others): (Vec<_>, Vec<_>) = then.notes.iter().partition(|note| note.stands);
-        for id in stood.into_iter().chain(others).map(|note| &note.id) {
-            let is_new = |id: &Id| stands(id) && !old.contains_key(id);
-            let is_over = || Ok::<_, anyhow::Error>(old[id].stands || self.later(id)?.iter().any(is_new));
-            if settled.contains(id) || stands(id) || !now.contains_key(id) || !is_over()? {
+        for was in stood.into_iter().chain(others) {
+            let Some(is) = now.get(&was.id).filter(|is| !is.stands && !settled.contains(&is.id)) else { continue };
+            // What it had become then, and what came of that, is not from now.
+            let mut known = HashSet::new();
+            for id in was.into.iter().filter(|_| !was.stands) {
+                known.extend(self.later(id)?);
+            }
+            for id in self.newer(&was.id)?.into_iter().filter(|id| !was.stands && old.contains_key(id)) {
+                known.extend(self.later(&id)?);
+            }
+            let mut since = self.later(&was.id)?;
+            since.retain(|id| !old.contains_key(id) && !known.contains(id));
+            if since.is_empty() && !was.stands {
                 continue;
             }
-            let family = self.family(id, then)?;
-            let decided: Vec<&NoteView> =
-                family.iter().filter_map(|id| now.get(id)).filter(|view| is_decided(view)).collect();
-            if decided.is_empty() {
-                goes.extend(self.later(id)?.into_iter().filter(|id| !old.contains_key(id)));
-            } else {
-                // Its words stay. Its topic has the name it had.
-                let (is, was) = (&now[id].note.place, &old[id].place);
-                stays.extend(decided.into_iter().map(|view| {
-                    let is_along = view.note.place == *is && !old.contains_key(&view.note.id);
-                    (view.note.id.clone(), is_along.then(|| was.clone()))
-                }));
-                settled.extend(family);
+            let family = self.family_then(&was.id, then)?;
+            let mut decided = vec![];
+            for note in family.iter().filter(|id| !by_plan.contains(id)).filter_map(|id| now.get(id)) {
+                let is_new = !old.get(&note.id).is_some_and(|was| was.confirmed || was.stands && !note.stands);
+                if is_new && note.confirmed && (note.stands || self.replaced_by(&note.id)?.is_some()) {
+                    decided.push(note);
+                }
             }
+            // Of several that the person wrote one after the other, the last.
+            for note in decided.clone() {
+                let later = self.later(&note.id)?;
+                if decided.iter().any(|other| other.id != note.id && later.contains(&other.id)) {
+                    decided.retain(|other| other.id != note.id);
+                }
+            }
+            if decided.is_empty() {
+                goes.extend(since);
+                continue;
+            }
+            for note in decided {
+                // What became of its words without the person goes. Its words stay, and its topic has the name it had.
+                let later = self.later(&note.id)?;
+                goes.extend(later.into_iter().filter(|id| *id != note.id && !old.contains_key(id) && !note.stands));
+                if note.hidden {
+                    bodies.extend(self.marks(&[(note.id.clone(), Field::Hidden, false)])?);
+                }
+                if note.place == is.place && !old.contains_key(&note.id) {
+                    let Some(Found::Note(view)) = self.find(note.id.as_str())? else { continue };
+                    bodies.push(Body::Note(Note { place: was.place.clone(), ..view.note }));
+                }
+                stays.insert(note.id.clone());
+            }
+            settled.extend(family);
         }
 
         // Also those of which only the marks came until now.
-        let mut bodies: Vec<Body> = goes.iter().cloned().map(Body::taken_back).collect();
-        for view in now.values() {
-            let id = &view.note.id;
-            let Some(old) = old.get(id) else {
-                let into = self.ids("SELECT new FROM instead WHERE old=?", id)?;
-                if !goes.contains(id) && !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
-                    // What it corrects was split, merged or forgotten then, and is so again.
-                    let was_over = self.past(id)?.keys().any(|id| old.get(id).is_some_and(|note| note.hidden));
-                    bodies.extend(match was_over {
-                        true => vec![Body::taken_back(id.clone())],
-                        false => self.marks(&[(id.clone(), Field::Hidden, false)])?,
-                    });
-                }
-                continue;
-            };
-            let (title, place, about) = (old.title.clone(), old.place.clone(), old.about.clone());
-            let (was, former) = (old.was.clone(), old.former.clone());
-            bodies.push(Body::Note(Note { title, place, about, was, former, ..view.note.clone() }));
-            if !settled.contains(id) {
-                let is_hidden = self.has_mark(id, Field::Hidden)?;
-                // Of what it became then, perhaps only this mark had come.
-                let is_back = !old.into.is_empty() && old.into.iter().all(|id| goes.contains(id));
-                if old.hidden && !is_back {
-                    let (target, into) = (id.clone(), old.into.clone());
-                    bodies.push(Body::Mark { target, field: Field::Hidden, on: true, used: None, into });
-                } else if is_hidden {
-                    bodies.extend(self.marks(&[(id.clone(), Field::Hidden, false)])?);
-                }
-                // Who approved it since still does.
-                if view.confirmed != old.confirmed && !(view.confirmed && view.stands() && old.stands) {
-                    bodies.push(Body::mark(id.clone(), Field::Confirmed, old.confirmed));
-                }
-            }
-        }
-        for (id, place) in &stays {
-            let place = place.clone().map(|place| Note { place, ..now[id].note.clone() });
-            bodies.extend(place.map(Body::Note));
+        bodies.extend(goes.into_iter().map(Body::taken_back));
+        for (was, is) in then.notes.iter().filter_map(|was| Some((was, now.get(&was.id)?))) {
+            bodies.extend(self.put_back(was, is, !settled.contains(&was.id))?);
         }
         for name in self.names()? {
             let (id, hidden) = (project_id(&name), self.is_project_hidden(&name)?);
@@ -285,56 +240,76 @@ impl Store {
                 bodies.push(Body::mark(id, Field::Hidden, !hidden));
             }
         }
-        self.write(bodies)?;
-
-        let mut way = WayBack::default();
-        for view in self.every_note()? {
-            let id = &view.note.id;
-            let before = &now[id];
-            match (before.stands(), view.stands()) {
-                (true, false) => way.goes.push(before.into()),
-                (false, true) if old.contains_key(id) => way.back.push((&view).into()),
-                (_, true) if stays.iter().any(|(stays, _)| stays == id) => way.stays.push((&view).into()),
-                (_, true) if !old.contains_key(id) => way.since.push((&view).into()),
-                (true, true) => {
-                    let (now, then): (Seen, Seen) = (before.into(), (&view).into());
-                    if (&now.title, &now.place, &now.about) != (&then.title, &then.place, &then.about) {
-                        way.change.push(Changed { now, then });
-                    }
-                }
-                _ => {}
-            }
-        }
-        Ok(way)
+        let (_, effect) = self.effect(|store| store.write(bodies))?;
+        self.say_what_came(&effect)?;
+        Ok(stays)
     }
 
-    /// All that came from a note, however long after, also what has not arrived here yet.
+    /// What to write so that a note is as it was. Its marks stay if it does not go back `whole`, and who approved it since
+    /// still does.
+    pub(super) fn put_back(&self, was: &Memory, is: &Memory, whole: bool) -> Result<Vec<Body>> {
+        let mut bodies = vec![];
+        let names = |one: &Memory| {
+            (one.title.clone(), one.place.clone(), one.about.clone(), one.was.clone(), one.former.clone())
+        };
+        if names(is) != names(was)
+            && let Some(Found::Note(view)) = self.find(was.id.as_str())?
+        {
+            let (title, place, about, was, former) = names(was);
+            bodies.push(Body::Note(Note { title, place, about, was, former, ..view.note }));
+        }
+        if whole && was.hidden && (&is.into, is.hidden) != (&was.into, true) {
+            let (target, into) = (was.id.clone(), was.into.clone());
+            bodies.push(Body::Mark { target, field: Field::Hidden, on: true, used: None, into });
+        } else if whole && is.hidden && !was.hidden {
+            bodies.extend(self.marks(&[(was.id.clone(), Field::Hidden, false)])?);
+        }
+        if whole && is.confirmed != was.confirmed && !(is.confirmed && was.stands) {
+            bodies.push(Body::mark(was.id.clone(), Field::Confirmed, was.confirmed));
+        }
+        Ok(bodies)
+    }
+
+    /// A note and all that came from it, however long after, also what has not arrived here yet.
     fn later(&self, id: &Id) -> Result<Vec<Id>> {
         let (mut line, mut at) = (vec![id.clone()], 0);
         while let Some(id) = line.get(at).cloned() {
             at += 1;
-            let made_of = self.ids("SELECT new FROM instead WHERE old=?", &id)?;
-            for new in self.newer(&id)?.into_iter().chain(made_of) {
+            for new in self.newer(&id)? {
                 if !line.contains(&new) {
                     line.push(new);
                 }
             }
         }
-        Ok(line.split_off(1))
+        Ok(line)
     }
 
-    /// All that is connected to a note by what replaced what, or was made of it, now or then.
-    fn family(&self, id: &Id, then: &Map) -> Result<HashSet<Id>> {
+    /// All that is connected to a note, now or then.
+    fn family_then(&self, id: &Id, then: &Map) -> Result<HashSet<Id>> {
         let (mut line, mut all) = (vec![id.clone()], HashSet::from([id.clone()]));
         while let Some(id) = line.pop() {
-            let older = self.past(&id)?.into_keys();
             let was_near = then.notes.iter().filter(|note| !note.into.is_empty()).flat_map(|note| {
                 let is_near = note.id == id || note.into.contains(&id);
                 note.into.iter().chain([&note.id]).filter(move |_| is_near).cloned()
             });
-            line.extend(older.chain(self.newer(&id)?).chain(was_near).filter(|id| all.insert(id.clone())));
+            line.extend(self.family(&id)?.into_iter().chain(was_near).filter(|id| all.insert(id.clone())));
         }
         Ok(all)
+    }
+
+    /// What was erased goes from plans and checkpoints too, also if an older version erased it, which does not know them.
+    pub(super) fn scrub(&mut self) -> Result<()> {
+        let sql = "SELECT count(*) || ' ' || coalesce(max(at), 0) FROM erased";
+        let erased: String = self.db.query_row(sql, [], |row| row.get(0))?;
+        if self.meta("scrubbed")?.as_ref() == Some(&erased) {
+            return Ok(());
+        }
+        self.whole(|store| {
+            store.settle()?;
+            store.scrub_plans()?;
+            store.scrub_checkpoints()?;
+            store.set_meta("scrubbed", &erased)
+        })
     }
 
     /// After an erasure, nothing of what was erased stays here either.
@@ -372,6 +347,13 @@ impl Store {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+impl Store {
+    pub(super) fn checkpoint_map(&self, id: &Id) -> Map {
+        self.checkpoint(id.as_str()).unwrap().unwrap()
     }
 }
 

@@ -92,6 +92,10 @@ impl Store {
             saved.incomplete |= old.execute_batch("SELECT 1 FROM became LIMIT 0").is_ok();
             let _ = old.execute_batch("CREATE TEMP TABLE became(old, n, new)");
         }
+        if old.query_row("SELECT max(target) FROM void", [], |_| Ok(())).is_err() {
+            saved.incomplete |= old.execute_batch("SELECT 1 FROM void LIMIT 0").is_ok();
+            let _ = old.execute_batch("CREATE TEMP TABLE void(target)");
+        }
         // First what must not come back.
         let (erased, all_erased) = from_both_ends(old, ERASED, "target", read_erased);
         self.merge(&erased)?;

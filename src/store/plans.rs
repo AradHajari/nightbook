@@ -2,8 +2,8 @@
 //! chose happens in one step. Plans are only on this computer. What a yes writes are ordinary records. docs/DESIGN.md,
 //! section 1.
 
-use super::*;
-use crate::api::LONGEST_NOTE;
+use super::{effects::Memory, *};
+use crate::{api::LONGEST_NOTE, app::is_ours};
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "
@@ -84,9 +84,12 @@ pub struct Plan {
     pub next: Option<Id>,
     pub counts: Counts,
     pub groups: Vec<Group>,
+    /// Another word when a yes or an undo would do something else. Who says it says with it what they saw.
+    pub mark: String,
 }
 
-/// Memories, not groups. `merged` and the others say what became of those that were there before.
+/// Memories, not groups, and only of what would happen now. `merged` and the others say what became of those that were there
+/// before. `before` less `after` is always by how many fewer are on the map.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counts {
     pub before: usize,
@@ -101,7 +104,7 @@ pub struct Counts {
     pub added: usize,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Group {
     pub n: usize,
     pub kind: Kind,
@@ -114,6 +117,9 @@ pub struct Group {
     pub to: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<usize>,
+    /// What else goes or changes by it: what the person approved and an agent had corrected, for example.
+    #[serde(default)]
+    pub also: Vec<Also>,
     /// The groups that this one needs.
     pub with: Vec<usize>,
     /// Something in it changed since, so it cannot be done, or not be undone.
@@ -130,6 +136,14 @@ pub struct Seen {
     /// `approved`, `shown` or `waiting`.
     pub state: String,
     pub about: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Also {
+    #[serde(flatten)]
+    pub seen: Seen,
+    /// It does not stand any more.
+    pub goes: bool,
 }
 
 impl From<&NoteView> for Seen {
@@ -153,25 +167,16 @@ pub struct After {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Step {
     group: Group,
-    /// Every memory in it as it was read.
+    /// Every memory in it as it was read. Of a topic, which ones.
     versions: Vec<(Id, String)>,
     /// What to write: the new memories, or one that gets another place.
     notes: Vec<Note>,
+    /// Every memory that this made another one, as it was before and after this step.
     #[serde(default)]
-    undo: Undo,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct Undo {
-    /// How they were, and the version that the plan made.
-    notes: Vec<(Note, String)>,
-    /// What takes back what was marked, and the version of that mark.
-    marks: Vec<(Id, Field, bool, Option<String>)>,
-    /// What the plan made, as it made it.
-    made: Vec<(Id, String)>,
-    /// What the hidden ones came from, the version of the mark that hides that, and whether it stood beside them.
+    did: Vec<(Id, Option<Memory>, Option<Memory>)>,
+    /// The names that the person knows by this yes, and the version of the mark that says so.
     #[serde(default)]
-    from: Vec<(Id, Option<String>, bool)>,
+    names: Vec<(Id, String)>,
 }
 
 /// A plan as it is kept.
@@ -184,7 +189,11 @@ struct Kept {
     next: Option<Id>,
     why: Option<String>,
     steps: Vec<Step>,
+    mark: String,
 }
+
+/// A plan as it was kept, and what looking at it found.
+pub(super) type Looked = (State, (State, Vec<Step>, String));
 
 /// A plan is not any more as the person saw it, so nothing was done. This is how it is now.
 #[derive(Debug)]
@@ -271,7 +280,7 @@ impl Store {
             }
             let (count, from, to) = (Some(versions.len()), Some(from.clone()), Some(to.clone()));
             let group = Group { from, to, count, ..Group::new(Kind::Topic, vec![]) };
-            steps.push(Step { group, versions, notes: vec![], undo: Undo::default() });
+            steps.push(Step { group, versions, ..Step::default() });
         }
         steps.extend(changes);
         if steps.is_empty() {
@@ -370,7 +379,7 @@ impl Store {
                 group.with.push(n);
             }
         }
-        Ok(Some(Step { group, versions, notes, undo: Undo::default() }))
+        Ok(Some(Step { group, versions, notes, ..Step::default() }))
     }
 
     /// Everything in these topics as it is under their new names, with what was forgotten or replaced, so that it does not
@@ -478,7 +487,7 @@ impl Store {
     // ---- looking ----
 
     /// Those that wait, and then the last ones.
-    pub fn plans(&self) -> Result<Vec<Plan>> {
+    pub fn plans(&mut self) -> Result<Vec<Plan>> {
         let mut all = vec![];
         for mut plan in self.kept("WHERE 1", [])? {
             self.look(&mut plan)?;
@@ -488,11 +497,45 @@ impl Store {
         Ok(all)
     }
 
-    pub fn plan(&self, id: &str) -> Result<Option<Plan>> {
+    /// Those that wait.
+    pub fn waiting_plans(&mut self) -> Result<Vec<Plan>> {
+        let mut all = self.kept("WHERE state='waiting'", [])?;
+        all.iter_mut().try_for_each(|plan| self.look(plan))?;
+        Ok(all.into_iter().filter(|plan| plan.state == State::Waiting).map(Plan::from).collect())
+    }
+
+    /// A plan as an agent may see it: without what was forgotten or erased since.
+    pub fn plan_for_agent(&mut self, id: &str) -> Result<Option<Plan>> {
+        let Some(mut plan) = self.kept_plan(id)? else { return Ok(None) };
+        let mut is_whole = true;
+        for Step { group, notes, .. } in &mut plan.steps {
+            // What is new is not there yet, or never was.
+            let mut may_see = |id: &Id, is_new: bool| {
+                let found = self.find(id.as_str())?;
+                let may = found.map_or(is_new, |found| matches!(found, Found::Note(view) if !view.hidden));
+                is_whole &= may;
+                Ok::<_, Error>(may)
+            };
+            let old = group.before.iter().map(|seen| may_see(&seen.id, false)).collect::<Result<Vec<_>>>()?;
+            let also = group.also.iter().map(|also| may_see(&also.seen.id, false)).collect::<Result<Vec<_>>>()?;
+            let new = notes.iter().map(|note| may_see(&note.id, true)).collect::<Result<Vec<_>>>()?;
+            fn keep<T>(all: &mut Vec<T>, may: Vec<bool>) {
+                let mut may = may.into_iter();
+                all.retain(|_| may.next().unwrap_or(false));
+            }
+            keep(&mut group.before, old);
+            keep(&mut group.also, also);
+            keep(&mut group.after, new);
+        }
+        plan.why.take_if(|_| !is_whole);
+        Ok(Some(plan.into()))
+    }
+
+    pub fn plan(&mut self, id: &str) -> Result<Option<Plan>> {
         Ok(self.kept_plan(id)?.map(Plan::from))
     }
 
-    fn kept_plan(&self, id: &str) -> Result<Option<Kept>> {
+    fn kept_plan(&mut self, id: &str) -> Result<Option<Kept>> {
         let mut plan = self.kept("WHERE id>=?1 AND id<?1||'~'", [id])?.pop();
         plan.as_mut().map_or(Ok(()), |plan| self.look(plan))?;
         Ok(plan)
@@ -514,27 +557,118 @@ impl Store {
                 next,
                 why,
                 steps,
+                mark: String::new(),
             })
         })?;
         Ok(found.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Says which groups of a plan that waits are something else by now. What came into a topic since moves with it.
-    fn look(&self, plan: &mut Kept) -> Result<()> {
-        if plan.state != State::Waiting {
+    /// What a yes would do now, or an undo of what was done: it is made on trial. Groups of which something was changed since
+    /// are outdated, and those that need them.
+    fn look(&mut self, plan: &mut Kept) -> Result<()> {
+        let kept = plan.state;
+        if self.looked.0 != self.revision {
+            self.looked = (self.revision, HashMap::new());
+        }
+        if let Some((_, looked)) = self.looked.1.get(&plan.id).filter(|(state, _)| *state == kept) {
+            (plan.state, plan.steps, plan.mark) = looked.clone();
             return Ok(());
         }
-        for at in 0..plan.steps.len() {
-            let mut is_old = plan.steps[at].group.outdated;
-            for (id, version) in &plan.steps[at].versions {
-                is_old |= !matches!(self.find(id.as_str())?, Some(Found::Note(view)) if view.version() == *version);
+        match plan.state {
+            State::Waiting => {
+                for step in plan.steps.iter_mut().filter(|step| !step.group.outdated) {
+                    step.group.outdated = self.is_outdated(step)?;
+                }
+                let all: Vec<usize> = plan.steps.iter().map(|step| step.group.n).collect();
+                plan.mark = self.look_at(&mut plan.steps, &all)?;
+                if plan.steps.iter().all(|step| step.group.outdated) {
+                    plan.state = State::Outdated;
+                }
             }
-            let needs = |step: &Step| plan.steps[at].group.with.contains(&step.group.n);
-            is_old |= plan.steps.iter().any(|step| needs(step) && step.group.outdated);
-            plan.steps[at].group.outdated = is_old;
+            State::Applied => {
+                plan.mark = self.look_at_undo(&mut plan.steps)?;
+            }
+            _ => return Ok(()),
         }
-        if plan.steps.iter().all(|step| step.group.outdated) {
-            plan.state = State::Outdated;
+        let looked = (plan.state, plan.steps.clone(), plan.mark.clone());
+        self.looked.1.insert(plan.id.clone(), (kept, looked));
+        Ok(())
+    }
+
+    fn is_outdated(&self, step: &Step) -> Result<bool> {
+        if let Some(from) = &step.group.from {
+            // Who came into it since goes with it, and the person sees that.
+            return Ok(self.topics()?.count(from) == 0);
+        }
+        for (id, version) in &step.versions {
+            if !matches!(self.find(id.as_str())?, Some(Found::Note(view)) if view.version() == *version) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Does these groups on trial, and notes in them what else goes or changes and how many move with a topic. Gives the word
+    /// for what all of them do.
+    fn look_at(&mut self, steps: &mut [Step], chosen: &[usize]) -> Result<String> {
+        loop {
+            // None without those that it needs.
+            while let Some(n) = steps.iter().position(|step| {
+                let is_old = |n: &usize| steps.iter().any(|step| step.group.n == *n && step.group.outdated);
+                !step.group.outdated && step.group.with.iter().any(is_old)
+            }) {
+                steps[n].group.outdated = true;
+            }
+            let mut failed = None;
+            let done = self.trial(|store| store.perform(steps, chosen, &mut failed));
+            match (done, failed) {
+                (Ok((effects, effect)), _) => {
+                    let effect = effect.whole()?;
+                    self.show(steps, &effects)?;
+                    let old: Vec<usize> =
+                        steps.iter().filter(|step| step.group.outdated).map(|step| step.group.n).collect();
+                    return Ok(Id::of(&["plan", &effect.word(), &format!("{old:?}")]).to_string());
+                }
+                // It cannot be done any more: a place would have too many names, for example.
+                (Err(error), Some(n)) if !is_ours(&error) => steps[n].group.outdated = true,
+                (Err(error), _) => return Err(error),
+            }
+        }
+    }
+
+    /// Puts what was measured into the groups: each memory once, where it goes, or where it changes last.
+    fn show(&self, steps: &mut [Step], effects: &[(usize, Effect)]) -> Result<()> {
+        let mut taken: HashSet<Id> =
+            effects.iter().flat_map(|(at, _)| &steps[*at].group.before).map(|seen| seen.id.clone()).collect();
+        let made: HashSet<&Id> = effects.iter().flat_map(|(at, _)| &steps[*at].notes).map(|note| &note.id).collect();
+        let from: Vec<Vec<String>> = effects.iter().filter_map(|(at, _)| steps[*at].group.from.clone()).collect();
+        let places: Vec<_> = from.into_iter().map(|from| (from, vec![])).collect();
+        let mut stood = HashMap::new();
+        let mut also: HashMap<usize, Vec<Also>> = HashMap::new();
+        let mut moved: HashMap<usize, usize> = HashMap::new();
+        for (at, effect) in effects.iter().rev() {
+            for one in effect.all.iter().filter(|one| one.stood() && one.is_seen() && !made.contains(&one.id)) {
+                if taken.contains(&one.id) {
+                    continue;
+                }
+                let Some(Found::Note(view)) = self.find(one.id.as_str())? else { continue };
+                let topic = nearest(&places, &view.spot.place).map(|(from, _)| from.clone());
+                if one.stands() && steps[*at].group.from.is_some() && steps[*at].group.from == topic {
+                    stood.insert(one.id.clone(), *at);
+                    continue;
+                }
+                taken.insert(one.id.clone());
+                also.entry(*at).or_default().push(Also { seen: (&view).into(), goes: !one.stands() });
+            }
+        }
+        for (_, at) in stood.into_iter().filter(|(id, _)| !taken.contains(id)) {
+            *moved.entry(at).or_default() += 1;
+        }
+        for (at, _) in effects {
+            let Group { also: others, count, from, .. } = &mut steps[*at].group;
+            *others = also.remove(at).unwrap_or_default();
+            others.sort_by(|one, other| one.seen.id.cmp(&other.seen.id));
+            *count = from.as_ref().map(|_| moved.remove(at).unwrap_or_default());
         }
         Ok(())
     }
@@ -542,8 +676,8 @@ impl Store {
     // ---- deciding ----
 
     /// Does the groups with these numbers, in one step, or nothing. With that the person approves every sentence that is new
-    /// in them, and the place and name of what only moves.
-    pub fn apply_plan(&mut self, id: &str, groups: &[usize]) -> Result<Option<Plan>> {
+    /// in them, and the place and name of what only moves. Only if it still does what they saw, which `mark` says.
+    pub fn apply_plan(&mut self, id: &str, groups: &[usize], mark: &str) -> Result<Option<Plan>> {
         self.whole(|store| {
             let Some(mut plan) = store.kept_plan(id)? else { return Ok(None) };
             let is_chosen = |n: &usize| groups.contains(n);
@@ -558,110 +692,112 @@ impl Store {
                     bail!("Group {} needs group {other}. Choose both, or neither", group.n);
                 }
             }
+            let is_old = |step: &Step| step.group.outdated && is_chosen(&step.group.n);
+            if plan.state != State::Waiting || plan.steps.iter().any(is_old) {
+                bail!(Otherwise(Box::new(plan.into())));
+            }
+            // Without the others, a group can do more than the person saw.
+            let shown: Vec<Vec<Also>> = plan.steps.iter().map(|step| step.group.also.clone()).collect();
+            let seen = std::mem::replace(&mut plan.mark, String::new());
+            plan.mark = store.look_at(&mut plan.steps, groups)?;
+            if plan.steps.iter().any(is_old) {
+                bail!(Otherwise(Box::new(plan.into())));
+            }
+            let is_shown = |(step, shown): (&Step, &Vec<Also>)| step.group.also.iter().all(|one| shown.contains(one));
+            if !(seen == mark && plan.steps.iter().zip(&shown).all(is_shown) || plan.mark == mark) {
+                bail!(Otherwise(Box::new(plan.into())));
+            }
             plan.steps.retain(|step| is_chosen(&step.group.n));
-            if plan.state != State::Waiting || plan.steps.iter().any(|step| step.group.outdated) {
-                bail!(Otherwise(Box::new(store.plan(id)?.context("The plan is gone")?)));
-            }
-            let own: HashSet<Id> = plan.steps.iter().flat_map(|step| &step.notes).map(|note| note.id.clone()).collect();
-            store.keep("Before a rearrangement", Some(&plan.id), &store.map()?)?;
-            let named = plan.steps.iter().filter(|step| step.group.kind != Kind::Topic).flat_map(|step| &step.versions);
-            let named: HashSet<Id> = named.map(|(id, _)| id.clone()).collect();
-            let places = plan.steps.iter().filter_map(|Step { group, .. }| group.from.clone().zip(group.to.clone()));
-            let places: Vec<_> = places.collect();
-            let moves = store.moved(&places)?;
-            for step in &mut plan.steps {
-                let names: Vec<String> = match &step.group.to {
-                    Some(to) => to.clone(),
-                    None => step.group.after.iter().flat_map(|after| after.place.clone()).collect(),
-                };
-                let mut bodies = vec![];
-                for body in topics::know(&names, true) {
-                    if let Body::Mark { target, .. } = &body
-                        && !store.has_mark(target, Field::Confirmed)?
-                    {
-                        step.undo.marks.push((target.clone(), Field::Confirmed, false, None));
-                        bodies.push(body);
-                    }
-                }
-                let olds: Vec<Id> = step.group.before.iter().map(|seen| seen.id.clone()).collect();
-                let news: Vec<Id> = step.notes.iter().map(|note| note.id.clone()).collect();
-                let mut changed = vec![];
-                match step.group.kind {
-                    Kind::Topic => {
-                        let is_here = |view: &NoteView| {
-                            let from = nearest(&places, &view.spot.place).map(|(from, _)| from);
-                            from == step.group.from.as_ref() && !own.contains(&view.note.id)
-                        };
-                        // What only names it, from elsewhere, goes with the first one.
-                        let is_first = step.group.from.as_ref() == places.first().map(|(from, _)| from);
-                        for (view, note) in moves.iter().filter(|(view, note)| view.note != *note) {
-                            let is_elsewhere =
-                                nearest(&places, &view.spot.place).is_none() && !own.contains(&view.note.id);
-                            if is_here(view) || is_first && is_elsewhere {
-                                changed.push((view.note.clone(), note.clone()));
-                            }
-                        }
-                        let counts = |view: &NoteView| view.stands() && is_here(view) && !named.contains(&view.note.id);
-                        step.group.count = Some(moves.iter().filter(|(view, _)| counts(view)).count());
-                    }
-                    Kind::Move => {
-                        let Some(Found::Note(view)) = store.find(olds[0].as_str())? else {
-                            bail!("This memory is gone")
-                        };
-                        changed.push((view.note, step.notes[0].clone()));
-                    }
-                    Kind::Forget => {
-                        let marks: Vec<_> = olds.iter().map(|id| (id.clone(), Field::Hidden, true)).collect();
-                        let Marked { hid, .. } = store.mark(&marks)?;
-                        let all = olds.iter().chain(&hid);
-                        step.undo.marks.extend(all.map(|id| (id.clone(), Field::Hidden, false, None)));
-                    }
-                    Kind::Reword | Kind::Add => {
-                        for link in olds.first().map(|old| store.links_of(old)).transpose()?.unwrap_or_default() {
-                            bodies.push(Body::Link(Link { note: news[0].clone(), ..link }));
-                        }
-                    }
-                    Kind::Merge | Kind::Split => bodies.extend(store.give_way(&olds, &news)?),
-                }
-                for body in &bodies {
-                    if let Body::Mark { target, field: Field::Hidden, .. } = body {
-                        step.undo.marks.push((target.clone(), Field::Hidden, false, None));
-                    }
-                }
-                bodies.extend(changed.iter().map(|(_, note)| Body::Note(note.clone())));
-                if step.group.kind != Kind::Move {
-                    for note in &step.notes {
-                        bodies.push(Body::Note(Note { made: now(), ..note.clone() }));
-                        bodies.push(Body::mark(note.id.clone(), Field::Confirmed, true));
-                    }
-                    step.undo.made = news.into_iter().map(|id| (id, String::new())).collect();
-                }
-                step.undo.notes = changed.into_iter().map(|(old, _)| (old, String::new())).collect();
-                store.write(bodies)?;
-            }
-            // Only now, because one group can change what another one did.
-            for Step { undo, .. } in &mut plan.steps {
-                for (id, version) in undo.notes.iter_mut().map(|(old, at)| (&old.id, at)) {
-                    *version = store.changed(id)?;
-                }
-                for (id, version) in &mut undo.made {
-                    *version = store.changed(id)?;
-                }
-                for (id, field, _, version) in &mut undo.marks {
-                    *version = store.marked(id, *field)?.map(|stamp| stamp.word());
-                }
-                for id in undo.marks.iter().filter(|(_, field, ..)| *field == Field::Hidden).map(|(id, ..)| id) {
-                    for old in store.past(id)?.into_keys().filter(|old| old != id) {
-                        let version = store.marked(&old, Field::Hidden)?.map(|stamp| stamp.word());
-                        let stands = store.stands(&old)?;
-                        undo.from.push((old, version, stands));
-                    }
-                }
+            let (effects, effect) = store.effect(|store| store.perform(&mut plan.steps, groups, &mut None))?;
+            let before = store.map_before(&effect)?;
+            store.keep("Before a rearrangement", Some(&plan.id), &before)?;
+            for (at, effect) in effects {
+                plan.steps[at].did = effect.all.into_iter().map(|one| (one.id, one.was, one.is)).collect();
             }
             plan.state = State::Applied;
             store.decide(&plan)?;
             store.plan(id)
         })
+    }
+
+    /// Does those of these groups that are not outdated, one after the other. Gives what each did. If one cannot be done,
+    /// `failed` is where it is.
+    fn perform(
+        &mut self,
+        steps: &mut [Step],
+        chosen: &[usize],
+        failed: &mut Option<usize>,
+    ) -> Result<Vec<(usize, Effect)>> {
+        let is_done = |step: &Step| !step.group.outdated && chosen.contains(&step.group.n);
+        let places = steps.iter().filter(|step| is_done(step));
+        let places: Vec<_> = places.filter_map(|Step { group, .. }| group.from.clone().zip(group.to.clone())).collect();
+        *failed = steps.iter().position(|step| is_done(step) && step.group.from.is_some());
+        let moves = self.moved(&places)?;
+        let mut effects = vec![];
+        for at in 0..steps.len() {
+            if !is_done(&steps[at]) {
+                continue;
+            }
+            *failed = Some(at);
+            let step = &mut steps[at];
+            let (names, effect) = self.effect(|store| store.perform_one(step, &places, &moves))?;
+            steps[at].names = names;
+            effects.push((at, effect));
+        }
+        Ok(effects)
+    }
+
+    fn perform_one(&mut self, step: &Step, places: &Places, moves: &Moves) -> Result<Vec<(Id, String)>> {
+        let Step { group, notes, .. } = step;
+        let names: Vec<String> = match &group.to {
+            Some(to) => to.clone(),
+            None => group.after.iter().flat_map(|after| after.place.clone()).collect(),
+        };
+        let mut known = topics::know(&names, true);
+        let mut new = vec![];
+        for body in &known {
+            if let Body::Mark { target, .. } = body
+                && !self.has_mark(target, Field::Confirmed)?
+            {
+                new.push(target.clone());
+            }
+        }
+        known.retain(|body| matches!(body, Body::Mark { target, .. } if new.contains(target)));
+        let olds: Vec<Id> = group.before.iter().map(|seen| seen.id.clone()).collect();
+        let news: Vec<Id> = notes.iter().map(|note| note.id.clone()).collect();
+        let mut bodies = known;
+        match group.kind {
+            Kind::Topic => {
+                // What only names it, from elsewhere, goes with the first one.
+                let is_first = group.from.as_ref() == places.first().map(|(from, _)| from);
+                for (view, note) in moves.iter().filter(|(view, note)| view.note != *note) {
+                    let from = nearest(places, &view.spot.place).map(|(from, _)| from);
+                    if from == group.from.as_ref() || from.is_none() && is_first {
+                        bodies.push(Body::Note(note.clone()));
+                    }
+                }
+            }
+            Kind::Move => bodies.push(Body::Note(notes[0].clone())),
+            Kind::Forget => {
+                self.mark(&olds.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())?;
+            }
+            Kind::Reword | Kind::Add => {
+                for link in olds.first().map(|old| self.links_of(old)).transpose()?.unwrap_or_default() {
+                    bodies.push(Body::Link(Link { note: news[0].clone(), ..link }));
+                }
+            }
+            Kind::Merge | Kind::Split => bodies.extend(self.give_way(&olds, &news)?),
+        }
+        if group.kind != Kind::Move {
+            for note in notes {
+                bodies.push(Body::Note(Note { made: now(), ..note.clone() }));
+                bodies.push(Body::mark(note.id.clone(), Field::Confirmed, true));
+            }
+        }
+        self.write(bodies)?;
+        let version =
+            |id: Id| Ok((id.clone(), self.marked(&id, Field::Confirmed)?.map_or(String::new(), |at| at.word())));
+        new.into_iter().map(version).collect()
     }
 
     pub fn refuse_plan(&mut self, id: &str) -> Result<Option<Plan>> {
@@ -678,59 +814,110 @@ impl Store {
 
     /// Takes back what a plan did, and nothing else. Of a topic, every memory that is still as the plan left it. Of the
     /// others, never a half: one in which something was changed since stays, and is outdated in the answer.
-    pub fn undo_plan(&mut self, id: &str) -> Result<Option<Plan>> {
+    pub fn undo_plan(&mut self, id: &str, mark: &str) -> Result<Option<Plan>> {
         self.whole(|store| {
             let Some(mut plan) = store.kept_plan(id)? else { return Ok(None) };
-            if plan.state != State::Applied {
+            if plan.state != State::Applied || plan.mark != mark || plan.steps.iter().all(|step| step.group.outdated) {
                 bail!(Otherwise(Box::new(plan.into())));
             }
-            let (before, mut bodies) = (store.map()?, vec![]);
-            for Step { group, undo, .. } in &mut plan.steps {
-                // Of one that was erased since, nothing is left to do.
-                let mut is_same = !(undo.notes.is_empty() && undo.marks.is_empty() && undo.made.is_empty());
-                for (id, version) in &undo.made {
-                    let now = store.find(id.as_str())?;
-                    is_same &= matches!(now, Some(Found::Note(now)) if now.stands() && now.changed.word() == *version);
-                }
-                let mut notes = vec![];
-                for (old, version) in &undo.notes {
-                    if store.changed(&old.id)? == *version {
-                        notes.push(Body::Note(old.clone()));
-                    } else {
-                        is_same &= group.kind == Kind::Topic;
-                    }
-                }
-                let mut marks = vec![];
-                for (id, field, on, version) in &undo.marks {
-                    if store.marked(id, *field)?.map(|stamp| stamp.word()) == *version {
-                        marks.push((id.clone(), *field, *on));
-                    } else {
-                        is_same &= *field != Field::Hidden;
-                    }
-                }
-                // What it came from came back some other way, and may be in something else by now.
-                for (id, version, stood) in &undo.from {
-                    let is_as_it_was = store.marked(id, Field::Hidden)?.map(|stamp| stamp.word()) == *version;
-                    is_same &= store.is_erased(id)?
-                        || is_as_it_was && (*stood || !store.stands(id)?)
-                        || store.has_mark(id, Field::Hidden)?
-                            && store.ids("SELECT new FROM became WHERE old=?", id)?.is_empty();
-                }
-                group.outdated = !is_same || notes.is_empty() && !undo.notes.is_empty();
-                if !group.outdated {
-                    let made = undo.made.iter().map(|(id, _)| Body::mark(id.clone(), Field::Hidden, true));
-                    bodies.extend(notes.into_iter().chain(store.marks(&marks)?).chain(made));
-                }
-            }
-            if plan.steps.iter().all(|step| step.group.outdated) {
-                bail!(Otherwise(Box::new(plan.into())));
-            }
+            let same = store.still_same(&plan.steps)?;
+            let ((), effect) = store.effect(|store| store.take_back(&plan.steps, &same))?;
+            let before = store.map_before(&effect)?;
             store.keep("Before an undo", None, &before)?;
-            store.write(bodies)?;
             plan.state = State::Undone;
             store.decide(&plan)?;
             store.plan(id)
         })
+    }
+
+    /// Undoes this on trial. It counts only if the map is then as it was: a group with which it is not is outdated, and
+    /// stays. Gives the word for what it does.
+    fn look_at_undo(&mut self, steps: &mut [Step]) -> Result<String> {
+        steps.iter_mut().for_each(|step| step.group.outdated = false);
+        loop {
+            let same = self.still_same(steps)?;
+            steps.iter_mut().zip(&same).for_each(|(step, same)| step.group.outdated = same.is_empty());
+            // What each of them was before the first of these groups. One that a later group keeps away stays away.
+            let mut before = HashMap::new();
+            for (at, step) in steps.iter().enumerate() {
+                for (id, was, _) in step.did.iter().filter(|(id, ..)| same[at].contains(id)) {
+                    let was = was.clone().filter(|_| !is_kept(steps, &same, at, id));
+                    before.entry(id.clone()).or_insert((at, was));
+                }
+            }
+            let (now, effect) = self.trial(|store| {
+                store.take_back(steps, &same)?;
+                before.keys().map(|id| Ok((id.clone(), store.memory(id)?))).collect::<Result<HashMap<_, _>>>()
+            })?;
+            let effect = effect.whole()?;
+            let mut wrong = HashSet::new();
+            for (id, (at, was)) in &before {
+                let is_as_before = match (was, &now[id]) {
+                    (Some(was), Some(is)) => was.is_same(is),
+                    (_, is) => !is.as_ref().is_some_and(|is| is.stands),
+                };
+                if !is_as_before {
+                    wrong.extend((*at..steps.len()).filter(|at| same[*at].contains(id)));
+                }
+            }
+            if effect.all.iter().any(|one| one.is_seen() && !before.contains_key(&one.id)) {
+                // Something that had nothing to do with it. Nobody knows through which group.
+                wrong.extend(0..steps.len());
+            }
+            if wrong.is_empty() {
+                let old: Vec<bool> = same.iter().map(HashSet::is_empty).collect();
+                return Ok(Id::of(&["undo", &effect.word(), &format!("{old:?}")]).to_string());
+            }
+            wrong.into_iter().for_each(|at| steps[at].group.outdated = true);
+        }
+    }
+
+    /// Of each group what is still as it was left: of a topic whatever is, and of the others all or nothing.
+    fn still_same(&self, steps: &[Step]) -> Result<Vec<HashSet<Id>>> {
+        let mut all = vec![];
+        // One group can change what another one did, so the last one left it as it was then.
+        let left: HashMap<&Id, &Option<Memory>> =
+            steps.iter().flat_map(|step| &step.did).map(|(id, _, left)| (id, left)).collect();
+        for Step { group, did, .. } in steps {
+            let (mut same, mut is_all) = (HashSet::new(), true);
+            for (id, ..) in did.iter().filter(|_| !group.outdated) {
+                match (left[id], self.memory(id)?) {
+                    // Of one that was erased since, nothing is left to do.
+                    (_, None) => {}
+                    (Some(left), Some(now)) if left.is_same(&now) && left.into == now.into => {
+                        drop(same.insert(id.clone()))
+                    }
+                    _ => is_all = false,
+                }
+            }
+            all.push(if is_all || group.kind == Kind::Topic { same } else { HashSet::new() });
+        }
+        for at in (0..steps.len()).rev() {
+            let mut same = std::mem::take(&mut all[at]);
+            same.retain(|id| !is_kept(steps, &all, at, id) || !left[id].as_ref().is_some_and(|left| left.stands));
+            all[at] = same;
+        }
+        Ok(all)
+    }
+
+    /// Puts back what was before these groups, the last one first.
+    fn take_back(&mut self, steps: &[Step], same: &[HashSet<Id>]) -> Result<()> {
+        let mut bodies = vec![];
+        for (step, same) in steps.iter().zip(same).rev().filter(|(_, same)| !same.is_empty()) {
+            for (id, was, left) in step.did.iter().filter(|(id, ..)| same.contains(id)) {
+                match (was, left) {
+                    (Some(was), Some(left)) => bodies.extend(self.put_back(was, left, true)?),
+                    (None, _) => bodies.push(Body::taken_back(id.clone())),
+                    _ => {}
+                }
+            }
+            for (id, version) in &step.names {
+                if self.marked(id, Field::Confirmed)?.is_some_and(|at| at.word() == *version) {
+                    bodies.push(Body::mark(id.clone(), Field::Confirmed, false));
+                }
+            }
+        }
+        self.write(bodies).map(drop)
     }
 
     fn decide(&self, plan: &Kept) -> Result<()> {
@@ -740,29 +927,22 @@ impl Store {
         Ok(())
     }
 
-    /// The version of a note, or nothing if it is gone.
-    fn changed(&self, id: &Id) -> Result<String> {
-        let sql = format!("{ITEMS} WHERE id=?");
-        let record = self.db.prepare_cached(&sql)?.query_row([id.as_str()], read_item).optional()?;
-        Ok(record.map_or(String::new(), |record| record.stamp.word()))
-    }
-
     /// The memories that plans of this computer made.
     pub(super) fn made_by_plans(&self) -> Result<HashSet<Id>> {
         let all = self.kept("WHERE state IN ('applied', 'undone')", [])?;
         let steps = all.into_iter().flat_map(|plan| plan.steps);
-        Ok(steps.flat_map(|step| step.undo.made).map(|(id, _)| id).collect())
+        Ok(steps.flat_map(|step| step.did).filter(|(_, was, _)| was.is_none()).map(|(id, ..)| id).collect())
     }
 
     /// After an erasure, nothing of what was erased stays in a plan either. What is left of a group cannot be done.
     pub(super) fn scrub_plans(&self) -> Result<()> {
+        let topics = self.topics()?;
         for mut plan in self.kept("WHERE 1", [])? {
             let mut is_named = false;
             for step in &mut plan.steps {
-                let undo = &step.undo;
                 let ids = step.versions.iter().map(|(id, _)| id).chain(step.notes.iter().map(|note| &note.id));
-                let ids =
-                    ids.chain(undo.notes.iter().map(|(note, _)| &note.id)).chain(undo.made.iter().map(|(id, _)| id));
+                let ids = ids.chain(step.did.iter().map(|(id, ..)| id));
+                let ids = ids.chain(step.group.also.iter().map(|also| &also.seen.id));
                 let mut erased = HashSet::new();
                 for id in ids {
                     if self.is_erased(id)? {
@@ -773,16 +953,22 @@ impl Store {
                     continue;
                 }
                 is_named = true;
-                if step.group.kind == Kind::Topic {
-                    step.versions.retain(|(id, _)| !erased.contains(id));
-                    step.undo.notes.retain(|(note, _)| !erased.contains(&note.id));
-                } else {
-                    let Group { n, kind, ref with, .. } = step.group;
+                step.versions.retain(|(id, _)| !erased.contains(id));
+                step.did.retain(|(id, ..)| !erased.contains(id));
+                step.group.also.retain(|also| !erased.contains(&also.seen.id));
+                let Group { n, kind, ref with, .. } = step.group;
+                let is_part =
+                    step.notes.iter().map(|note| &note.id).chain(step.group.before.iter().map(|seen| &seen.id));
+                if is_part.into_iter().any(|id| erased.contains(id)) {
                     let group = Group { n, with: with.clone(), outdated: true, ..Group::new(kind, vec![]) };
-                    *step = Step { group, versions: vec![], notes: vec![], undo: Undo::default() };
+                    *step = Step { group, ..Step::default() };
                 }
             }
             if is_named {
+                // Nor the name of a topic in which nothing is left.
+                let is_gone =
+                    |place: &Option<Vec<String>>| place.as_ref().is_some_and(|place| topics.count(place) == 0);
+                plan.steps.retain(|Step { group, .. }| !(is_gone(&group.from) && is_gone(&group.to)));
                 // Nobody knows what the agent wrote there.
                 plan.why = None;
                 self.decide(&plan)?;
@@ -796,15 +982,20 @@ impl Store {
         for mut plan in self.kept("WHERE 1", [])? {
             let clean = |text: &mut String| *text = redact(text).into_owned();
             plan.why.iter_mut().for_each(clean);
-            for Step { group, notes, undo, .. } in &mut plan.steps {
-                for Seen { title, place, text, about, .. } in &mut group.before {
+            for Step { group, notes, did, .. } in &mut plan.steps {
+                let also = group.also.iter_mut().map(|also| &mut also.seen);
+                for Seen { title, place, text, about, .. } in group.before.iter_mut().chain(also) {
                     place.iter_mut().chain(about).chain([title, text]).for_each(clean);
                 }
                 for After { title, place, text, about } in &mut group.after {
                     place.iter_mut().chain(about).chain([title, text]).for_each(clean);
                 }
                 group.from.iter_mut().chain(&mut group.to).flatten().for_each(clean);
-                for note in notes.iter_mut().chain(undo.notes.iter_mut().map(|(note, _)| note)) {
+                for one in did.iter_mut().flat_map(|(_, was, left)| was.iter_mut().chain(left)) {
+                    let names = one.place.iter_mut().chain(&mut one.about).chain(&mut one.was).chain(&mut one.former);
+                    names.chain(&mut one.title).for_each(clean);
+                }
+                for note in notes {
                     if let Body::Note(safe) = Body::Note(note.clone()).clean() {
                         *note = safe;
                     }
@@ -819,19 +1010,30 @@ impl Store {
 impl Group {
     fn new(kind: Kind, before: Vec<Seen>) -> Group {
         let (from, to, count) = (None, None, None);
-        Group { n: 0, kind, before, after: vec![], from, to, count, with: vec![], outdated: false }
+        let (after, also, with) = (vec![], vec![], vec![]);
+        Group { n: 0, kind, before, after, from, to, count, also, with, outdated: false }
+    }
+}
+
+impl Default for Step {
+    fn default() -> Step {
+        let group = Group::new(Kind::Add, vec![]);
+        Step { group, versions: vec![], notes: vec![], did: vec![], names: vec![] }
     }
 }
 
 impl From<Kept> for Plan {
-    fn from(Kept { id, at, agent, state, next, why, steps, .. }: Kept) -> Plan {
+    fn from(Kept { id, at, agent, state, next, why, steps, mark, .. }: Kept) -> Plan {
         let groups: Vec<Group> = steps.into_iter().map(|step| step.group).collect();
         let mut counts = Counts::default();
-        for group in &groups {
+        // Of what is outdated, nothing would happen. What was done once still says what that was.
+        for group in groups.iter().filter(|group| !group.outdated || state != State::Waiting) {
             let moves = group.count.unwrap_or_default();
             let many = group.before.len() + moves;
-            counts.before += many;
-            counts.after += group.after.len() + moves;
+            let gone = group.also.iter().filter(|also| also.goes).count();
+            counts.before += many + group.also.len();
+            counts.after += group.after.len() + moves + group.also.len() - gone;
+            counts.forgotten += gone;
             *match group.kind {
                 Kind::Move
                     if group.before.iter().map(|seen| &seen.place).eq(group.after.iter().map(|after| &after.place)) =>
@@ -846,8 +1048,14 @@ impl From<Kept> for Plan {
                 Kind::Add => &mut counts.added,
             } += if group.kind == Kind::Add { group.after.len() } else { many };
         }
-        Plan { id, agent, at, why, state, next, counts, groups }
+        Plan { id, agent, at, why, state, next, counts, groups, mark }
     }
+}
+
+/// Whether a later group did something with this one too, and that is not undone.
+fn is_kept(steps: &[Step], undone: &[HashSet<Id>], at: usize, id: &Id) -> bool {
+    let mut later = steps.iter().zip(undone).skip(at + 1);
+    later.any(|(step, undone)| !undone.contains(id) && step.did.iter().any(|(other, ..)| other == id))
 }
 
 /// The groups of a plan in their order, each with its number. Topics come first, so that what they are needed by keeps

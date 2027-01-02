@@ -1323,11 +1323,11 @@ proptest! {
             _ => (picked.id.clone(), vec![picked.id.clone()]),
         };
         let goes = |message: &Message| targets.contains(&message.id) || targets.contains(&message.session);
+        let toll = crate::api::would_erase(&mut store, id.as_str()).unwrap();
         let project_of = |session: &Id| match store.find(session.as_str()).unwrap() {
             Some(Found::Session(view)) => Some(view.session.project),
             _ => None,
         };
-        let toll = crate::api::would_erase(&store, id.as_str()).unwrap();
         // Every note has a text of its own.
         let named = |list: &str| -> HashSet<Id> {
             let texts = toll[list].as_array().unwrap().iter().map(|text| text.as_str().unwrap());
@@ -1549,15 +1549,15 @@ fn the_parts_of_a_split_agree_and_forgetting_one_brings_nothing_back() {
 #[test]
 fn what_was_merged_comes_back_when_the_result_is_erased_but_not_when_it_was_forgotten() {
     let (mut store, [_, pnpm, node, both]) = merged();
-    let gone = HashSet::from([both.id.clone()]);
-    assert_eq!(store.count_again(&gone).unwrap(), HashSet::from([pnpm.id.clone(), node.id.clone()]));
+    let toll = api::would_erase(&mut store, both.id.as_str()).unwrap();
+    assert_eq!(toll["again"].as_array().unwrap().len(), 2, "{toll}");
     store.write(vec![erase(&both.id)]).unwrap();
     standing(&store, [&pnpm, &node]);
 
     let (mut store, [_, _, _, both]) = merged();
     store.mark(&[(both.id.clone(), Field::Hidden, true)]).unwrap();
     standing(&store, [] as [&Note; 0]);
-    assert!(store.count_again(&HashSet::from([both.id.clone()])).unwrap().is_empty());
+    assert_eq!(api::would_erase(&mut store, both.id.as_str()).unwrap()["again"], json!([]));
     api::erase_all(&mut store, both.id.as_str(), false).unwrap();
     standing(&store, [] as [&Note; 0]);
 }

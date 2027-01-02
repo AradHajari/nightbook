@@ -941,7 +941,8 @@ fn a_plan_waits_for_the_person_and_a_checkpoint_leads_back() {
     let plans = ask(home.path(), "GET", "plans", "").1;
     assert_eq!(plans["plans"][0]["state"], "waiting");
     let path = format!("plans/{}", plans["plans"][0]["id"].as_str().unwrap());
-    assert_eq!(ask(home.path(), "POST", &path, r#"{"do": "apply", "groups": [1]}"#).1["state"], "applied");
+    let yes = format!(r#"{{"do": "apply", "groups": [1], "mark": {}}}"#, plans["plans"][0]["mark"]);
+    assert_eq!(ask(home.path(), "POST", &path, &yes).1["state"], "applied");
     assert!(run(&["review"]).contains("No plan waits"));
 
     let all = run(&["checkpoints"]);

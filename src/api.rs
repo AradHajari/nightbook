@@ -12,7 +12,8 @@ use crate::{
     share::{Needs, Trouble},
     store::{
         Along, Change, Found, Marked, NoteView, Page, ProjectView, SessionView, Store,
-        plans::{Moves, Otherwise, Plan, State},
+        checkpoints::AnotherWay,
+        plans::{Moves, Otherwise, Plan},
     },
     text,
     topics::{self, UNSORTED, is_in},
@@ -60,6 +61,7 @@ pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
     } else if error.is::<Otherwise>()
+        || error.is::<AnotherWay>()
         || error.downcast_ref::<Trouble>().is_some_and(|trouble| trouble.needs == Some(Needs::Reading))
     {
         409
@@ -177,6 +179,7 @@ pub fn handle(
             Ok(json!({"hid": hid, "changed": changed}))
         }
         ("GET", ["plans"]) if viewer == Viewer::Person => Ok(json!({"plans": lock(&app.store).plans()?})),
+        ("GET", ["plans", id]) if viewer == Viewer::Agent => plan_json(viewer, lock(&app.store).plan_for_agent(id)?),
         ("GET", ["plans", id]) => plan_json(viewer, lock(&app.store).plan(id)?),
         ("POST", ["plans", id]) => decide(app, id, body),
         ("GET", ["checkpoints"]) => Ok(json!({"checkpoints": lock(&app.store).checkpoints()?})),
@@ -189,14 +192,15 @@ pub fn handle(
                 Value::Null => vec![],
                 ids => serde_json::from_value(ids.clone()).context("without is a list of ids")?,
             };
-            let before = lock(&app.store).go_back(id, &without)?.with_context(|| no_checkpoint(id))?;
+            let before = lock(&app.store).go_back(id, mark_in(body)?, &without)?;
+            let before = before.with_context(|| no_checkpoint(id))?;
             // A project that is not forgotten any more may have left messages out.
             app.read_again();
             app.changed();
             Ok(json!({"checkpoint": before}))
         }
         ("GET", ["erase"]) => {
-            would_erase(&lock(&app.store), query.get("id").map(String::as_str).context("Erase what?")?)
+            would_erase(&mut lock(&app.store), query.get("id").map(String::as_str).context("Erase what?")?)
         }
         ("POST", ["erase"]) => erase(app, body),
         ("POST", ["repair"]) => Ok(json!({"saved": app.repair()?})),
@@ -223,7 +227,7 @@ pub fn handle(
             Ok(json!({}))
         }
         ("GET", ["activity"]) => {
-            let store = lock(&app.store);
+            let mut store = lock(&app.store);
             let mut activity = lock(&app.activity);
             // As the memories are called now. What was erased since is not named any more.
             for did in activity.iter_mut() {
@@ -287,10 +291,10 @@ fn decide(app: &App, id: &str, body: &Value) -> Result<Value> {
     let decided = match body["do"].as_str() {
         Some("apply") => {
             let groups: Vec<usize> = serde_json::from_value(body["groups"].clone()).context("Which groups?")?;
-            store.apply_plan(id, &groups)
+            store.apply_plan(id, &groups, mark_in(body)?)
         }
         Some("refuse") => store.refuse_plan(id),
-        Some("undo") => store.undo_plan(id),
+        Some("undo") => store.undo_plan(id, mark_in(body)?),
         _ => bail!("do is apply, refuse or undo"),
     };
     drop(store);
@@ -300,19 +304,23 @@ fn decide(app: &App, id: &str, body: &Value) -> Result<Value> {
     Ok(plan)
 }
 
+/// What the person saw when they said yes.
+fn mark_in(body: &Value) -> Result<&str> {
+    body["mark"].as_str().context("Say in mark which state of it you saw")
+}
+
 fn yes_or_no(body: &Value, name: &str) -> Result<bool> {
     body[name].as_bool().with_context(|| format!("Say true or false in {name}"))
 }
 
 fn state(app: &App) -> Result<Value> {
-    let store = lock(&app.store);
+    let mut store = lock(&app.store);
     let (sessions, messages, _) = app.as_far_as_possible(store.counts())?;
     let all = app.as_far_as_possible(store.standing())?;
     let review =
         all.iter().filter(|view| !(view.confirmed || view.accepted) || !view.conflicts_with.is_empty()).count();
     let unsorted = all.iter().filter(|view| view.spot.place[0] == UNSORTED).count();
-    let plans = app.as_far_as_possible(store.plans())?;
-    let plans = plans.iter().filter(|plan| plan.state == State::Waiting).count();
+    let plans = app.as_far_as_possible(store.waiting_plans())?.len();
     let mut projects = app.as_far_as_possible(store.names())?;
     projects.retain(|name| name != NONE && store.is_project_hidden(name).is_ok_and(|hidden| !hidden));
     let forgotten = app.as_far_as_possible(store.forgotten())?;
@@ -1061,8 +1069,25 @@ fn part_of(store: &Store, id: &str) -> Result<Vec<Id>> {
     }
 }
 
+/// What counts again when these are erased, and what would and must not: what was merged into a forgotten memory was
+/// forgotten with it.
+fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<(HashSet<Id>, HashSet<Id>)> {
+    let mut notes = vec![];
+    for id in gone {
+        if let Some(Found::Note(_)) = store.find(id.as_str())? {
+            notes.push(Body::Erased { target: id.clone() });
+        }
+    }
+    let (_, effect) = store.trial(|store| store.write(notes))?;
+    let came = effect.came().map(|one| Ok((one.id.clone(), find_note(store, one.id.as_str())?.hidden)));
+    let (hidden, again): (Vec<_>, Vec<_>) =
+        came.collect::<Result<Vec<_>>>()?.into_iter().partition(|(_, hidden)| *hidden);
+    let ids = |all: Vec<(Id, bool)>| all.into_iter().map(|(id, _)| id).collect();
+    Ok((ids(again), ids(hidden)))
+}
+
 /// How much an erasure would take, for the question before it: whatever can still be read of it afterwards is named.
-pub fn would_erase(store: &Store, id: &str) -> Result<Value> {
+pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
     let targets = part_of(store, id)?;
     let (mut sessions, mut messages, mut notes) = (0, 0, 0);
     for target in &targets {
@@ -1074,6 +1099,10 @@ pub fn would_erase(store: &Store, id: &str) -> Result<Value> {
             None => {}
         }
     }
+    let along = store.along(&targets)?;
+    let gone: HashSet<Id> = targets.into_iter().collect();
+    let (again, _) = comes_back(store, &gone)?;
+    let (again_with_notes, _) = comes_back(store, &(&gone | &along.taken))?;
     let texts = |ids: &HashSet<Id>, is_past: bool| -> Result<Vec<String>> {
         let found = ids.iter().map(|id| store.find(id.as_str())).collect::<Result<Vec<_>>>()?;
         let mut found: Vec<_> = found
@@ -1088,9 +1117,6 @@ pub fn would_erase(store: &Store, id: &str) -> Result<Value> {
         };
         Ok(found.into_iter().map(text).collect())
     };
-    let along = store.along(&targets)?;
-    let gone: HashSet<Id> = targets.into_iter().collect();
-    let (again, again_with_notes) = (store.count_again(&gone)?, store.count_again(&(&gone | &along.taken))?);
     // It stands for the notes as they are now. It does not stand for the messages of a conversation, because one that goes
     // on gets new ones all the time.
     let version = |id: &Id| {
@@ -1115,15 +1141,15 @@ pub fn erase_all(store: &mut Store, id: &str, notes: bool) -> Result<()> {
         let targets = part_of(store, id)?;
         let along = if notes { store.along(&targets)? } else { Along::default() };
         let mut before = store.names()?;
-        // What was merged into a forgotten memory was forgotten with it, and does not come back when that is erased.
-        let mut bodies = vec![];
-        for id in store.freed(&targets.iter().cloned().chain(along.taken).collect())? {
-            if find_note(store, id.as_str()).is_ok_and(|view| view.hidden) {
-                bodies.push(Body::mark(id, Field::Hidden, true));
-            }
+        let gone: HashSet<Id> = targets.iter().cloned().chain(along.taken).collect();
+        let mut hide = HashSet::new();
+        for id in comes_back(store, &gone)?.1 {
+            hide.extend(store.past(&id)?.into_keys().filter(|old| !gone.contains(old)));
         }
-        bodies.extend(targets.into_iter().chain(along.erasures).map(|target| Body::Erased { target }));
-        store.write(bodies)?;
+        store.write(hide.into_iter().map(|id| Body::mark(id, Field::Hidden, true)).collect())?;
+        let erasures = targets.into_iter().chain(along.erasures).map(|target| Body::Erased { target });
+        let (_, effect) = store.effect(|store| store.write(erasures.collect()))?;
+        store.say_what_came(&effect)?;
         // A forgotten project of which nothing is left begins anew. Nobody could bring it back any more, and what comes
         // would be dropped unseen.
         let left = store.names()?;
@@ -1140,7 +1166,7 @@ fn erase(app: &App, body: &Value) -> Result<Value> {
     let mut store = lock(&app.store);
     // An agent can save a note while the person still reads what goes.
     if let Some(state) = body.get("state")
-        && *state != would_erase(&store, id)?["state"]
+        && *state != would_erase(&mut store, id)?["state"]
     {
         bail!("What goes changed while you were asked, so nothing was erased. Look again");
     }
@@ -1207,7 +1233,8 @@ mod tests {
         }
         assert_eq!(ask(&app, "GET", "state", Value::Null).unwrap()["counts"]["plans"], 1);
 
-        let yes = json!({"do": "apply", "groups": [2]});
+        assert_eq!(status(&ask(&app, "POST", &path, json!({"do": "apply", "groups": [2]})).unwrap_err()), 400);
+        let yes = json!({"do": "apply", "groups": [2], "mark": seen["mark"]});
         let error = ask(&app, "POST", &format!("plans/{old}"), yes.clone()).unwrap_err();
         assert_eq!(status(&error), 409);
         assert_eq!(error.downcast::<Otherwise>().unwrap().0.next, Some(id));
@@ -1224,7 +1251,7 @@ mod tests {
         let point = format!("checkpoints/{}", all["checkpoints"][0]["id"].as_str().unwrap());
         let way = ask(&app, "GET", &point, Value::Null).unwrap();
         assert_eq!((&way["back"][0]["text"], &way["goes"][0]["text"]), (&json!(two.text), &json!("Docks at pier 2")));
-        let back = ask(&app, "POST", &point, json!({})).unwrap();
+        let back = ask(&app, "POST", &point, json!({"mark": way["mark"]})).unwrap();
         assert!(back["checkpoint"].is_string() && view(&app, &two).stands());
         assert_eq!(ask(&app, "GET", "plans", Value::Null).unwrap()["plans"].as_array().unwrap().len(), 2);
     }
@@ -1307,7 +1334,7 @@ mod tests {
         let gone = Note { title: Some("The parrot lives in Lyon".into()), ..in_place("Clean the cage.", "Me") };
         let short = Note { title: Some("In Lyon".into()), ..in_place("Buy seeds.", "Me") };
         lock(&app.store).write([&kept, &gone, &short].map(|note| Body::Note(note.clone())).into()).unwrap();
-        let toll = |note: &Note| would_erase(&lock(&app.store), note.id.as_str()).unwrap();
+        let toll = |note: &Note| would_erase(&mut lock(&app.store), note.id.as_str()).unwrap();
         assert_eq!((&toll(&gone)["alike"], &toll(&short)["alike"]), (&json!([kept.text]), &json!([])));
         // One that stays and one that goes, each changed while the person reads the question.
         for note in [&kept, &gone] {

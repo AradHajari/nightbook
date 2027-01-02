@@ -400,7 +400,11 @@ pub fn shown(store: &Store, item: i64, among: &Among) -> Result<Option<Found>> {
         return Ok(None);
     }
     let found = store.item(item)?;
-    let Some(Found::Note(NoteView { replaced_by: Some(newest), .. })) = &found else { return Ok(found) };
+    let Some(Found::Note(view)) = &found else { return Ok(found) };
+    let Some(newest) = &view.replaced_by else {
+        // What others were made of can still be found, but not when those were let go.
+        return Ok(found.filter(|found| matches!(found, Found::Note(view) if !view.hidden)));
+    };
     match store.number_of(newest)? {
         Some(newest) if among.has(newest) => store.item(newest),
         _ => Ok(None),

@@ -80,7 +80,12 @@ class Computer:
         plan = next((plan for plan in self.ask("GET", "plans")["plans"] if plan["state"] == "waiting"), None)
         if not plan:
             raise SystemExit(said)
-        return self.ask("POST", f"plans/{plan['id']}", {"do": "apply", "groups": [group["n"] for group in plan["groups"]]})["id"]
+        groups = [group["n"] for group in plan["groups"]]
+        return self.ask("POST", f"plans/{plan['id']}", {"do": "apply", "groups": groups, "mark": plan["mark"]})["id"]
+
+    def undo(self, plan):
+        mark = self.ask("GET", f"plans/{plan}")["mark"]
+        self.ask("POST", f"plans/{plan}", {"do": "undo", "mark": mark})
 
     def map(self):
         """Every sentence that stands, whether it is approved, and with how many it disagrees."""
@@ -140,7 +145,7 @@ try:
     new.rearrange(changes=[{"from": [both], "to": [{"text": part} for part in parts]}])
     same("merged and split", ["Uses pnpm with Node 24.", *parts, "Ships on Friday."], new, old)
 
-    new.ask("POST", f"plans/{merge}", {"do": "undo"})
+    new.undo(merge)
     after = ["Uses pnpm.", "Uses Node 24.", *parts, "Ships on Friday."]
     same("the merge is undone", after, new, old)
     for on in (False, True):
@@ -173,9 +178,17 @@ try:
     new.start()
     same("and then from the new one", after, third, new, old)
     third.ask("POST", "sharing/now")
-    new.ask("POST", f"plans/{again}", {"do": "undo"})
+    new.undo(again)
     after = ["Uses pnpm.", "Uses Node 24.", *after[1:]]
     same("the merge is undone for all", after, third, new, old)
+
+    # The old one only hides what was merged, and does not know that it stands again.
+    new.rearrange(changes=[{"from": [pnpm, node], "to": [{"text": "Uses pnpm with Node 24."}]}])
+    same("merged for the last time", ["Uses pnpm with Node 24.", *after[2:]], third, new, old)
+    made = next(note["id"] for note in old.ask("GET", "map")["notes"] if note["text"] == "Uses pnpm with Node 24.")
+    old.ask("POST", "erase", {"id": made, "notes": False})
+    old.ask("POST", "sharing/now")
+    same("the old one erases what was merged, so both are there again", after, third, new)
 
     old.update()
     same("the old one gets the new version too", after, third, new, old)

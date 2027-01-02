@@ -139,7 +139,7 @@ fn run(command: Command) -> Result<()> {
         Command::Float => vixi_memory::float::run(home),
         Command::Mcp => vixi_memory::client::pipe(home),
         Command::Setup { yes } => setup(&client, &home, yes),
-        Command::Open { print } => open(&client, print),
+        Command::Open { print } => open(&client, print, ""),
         Command::Recall { question } => {
             let path = format!("/api/search?near=true&q={}", encode(&question.join(" ")));
             let answer = client.ask("GET", &path, None)?;
@@ -499,13 +499,14 @@ fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
     {
         client.ask("POST", "/api/settings", Some(&json!({"floating": true})))?;
     }
-    if is_terminal { open(client, false) } else { Ok(()) }
+    if is_terminal { open(client, false, "") } else { Ok(()) }
 }
 
-fn open(client: &Client, print: bool) -> Result<()> {
+/// `page`: such as `/plan/` and an id. Empty is the map.
+fn open(client: &Client, print: bool, page: &str) -> Result<()> {
     let answer = client.ask("POST", "/api/ticket", None)?;
-    let url = answer["url"].as_str().unwrap_or_default();
-    if print || browser::open(url).is_err() {
+    let url = format!("{}{page}", answer["url"].as_str().unwrap_or_default());
+    if print || browser::open(&url).is_err() {
         println!("{url}");
     }
     Ok(())

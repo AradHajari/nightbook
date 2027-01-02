@@ -1,0 +1,268 @@
+//! What a change does is measured: every memory that it can touch is looked at before and after it, and nobody works it out
+//! in another way. docs/DESIGN.md, section 1.
+
+use super::{checkpoints::Map, *};
+use serde::{Deserialize, Serialize};
+
+/// A memory as it is, without its text, which never changes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Memory {
+    pub id: Id,
+    pub title: Option<String>,
+    pub place: Vec<String>,
+    pub about: Vec<String>,
+    pub was: Vec<String>,
+    pub former: Vec<String>,
+    pub hidden: bool,
+    pub into: Vec<Id>,
+    pub confirmed: bool,
+    pub stands: bool,
+    /// What it disagrees with.
+    #[serde(default)]
+    pub rivals: Vec<Id>,
+}
+
+impl Memory {
+    /// Whether the map shows both in the same way. Who approved it is not said there.
+    pub fn is_same(&self, other: &Memory) -> bool {
+        let seen = |one: &Memory| (one.title.clone(), one.place.clone(), one.about.clone(), one.rivals.clone());
+        self.stands == other.stands && (!self.stands || seen(self) == seen(other))
+    }
+}
+
+/// A memory before and after a change. `None` if it was not there.
+#[derive(Clone, Debug)]
+pub struct Difference {
+    pub id: Id,
+    pub was: Option<Memory>,
+    pub is: Option<Memory>,
+}
+
+impl Difference {
+    pub fn stood(&self) -> bool {
+        self.was.as_ref().is_some_and(|was| was.stands)
+    }
+
+    pub fn stands(&self) -> bool {
+        self.is.as_ref().is_some_and(|is| is.stands)
+    }
+
+    /// Whether the person can see it.
+    pub fn is_seen(&self) -> bool {
+        let seen = |one: &Option<Memory>| one.clone().filter(|one| one.stands);
+        match (seen(&self.was), seen(&self.is)) {
+            (Some(was), Some(is)) => was.confirmed != is.confirmed || !was.is_same(&is),
+            (was, is) => was.is_some() || is.is_some(),
+        }
+    }
+}
+
+/// What a change did, in the order of the ids.
+#[derive(Debug, Default)]
+pub struct Effect {
+    pub all: Vec<Difference>,
+    /// The projects that were hidden before, if that changed.
+    projects: Option<Vec<Id>>,
+    /// Something could not be read, because the file is damaged.
+    is_blind: bool,
+}
+
+impl Effect {
+    /// What the person is asked about has to be all of it.
+    pub fn whole(self) -> Result<Effect> {
+        if self.is_blind {
+            bail!("What this changes cannot be read, because the memory is damaged. Repair it first");
+        }
+        Ok(self)
+    }
+
+    pub fn went(&self) -> impl Iterator<Item = &Difference> {
+        self.all.iter().filter(|one| one.stood() && !one.stands())
+    }
+
+    pub fn came(&self) -> impl Iterator<Item = &Difference> {
+        self.all.iter().filter(|one| !one.stood() && one.stands())
+    }
+
+    /// How many memories are another one now. A correction counts as one, and a new disagreement does not count.
+    pub fn size(&self) -> usize {
+        let plain =
+            |one: &Option<Memory>| one.clone().map(|one| Memory { rivals: vec![], was: vec![], former: vec![], ..one });
+        let stayed = self.all.iter().filter(|one| one.stood() && one.stands());
+        stayed.filter(|one| plain(&one.was) != plain(&one.is)).count() + self.went().count().max(self.came().count())
+    }
+
+    /// Another word for every effect that looks different to the person.
+    pub fn word(&self) -> String {
+        let seen = |one: &Option<Memory>| {
+            let one = one.as_ref().filter(|one| one.stands)?;
+            Some(json!([one.title, one.place, one.about, one.confirmed, one.rivals]))
+        };
+        let all = self.all.iter().filter(|one| one.is_seen());
+        let all: Vec<_> = all.map(|one| json!([one.id, seen(&one.was), seen(&one.is)])).collect();
+        Id::of(&["effect", &json!(all).to_string()]).to_string()
+    }
+}
+
+/// What is connected to something that a change writes about, as it was.
+#[derive(Default)]
+pub(super) struct Watch {
+    before: HashMap<Id, Option<Memory>>,
+    projects: Option<Vec<Id>>,
+    is_blind: bool,
+}
+
+impl Store {
+    /// Makes a change as a whole, and measures what it did.
+    pub fn effect<T>(&mut self, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<(T, Effect)> {
+        self.whole(|store| {
+            let outer = store.watch.replace(Watch::default());
+            let done = change(store);
+            let Watch { before, projects, mut is_blind } = store.watch.take().unwrap_or_default();
+            if let Some(mut outer) = outer {
+                before.iter().for_each(|(id, was)| {
+                    outer.before.entry(id.clone()).or_insert_with(|| was.clone());
+                });
+                outer.projects = outer.projects.or(projects.clone());
+                outer.is_blind |= is_blind;
+                store.watch = Some(outer);
+            }
+            let done = done?;
+            let mut all = vec![];
+            for (id, was) in before {
+                match store.memory(&id) {
+                    Ok(is) if is != was => all.push(Difference { id, was, is }),
+                    Ok(_) => {}
+                    Err(_) => is_blind = true,
+                }
+            }
+            all.sort_by(|one, other| one.id.cmp(&other.id));
+            Ok((done, Effect { all, projects, is_blind }))
+        })
+    }
+
+    /// The same, and then nothing of it happened. The word index and the vectors do not hear of it.
+    pub fn trial<T>(&mut self, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<(T, Effect)> {
+        self.whole(|store| {
+            let (revision, news, heard) = (store.revision, store.news, store.heard);
+            let topics = store.topics.borrow().clone();
+            let outer = std::mem::replace(&mut store.is_trial, true);
+            store.db.execute_batch("SAVEPOINT trial")?;
+            let done = store.effect(change);
+            store.db.execute_batch("ROLLBACK TO trial; RELEASE trial")?;
+            store.is_trial = outer;
+            (store.revision, store.news, store.heard) = (revision, news, heard);
+            store.topics.replace(topics);
+            done
+        })
+    }
+
+    /// Makes a change as a whole, and keeps the map from before it if more than one memory is another one then. In a
+    /// damaged file the change is worth more than the way back.
+    pub fn keeping<T>(&mut self, why: &str, change: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+        self.whole(|store| {
+            let (done, effect) = store.effect(change)?;
+            if effect.size() > 1 && !effect.is_blind {
+                let before = store.map_before(&effect)?;
+                store.keep(why, None, &before)?;
+            }
+            Ok(done)
+        })
+    }
+
+    /// The map as it was before a change that was made in this transaction.
+    pub(super) fn map_before(&self, effect: &Effect) -> Result<Map> {
+        let mut map = self.map()?;
+        let changed: HashSet<&Id> = effect.all.iter().map(|one| &one.id).collect();
+        map.notes.retain(|note| !changed.contains(&note.id));
+        map.notes.extend(effect.all.iter().filter_map(|one| one.was.clone()));
+        map.projects = effect.projects.clone().unwrap_or(map.projects);
+        Ok(map)
+    }
+
+    pub(super) fn memory(&self, id: &Id) -> Result<Option<Memory>> {
+        let sql = "SELECT note FROM item WHERE id=? AND note IS NOT NULL";
+        let note: Option<String> =
+            self.db.prepare_cached(sql)?.query_row([id.as_str()], |row| row.get(0)).optional()?;
+        note.map(|note| self.as_memory(serde_json::from_str(&note)?)).transpose()
+    }
+
+    pub(super) fn as_memory(&self, Note { id, title, place, about, was, former, .. }: Note) -> Result<Memory> {
+        let hidden = self.is_hidden(&[id.as_str()])?;
+        let into = if hidden { self.ids("SELECT new FROM became WHERE old=? ORDER BY n", &id)? } else { vec![] };
+        let (confirmed, stands) = (self.has_mark(&id, Field::Confirmed)?, self.stands(&id)?);
+        let rivals = if stands { self.rivals(&id)? } else { vec![] };
+        Ok(Memory { id, title, place, about, was, former, hidden, into, confirmed, stands, rivals })
+    }
+
+    /// Before something is written about a note: it and all that is connected to it, as it is now. What one note does to
+    /// another goes along what replaced or became what, so whatever changes is among those.
+    pub(super) fn notice(&mut self, ids: &[&Id]) {
+        let Some(mut watch) = self.watch.take() else { return };
+        for id in ids {
+            if watch.before.contains_key(*id) {
+                continue;
+            }
+            let seen = self.family(id).and_then(|all| {
+                let new = all.into_iter().filter(|id| !watch.before.contains_key(id));
+                new.map(|id| Ok((id.clone(), self.memory(&id)?))).collect::<Result<Vec<_>>>()
+            });
+            match seen {
+                Ok(seen) => watch.before.extend(seen),
+                Err(_) => watch.is_blind = true,
+            }
+        }
+        self.watch = Some(watch);
+    }
+
+    /// A project is hidden or not any more, and with it all that is in it.
+    pub(super) fn notice_project(&mut self, target: &Id) -> Result<()> {
+        if self.watch.is_none() {
+            return Ok(());
+        }
+        let names: Vec<String> = self.names()?.into_iter().filter(|name| project_id(name) == *target).collect();
+        for name in names {
+            let sql = "SELECT id FROM item WHERE project=? AND note IS NOT NULL";
+            let mut query = self.db.prepare(sql)?;
+            let ids = query.query_map([&name], |row| read_id(row, 0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(query);
+            self.notice(&ids.iter().collect::<Vec<_>>());
+            let hidden = self.hidden_projects()?;
+            if let Some(watch) = &mut self.watch {
+                watch.projects.get_or_insert(hidden);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn hidden_projects(&self) -> Result<Vec<Id>> {
+        let mut all = vec![];
+        for name in self.names()? {
+            if self.is_project_hidden(&name)? {
+                all.push(project_id(&name));
+            }
+        }
+        Ok(all)
+    }
+
+    /// All that is connected to a note by what replaced what, or was made of it, also of what is not here or not true any
+    /// more.
+    pub(super) fn family(&self, id: &Id) -> Result<HashSet<Id>> {
+        let sql = "SELECT new FROM replaces WHERE old=?1 UNION SELECT old FROM replaces WHERE new=?1 UNION
+                   SELECT new FROM became WHERE old=?1 UNION SELECT old FROM became WHERE new=?1";
+        let (mut line, mut all) = (vec![id.clone()], HashSet::from([id.clone()]));
+        while let Some(id) = line.pop() {
+            line.extend(self.ids(sql, &id)?.into_iter().filter(|id| all.insert(id.clone())));
+        }
+        Ok(all)
+    }
+
+    /// To 0.3, what was merged or split is only hidden. So where it stands again because nothing is left of what was made of
+    /// it, that is written too.
+    pub fn say_what_came(&mut self, effect: &Effect) -> Result<()> {
+        let came: Vec<_> = effect.came().map(|one| (one.id.clone(), Field::Hidden, false)).collect();
+        let mut bodies = self.marks(&came)?;
+        bodies.retain(|body| matches!(body, Body::Mark { into, .. } if !into.is_empty()));
+        self.write(bodies).map(drop)
+    }
+}

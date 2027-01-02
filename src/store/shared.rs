@@ -309,6 +309,7 @@ impl Store {
     pub(super) fn cover(&self, target: &Id) -> Result<()> {
         let texts = "SELECT ?1 UNION ALL SELECT id FROM item WHERE session=?1";
         let others = "SELECT target||' '||field FROM mark WHERE target=?1
+                AND NOT (field='hidden' AND target IN (SELECT old FROM became))
             UNION ALL SELECT note||' '||source||' '||session FROM link WHERE note=?1";
         for sql in [
             format!("UPDATE file SET goes=1 WHERE n IN (SELECT file FROM held WHERE key IN ({texts}))"),

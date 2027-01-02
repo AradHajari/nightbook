@@ -6,8 +6,8 @@ use crate::{
     recall::{line_in_topic, lock, note_line},
     record::{Id, now},
     store::{
-        Found, NoteView, Store,
-        plans::{Counts, Part, Plan, State, Wanted, Wish},
+        Effect, Found, Memory, NoteView, Store,
+        plans::{Counts, Part, Plan, Wanted, Wish},
     },
     text,
     topics::{self, UNSORTED, is_in, is_same},
@@ -26,7 +26,7 @@ const NAMED: usize = 20;
 const SINGLE: usize = 5;
 /// So many that a plan leaves out are named to the agent.
 const MOST_LEFT: usize = 12;
-const HOUR: i64 = 60 * 60 * 1000;
+pub const HOUR: i64 = 60 * 60 * 1000;
 /// So many chats are known at a time.
 const CHATS: usize = 200;
 
@@ -67,12 +67,34 @@ fn with<T>(app: &App, name: &str, then: impl FnOnce(&mut Chat) -> T) -> T {
 
 // ---- one by one ----
 
-/// Whether this chat may still change an existing memory at once. If so, that counts.
-pub fn may_change(app: &App, chat: &str) -> bool {
+/// Makes what an agent wants, as one step, or nothing if the person has to say yes first: something that they approved would
+/// not stand any more, or this chat has changed too many already. What counts is what the change does, which is measured.
+/// That it puts its own `copy` away does not count.
+pub fn at_once<T>(
+    app: &App,
+    store: &mut Store,
+    chat: &str,
+    copy: Option<&Id>,
+    change: impl Fn(&mut Store) -> Result<T>,
+) -> Result<Option<T>> {
+    let (_, effect) = store.trial(&change)?;
+    if may_change(app, chat, &effect, copy) { store.keeping("Before a change", change).map(Some) } else { Ok(None) }
+}
+
+fn may_change(app: &App, chat: &str, effect: &Effect, copy: Option<&Id>) -> bool {
+    let was_approved = |was: &Option<Memory>| was.as_ref().is_some_and(|was| was.confirmed);
+    if effect.went().any(|one| was_approved(&one.was)) {
+        return false;
+    }
+    let names =
+        |one: &Option<Memory>| one.as_ref().map(|one| (one.title.clone(), one.place.clone(), one.about.clone()));
+    let moved = effect.all.iter().filter(|one| one.stood() && one.stands() && was_approved(&one.was));
+    let moved = moved.filter(|one| names(&one.was) != names(&one.is)).count();
+    let many = moved + effect.went().filter(|one| Some(&one.id) != copy).count();
     with(app, chat, |chat| {
         chat.changed.retain(|at| (0..HOUR).contains(&(now() - at)));
-        let may = chat.changed.len() < SINGLE;
-        chat.changed.extend(may.then(now));
+        let may = many == 0 || chat.changed.len() + many <= SINGLE;
+        chat.changed.extend(std::iter::repeat_n(now(), if may { many } else { 0 }));
         may
     })
 }
@@ -101,7 +123,8 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
         arguments.get("changes").is_none() && (arguments.get("from").is_some() || arguments.get("to").is_some());
     let one = is_one.then(|| json!({"why": arguments["why"], "changes": [arguments]}));
     let mut wish = Wish::deserialize(one.as_ref().unwrap_or(arguments)).context(
-        "Write changes as [{\"from\": [ids], \"to\": [{\"text\", \"title\", \"place\"}]}] and topics as [{\"from\", \"to\"}]",
+        "Write changes as [{\"from\": [\"first id\", \"second id\"], \"to\": [{\"text\": \"What both say\"}]}], and topics as \
+         [{\"from\": \"Projects/Harbor\", \"to\": \"Projects/Marina\"}]",
     )?;
     for id in wish.changes.iter_mut().flat_map(|change| &mut change.from) {
         *id = id.trim_matches(['[', ']']).into();
@@ -117,6 +140,19 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
             others.push(view);
         }
     }
+    // Who gives a topic another name has to know what is in it.
+    let from: Vec<_> = wish.topics.iter().filter_map(|topic| topics::parse(&topic.from).ok()).collect();
+    let mut inside = if from.is_empty() { vec![] } else { store.standing()? };
+    inside.retain(|view| {
+        from.iter().any(|from| is_in(&view.spot.place, from))
+            && !others.iter().any(|other| other.note.id == view.note.id)
+            && with(app, chat, |chat| chat.read.get(&view.note.id) != Some(&view.version()))
+    });
+    if inside.len() > NAMED {
+        let names: Vec<String> = wish.topics.iter().map(|topic| format!("\"{}\"", topic.from)).collect();
+        bail!("Nothing was proposed: read {} first, and then send the same again", names.join(" and "));
+    }
+    others.extend(inside);
     if !others.is_empty() {
         has_read(app, chat, &others);
         let lines: Vec<String> = others.iter().map(note_line).collect();
@@ -161,22 +197,34 @@ fn each_moves(change: Wanted) -> Vec<Wanted> {
     change.from.into_iter().map(|id| Wanted { from: vec![id], to: change.to.clone() }).collect()
 }
 
-/// `12 memories become 7 (3 merged, 2 reworded)`.
+/// In the words of the window: `12 memories become 7 (3 merged, 2 reworded)`, or `2 memories moved` where the number of
+/// memories says nothing.
 pub fn in_short(counts: &Counts) -> String {
     let Counts { before, after, merged, reworded, moved, renamed, split, forgotten, added } = *counts;
     let parts = [
         (merged, "merged"),
-        (split, "split"),
         (reworded, "reworded"),
         (moved, "moved"),
         (renamed, "renamed"),
-        (forgotten, "forgotten"),
-        (added, "added"),
+        (split, "split"),
+        (forgotten, if forgotten == 1 { "goes" } else { "go" }),
+        (added, "new"),
     ];
-    let parts: Vec<String> =
-        parts.iter().filter(|(many, _)| *many > 0).map(|(many, what)| format!("{many} {what}")).collect();
-    let verb = if before == 1 { "becomes" } else { "become" };
-    format!("{before} {} {verb} {after} ({})", memories(before), parts.join(", "))
+    let parts: Vec<(usize, &str)> = parts.into_iter().filter(|(many, _)| *many > 0).collect();
+    let others = |parts: &[(usize, &str)]| {
+        parts.iter().map(|(many, what)| format!("{many} {what}")).collect::<Vec<_>>().join(", ")
+    };
+    let Some(((many, what), rest)) = parts.split_first() else { return "Only names change".into() };
+    if before != after && before > 0 && after > 0 {
+        let verb = if before == 1 { "becomes" } else { "become" };
+        return format!("{before} {} {verb} {after} ({})", memories(before), others(&parts));
+    }
+    let first = if *what == "new" {
+        format!("{many} new {}", memories(*many))
+    } else {
+        format!("{many} {} {what}", memories(*many))
+    };
+    if rest.is_empty() { first } else { format!("{first}, {}", others(rest)) }
 }
 
 pub fn memories(many: usize) -> &'static str {
@@ -208,14 +256,14 @@ fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
 
 /// The map, or a topic by its place or by its name, or nothing if there is none. `:2` after it asks for the second part.
 pub fn read(app: &App, chat: &str, what: &str) -> Result<Option<String>> {
-    let store = lock(&app.store);
+    let mut store = lock(&app.store);
     let numbered = what.rsplit_once(':').and_then(|(name, part)| Some((name.trim(), part.parse().ok()?)));
     let (name, part): (&str, usize) = numbered.unwrap_or((what, 1));
     let (head, lines) = if is_same(name, "map") {
         map(&store)?
     } else {
         let Some(place) = place_called(&store, name)? else { return Ok(None) };
-        topic(&store, &place)?
+        topic(&mut store, &place)?
     };
     // Whole lines, and every part says that there is another one.
     let (mut parts, mut left) = (vec![vec![]], PART);
@@ -264,7 +312,7 @@ fn place_called(store: &Store, name: &str) -> Result<Option<Vec<String>>> {
 }
 
 /// Every memory in a topic, those elsewhere that are about it, and which others name it.
-fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
+fn topic(store: &mut Store, place: &[String]) -> Result<(String, Lines)> {
     let mut all = store.standing()?;
     all.sort_by_key(|view| (view.note.made, view.note.id.clone()));
     let (here, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|view| is_in(&view.spot.place, place));
@@ -301,7 +349,7 @@ fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
         let list = named.iter().take(NAMED).map(|view| format!("[{}] {}", view.note.id.short(), view.spot.title));
         lines.push((format!("\nElsewhere, naming it: {}{more}", list.collect::<Vec<_>>().join(", ")), None));
     }
-    for plan in store.plans()?.into_iter().filter(|plan| plan.state == State::Waiting) {
+    for plan in store.waiting_plans()? {
         let is_here = plan.groups.iter().any(|group| {
             group.before.iter().any(|seen| is_in(&seen.place, place))
                 || group.from.as_ref().is_some_and(|from| is_in(from, place) || is_in(place, from))

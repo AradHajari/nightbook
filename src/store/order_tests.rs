@@ -2,7 +2,10 @@
 //! stays in every memory that is made of it, so that it can be seen whether one was lost or is there twice.
 
 use super::*;
-use crate::store::tests::{mark, note};
+use crate::store::{
+    plans::tests::{go_back, undo},
+    tests::{mark, note},
+};
 use proptest::prelude::*;
 use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
 use serde_json::{Value, json};
@@ -132,13 +135,13 @@ impl Told {
                 plans.retain(|plan| plan.state == State::Applied);
                 if let Some(plan) = plans.get(at % plans.len().max(1)) {
                     // One in which everything was changed since cannot be taken back.
-                    let _ = store.undo_plan(plan.id.as_str());
+                    let _ = undo(store, &plan.id);
                 }
             }
             Act::GoBack(at) => {
                 let all = store.checkpoints().unwrap();
                 if let Some(checkpoint) = all.get(at % all.len().max(1)) {
-                    store.go_back(checkpoint.id.as_str(), &[]).unwrap();
+                    go_back(store, checkpoint.id.as_str(), &[]).unwrap();
                 }
             }
             Act::Hear(..) => {}
@@ -150,7 +153,7 @@ impl Told {
         // To move it where it is already is no change.
         let Ok(steps) = store.draft(&wish, "codex") else { return };
         let (plan, _) = store.propose("chat", "codex", None, steps, false).unwrap();
-        store.apply_plan(plan.id.as_str(), &[1]).unwrap();
+        store.apply_plan(plan.id.as_str(), &[1], &plan.mark).unwrap();
     }
 
     /// Every fact stands, if nobody wanted it gone, and nothing disagrees that has nothing to do with each other.
@@ -258,7 +261,7 @@ fn half_of_a_change_and_a_way_back_leave_each_fact_once() {
                 other.apply(&before).unwrap();
                 let then = other.keep("", None, &other.map().unwrap()).unwrap();
                 other.apply(&first).unwrap();
-                other.go_back(then.as_str(), &[]).unwrap();
+                go_back(&mut other, then.as_str(), &[]).unwrap();
                 let between = other.records().unwrap();
                 rest.reverse();
                 other.apply(&rest).unwrap();
