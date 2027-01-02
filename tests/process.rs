@@ -1741,6 +1741,7 @@ fn setup_renames_what_is_connected_and_changes_nothing_else() {
     // The memory is here already, or its folder would have to be empty.
     drop(vixi_memory::store::Store::open(&home.path().join("memory.db")).unwrap());
     let program = json!(env!("CARGO_BIN_EXE_vixi-memory")).to_string();
+    let in_toml = toml_edit::value(env!("CARGO_BIN_EXE_vixi-memory")).to_string();
     let codex = |name: &str, program: &str| {
         format!(
             "# Mine.\nmodel = \"x\"\n\n[mcp_servers.{name}]\ncommand = {program} # the memory\nargs = [\"mcp\"]\n\
@@ -1761,7 +1762,8 @@ fn setup_renames_what_is_connected_and_changes_nothing_else() {
     };
     let old = r#""/old/bin/nightbook""#;
     let files = [
-        (".codex/config.toml", codex("nightbook", old), codex("vixi-memory", &program)),
+        // A path of Windows has signs that TOML writes in another way.
+        (".codex/config.toml", codex("nightbook", old), codex("vixi-memory", &in_toml)),
         (".claude.json", claude("nightbook", old), claude("vixi-memory", &program)),
         (".claude/settings.json", rules("nightbook"), rules("vixi-memory")),
     ];

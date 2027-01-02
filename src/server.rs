@@ -462,10 +462,14 @@ async fn agent(State(server): Shared, headers: HeaderMap, request: Request) -> R
 /// and a terminal never does. Then the map opens in the browser, so that whoever asks for it always sees it.
 async fn open_unless_shown(server: Arc<Server>, asked: Instant) {
     tokio::time::sleep(SHOWN_WITHIN).await;
-    if lock(&server.app.shown).is_some_and(|shown| shown >= asked) {
-        return;
+    {
+        // Looked at and written in one step, or two who ask at the same moment would open it twice.
+        let mut shown = lock(&server.app.shown);
+        if shown.is_some_and(|shown| shown >= asked) {
+            return;
+        }
+        *shown = Some(Instant::now());
     }
-    *lock(&server.app.shown) = Some(Instant::now());
     let url = server.address() + &server.ticket();
     if let Ok(Err(error)) = tokio::task::spawn_blocking(move || browser::open(&url)).await {
         eprintln!("The map did not open: {error:#}");
