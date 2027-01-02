@@ -1116,6 +1116,24 @@ impl World {
         }
     }
 
+    /// Takes over with the words on paper, on the first of these computers where they open the memory. If the only list that
+    /// they open is lost, because its owner came from a backup and nobody had read it, with those that a window still shows.
+    fn end_with_words(&mut self, all: &[usize]) -> bool {
+        let shown: Vec<_> = self.machines.iter().filter_map(|machine| machine.engine.recovery_words().ok()).collect();
+        if all.iter().any(|who| self.take_over_with(*who, &self.ids()).is_ok()) {
+            return true;
+        }
+        let (vault, paper) = (self.machines[0].vault(), Recovery::from(&self.words).unwrap().public().sign);
+        let is_theirs = |blob: &Vec<u8>| {
+            Signed::read(blob, &vault).is_some_and(|list| list.line.last().is_some_and(|last| last.authority == paper))
+        };
+        let is_lost = !self.all().iter().flat_map(BTreeMap::values).any(is_theirs);
+        shown.into_iter().filter(|_| is_lost).any(|words| {
+            self.words = words;
+            all.iter().any(|who| self.take_over_with(*who, &self.ids()).is_ok())
+        })
+    }
+
     /// Who the owner is, after the person has done what it says where nobody is, or two are. Somebody who took over while the
     /// owner could not hear of it leaves two lists.
     fn one_owner(&mut self) -> usize {
@@ -1133,7 +1151,7 @@ impl World {
             all.sort_by_key(|n| is_likely(&self.machines[*n]));
             // First the words, or at once what the window offers there.
             let begins = anew.filter(|_| self.count.is_multiple_of(2));
-            if begins.is_some() || !all.into_iter().any(|who| self.take_over_with(who, &self.ids()).is_ok()) {
+            if begins.is_some() || !self.end_with_words(&all) {
                 self.start_anew(anew.expect("somebody can go on"));
             }
             self.rest();

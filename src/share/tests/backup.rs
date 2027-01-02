@@ -17,7 +17,7 @@ fn start_anew(owner: &Machine, place: &str) -> Vec<String> {
 }
 
 /// The new list is lost, on the way too: damaged, or deleted by the next owner's computer.
-fn lose_list(machine: &Machine, place: &str) {
+pub(super) fn lose_list(machine: &Machine, place: &str) {
     let name = format!("{}/{ROSTER}.{}", machine.folder(place), machine.state()["roster"].as_str().unwrap());
     let mut there = blobs(place);
     there.remove(&(machine.vault(), name)).unwrap();

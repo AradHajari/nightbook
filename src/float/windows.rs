@@ -2,7 +2,7 @@
 //! every click through.
 
 use super::{
-    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT},
+    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT, Screen, while_busy},
     window::Panel,
 };
 use anyhow::{Context, Result};
@@ -37,16 +37,16 @@ use windows::{
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext},
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
-            Shell::{QUNS_ACCEPTS_NOTIFICATIONS, SHQueryUserNotificationState},
+            Shell::{QUNS_ACCEPTS_NOTIFICATIONS, QUNS_BUSY, SHQueryUserNotificationState},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GW_OWNER, GWL_EXSTYLE,
-                GetCursorPos, GetMessageW, GetShellWindow, GetWindow, GetWindowLongW, GetWindowRect,
-                GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer, MA_NOACTIVATE,
-                MONITORINFOF_PRIMARY, MSG, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer,
-                SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage, ULW_ALPHA, UpdateLayeredWindow,
-                WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_TIMER, WNDCLASSW,
-                WS_CLIPCHILDREN, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-                WS_POPUP,
+                GetCursorPos, GetForegroundWindow, GetMessageW, GetShellWindow, GetWindow, GetWindowLongW,
+                GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer,
+                MA_NOACTIVATE, MONITORINFOF_PRIMARY, MSG, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+                SetTimer, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage, ULW_ALPHA,
+                UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_TIMER,
+                WNDCLASSW, WS_CLIPCHILDREN, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
@@ -145,19 +145,24 @@ impl Panel for Window {
         f64::from(unsafe { GetDpiForWindow(self.card) }.max(96)) / 96.0
     }
 
-    fn screens(&self) -> Vec<Rect> {
+    fn screens(&self, app: Option<u32>) -> Vec<Screen> {
         unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, all: LPARAM) -> BOOL {
             let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
             if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
-                let all = unsafe { &mut *(all.0 as *mut Vec<(bool, Rect)>) };
-                all.push((info.dwFlags & MONITORINFOF_PRIMARY != 0, rect(info.rcWork)));
+                let all = unsafe { &mut *(all.0 as *mut Vec<MONITORINFO>) };
+                all.push(info);
             }
             true.into()
         }
-        let mut all: Vec<(bool, Rect)> = vec![];
+        let mut all: Vec<MONITORINFO> = vec![];
         let _ = unsafe { EnumDisplayMonitors(None, None, Some(add), LPARAM(&raw mut all as isize)) };
-        all.sort_by_key(|(is_main, _)| !is_main);
-        all.into_iter().map(|(_, screen)| screen).collect()
+        all.sort_by_key(|screen| screen.dwFlags & MONITORINFOF_PRIMARY == 0);
+        if unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_BUSY) {
+            let whole: Vec<Rect> = all.iter().map(|screen| rect(screen.rcMonitor)).collect();
+            let front = unsafe { GetForegroundWindow() };
+            return while_busy(&whole, front.0 as isize, &self.windows(), app);
+        }
+        all.iter().map(|screen| Screen { at: rect(screen.rcWork), only: None }).collect()
     }
 
     fn pointer(&self) -> (f64, f64) {
@@ -196,9 +201,11 @@ impl Panel for Window {
         }
     }
 
-    /// The system knows when it is a bad moment: full screen, a presentation, a game, or a locked screen.
+    /// The system knows when it is a bad moment: a presentation, a game, or a locked screen. When it is busy, `screens`
+    /// says what is left.
     fn is_away(&self) -> bool {
-        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state != QUNS_ACCEPTS_NOTIFICATIONS)
+        unsafe { SHQueryUserNotificationState() }
+            .is_ok_and(|state| state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_BUSY)
     }
 
     fn is_pressed(&self) -> bool {
