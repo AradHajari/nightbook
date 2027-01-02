@@ -7,12 +7,12 @@ use crate::{
 use proptest::prelude::*;
 use std::collections::BTreeSet;
 
-fn session(name: &str, project: &str) -> Session {
+pub fn session(name: &str, project: &str) -> Session {
     let id = Session::id("claude", name);
     Session { id, agent: "claude".into(), native: name.into(), project: project.into(), title: name.into(), started: 1 }
 }
 
-fn message(session: &Session, seq: i64, who: Who, text: &str) -> Message {
+pub fn message(session: &Session, seq: i64, who: Who, text: &str) -> Message {
     let id = Message::id(&session.id, &seq.to_string());
     Message { id, session: session.id.clone(), seq, who, said: seq, text: text.into() }
 }

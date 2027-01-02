@@ -1,5 +1,5 @@
 use super::*;
-use crate::store::tests::{conflicts, erase, mark, note, standing, view};
+use crate::store::tests::{conflicts, erase, mark, message, note, session, standing, view};
 use serde_json::json;
 
 fn at(text: &str, place: &str) -> Note {
@@ -1057,6 +1057,43 @@ fn going_back_to_half_a_split_brings_back_all_of_it() {
     assert!(view(&store, &pnpm).stands());
     go_back(&mut store, point.as_str(), &[]).unwrap();
     assert!(parts.iter().all(|part| view(&store, part).stands()) && !view(&store, &pnpm).stands());
+}
+
+/// What two were merged into quotes neither, and is from both. With a third it has the quote of that one alone.
+#[test]
+fn a_quote_goes_with_its_message_whatever_else_the_memory_is_from() {
+    let mut store = Store::in_memory().unwrap();
+    let quoting = |quote: &str| Note { agent: Some("claude".into()), quote: Some(quote.into()), ..at(quote, "Me") };
+    let all = ["the flag is red", "the boat is blue", "the dock is long"];
+    let notes = all.map(quoting);
+    store.write(notes.iter().cloned().map(Body::Note).collect()).unwrap();
+    let chat = session("chat", "app");
+    let said: Vec<_> = (1..).zip(all).map(|(seq, text)| message(&chat, seq, Who::Person, text)).collect();
+    store.write(said.iter().cloned().map(Body::Message).chain([Body::Session(chat)]).collect()).unwrap();
+    store.link_quotes().unwrap();
+    let (_, two) = merge(&mut store, &notes[0], &notes[1]);
+    let (_, three) = merge(&mut store, &two, &notes[2]);
+    assert_eq!((two.quote, three.quote.as_deref()), (None, Some(all[2])));
+    assert!(!store.is_let_go(&three.id).unwrap());
+    crate::api::erase_all(&mut store, said[2].id.as_str(), false).unwrap();
+    assert!(store.is_let_go(&three.id).unwrap());
+}
+
+/// The split was undone and one half erased. Then the person went back to after the split, and approved the other half.
+#[test]
+fn what_stands_beside_its_half_stays_when_something_else_is_erased() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let parts = json!([{"text": "Harbor has packages"}, {"text": "They are from pnpm"}]);
+    let plan = change(&mut store, json!({"changes": [{"from": [pnpm.id], "to": parts}]}));
+    let parts = made(&store, &plan);
+    let point = store.keep("", None, &store.map().unwrap()).unwrap();
+    undo(&mut store, &plan.id).unwrap();
+    crate::api::erase_all(&mut store, parts[1].id.as_str(), false).unwrap();
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    store.mark(&[(parts[0].id.clone(), Field::Confirmed, true)]).unwrap();
+    assert!(view(&store, &pnpm).stands() && view(&store, &parts[0]).stands());
+    crate::api::erase_all(&mut store, node.id.as_str(), false).unwrap();
+    assert!(view(&store, &pnpm).stands());
 }
 
 /// The message arrives after the merge, and the one of them that the person corrected is listed all the same.

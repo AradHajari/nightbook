@@ -322,12 +322,13 @@ impl Store {
             }
         }
         // It stood again because what was made of it was erased. If the person had corrected that on another computer, their
-        // correction takes its place when it comes. Who brings it back themselves says nothing of what it had become.
+        // correction takes its place when it comes. Who brings it back themselves says nothing of what it had become, and
+        // another part of it that is still there is no correction.
         let sql = "SELECT DISTINCT old FROM became JOIN erased e ON e.target=new JOIN mark m ON m.target=old
                    WHERE field='hidden' AND NOT is_on AND m.at>=e.at";
         for old in self.all_ids(sql)? {
             let mut new = vec![];
-            for id in self.ids("SELECT new FROM became WHERE old=?", &old)? {
+            for id in self.ids("SELECT new FROM became JOIN erased ON target=new WHERE old=?", &old)? {
                 new.extend(self.later(&id)?);
             }
             new.retain(|id| *id != old && self.stands(id).unwrap_or(false));

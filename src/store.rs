@@ -1378,7 +1378,12 @@ impl Store {
         }
         for Link { source, session, .. } in all.into_iter().filter(|link| link.source != link.session) {
             match self.find(source.as_str())? {
-                Some(Found::Message(message)) if !self.is_message_hidden(&message)? => return Ok(false),
+                // Of several that were merged, each can be from another message, and only one of those has the quote.
+                Some(Found::Message(message)) if !self.is_message_hidden(&message)? => {
+                    if quote.as_ref().is_none_or(|quote| text::says(&message.text, &redact(quote))) {
+                        return Ok(false);
+                    }
+                }
                 Some(Found::Message(_)) => is_gone = true,
                 _ => {
                     is_gone |= self.is_erased(&source)? || self.is_erased(&session)?;
