@@ -22,6 +22,8 @@ describe("the colours of the sections", () => {
     const { light, dark } = colourOf(name)
     expect(contrast(light, "#f4f4f0")).toBeGreaterThan(4.5)
     expect(contrast(dark, "#080910")).toBeGreaterThan(4.5)
+    // A card stands out from the chat around it, and that is no black.
+    expect(contrast(dark, "#202021")).toBeGreaterThan(4.5)
   })
 
   test("a name has the same colour however it is written", () => {

@@ -161,13 +161,14 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
 }
 
 /** As it would be after going back. */
-const asThen = (row: Row): Row => ({
-  ...row,
-  line: { New: "Comes back", Removed: "Goes" }[row.line] ?? row.line.replace("Now", "Then"),
-})
+function asThen(row: Row): Row {
+  if (row.line === "New in") return { ...row, line: "Comes back", place: [] }
+  if (row.isGone) return { ...row, line: "Goes" }
+  return { ...row, line: row.line.replace(/^Now called (.*)$/, "Back to “$1”").replace(/^Now/, "Back") }
+}
 
-const staying = (one: Seen): Group => ({
-  ...{ n: -1, kind: "move", before: [one], after: [one], ...ALONE },
+const staying = (one: Seen, i: number): Group => ({
+  ...{ n: -1 - i, kind: "move", before: [one], after: [one], ...ALONE },
 })
 
 /** So many stand there one by one. More are one line that opens, so that what follows is seen. */

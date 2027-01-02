@@ -39,7 +39,11 @@ export function Compare({ title, maps, groups, near, lead, foot, onClose, childr
   const [side, setSide] = useState(1)
   const at = Math.min(side, maps.length - 1)
   const { tree, changes: all } = maps[at]
-  const changes = useMemo(() => (near ? marksOf(near)[at] : all), [near, all, at])
+  const changes = useMemo(() => {
+    const lit = near && marksOf(near)[at]
+    // What was undone, or is only on the other map, marks nothing here.
+    return lit?.size ? lit : all
+  }, [near, all, at])
   const look = useMemo((): Look => ({ ...AT_REST, changes }), [changes])
   useFocusStays(page)
   useKeys(true, ({ key, isCommand }) => {
@@ -60,6 +64,7 @@ export function Compare({ title, maps, groups, near, lead, foot, onClose, childr
     if (!line || !box) return
     // On a phone the whole page moves, not only the list.
     reveal(box.scrollHeight > box.clientHeight ? box : page.current!, line)
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
     line.animate({ backgroundColor: ["var(--raised)", "transparent"] }, 1200)
   }
   return (

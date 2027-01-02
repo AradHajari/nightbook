@@ -12,7 +12,7 @@ import { useAct } from "../settings/use-act"
 import { useVixiMemory } from "../vixi-memory"
 import { ago } from "../words"
 import { Compare, NotYet } from "./compare"
-import { becameOf, headOf, rowsOfPlan, undoable, type Row } from "./plain"
+import { becameOf, headOf, rowsOfPlan, staysOf, undoable, type Row } from "./plain"
 import { sidesOf } from "./plan"
 import { Rows } from "./rows"
 
@@ -33,7 +33,10 @@ export function PlanView({ id }: { id: string }) {
   const { notes } = useVixiMemory()
   if (!value || !notes.value) return <NotYet problem={problem} again={again} onClose={leave} />
   return (
-    <Done plan={value} undo={(groups) => (isCall ? api.undoCard(groups) : api.undoPlan(value, groups))} />
+    <Done
+      plan={value}
+      undo={(groups) => (isCall ? api.undoCard(value, groups) : api.undoPlan(value, groups))}
+    />
   )
 }
 
@@ -64,7 +67,7 @@ function Done({ plan, undo }: { plan: Plan; undo: (groups?: number[]) => Promise
     () => sidesOf(plan.groups, notes.value!, isDone)(groups),
     [plan, groups, notes.value],
   )
-  const stays = groups.some(({ outdated }) => outdated)
+  const stays = staysOf(plan)
   return (
     <Compare
       title={state === "undone" ? "Undone" : headOf(plan, agentName(agent))}
@@ -89,7 +92,7 @@ function Done({ plan, undo }: { plan: Plan; undo: (groups?: number[]) => Promise
         (isDone || stays) && (
           <>
             {problem && <Failed problem={problem} />}
-            {stays && <p>{left.length ? "Some of it was" : "It was"} changed since, and that stays.</p>}
+            {stays && <p>{stays}</p>}
             {left.length > 0 && mayUndo && (
               <MemoryButtons>
                 <button

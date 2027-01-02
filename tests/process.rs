@@ -957,6 +957,13 @@ fn press(card: &Value, key: &str, method: &str, path: &str) -> (u16, Value) {
     press_with(card, key, method, path, "")
 }
 
+/// Undo, of what the card shows now.
+fn undo(card: &Value, groups: Value) -> (u16, Value) {
+    let key = card["key"].as_str().unwrap();
+    let mark = press(card, key, "GET", "/card/this").1["mark"].clone();
+    press_with(card, key, "POST", "/card/undo", &json!({"mark": mark, "groups": groups}).to_string())
+}
+
 fn press_with(card: &Value, key: &str, method: &str, path: &str, body: &str) -> (u16, Value) {
     let http = ureq::Agent::config_builder().http_status_as_error(false).build().new_agent();
     let request = ureq::http::Request::builder().method(method).uri(format!("{}{path}", card["at"].as_str().unwrap()));
@@ -998,6 +1005,10 @@ fn a_card_takes_back_what_it_shows_and_nothing_else() {
             assert_eq!((status, &answer["error"]), (403, &json!("This is not for you")), "{key} {method} {path}");
         }
     }
+    let elsewhere = ureq::get(format!("{}/card/this", one["at"].as_str().unwrap()))
+        .header("host", "memory.example")
+        .header("x-card", &one_key);
+    assert!(matches!(elsewhere.call(), Err(ureq::Error::StatusCode(403))));
     // With it a card reads what an agent reads, and changes nothing but what it shows.
     assert_eq!(press(&one, &one_key, "GET", "/card/this").1["state"], "done");
     assert_eq!(press(&one, &one_key, "GET", "/card/map").0, 200);
@@ -1023,31 +1034,38 @@ fn a_card_takes_back_what_it_shows_and_nothing_else() {
     assert_eq!((&edit["at"], &did["plan"]["state"]), (&one["at"], &json!("applied")));
 
     // A memory that another one replaced is no longer what the card of the first call shows. So that does nothing.
-    assert_eq!(press(&one, &one_key, "POST", "/card/undo").1["state"], "changed");
+    assert_eq!(press(&one, &one_key, "GET", "/card/this").1["state"], "changed");
+    assert_eq!(press(&one, &one_key, "POST", "/card/undo").0, 409);
     assert_eq!(standing(), [r#""Has a boat.""#, r#""Likes green tea.""#]);
-    let edit_key = edit["key"].as_str().unwrap();
-    for _ in 0..2 {
-        // The second time there is nothing left to take back.
-        assert_eq!(press(&edit, edit_key, "POST", "/card/undo").1["state"], "undone");
+    // The second time there is nothing left to take back.
+    for status in [200, 409] {
+        assert_eq!(undo(&edit, Value::Null).0, status);
         assert_eq!(standing(), [r#""Has a boat.""#, r#""Likes tea.""#]);
     }
+    assert_eq!(press(&edit, edit["key"].as_str().unwrap(), "GET", "/card/this").1["state"], "undone");
     for _ in 0..2 {
         assert_eq!(press(&one, &one_key, "POST", "/card/undo").1["state"], "undone");
         assert_eq!(standing(), [r#""Has a boat.""#]);
     }
+    let toll = ask(home.path(), "GET", &format!("erase?id={id}"), "").1;
+    let erase = json!({"id": id, "notes": false, "state": toll["state"]}).to_string();
+    let (status, answer) = ask(home.path(), "POST", "erase", &erase);
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(press(&one, &one_key, "GET", "/card/this").0, 404);
+    assert_eq!(press(&one, &one_key, "POST", "/card/undo").0, 404);
 }
 
 #[test]
 fn what_a_card_took_back_can_still_be_had() {
     let home = Home::new();
     let mut agent = Agent::start(home.path());
-    let undo = |card: &Value| {
-        let (status, answer) = press(card, card["key"].as_str().unwrap(), "POST", "/card/undo");
+    let undo_all = |card: &Value| {
+        let (status, answer) = undo(card, Value::Null);
         assert_eq!((status, &answer["state"]), (200, &json!("undone")), "{answer}");
     };
     // A new memory is among the forgotten ones, and comes back from there.
     let (card, did) = card_of(&mut agent, "remember", json!({"text": "Likes tea.", "title": "Tea", "place": "Me"}));
-    undo(&card);
+    undo_all(&card);
     let id = &did["notes"][0]["id"];
     assert_eq!(&ask(home.path(), "GET", "notes?hidden=true", "").1["notes"][0]["id"], id);
     let back = json!({"marks": [{"id": id, "field": "hidden", "on": false}]}).to_string();
@@ -1058,7 +1076,7 @@ fn what_a_card_took_back_can_still_be_had() {
     let saved = ["Harbor uses pnpm.", "Harbor uses Node 24."].map(|text| save(&mut agent, text));
     let change = json!({"from": saved, "to": [{"text": "Harbor uses pnpm with Node 24."}]});
     let (card, _) = card_of(&mut agent, "rearrange", json!({"why": "One for both tools", "changes": [change]}));
-    undo(&card);
+    undo_all(&card);
     let standing = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();
     assert_eq!(standing(), 3);
     let all = ask(home.path(), "GET", "checkpoints", "").1;
@@ -1071,10 +1089,78 @@ fn what_a_card_took_back_can_still_be_had() {
     let saved = ["Has a boat.", "Has a dog."].map(|text| save(&mut agent, text));
     let changes: Vec<_> = saved.iter().map(|id| json!({"from": [id], "to": []})).collect();
     let (card, _) = card_of(&mut agent, "rearrange", json!({"changes": changes}));
-    let key = card["key"].as_str().unwrap();
-    let (_, answer) = press_with(&card, key, "POST", "/card/undo", r#"{"groups": [2]}"#);
+    let (_, answer) = undo(&card, json!([2]));
     assert_eq!((&answer["state"], &answer["groups"][0]["undone"]), (&json!("applied"), &json!(false)));
     assert_eq!((&answer["groups"][1]["undone"], standing()), (&json!(true), 3));
+}
+
+#[test]
+fn a_card_never_takes_back_what_the_person_decided_since() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let standing = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();
+    let changes = [
+        json!({"title": "Sunday baker"}),
+        json!({"place": ["Taste", "Baking"]}),
+        json!({"text": "Bakes rolls."}),
+        // Only a yes.
+        Value::Null,
+    ];
+    for (n, change) in changes.iter().enumerate() {
+        let new = json!({"text": format!("Bakes bread number {n}."), "title": "Bakes", "place": "Me/Hobbies"});
+        let (card, did) = card_of(&mut agent, "remember", new);
+        let id = did["notes"][0]["id"].as_str().unwrap();
+        let this = || press(&card, card["key"].as_str().unwrap(), "GET", "/card/this").1["state"].clone();
+        assert_eq!(this(), "done");
+        let (method, path, body) = match change {
+            Value::Null => ("POST", "marks".into(), json!({"marks": [{"id": id, "field": "confirmed", "on": true}]})),
+            change => ("PUT", format!("notes/{id}"), change.clone()),
+        };
+        assert_eq!(ask(home.path(), method, &path, &body.to_string()).0, 200);
+        assert_eq!((this(), undo(&card, Value::Null).0, standing()), (json!("changed"), 409, n + 1));
+    }
+
+    // Of several, the card says which state of it the person saw. Here they approved it after that.
+    let saved = ["Uses pnpm.", "Uses Node 24."].map(|text| save(&mut agent, text));
+    let change = json!({"from": saved, "to": [{"text": "Uses pnpm with Node 24."}]});
+    let (card, did) = card_of(&mut agent, "rearrange", json!({"changes": [change]}));
+    let key = card["key"].as_str().unwrap();
+    let seen = press(&card, key, "GET", "/card/this").1["mark"].clone();
+    let id = &did["plan"]["groups"][0]["after"][0]["id"];
+    let yes = json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}).to_string();
+    assert_eq!(ask(home.path(), "POST", "marks", &yes).0, 200);
+    let late = press_with(&card, key, "POST", "/card/undo", &json!({"mark": seen}).to_string());
+    assert_eq!((late.0, standing()), (409, 5), "{}", late.1);
+}
+
+/// What a card says then has to be true.
+#[test]
+fn of_a_change_that_is_too_old_only_what_was_removed_is_left() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let [tea, boat, dog] = ["Likes tea.", "Has a boat.", "Has a dog."].map(|text| save(&mut agent, text));
+    let to = |place: &str| -> Vec<Value> {
+        [&tea, &boat].iter().map(|id| json!({"from": [id], "to": [{"place": place}]})).collect()
+    };
+    let (several, _) = card_of(&mut agent, "rearrange", json!({"why": "The first", "changes": to("Me/First")}));
+    let (removed, _) = card_of(&mut agent, "forget", json!({"id": dog}));
+    let this = |card: &Value| press(card, card["key"].as_str().unwrap(), "GET", "/card/this").0;
+    assert_eq!([this(&several), this(&removed)], [200, 200]);
+    for n in 0..200 {
+        let (_, did) =
+            card_of(&mut agent, "rearrange", json!({"changes": to(&format!("Me/{}", ["One", "Two"][n % 2]))}));
+        assert_eq!(did["plan"]["state"], "applied", "{n}");
+    }
+
+    assert_eq!([this(&several), this(&removed)], [404, 404]);
+    let all = ask(home.path(), "GET", "checkpoints", "").1.to_string();
+    assert!(all.contains("Before a change") && !all.contains("The first"), "{all}");
+    let forgotten = ask(home.path(), "GET", "notes?hidden=true", "").1;
+    assert!(forgotten["notes"][0]["id"].as_str().unwrap().starts_with(&dog), "{forgotten}");
+    // Its map opens with a memory that is still there.
+    let key = several["key"].as_str().unwrap();
+    let left = |id: &str| press(&several, key, "GET", &format!("/card/around?ids={id}")).1["notes"].clone();
+    assert_eq!((left(&tea).as_array().unwrap().len(), left(&dog)), (1, json!([])));
 }
 
 #[test]

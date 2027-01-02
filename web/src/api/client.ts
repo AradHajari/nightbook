@@ -136,8 +136,8 @@ export const api = {
     const groups = plan.groups.map((one) => ({ ...one, outdated: state === "changed" }))
     return { ...plan, groups, state: state === "undone" ? state : plan.state }
   },
-  /** Takes that back, or only these groups of it. */
-  undoCard: (groups?: number[]) => call<unknown>("POST", "/api/undo", { groups }),
+  /** Takes that back, or only these groups of it. Nothing is done if the card showed something else, as with `undoPlan`. */
+  undoCard: ({ mark }: Plan, groups?: number[]) => call<unknown>("POST", "/api/undo", { mark, groups }),
 
   activity: () => call<{ activity: Activity[] }>("GET", "/api/activity"),
   /** An address that opens this window once, in another browser. */

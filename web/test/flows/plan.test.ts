@@ -51,8 +51,8 @@ test("the page says what became of each, in the words of the card", async ({ pag
     /^Sails a 1978 Albin Vega/,
     "Works without a connectionOne memory instead of two",
     "Tide data from SMHI, kept six hoursOne memory instead of two",
-    "Wind in knotsClearer words",
-    "Noor reviews the designClearer words",
+    "Wind in knotsWas called “Wind in metres per second”",
+    "Noor reviews the designChanged",
     "Version 3 ships before 1 MayRemoved",
     "Low tide is amber, never redNow under Seamark › Charts",
     "Old forecasts are grey, with their ageNow under Seamark › Charts",
@@ -118,6 +118,8 @@ test("one of several is undone alone, or with those that need it, and the line s
   await expect(title(page)).toHaveText(CHANGED)
   expect((await memories(page)).map(({ title }) => title)).toContain("Wind in metres per second")
   await expect.poll(() => words(page)).not.toContain("Wind in knots")
+  // Nobody looks at that one any more, so all the others are marked again.
+  await expect.poll(() => words(page)).toContain("Works without a connection")
   await row(page, "TidemarkNow").getByRole("button").click()
   await expect(row(page, "TidemarkNow")).toContainText("Undoes 7 more with it")
   await button(page, "Undo Tidemark").click()
@@ -145,6 +147,24 @@ test("undo leaves what was changed since, and the map shows what there is then",
   const all = (await memories(page)).map(({ title }) => title)
   expect(all).toContain("Works fully offline")
   expect(all).not.toContain("Wind in metres per second")
+})
+
+test("what was changed since says so in its row, before the undo and after it", async ({ page }) => {
+  await open(page, "demo")
+  const ids = await Promise.all(
+    ["Vegetarian", "Coffee without milk"].map(async (title) => (await titled(page, title)).id),
+  )
+  await openPlan(page, { changes: ids.map((id) => ({ from: [id], to: [{ place: "Me/Food" }] })) })
+  await forget(page, "Vegetarian")
+  const foot = page.locator(".compare-foot")
+  await expect(rows(page)).toHaveText([
+    "VegetarianChanged since, stays",
+    "Coffee without milkNow under Me › Food",
+  ])
+  await expect(foot).toContainText("Some of it was changed since, and that stays.")
+  await button(page, "Undo").click()
+  await expect(rows(page)).toHaveText(["VegetarianChanged since, stays", "Coffee without milkUndone"])
+  await expect(foot).toHaveText("What was changed since stays.")
 })
 
 test("an undo of what is something else by now asks again", async ({ page }) => {
@@ -175,6 +195,17 @@ test("what is pressed on the map is shown in the list", async ({ page }) => {
   await expect(row(page, "Wind in knots")).toBeInViewport()
 })
 
+test("nothing flashes for who wants less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await open(page, "demo")
+  await openPlan(page)
+  await expect.poll(() => words(page)).toContain("Wind in knots")
+  await pressOn(page, "Wind in knots")
+  await expect(row(page, "Wind in knots").locator(".row-head")).toHaveAttribute("aria-expanded", "true")
+  const moving = () => document.getAnimations().filter(({ effect }) => effect!.getTiming().duration === 1200)
+  expect(await page.evaluate(`(${moving})().length`)).toBe(0)
+})
+
 test("the arrow keys find what changes on the map", async ({ page }) => {
   await open(page, "demo")
   await openPlan(page, { size: "one" })
@@ -194,7 +225,7 @@ test("an approved memory that goes with another one has a row too", async ({ pag
   const wanted = (await memories(page)).find(({ text }) => text.startsWith("Tags a build first"))!
   const before = (await memories(page)).length
   await openPlan(page, { changes: [{ from: [wanted.id], to: [] }] })
-  await expect(title(page)).toHaveText("Claude changed 2 memories")
+  await expect(title(page)).toHaveText("Claude removed 2 memories")
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).last()).toContainText("Removed")
   expect((await memories(page)).length).toBe(before - 2)
@@ -224,6 +255,21 @@ test("many changes have room for all their words", async ({ page }) => {
   expect(await list.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
 })
 
+test("a row that opens shows that it does", async ({ page }) => {
+  await open(page, "demo")
+  const { id } = await titled(page, "Coffee without milk")
+  const to = [
+    { title: "Coffee is black", text: "Drinks coffee black.", place: "Me/Food" },
+    { title: "No milk at home", text: "Never buys milk.", place: "Taste/Cooking" },
+  ]
+  await openPlan(page, { changes: [{ from: [id], to }] })
+  await expect(row(page, "Coffee").locator("button .icon")).toBeVisible()
+  await row(page, "Coffee").locator(".row-head").click()
+  await expect(row(page, "Coffee")).toHaveText(
+    /NowCoffee is blackMe › FoodDrinks coffee black\.No milk at homeNever buys milk\.$/,
+  )
+})
+
 test("on a phone all of it is one page, and Undo is always there", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, "demo")
@@ -246,6 +292,7 @@ test("the map before a change is kept, also after an undo, and the person can go
   await expect(row(page, "Wind in metres")).toContainText("Comes back")
   await expect(page.getByRole("radio", { name: "After" })).toBeChecked()
   await expect(row(page, "Version 3 ships")).toContainText("Comes back")
+  await expect(row(page, "Search ignores accents")).toContainText(/Back under/)
   await button(page, "Go back to this").click()
   await expect(page.locator(".toast")).toContainText("You went back to this checkpoint")
   const now = async () =>
@@ -256,6 +303,21 @@ test("the map before a change is kept, also after an undo, and the person can go
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click()
   await expect(page.locator(".toast")).toContainText("as it was before you went back")
   expect(await placeOf(page, "Wind in knots")).toBe("Projects/Seamark")
+})
+
+test("what the person corrected since a checkpoint stays, each in a row of its own", async ({ page }) => {
+  await open(page, "demo")
+  await openPlan(page)
+  for (const title of ["Vegetarian", "Coffee without milk"]) {
+    const { id, changed } = await titled(page, title)
+    await ask(page, "PUT", `/api/notes/${id}`, { text: `${title}, always.`, changed })
+  }
+  await page.goto("/#/checkpoints")
+  await page.getByRole("button", { name: new RegExp(`Before “${RENAMED}”`) }).click()
+  const stays = page.locator(".change", { hasText: "corrected by you" }).locator(".row-head")
+  await expect(stays).toHaveCount(2)
+  const keys = await stays.evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.n))
+  expect(new Set(keys).size).toBe(2)
 })
 
 test("what was saved after a checkpoint stays, unless the person says something else", async ({ page }) => {

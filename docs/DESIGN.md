@@ -347,7 +347,7 @@ memory does not notice, and the next call starts another one.
 **The way for the cards.** An app ends the program of a chat that is quiet, T3 Code after a few minutes, and then it passes
 nothing on. So a card asks the background process itself, at a port of its own, which it keeps in `card.json` so that older
 cards find it again. Only the cards are there. The process stays for a day after it made the last card that can need it, and
-later the card says what to run.
+later the card says how to start it again.
 
 - **A key for one card.** The result of a call has a key for its card, in its `_meta`. It names what the call did, and is signed
   with a secret that stays in the database of this computer and is in no answer. With it one can read what an agent may read,
@@ -494,18 +494,23 @@ Where an agent used the memory, the chat shows a small piece of the map: the top
 memories that were found or changed. Nothing else is on it: not what was asked, not what was said in past chats, and no
 words the agent sent, except those that it saves.
 
-- **What was changed is said in plain words**: "Claude moved a memory", "Was in Writing". Of several each has a row, such as
-  "One memory instead of two", and a press on it shows the words before and now. Of more than five the first three are there,
-  and "58 became 32". The small window and the page beside the map say it with the same words, from `web/src/plan/plain.ts`.
+- **What was changed is said in plain words**: "Claude moved a memory", "Was in Writing". Of one that got other words the old
+  ones are a quiet line, "Was: ...". Of several each has a row, such as "One memory instead of two". Of more than five the first
+  three are there, and "58 became 32". What goes into *Me › Must know* is always there, first and with its sentence. Nothing on a
+  card hides behind a press: that is on the page behind *View map*, where a row opens. The small window and the page beside the map say it with the same words, from `web/src/plan/plain.ts`.
 - **Two buttons.** *Undo* takes back all that this call did, and then the card says "Undone". *View map* opens the map in the same
   chat, before and after, with the same rows, and there one of several can be undone alone. Where an app shows nothing larger,
   the card says what to run.
+- **Undo never reverses what the person decided since.** A memory that they approved, renamed, moved or edited stays, and its row
+  says "Changed since, stays". The card sends what it showed, so if that is another thing by now, nothing is done and it shows that.
 - **On that map everything that changed has the same light ring.** What became of it is said in words and not in colours.
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.
 - **Of what was used it says how it is now**: changed or removed since, or at odds with another.
 - **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also where
-  nobody answers any more. Then one line says what to run to undo it. One that was removed since is struck through.
+  nobody answers any more. Then one line says how to undo it: any call of an agent brings the process and the buttons back. Of
+  a change that is older than the last 200 it says so, and *View map* shows a memory of it that is still there. One that was
+  removed since is struck through.
 - Nothing found is one line without a frame. Older calls only have ids. For those, bones hold the room until the program has
   answered.
 

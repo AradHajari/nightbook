@@ -6,8 +6,8 @@ use crate::{
     app::{Activity, App},
     home::Home,
     recall::lock,
-    record::Id,
-    store::Store,
+    record::{Field, Id},
+    store::{NoteView, Store},
 };
 use anyhow::Result;
 use data_encoding::BASE64URL_NOPAD;
@@ -35,18 +35,20 @@ const STAYS: Duration = Duration::from_secs(24 * 60 * 60);
 pub enum Did {
     /// The card only shows memories.
     Nothing,
-    /// A new memory, and nothing else changed by it.
-    Saved(Id),
+    /// A new memory, its version then, and nothing else changed by it.
+    Saved(Id, String),
     Plan(Id),
 }
 
 impl Did {
-    pub fn of(activity: &Activity) -> Did {
-        match (activity, activity.notes.as_slice()) {
+    pub fn of(activity: &Activity, store: &Store) -> Result<Did> {
+        Ok(match (activity, activity.notes.as_slice()) {
             (Activity { plan: Some(plan), .. }, _) => Did::Plan(plan.id.clone()),
-            (Activity { tool: "remember", known: false, .. }, [saved]) => Did::Saved(saved.id.clone()),
+            (Activity { tool: "remember", known: false, .. }, [saved]) => {
+                Did::Saved(saved.id.clone(), api::find_note(store, saved.id.as_str())?.changed.word())
+            }
             _ => Did::Nothing,
-        }
+        })
     }
 }
 
@@ -127,45 +129,56 @@ pub fn handle(
 ) -> Result<Value> {
     match (method, path) {
         ("GET", "this") => this(app, did),
-        ("POST", "undo") => undo(app, did, &body["groups"]),
+        ("POST", "undo") => undo(app, did, body),
         // It cannot change anything.
         _ => api::handle(app, Viewer::Agent, method, path, query, &Value::Null),
     }
 }
 
-/// What the card shows, as it is now: a plan, or a memory that was saved. That one cannot be taken back any more if another
-/// one took its place since.
+/// What the card shows, as it is now: a plan, or a memory that was saved. That one cannot be taken back any more if the
+/// person approved or changed it since.
 fn this(app: &App, did: &Did) -> Result<Value> {
     match did {
         Did::Nothing => Ok(Value::Null),
         Did::Plan(id) => person(app, "GET", &format!("plans/{id}"), &Value::Null),
-        Did::Saved(id) => {
+        Did::Saved(id, version) => {
             let store = lock(&app.store);
             let view = api::find_note(&store, id.as_str())?;
-            let state = match (view.hidden, &view.replaced_by) {
-                (true, _) => "undone",
-                (_, Some(_)) => "changed",
-                _ => "done",
+            let state = match &view {
+                NoteView { hidden: true, .. } => "undone",
+                view if is_as_saved(view, version) => "done",
+                _ => "changed",
             };
             Ok(json!({"state": state, "note": api::note(&store, Viewer::Person, &view)?}))
         }
     }
 }
 
-/// Takes it back, or only these groups of a plan, and gives what is left of it. What somebody has changed since stays.
-fn undo(app: &App, did: &Did, groups: &Value) -> Result<Value> {
-    let now = this(app, did)?;
+fn is_as_saved(view: &NoteView, version: &str) -> bool {
+    view.replaced_by.is_none() && !view.confirmed && view.changed.word() == version
+}
+
+/// Takes it back, or only these groups of a plan, and gives what is left of it. Never what the person decided since: of a
+/// plan `mark` says what the card showed.
+fn undo(app: &App, did: &Did, body: &Value) -> Result<Value> {
     match did {
-        Did::Plan(id) if now["state"] == "applied" => {
-            person(app, "POST", &format!("plans/{id}"), &json!({"do": "undo", "mark": now["mark"], "groups": groups}))
+        Did::Nothing => {}
+        Did::Plan(id) => {
+            let wanted = json!({"do": "undo", "mark": body["mark"], "groups": body["groups"]});
+            return person(app, "POST", &format!("plans/{id}"), &wanted);
         }
-        Did::Saved(id) if now["state"] == "done" => {
-            let hide = json!({"id": id, "field": "hidden", "on": true});
-            person(app, "POST", "marks", &json!({"marks": [hide]}))?;
-            this(app, did)
+        Did::Saved(id, version) => {
+            lock(&app.store).whole(|store| {
+                let view = api::find_note(store, id.as_str())?;
+                if !view.hidden && !is_as_saved(&view, version) {
+                    return Err(api::stale());
+                }
+                store.mark(&[(view.note.id, Field::Hidden, true)])
+            })?;
+            app.changed();
         }
-        _ => Ok(now),
     }
+    this(app, did)
 }
 
 /// As the window asks.
@@ -181,7 +194,7 @@ mod tests {
     fn a_key_opens_only_what_it_was_made_for() {
         let store = Store::in_memory().unwrap();
         let door = Door::new(&store, 20_001).unwrap();
-        let [one, two] = ["one", "two"].map(|id| Did::Saved(Id::of(&[id])));
+        let [one, two] = ["one", "two"].map(|id| Did::Saved(Id::of(&[id]), "1".into()));
         let (key, other) = (door.key(&one), door.key(&two));
         assert_eq!((door.open(&key), door.open(&other)), (Some(one.clone()), Some(two)));
         let ((did, proof), (another, _)) = (key.split_once('.').unwrap(), other.split_once('.').unwrap());

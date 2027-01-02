@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
+import type { Plan } from "../../src/api/types"
 import { test } from "./test"
 
 type Wish = { do: string; height?: number; url?: string; show?: boolean }
@@ -427,14 +428,14 @@ for (const [name, text] of [
 
 /** An agent changes something, and the card of it is there. */
 const change = (page: Page, name: string, asked: object) =>
-  call<{ _meta: Record<string, { plan: { id: string } }> }>(page, "POST", "tool", { name, arguments: asked })
+  call<{ _meta: Record<string, { plan: Plan }> }>(page, "POST", "tool", { name, arguments: asked })
 
 test("what was changed is shown as in the chat, and undone here", async ({ page }) => {
   await change(page, "rearrange", { size: "some" })
   await expect(page.getByRole("heading")).toHaveText("Claude changed 24 memories")
   await expect(page.locator(".card")).toContainText("24 became 21")
   await expect(page.locator(".rows li")).toHaveCount(3)
-  await expect(page.locator(".card")).toContainText("and 8 more")
+  await expect(page.locator(".card")).toContainText("and 9 more")
   const { height } = (await page.locator(".float").boundingBox())!
   expect((await wishes(page)).at(-1)).toMatchObject({ do: "show", height: Math.ceil(height) })
   await pointer(page, 100, 380)
@@ -465,6 +466,14 @@ test("one that was removed or moved says so, and the map opens at it", async ({ 
   await page.getByRole("button", { name: "View map" }).click()
   const { id } = _meta["vixi-memory/activity"].plan
   await expect.poll(() => opened(page)).toContain(`/plan/${id}`)
+})
+
+test("what was changed since has no Undo", async ({ page }) => {
+  const { _meta } = await change(page, "rearrange", { size: "one" })
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
+  const { id } = _meta["vixi-memory/activity"].plan.groups[0].after[0]
+  await call(page, "POST", "marks", { marks: [{ id, field: "hidden", on: true }] })
+  await expect(page.locator(".actions")).toHaveText("View mapIt was changed since, and that stays.")
 })
 
 test("one that was undone in the chat says so here", async ({ page }) => {

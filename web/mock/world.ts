@@ -596,17 +596,20 @@ export class World {
   }
 
   /** What a card shows, and only that, may be taken back with its key: a plan, or a memory that was saved. */
-  card(id: string, method: string, path: string, query: Query, body: Body) {
+  card(id: string, method: string, path: string, query: Query, body: Body): unknown {
     if (path !== "this" && path !== "undo") {
       if (method !== "GET") throw new Refusal(`There is nothing at ${path}`, null, 404)
       return this.handle(method, path, { get: (name) => (name === "viewer" ? "agent" : query.get(name)) }, {})
     }
     const plan = this.plans.one(id)
-    if (path === "undo" && plan?.state === "applied") this.undoPlan(id, { ...body, mark: plan.mark })
-    if (plan) return this.plan(id)
-    if (path === "undo") this.mark([{ id, field: "hidden", on: true }])
+    if (plan) return path === "undo" ? this.undoPlan(id, body) : this.plan(id)
     const note = this.findNote(id)
-    return { state: note.hidden ? "undone" : note.replacedBy ? "changed" : "done", note }
+    const isAsSaved = !note.replacedBy && !note.confirmed && note.changed === "0"
+    const state = note.hidden ? "undone" : isAsSaved ? "done" : "changed"
+    if (path === "this" || state === "undone") return { state, note }
+    if (state === "changed") throw changedSince({})
+    this.mark([{ id, field: "hidden", on: true }])
+    return this.card(id, method, "this", query, body)
   }
 
   private wayBack(id: string) {

@@ -1,9 +1,12 @@
 import { useState, type CSSProperties, type ReactNode } from "react"
 import { Place } from "../branch/branch"
 import { inkOf } from "../map/colours"
-import type { Row } from "./plain"
+import { Icon } from "../parts/icon"
+import type { Row, Words } from "./plain"
 
 type Shown = {
+  /** Nothing in it can be pressed. */
+  isStill?: boolean
   /** Somebody looks at a row, or at none any more. */
   onNear?: (n: number | null) => void
   /** Stands beside a row. */
@@ -12,7 +15,7 @@ type Shown = {
   insideOf?: (row: Row) => ReactNode
 }
 
-/** What changed, a row for each. A press on one shows the words before and now. */
+/** What changed, a row for each. A press on one shows more of it. */
 export function Rows({ of, ...shown }: Shown & { of: Row[] }) {
   return (
     <ul className="rows">
@@ -23,19 +26,25 @@ export function Rows({ of, ...shown }: Shown & { of: Row[] }) {
   )
 }
 
-function One({ row, onNear, controlOf, insideOf }: Shown & { row: Row }) {
+function One({ row, isStill, onNear, controlOf, insideOf }: Shown & { row: Row }) {
   const { n, section, title, isGone, line, place, old, now, isOpen } = row
   const [wantsOpen, setOpen] = useState(isOpen)
   const inside = insideOf?.(row)
-  const canOpen = old.length + now.length > 0 || Boolean(inside)
-  const isShown = wantsOpen && canOpen
+  const hasMore = old.length + now.length > 0 || Boolean(inside)
+  const isShown = (isStill ? isOpen : wantsOpen) && hasMore
   const head = (
     <>
       <span className="row-title" dir="auto" data-gone={isGone || undefined}>
         {title}
       </span>
       <span className="row-line">
-        <span dir="auto">{line}</span> {place.length > 0 && <Place of={place} section={section} />}
+        <span dir="auto">{line}</span>
+        {place.length > 0 && (
+          <>
+            {" "}
+            <Place of={place} section={section} />
+          </>
+        )}
       </span>
     </>
   )
@@ -46,7 +55,7 @@ function One({ row, onNear, controlOf, insideOf }: Shown & { row: Row }) {
       onPointerEnter={(event) => event.pointerType === "mouse" && onNear?.(n)}
       onPointerLeave={() => onNear?.(null)}
     >
-      {canOpen ? (
+      {hasMore && !isStill ? (
         <button
           className="row-head"
           data-n={n}
@@ -57,29 +66,32 @@ function One({ row, onNear, controlOf, insideOf }: Shown & { row: Row }) {
             if (isTrusted) onNear?.(isShown ? null : n)
           }}
         >
-          {head}
+          <span>{head}</span>
+          <Icon name="open" size={14} />
         </button>
       ) : (
         <div className="row-head" data-n={n}>
-          {head}
+          <span>{head}</span>
         </div>
       )}
       {controlOf?.(row)}
-      {isShown && <Words of={old} name="Before" />}
-      {isShown && <Words of={now} name="Now" />}
+      {isShown && <Side of={old} name={now.length ? "Before" : null} />}
+      {isShown && <Side of={now} name={old.length ? "Now" : null} />}
       {isShown && inside}
     </li>
   )
 }
 
-const Words = ({ of, name }: { of: string[]; name: string }) =>
+const Side = ({ of, name }: { of: Words[]; name: string | null }) =>
   of.length > 0 && (
     <div className="row-words">
-      <small>{name}</small>
-      {of.map((text, i) => (
-        <p key={i} dir="auto">
-          {text}
-        </p>
+      {name && <small>{name}</small>}
+      {of.map(({ title, place, text }, i) => (
+        <div key={i}>
+          {title && <strong dir="auto">{title}</strong>}
+          {place && <Place of={place} />}
+          {text && <p dir="auto">{text}</p>}
+        </div>
       ))}
     </div>
   )

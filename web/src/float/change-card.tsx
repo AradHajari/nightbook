@@ -3,6 +3,7 @@ import { api } from "../api/client"
 import { useLive } from "../api/use-live"
 import { agentName } from "../call/say"
 import { Changed } from "../plan/changed"
+import { staysOf, undoable } from "../plan/plain"
 import { useCountdown } from "../parts/use-countdown"
 import { useAct } from "../settings/use-act"
 import type { Did } from "./content"
@@ -25,13 +26,14 @@ export function ChangeCard({ content, float, runs, over }: Props) {
   )
   const { act, problem, busy } = useAct("memory")
   const plan = value ?? content.plan
+  const canUndo = undoable(plan).length > 0
   const ms = TIME + Math.min(5, plan.groups.length) * FOR_EACH
   useCountdown({ ms, what: `${plan.id} ${plan.state}`, runs: runs && !over }, () => void float.next())
   return (
     <article ref={box} className="card">
       <Changed plan={plan} agent={agentName(plan.agent)} head="h1" />
       <div className="actions">
-        {plan.state === "applied" && (
+        {canUndo && (
           <button className="button" disabled={busy} onClick={() => void act(() => api.undoPlan(plan))}>
             Undo
           </button>
@@ -39,7 +41,8 @@ export function ChangeCard({ content, float, runs, over }: Props) {
         <button className="button" onClick={() => void float.open({ page: "plan", id: plan.id })}>
           View map
         </button>
-        {problem && <p role="alert">{problem.message}</p>}
+        {canUndo && problem && <p role="alert">{problem.message}</p>}
+        {!canUndo && staysOf(plan) && <p>{staysOf(plan)}</p>}
       </div>
     </article>
   )
