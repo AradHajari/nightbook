@@ -2,7 +2,7 @@
 //! every click through.
 
 use super::{
-    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT},
+    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT, Screen, while_busy},
     window::Panel,
 };
 use anyhow::{Context, Result};
@@ -145,19 +145,24 @@ impl Panel for Window {
         f64::from(unsafe { GetDpiForWindow(self.card) }.max(96)) / 96.0
     }
 
-    fn screens(&self, _: Option<u32>) -> Vec<Rect> {
+    fn screens(&self, app: Option<u32>) -> Vec<Screen> {
         unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, all: LPARAM) -> BOOL {
             let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
             if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
-                let all = unsafe { &mut *(all.0 as *mut Vec<(bool, Rect)>) };
-                all.push((info.dwFlags & MONITORINFOF_PRIMARY != 0, rect(info.rcWork)));
+                let all = unsafe { &mut *(all.0 as *mut Vec<MONITORINFO>) };
+                all.push(info);
             }
             true.into()
         }
-        let mut all: Vec<(bool, Rect)> = vec![];
+        let mut all: Vec<MONITORINFO> = vec![];
         let _ = unsafe { EnumDisplayMonitors(None, None, Some(add), LPARAM(&raw mut all as isize)) };
-        all.sort_by_key(|(is_main, _)| !is_main);
-        all.into_iter().map(|(_, screen)| screen).collect()
+        all.sort_by_key(|screen| screen.dwFlags & MONITORINFOF_PRIMARY == 0);
+        if unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_BUSY) {
+            let whole: Vec<Rect> = all.iter().map(|screen| rect(screen.rcMonitor)).collect();
+            let front = unsafe { GetForegroundWindow() };
+            return while_busy(&whole, front.0 as isize, &self.windows(), app);
+        }
+        all.iter().map(|screen| Screen { at: rect(screen.rcWork), only: None }).collect()
     }
 
     fn pointer(&self) -> (f64, f64) {
@@ -196,14 +201,11 @@ impl Panel for Window {
         }
     }
 
-    /// The system knows when it is a bad moment: full screen, a presentation, a game, or a locked screen.
-    fn is_away(&self, app: Option<u32>) -> bool {
-        let is_ours = || app.is_some() && self.app_of(owner(unsafe { GetForegroundWindow() })) == app;
-        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| match state {
-            QUNS_ACCEPTS_NOTIFICATIONS => false,
-            QUNS_BUSY => !is_ours(),
-            _ => true,
-        })
+    /// The system knows when it is a bad moment: a presentation, a game, or a locked screen. When it is busy, `screens`
+    /// says what is left.
+    fn is_away(&self) -> bool {
+        unsafe { SHQueryUserNotificationState() }
+            .is_ok_and(|state| state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_BUSY)
     }
 
     fn is_pressed(&self) -> bool {

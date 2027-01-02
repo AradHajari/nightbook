@@ -436,10 +436,15 @@ view that is always there.
   `vixi-memory mcp` says which process it is, and the first of its parents with windows of its own is the app. An agent
   in the background has none, so then it is the window in front. The card moves with that window, leaves when it is
   closed or minimised, and is narrower in a narrow one. The person can drag it to another corner. If the window is
-  covered or too small, the card stands in the corner of the screen.
-- **It never disturbs.** It never takes the focus. It stays away while another app fills the screen, the screen is
-  mirrored or locked, and, on macOS, while somebody types. It is in screenshots and shared screens like any other
-  window. The person can keep it out of them, as far as the system allows that, in its menu.
+  covered or too small, the card stands in the corner of a screen that no app fills.
+- **It never disturbs.** It never takes the focus. It stays away while the screen is mirrored or locked, and, on macOS,
+  while somebody types. On a screen that an app fills it only stands in the window of the agent's app, if that is the one
+  that fills it or, on macOS, has one half of it. If it does not fit there, it is not shown at all. It leaves when
+  something else fills its screen, and then it can come on another one. Windows says only that it is busy, which can also
+  be a presentation, so there the window in front has to be the app's and fill its screen. Of an agent without an app, as
+  behind `tmux`, every app in full screen is in the way. It cannot tell a film that the app's own window shows from its
+  other contents. It is in screenshots and shared screens like any other window. The person can keep it out of them, as
+  far as the system allows that, in its menu.
 - **It makes room for a long draft** (macOS). The box for the words grows upward, under the card. So when the person types
   in the app it stands in, the card fades, and it is back two seconds after the last key. Its time stands still
   meanwhile. A lookup that is away for a minute does not come back. The program asks the system how long ago a key was
