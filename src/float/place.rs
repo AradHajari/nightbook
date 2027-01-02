@@ -44,6 +44,15 @@ pub struct AppWindow {
     pub at: Rect,
 }
 
+/// The card may stand anywhere on it, or only in some windows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Screen {
+    /// The part that is free of the Dock, the menu bar and the taskbar. All of it when something fills it.
+    pub at: Rect,
+    /// Something fills it. Then these are the windows of the agent's app that the card may stand in, if there are any.
+    pub only: Option<Vec<isize>>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Corner {
     left: bool,
@@ -68,7 +77,7 @@ impl Default for Spot {
 }
 
 impl Rect {
-    fn middle(&self) -> (f64, f64) {
+    pub fn middle(&self) -> (f64, f64) {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
 
@@ -94,6 +103,21 @@ impl Rect {
     }
 }
 
+/// A card here, in this window or in none, is nowhere on a screen that is filled by something else.
+pub fn may_stand(card: &Rect, app: Option<AppWindow>, screens: &[Screen]) -> bool {
+    let is_inside = |only: &Vec<isize>| app.is_some_and(|app| only.contains(&app.id) && app.at.contains(card));
+    screens.iter().filter(|screen| screen.at.meets(card, 0.0)).all(|screen| screen.only.as_ref().is_none_or(is_inside))
+}
+
+/// The screens while Windows says that it is busy. That can be an app in full screen, but also a presentation. So there
+/// is only the window in front, if it is of this app and fills its screen itself.
+#[cfg(any(windows, test))]
+pub fn while_busy(screens: &[Rect], front: isize, windows: &[AppWindow], app: Option<u32>) -> Vec<Screen> {
+    let ours = windows.iter().find(|window| window.id == front && Some(window.app) == app);
+    let only = |screen: &Rect| ours.filter(|window| window.at.contains(screen)).map(|window| window.id);
+    screens.iter().map(|screen| Screen { at: *screen, only: Some(Vec::from_iter(only(screen))) }).collect()
+}
+
 impl Corner {
     /// The one of `room` that is nearest.
     fn nearest(room: &Rect, (x, y): (f64, f64)) -> Corner {
@@ -110,15 +134,15 @@ impl Corner {
 
 impl Spot {
     /// The card was dropped here.
-    pub fn drop(&mut self, card: Rect, app: Option<Rect>, screens: &[Rect]) {
+    pub fn drop(&mut self, card: Rect, app: Option<Rect>, screens: &[Screen]) {
         let (x, y) = card.middle();
         if let Some(app) = app {
             self.app = Corner::nearest(&app, (x, y));
             return;
         }
         let far = |screen: &Rect| (x - screen.middle().0).powi(2) + (y - screen.middle().1).powi(2);
-        let nearest = || screens.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
-        if let Some(screen) = screens.iter().find(|screen| screen.holds((x, y))).or_else(nearest) {
+        let nearest = || free(screens).min_by(|a, b| far(a).total_cmp(&far(b)));
+        if let Some(screen) = free(screens).find(|screen| screen.holds((x, y))).or_else(nearest) {
             self.screen = Corner::nearest(screen, (x, y));
             self.middle = self.screen.of(screen, (card.w, card.h), EDGE, EDGE, EDGE).middle();
         }
@@ -131,9 +155,13 @@ impl Spot {
         beside(card, self.app, app, preview, scale)
     }
 
-    /// The place on the screen. `screens` are the free parts of each, the main one first.
-    pub fn on_screen(&self, h: f64, screens: &[Rect], preview: Option<Rect>, scale: f64) -> Option<Rect> {
-        let screen = screens.iter().find(|screen| screen.holds(self.middle)).or(screens.first())?;
+    /// The place on a screen that nothing fills. `screens` has the main one first. There is none while the app of the
+    /// agent is in full screen and has no room for the card.
+    pub fn on_screen(&self, h: f64, screens: &[Screen], preview: Option<Rect>, scale: f64) -> Option<Rect> {
+        if screens.iter().any(|screen| screen.only.as_ref().is_some_and(|only| !only.is_empty())) {
+            return None;
+        }
+        let screen = free(screens).find(|screen| screen.holds(self.middle)).or(free(screens).next())?;
         let edge = EDGE * scale;
         let card = self.screen.of(screen, (WIDTH * scale, h), edge, edge, edge);
         Some(beside(card, self.screen, screen, preview, scale))
@@ -146,7 +174,7 @@ impl Spot {
         windows: &[AppWindow],
         app: Option<u32>,
         h: f64,
-        screens: &[Rect],
+        screens: &[Screen],
         scale: f64,
     ) -> Option<AppWindow> {
         let ours = |place: usize| app.map_or(place == 0, |app| windows[place].app == app);
@@ -154,11 +182,17 @@ impl Spot {
             let at = windows[*place].at;
             let card = self.in_app(&at, h, None, scale);
             at.contains(&card)
-                && screens.iter().any(|screen| screen.contains(&card))
+                && screens.iter().any(|screen| screen.at.contains(&card))
+                && may_stand(&card, Some(windows[*place]), screens)
                 && !windows[..*place].iter().any(|other| other.at.meets(&card, 0.0))
         });
         found.map(|place| windows[place])
     }
+}
+
+/// Those that nothing fills.
+fn free(screens: &[Screen]) -> impl Iterator<Item = &Rect> {
+    screens.iter().filter(|screen| screen.only.is_none()).map(|screen| &screen.at)
 }
 
 /// The preview that is there already keeps its place.
@@ -183,15 +217,23 @@ mod tests {
     }
 
     fn on_screen(spot: Spot, h: f64, screens: &[Rect], preview: Option<Rect>) -> (f64, f64) {
-        let card = spot.on_screen(h, screens, preview, 1.0).unwrap();
+        let card = spot.on_screen(h, &all_free(screens), preview, 1.0).unwrap();
         (card.x, card.y)
+    }
+
+    fn all_free(screens: &[Rect]) -> Vec<Screen> {
+        screens.iter().map(|at| Screen { at: *at, only: None }).collect()
+    }
+
+    fn filled(at: Rect, only: &[isize]) -> Screen {
+        Screen { at, only: Some(only.into()) }
     }
 
     #[test]
     fn in_an_app_it_stands_above_the_prompt_until_it_is_dragged() {
         let mut spot = Spot::default();
         assert_eq!(spot.in_app(&APP, 240.0, None, 1.0), at(726.0, 414.0));
-        spot.drop(at(150.0, 120.0), Some(APP), &[MAIN]);
+        spot.drop(at(150.0, 120.0), Some(APP), &all_free(&[MAIN]));
         assert_eq!(spot.in_app(&APP, 240.0, None, 1.0), at(114.0, 160.0));
         // The corner of the screen is another matter.
         assert_eq!(on_screen(spot, 240.0, &[MAIN], None), (1120.0, 673.0));
@@ -211,7 +253,7 @@ mod tests {
         let left = Rect { x: 0.0, y: 40.0, w: 600.0, h: 800.0 };
         let all = [window(1, 7, small), window(2, 8, left), window(3, 7, APP)];
         let choose = |windows: &[AppWindow], app: Option<u32>| {
-            Spot::default().window(windows, app, 240.0, &[MAIN], 1.0).map(|window| window.id)
+            Spot::default().window(windows, app, 240.0, &all_free(&[MAIN]), 1.0).map(|window| window.id)
         };
         assert_eq!(choose(&all, Some(7)), Some(3), "the first of the app is too small");
         assert_eq!(choose(&all, Some(9)), None, "that app is hidden or minimised");
@@ -232,13 +274,65 @@ mod tests {
     #[test]
     fn it_goes_to_the_nearest_corner_and_stays_on_that_screen() {
         let mut spot = Spot::default();
-        spot.drop(at(-900.0, 100.0), None, &[MAIN, SIDE]);
+        spot.drop(at(-900.0, 100.0), None, &all_free(&[MAIN, SIDE]));
         // Also when the next card is lower.
         assert_eq!(on_screen(spot, 200.0, &[MAIN, SIDE], None), (-980.0, 20.0));
         // That screen is gone: the same corner of the main one.
         assert_eq!(on_screen(spot, 200.0, &[MAIN], None), (20.0, 53.0));
-        spot.drop(at(1600.0, 2000.0), None, &[MAIN, SIDE]);
+        spot.drop(at(1600.0, 2000.0), None, &all_free(&[MAIN, SIDE]));
         assert_eq!(on_screen(spot, 240.0, &[MAIN, SIDE], None), (1120.0, 673.0));
+    }
+
+    #[test]
+    fn beside_another_app_in_full_screen_it_stands_in_its_own_or_nowhere() {
+        let half = |id: isize, app: u32, x: f64, w: f64| AppWindow { id, app, at: Rect { x, w, ..MAIN } };
+        let spot = Spot::default();
+        let screens = [filled(MAIN, &[1]), Screen { at: SIDE, only: None }];
+        let choose = |windows: &[AppWindow], h: f64| spot.window(windows, Some(7), h, &screens, 1.0);
+        let wide = [half(1, 7, 0.0, 740.0), half(2, 8, 760.0, 740.0)];
+        assert_eq!(choose(&wide, 240.0), Some(wide[0]));
+        assert!(wide[0].at.contains(&spot.in_app(&wide[0].at, 240.0, None, 1.0)));
+        // Too narrow or too low for it, and the other screen does not count.
+        let narrow = [half(1, 7, 0.0, 280.0), half(2, 8, 300.0, 1200.0)];
+        assert_eq!(choose(&narrow, 240.0), None);
+        assert_eq!(choose(&wide, 800.0), None);
+        assert_eq!(spot.on_screen(240.0, &screens, None, 1.0), None);
+        // A card that is there when somebody makes its half narrow.
+        let may_stay = |app: AppWindow| may_stand(&spot.in_app(&app.at, 240.0, None, 1.0), Some(app), &screens);
+        assert!(may_stay(wide[0]));
+        assert!(!may_stay(narrow[0]));
+        assert!(!may_stay(wide[1]));
+    }
+
+    #[test]
+    fn it_may_not_stay_on_a_screen_that_something_else_fills() {
+        let app = AppWindow { id: 1, app: 7, at: APP };
+        let card = Spot::default().in_app(&APP, 240.0, None, 1.0);
+        let side = Screen { at: SIDE, only: None };
+        assert!(may_stand(&card, Some(app), &[filled(SIDE, &[]), Screen { at: MAIN, only: None }]));
+        assert!(!may_stand(&card, Some(app), &[filled(MAIN, &[]), side.clone()]));
+        // Another window of its app, such as a film, fills it.
+        assert!(!may_stand(&card, Some(app), &[filled(MAIN, &[2]), side.clone()]));
+        assert!(!may_stand(&card, None, &[filled(MAIN, &[1]), side.clone()]));
+        // The next one goes to the screen that is free.
+        let next = Spot::default().on_screen(240.0, &[filled(MAIN, &[]), side], None, 1.0);
+        assert_eq!(next, Some(at(-380.0, 540.0)));
+    }
+
+    #[test]
+    fn while_windows_is_busy_there_is_only_the_window_in_front_that_fills_its_screen() {
+        let window = |id: isize, app: u32, at: Rect| AppWindow { id, app, at };
+        let all = [window(1, 7, MAIN), window(2, 7, APP), window(3, 8, SIDE)];
+        let only = |front: isize, app: Option<u32>| {
+            let screens = while_busy(&[MAIN, SIDE], front, &all, app);
+            screens.into_iter().map(|screen| screen.only.unwrap()).collect::<Vec<_>>()
+        };
+        let nowhere: [Vec<isize>; 2] = Default::default();
+        assert_eq!(only(1, Some(7)), [vec![1], vec![]]);
+        assert_eq!(only(2, Some(7)), nowhere, "a presentation, or a film in another window of the app");
+        assert_eq!(only(3, Some(7)), nowhere, "another app is in front");
+        assert_eq!(only(9, Some(7)), nowhere, "one that is not in the taskbar is in front");
+        assert_eq!(only(1, None), nowhere, "nobody knows the app");
     }
 
     #[test]

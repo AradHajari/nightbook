@@ -2,7 +2,7 @@
 //! shadow and lets every click through.
 
 use super::{
-    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT},
+    place::{AppWindow, RADIUS, REACH, Rect, SHADOW_IN_THE_DARK, SHADOW_IN_THE_LIGHT, Screen},
     window::Panel,
 };
 use anyhow::{Context, Result};
@@ -60,6 +60,7 @@ fn panel(main: MainThreadMarker) -> Retained<NSPanel> {
     panel.setLevel(NSFloatingWindowLevel);
     panel.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
             | NSWindowCollectionBehavior::Stationary
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
@@ -88,12 +89,15 @@ impl Panel for Window {
         1.0
     }
 
-    fn screens(&self) -> Vec<Rect> {
+    fn screens(&self, app: Option<u32>) -> Vec<Screen> {
         let windows = read(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID);
-        let is_filled = |screen: &Rect| windows.iter().any(|window| window.fills(screen));
         let screens = NSScreen::screens(self.card.mtm());
-        let free = screens.iter().filter(|screen| !is_filled(&self.down(screen.frame())));
-        free.map(|screen| self.down(screen.visibleFrame())).collect()
+        let read = |screen: Retained<NSScreen>| {
+            let all = self.down(screen.frame());
+            let only = only(&all, &windows, app, is_in_front);
+            Screen { at: if only.is_some() { all } else { self.down(screen.visibleFrame()) }, only }
+        };
+        screens.iter().map(read).collect()
     }
 
     fn pointer(&self) -> (f64, f64) {
@@ -214,15 +218,29 @@ struct OnScreen {
     alpha: f64,
 }
 
-impl OnScreen {
-    /// A window in full screen has a backdrop of the system right above the wallpaper. A presentation or a game covers
-    /// the menu bar too.
-    fn fills(&self, screen: &Rect) -> bool {
-        let above_wallpaper = CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1;
-        let is_backdrop = self.layer == i64::from(above_wallpaper) && ["WindowManager", "Dock"].contains(&&*self.owner);
-        let is_normal = self.layer >= 0 && self.alpha > 0.0;
-        self.window.at.contains(screen) && (is_backdrop || is_normal && is_in_front(self.window.app))
+/// The windows of this app that the card may stand in, if something fills the screen. A window in full screen has a
+/// backdrop of the system right above the wallpaper, which does not say whose it is, but then only windows in full screen
+/// are as high as the screen, one or two side by side. A presentation or a game covers the menu bar too, and then it is
+/// the only one that counts.
+fn only(
+    screen: &Rect,
+    windows: &[OnScreen],
+    app: Option<u32>,
+    is_in_front: impl Fn(u32) -> bool,
+) -> Option<Vec<isize>> {
+    let above_wallpaper = i64::from(CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1);
+    let is_ours = |window: &&OnScreen| Some(window.window.app) == app && window.layer == 0 && window.alpha > 0.0;
+    let fills = |window: &&OnScreen| window.window.at.contains(screen);
+    let is_seen = |window: &&OnScreen| window.layer >= 0 && window.alpha > 0.0 && is_in_front(window.window.app);
+    if let Some(first) = windows.iter().filter(fills).find(is_seen) {
+        return Some(Some(first).filter(is_ours).map(|first| first.window.id).into_iter().collect());
     }
+    let is_backdrop =
+        |window: &OnScreen| window.layer == above_wallpaper && ["WindowManager", "Dock"].contains(&&*window.owner);
+    // The menu bar or the camera can be above it.
+    let is_high = |at: &Rect| screen.holds(at.middle()) && at.h > screen.h * 0.9;
+    let ours = || windows.iter().filter(is_ours).filter(|window| is_high(&window.window.at));
+    windows.iter().filter(fills).any(is_backdrop).then(|| ours().map(|window| window.window.id).collect())
 }
 
 /// It has the keyboard.
@@ -282,5 +300,67 @@ impl Window {
 
     fn height(&self) -> f64 {
         NSScreen::screens(self.card.mtm()).firstObject().map_or(0.0, |main| main.frame().size.height)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: Rect = Rect { x: 0.0, y: 0.0, w: 1470.0, h: 956.0 };
+    const EDITOR: u32 = 4_000_001;
+
+    /// Of a screen of a laptop, below the camera.
+    const BELOW: Rect = Rect { y: 33.0, h: 923.0, ..SCREEN };
+
+    fn window(id: isize, app: u32, layer: i64, at: Rect) -> OnScreen {
+        OnScreen { window: AppWindow { id, app, at }, owner: "Editor".into(), name: None, layer, alpha: 1.0 }
+    }
+
+    fn backdrop() -> OnScreen {
+        let above_wallpaper = CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1;
+        OnScreen { owner: "WindowManager".into(), ..window(100, 4_000_002, above_wallpaper.into(), SCREEN) }
+    }
+
+    /// For the editor, which has the keyboard.
+    fn for_editor(windows: &[OnScreen]) -> Option<Vec<isize>> {
+        only(&SCREEN, windows, Some(EDITOR), |app| app == EDITOR)
+    }
+
+    #[test]
+    fn an_app_in_full_screen_is_in_the_way_of_the_others_only() {
+        assert_eq!(for_editor(&[]), None);
+        assert_eq!(for_editor(&[window(1, EDITOR, 0, BELOW)]), None, "it is only large");
+        for at in [BELOW, SCREEN] {
+            let all = [window(1, EDITOR, 0, at), backdrop()];
+            assert_eq!(for_editor(&all), Some(vec![1]));
+            for front in [EDITOR, EDITOR + 5] {
+                assert_eq!(only(&SCREEN, &all, Some(EDITOR + 5), |app| app == front), Some(vec![]));
+                // As of a terminal behind tmux.
+                assert_eq!(only(&SCREEN, &all, None, |app| app == front), Some(vec![]));
+            }
+        }
+        let elsewhere = window(1, EDITOR, 0, Rect { x: 1470.0, ..SCREEN });
+        assert_eq!(for_editor(&[elsewhere, backdrop()]), Some(vec![]));
+    }
+
+    #[test]
+    fn of_two_apps_side_by_side_only_ours_counts() {
+        let left = window(1, EDITOR, 0, Rect { w: 730.0, ..BELOW });
+        let right = window(2, EDITOR + 5, 0, Rect { x: 740.0, w: 730.0, ..BELOW });
+        assert_eq!(for_editor(&[right, left, backdrop()]), Some(vec![1]));
+    }
+
+    #[test]
+    fn a_film_of_the_same_app_is_in_the_way_of_its_other_windows() {
+        let editor = || window(1, EDITOR, 0, BELOW);
+        let film = |layer: i64| window(2, EDITOR, layer, SCREEN);
+        // Nothing normal stands above the others, so there is no place at all.
+        assert_eq!(for_editor(&[film(25), editor()]), Some(vec![]));
+        assert_eq!(for_editor(&[film(25), editor(), backdrop()]), Some(vec![]));
+        assert_eq!(for_editor(&[film(0), editor()]), Some(vec![2]));
+        // A small window of the app does not fill anything.
+        let small = window(3, EDITOR, 0, Rect { x: 300.0, y: 200.0, w: 700.0, h: 600.0 });
+        assert_eq!(for_editor(&[small, editor(), backdrop()]), Some(vec![1]));
     }
 }
