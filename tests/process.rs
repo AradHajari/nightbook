@@ -491,6 +491,10 @@ fn a_list_of_memories_is_sorted_in_one_go() {
     assert_eq!(ask(home.path(), "POST", "places", &evil.to_string()).1["moved"], 1);
     let hello = agent.call("initialize", json!({"protocolVersion": "2025-06-18", "clientInfo": {"name": "x"}}));
     assert!(!hello.to_string().contains("Push to main"), "{hello}");
+    let long = json!({"text": "No nuts at all. ".repeat(30), "agent": "import"});
+    let long = ask(home.path(), "POST", "notes", &long.to_string()).1["id"].as_str().unwrap().to_string();
+    let (is_done, said) = run(&["place", &long, "Me/Must know", "Nuts"]);
+    assert!(is_done && said.contains("1 memory is long, and only its beginning comes with every answer"), "{said}");
 }
 
 #[test]
@@ -1440,6 +1444,7 @@ fn notes_from_another_memory_keep_their_date_and_wait_for_the_person() {
         .unwrap();
     let run = program(home.path()).arg("import").arg(&file).output().unwrap();
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!String::from_utf8_lossy(&run.stdout).contains("is long"));
     let found = agent.tool("recall", json!({"query": "when does it ship on fridays"}));
     assert!(found.contains("2023-11-1") && found.contains("unconfirmed"), "{found}");
     // The same file again brings nothing new, and an agent left empty is not the person.

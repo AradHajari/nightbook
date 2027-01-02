@@ -385,8 +385,22 @@ impl From<String> for Answer {
     }
 }
 
+/// Some models send a list as text, or one thing without the list around it.
+fn unpacked(mut arguments: Value) -> Value {
+    for key in ["changes", "topics", "from", "to", "about"] {
+        let Some(value) = arguments.get_mut(key) else { continue };
+        if let Some(Ok(list @ (Value::Array(_) | Value::Object(_)))) = value.as_str().map(serde_json::from_str) {
+            *value = list;
+        }
+        if value.is_object() {
+            *value = json!([value.take()]);
+        }
+    }
+    arguments
+}
+
 fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
-    let arguments = &call["arguments"];
+    let arguments = &unpacked(call["arguments"].clone());
     let text = |key: &str| arguments[key].as_str().map(str::trim).filter(|value| !value.is_empty());
     // Ids stand in brackets in our answers, and some agents copy them with those.
     let id_in = |key: &str| text(key).map(|id| id.trim_matches(['[', ']']));
@@ -704,7 +718,7 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     }
     let (all, most) = (recall::must_know(store)?, recall::MUST_KNOW);
     let place = all.iter().position(|hit| memory(hit).is_some_and(|must| must.note.id == view.note.id));
-    let is_long = text::tokens(&view.note.text) > recall::MUST_LONG;
+    let is_long = recall::is_cut(&view.spot.place, &view.note.text);
     let long =
         "\nIt is long, and only its beginning comes with every answer. Say it in one short sentence, with replaces.";
     let long = if is_long { long } else { "" };
@@ -1891,6 +1905,15 @@ mod tests {
         let known = other.person("GET", "activity", Value::Null);
         assert_eq!(known["activity"][0]["plan"]["state"], "applied");
         assert!(other.call("rearrange", json!({"changes": ["all"]})).0.contains("Write changes as"));
+
+        let (third, _) = other.remember(json!({"text": "Harbor is blue.", "title": "Blue", "place": "Projects/Harbor",
+            "about": "[\"Colours\"]"}));
+        assert_eq!(other.view(&third).note.about, ["Colours"]);
+        let change = json!({"from": [third], "to": [{"title": "Blue, not green"}]});
+        for changes in [json!([change]).to_string().into(), change.to_string().into(), change] {
+            let (text, did) = other.call("rearrange", json!({"changes": changes}));
+            assert_eq!(did["plan"]["counts"]["renamed"], 1, "{text}");
+        }
     }
 
     #[test]

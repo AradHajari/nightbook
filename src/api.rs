@@ -7,7 +7,7 @@ use crate::{
     app::{self, App, Named, Settings},
     cuts::GONE,
     project::NONE,
-    recall::{Hit, Question, heard, is_weak, lock, recall, same, shown, telling, words_of},
+    recall::{self, Hit, Question, heard, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
     share::{Needs, Trouble},
     store::{
@@ -977,7 +977,9 @@ fn move_topic(app: &App, body: &Value) -> Result<Value> {
     })?;
     drop(store);
     app.changed();
-    Ok(json!({"moved": moved, "left": left, "before": before}))
+    let is_cut = |(view, note): &&(NoteView, Note)| view.stands() && recall::is_cut(&note.place, &note.text);
+    let long = moves.iter().filter(is_cut).count();
+    Ok(json!({"moved": moved, "left": left, "long": long, "before": before}))
 }
 
 /// The memories of a list, each with its own place and perhaps a title, and what the person says with that. One that says

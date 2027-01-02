@@ -77,7 +77,7 @@ pub const AGENTS: [Agent; 8] = [
         sign: "antigravity-cli",
         file: "config/mcp_config.json",
         shape: Shape::Servers,
-        note: Some("This is for Antigravity by itself. In T3 Code, add Vixi Memory under Settings, Tools."),
+        note: Some("If T3 Code does not have it there, add it in T3 Code under Settings, Tools."),
     },
     Agent { id: "pi", name: "Pi", sign: "", file: "mcp.json", shape: Shape::Servers, note: None },
     Agent { id: "opencode", name: "OpenCode", sign: "", file: "opencode.json", shape: Shape::OpenCode, note: None },

@@ -40,6 +40,11 @@ const LIKELY: (f32, usize) = (-7.5, 4);
 /// Each has at most about so many tokens, besides the budget, so that none is left out.
 pub const MUST_KNOW: usize = 12;
 pub const MUST_LONG: usize = 60;
+
+/// Whether only the beginning of a memory comes with every answer.
+pub fn is_cut(place: &[String], text: &str) -> bool {
+    topics::is_must_know(place) && text::tokens(text) > MUST_LONG
+}
 /// How much the first places count when two orders become one.
 const FUSED: f32 = 10.0;
 /// From this budget on, the best few come with the passage before and after them.

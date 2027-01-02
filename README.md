@@ -65,8 +65,8 @@ To see that it works, tell one app "I'm vegetarian. Remember that.", and ask ano
 | Any other app that can start an MCP server | `vixi-memory mcp` | – |
 
 An app you connect can search the whole memory, and its past chats are read if they can be. If you do not connect one, the setup asks
-whether to read its past chats all the same. Your AI can also install it for you: the same line, and then `vixi-memory setup --yes`, which connects every app it finds. Antigravity
-inside T3 Code needs an entry of its own, in T3 Code under **Settings → Tools**.
+whether to read its past chats all the same. Your AI can also install it for you: the same line, and then `vixi-memory setup --yes`, which connects every app it finds. If
+Antigravity inside T3 Code does not have it then, add it in T3 Code under **Settings → Tools**.
 
 At first, search works by words only. It also understands meaning once two small models (325 MB) are downloaded and your past
 chats are read.

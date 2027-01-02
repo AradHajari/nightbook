@@ -15,6 +15,7 @@ use vixi_memory::{
     client::Client,
     former,
     home::{self, Home},
+    recall,
     share::Trouble,
     store::Saved,
     text::one_line,
@@ -371,13 +372,23 @@ fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
         1 => println!("1 was placed already, and stays as it is."),
         _ => println!("{left} were placed already, and stay as they are."),
     }
+    say_long(answer["long"].as_i64().unwrap_or_default());
     Ok(())
+}
+
+/// What an AI hears too when it puts one there.
+fn say_long(long: i64) {
+    let (is, its) = if long == 1 { ("is", "its") } else { ("are", "their") };
+    if long > 0 {
+        println!("In Me › Must know {} {is} long, and only {its} beginning comes with every answer.", memories(long));
+        println!("Say it in one short sentence: vixi-memory open");
+    }
 }
 
 /// Brings notes in, one JSON object a line. What is here already does not come twice, so a file can be imported again.
 fn import(client: &Client, file: &Path) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
-    let (mut new, mut known, mut erased) = (0, 0, 0);
+    let (mut new, mut known, mut erased, mut long) = (0, 0, 0, 0);
     for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
         let bring = || -> Result<Value> {
             let mut note: Map<String, Value> = serde_json::from_str(line)?;
@@ -394,7 +405,11 @@ fn import(client: &Client, file: &Path) -> Result<()> {
         match (note["erased"] == true, note["known"] == true) {
             (true, _) => erased += 1,
             (_, true) => known += 1,
-            _ => new += 1,
+            _ => {
+                new += 1;
+                let place: Vec<String> = place_of(&note).into_iter().map(String::from).collect();
+                long += i64::from(recall::is_cut(&place, note["text"].as_str().unwrap_or_default()));
+            }
         }
     }
     println!("{} came in.", memories(new));
@@ -408,6 +423,7 @@ fn import(client: &Client, file: &Path) -> Result<()> {
         1 => println!("1 was erased here before, and stays away."),
         _ => println!("{erased} were erased here before, and stay away."),
     }
+    say_long(long);
     if new > 0 {
         println!("Approve what is right: vixi-memory open");
     }
