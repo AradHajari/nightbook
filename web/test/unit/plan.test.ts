@@ -66,6 +66,17 @@ describe("the two maps", () => {
       for (const id of changes!.keys()) expect(tree.byId.has(id), id).toBe(true)
   })
 
+  test("stay as they are when one of several is undone", () => {
+    const [, after] = sides(groups)
+    const now = [...notes.slice(0, 2), ...after.tree.leaves.map(({ note }) => note)]
+    const one = now.filter(({ id }) => id !== "new")
+    const left = [rename, move]
+    const [before, rest] = sidesOf([rename, { ...merge, undone: true }, move], one, true)(left)
+    expect(places(before)).toEqual(places(sides(groups)[0]))
+    expect(rest.changes!.has("new")).toBe(false)
+    for (const id of ["d", "e"]) expect(standing(rest)(id)).toEqual(standing(after)(id))
+  })
+
   test("show what goes with something else, and that it goes", () => {
     const also = [{ ...seen("f", "Taste", { state: "approved" }), goes: true }]
     const all = [rename, { ...merge, also }]

@@ -93,7 +93,8 @@ button:hover > .row-line {
   }
 
   .branch-drawing,
-  .rows li::before {
+  .rows li::before,
+  &::before {
     opacity: 0.5;
   }
 }

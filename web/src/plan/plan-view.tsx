@@ -60,7 +60,10 @@ function Done({ plan, undo }: { plan: Plan; undo: (groups?: number[]) => Promise
     )
   }
   const groups = useMemo(() => plan.groups.filter(({ undone }) => !isDone || !undone), [plan])
-  const [before, after] = useMemo(() => sidesOf(groups, notes.value!, isDone)(groups), [groups, notes.value])
+  const [before, after] = useMemo(
+    () => sidesOf(plan.groups, notes.value!, isDone)(groups),
+    [plan, groups, notes.value],
+  )
   const stays = groups.some(({ outdated }) => outdated)
   return (
     <Compare

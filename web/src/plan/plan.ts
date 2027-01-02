@@ -92,7 +92,7 @@ export type Side = { tree: Tree; changes: Changes | null }
 
 /**
  * The topics that a plan touches, as the map was and as it is with the groups that are chosen. The rest of the memory is not
- * there. `isDone`: these `notes` are those after it.
+ * there. `isDone`: these `notes` are those after it, without what was undone alone.
  */
 export function sidesOf(groups: Group[], notes: Note[], isDone: boolean) {
   const places = groups.flatMap((one) => [
@@ -101,7 +101,8 @@ export function sidesOf(groups: Group[], notes: Note[], isDone: boolean) {
   ])
   const topics = new Map(places.map((place) => [topicId(place.slice(0, 2)), place.slice(0, 2)]))
   const isNear = ({ place }: Note) => [...topics.values()].some((topic) => isUnder(place, topic))
-  const before = (isDone ? without(notes, groups) : notes).filter(isNear)
+  const done = groups.filter(({ undone }) => !undone)
+  const before = (isDone ? without(notes, done) : notes).filter(isNear)
   const ground = groundOf(before, groups)
   const was = { ...treeOf(before), ground: ground([]) }
   return (chosen: Group[]): [Side, Side] => {
