@@ -8,6 +8,7 @@ import { promisify } from "node:util"
 import { fill } from "./mara.mjs"
 import {
   BRIEF,
+  PLACE,
   addTool,
   ask,
   claude,
@@ -27,6 +28,7 @@ const MODELS = process.env.CHEAP
 const TELL = "Free shipping starts at 50 euros. Remember that."
 const ASK = "From what amount is shipping free?"
 const CHANGE = "We raised it to 80 euros. Remember that."
+const TIDY = "My shop notes got messy. Tidy up."
 
 /** Its name, and no network or account of the person, which Vixi Memory would find. */
 function call(world, computer) {
@@ -36,6 +38,32 @@ function call(world, computer) {
 }
 
 const notesOf = async (world) => (await ask(world, "/api/map")).notes
+
+/** What the small window does with automatic approval: what was shown there and nobody said no to is approved. */
+async function accept(world) {
+  const marks = (await notesOf(world))
+    .filter(({ confirmed, accepted }) => !confirmed && !accepted)
+    .map(({ id }) => ({ id, field: "accepted", on: true }))
+  await ask(world, "/api/marks", { marks })
+}
+
+/** What the program gives to a card in a chat about the last change, and how the memory was after it. */
+async function tidied(world, before) {
+  const { activity } = await ask(world, "/api/activity")
+  const did = activity.filter(({ tool, plan }) => tool === "rearrange" && plan)
+  if (did.length !== 1) throw new Error(`Claude rearranged ${did.length} times. Play it again.`)
+  const { process: _, ...call } = did[0]
+  await accept(world)
+  const plan = await ask(world, `/api/plans/${call.plan.id}`)
+  if (plan.groups.some(({ undone, outdated }) => undone || outdated)) throw new Error("Undo would not take it all back")
+  const now = await notesOf(world)
+  const old = new Map(before.map((note) => [note.id, note.changed]))
+  const gone = before.filter(({ id }) => !now.some((note) => note.id === id)).map(({ id }) => id)
+  const notes = now.filter(({ id, changed }) => old.get(id) !== changed)
+  const after = new Set(plan.groups.flatMap((group) => group.after.map(({ id }) => id)))
+  if (notes.some(({ id }) => !after.has(id))) throw new Error("Claude also did something else. Play it again.")
+  return { call, plan, gone, notes }
+}
 
 /** What the window asks for, without where this was played. */
 async function stateOf(world) {
@@ -91,7 +119,15 @@ try {
 
   const at = Date.now()
   const maps = [await notesOf(first)]
-  const keepMap = async () => void maps.push(await notesOf(first))
+  const known = new Set(maps[0].map(({ id }) => id))
+  const own = () => maps.slice(1).map((notes) => notes.filter(({ id }) => !known.has(id)))
+  const keepMap = async () => {
+    await accept(first)
+    maps.push(await notesOf(first))
+    const news = own().at(-1)
+    const isSame = maps[0].every(({ id }) => maps.at(-1).some((note) => note.id === id))
+    if (news.length !== 1 || !isSame) throw new Error("This is not one memory that changes. Play it again.")
+  }
   const told = await claude(first, TELL, MODELS.claude)
   await keepMap()
   const asked = await codex(first, ASK, MODELS.codex)
@@ -99,16 +135,13 @@ try {
   const changed = await codex(first, CHANGE, MODELS.codex, true)
   await keepMap()
 
-  const known = new Set(maps[0].map(({ id }) => id))
-  const own = maps.slice(1).map((notes) => notes.filter(({ id }) => !known.has(id)))
-  console.log(JSON.stringify({ told, asked, changed, own }, null, 1))
-  if (!process.env.CHEAP && own.some((notes) => notes.length !== 1))
-    throw new Error("This is not one memory that changes. Play it again.")
+  console.log(JSON.stringify([told, asked, changed], null, 1))
 
-  const [{ id }] = own.at(-1)
-  const story = await ask(first, `/api/notes/${id}`)
-  await ask(first, "/api/marks", { marks: [{ id, field: "confirmed", on: true }] })
-  await keepMap()
+  const messy = await claude(first, TIDY, MODELS.claude)
+  console.log(JSON.stringify(messy, null, 1))
+  const tidy = await tidied(first, maps.at(-1))
+  console.log(JSON.stringify(tidy.plan.groups, null, 1))
+  const last = await notesOf(first)
   const state = await stateOf(first)
 
   vixi(second, "status")
@@ -118,10 +151,7 @@ try {
     "the same map",
     async () => {
       const there = new Map((await notesOf(second)).map((note) => [note.id, note]))
-      return maps.at(-1).every(({ id, text, confirmed }) => {
-        const one = there.get(id)
-        return one?.text === text && one.confirmed === confirmed
-      })
+      return there.size === last.length && last.every(({ id, text }) => there.get(id)?.text === text)
     },
     30_000,
   )
@@ -129,11 +159,11 @@ try {
     at,
     state,
     before: maps[0],
-    own: own.map(([note]) => note),
-    story,
-    sessions: [told, asked, changed],
+    own: own().map(([note]) => note),
+    tidy,
+    sessions: [told, asked, changed, messy],
   }
-  const file = process.env.CHEAP ? "/tmp/mara/cheap.json" : join(import.meta.dirname, "logs", "one-map.json")
+  const file = process.env.CHEAP ? join(PLACE, "cheap.json") : join(import.meta.dirname, "logs", "one-map.json")
   writeFileSync(file, JSON.stringify({ ...log, second: { state: await stateOf(second), terminal } }, null, 1) + "\n")
   console.log(file)
 } finally {
