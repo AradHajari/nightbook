@@ -107,7 +107,7 @@ How it works:
   and what an undo takes back. An erasure and the way back to a checkpoint say beforehand what they will do, and for
   that they are done in the same way and taken back in the same transaction.
 - **Undo takes back one plan, or one group of it**, and nothing else. Later groups of the same plan that needed it or
-  changed the same memories go with it, and the window says which. A group in which something was changed since stays as
+  changed the same memories go with it, and the window says how many before. A group in which something was changed since stays as
   it is, and the person is told. Who undoes it says which state of it they saw. If it is another one by now, nothing is
   done, and they see that one.
 
@@ -498,8 +498,9 @@ words the agent sent, except those that it saves.
   "One memory instead of two", and a press on it shows the words before and now. Of more than five the first three are there,
   and "58 became 32". The small window and the page beside the map say it with the same words, from `web/src/plan/plain.ts`.
 - **Two buttons.** *Undo* takes back all that this call did, and then the card says "Undone". *View map* opens the map in the same
-  chat, before and after, with the same rows. Where an app shows nothing larger, the card says what to run.
-
+  chat, before and after, with the same rows, and there one of several can be undone alone. Where an app shows nothing larger,
+  the card says what to run.
+- **On that map everything that changed has the same light ring.** What became of it is said in words and not in colours.
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.
 - **Of what was used it says how it is now**: changed or removed since, or at odds with another.
