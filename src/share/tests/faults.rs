@@ -30,8 +30,10 @@ fn a_file_that_is_not_what_it_says_is_refused_and_replaced() {
         |place, name| edit(place, name, |blob| blob.truncate(100)),
         |place, name| edit(place, name, Vec::clear),
         |place, name| {
-            let other = files(place).into_iter().find(|other| other != name).unwrap();
-            let taken = blobs(place).into_iter().find(|((_, found), _)| *found == other).unwrap().1;
+            // Another one that is as long would not be seen by who wrote this one, and by chance there is one now and then.
+            let all: HashMap<_, _> = blobs(place).into_iter().map(|((_, name), blob)| (name, blob)).collect();
+            let others = files(place).into_iter().map(|other| all[&other].clone());
+            let taken = { others }.find(|other| other.len() != all[name].len()).unwrap();
             edit(place, name, |blob| *blob = taken);
         },
     ];
