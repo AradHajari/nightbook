@@ -13,7 +13,7 @@ node film.mjs            # the film, its poster and its GIF, in out/
 node film.mjs --small    # half as large, 12 pictures a second, in /tmp/mara-small, to try something out
 node film.mjs --stills   # one picture for each step, or for the seconds that follow: --stills 3 12.5
 node film.mjs --gif      # only the GIF, from the film that is there
-node pictures.mjs        # docs/pictures: the map and a card in a chat, from the made-up program of the window
+node pictures.mjs        # docs/pictures: the map and a card in a chat, also on a phone, from the made-up program of the window
 node act.mjs             # play it again: new words from the AI apps. CHEAP=1 tries it with small models
 ```
 

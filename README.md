@@ -30,9 +30,9 @@ topics, and at the tips the memories: each a few words, and the sentence behind 
 If nothing is saved about a question, your AI can still search your past chats. Those are not on the map, but in the settings,
 where you can erase them.
 
-## In a minute and a half
+## In less than two minutes
 
-[![A memory is saved, found, changed and approved on one map, which a second computer then has too](films/out/one-map.gif)](films/out/one-map.mp4)
+[![A memory is saved, found and changed on one map, then Claude tidies up, and a second computer has all of it too](films/out/one-map.gif)](films/out/one-map.mp4)
 
 <sub>Played by Claude Opus 5.6 and GPT-6.3. Both computers were played on one Mac, sharing through a folder.
 [Video](films/out/one-map.mp4), [how it was made](films/README.md)</sub>
@@ -117,7 +117,7 @@ with every answer, up to 12 memories.
   in an old chat. In T3 Code and [Vixi](https://tavix.dev), a desktop app like it, that works with Claude and Codex. Ask "Show me my
   memory" for the whole map. An app that cannot show it opens it in your browser.
 
-  ![A card in a chat: the memories that were used, at their place on the map](docs/pictures/card.png)
+  ![A card in a chat: Claude changed four memories. One is now in Must know, two became one, one was removed. Below are Undo and View map](docs/pictures/card.png)
 
 - **On your screen** (macOS and Windows). For a few seconds, a small window in the bottom corner of the app your AI works in
   shows the same, with the same buttons. It never takes the focus, and its menu can keep it out of

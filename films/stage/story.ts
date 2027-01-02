@@ -49,7 +49,7 @@ const OPEN = 460
 
 /** How long a memory takes to go into another one or away, and to another topic, and that with the others closing up. */
 const LEAVES = 1100
-const GOES_OVER = 1500
+const GOES_OVER = 1300
 const ONE_CHANGE = 2000
 
 /** The title ends here, and the terminals, beside which every name needs its room. */
@@ -112,7 +112,7 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   const cue = (at: number, act: () => void | Promise<void>) => cues.push({ at, do: act })
   const lights: { at: number; from: () => Point; to: () => Point }[] = []
   /** When the memory of the film shines, and until when. */
-  const shines: { from: number; until: number; on?: Computer; id?: string }[] = []
+  const shines: { from: number; until: number; on?: Computer; id?: string; fades?: number }[] = []
   const moments: number[] = []
   let time = 0
 
@@ -209,7 +209,7 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   codex.move(t, -WIDTH, 0, 1500)
   again.move(0, 0, HEIGHT)
   again.move(t + 250, 0, 0, 1500)
-  const ordered = say(again, messy, "rearrange", t + 1300, true, () => pro.where(SHOP, time), 1)
+  const ordered = say(again, messy, "rearrange", t + 1300, true, () => pro.where(SHOP, time), 1.3)
   const { groups } = tidy.plan
   moments.push(ordered.lit - 1600)
   const isGone = new Set(tidy.gone)
@@ -235,22 +235,24 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
     cue(at, () => pro.shown.leave(ways))
     pro.slowly(at, OPEN, knows - at)
     cue(knows, () => pro.know(next))
-    pro.slowly(knows, OPEN, at + ONE_CHANGE - 100 - knows)
-    if (some[0].kind === "merge") for (const id of made) shines.push({ from: knows - 300, until: at + ONE_CHANGE, id })
-    if (some[0].kind === "move") for (const id of made) shines.push({ from: at - 400, until: knows - 1000, id })
+    pro.slowly(knows, OPEN, at + ONE_CHANGE - 200 - knows)
+    if (some[0].kind === "merge")
+      for (const id of made) shines.push({ from: knows - 400, until: at + ONE_CHANGE - 600, id, fades: 600 })
+    if (some[0].kind === "move") for (const id of made) shines.push({ from: at, until: knows - 800, id, fades: 800 })
     moments.push((at + knows) / 2, at + ONE_CHANGE - 300)
   })
-  t = answer(again, messy, ordered.lit + kinds.length * ONE_CHANGE - 700) - 700
+  t = answer(again, messy, ordered.lit + kinds.length * ONE_CHANGE - 200) - 700
   moments.push(t - 300)
 
   // Then only the card, as it is in a chat
   again.move(t, -WIDTH, 0, GOES)
   pro.look(t, { ...FULL, seen: 0 }, 900)
   card.move(t + 200, true)
-  const undoes = pointer.go(t + 4600, () => {
+  const undo = (): [number, number] => {
     const { x, y, w, h } = card.where(".call-foot .button")
     return [x + w * 0.84, y + h * 0.7]
-  })
+  }
+  const undoes = pointer.go(t + 4600, undo)
   const rows = groups.map(({ before, after }) => (after[0] ?? before[0]).title)
   // Nobody sees how the map takes the room of the terminals.
   cue(t + 2000, () => pro.shown.cover(0))
@@ -261,7 +263,8 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
   // 5. The whole map, and into another topic
   begins.push(t)
   const seen = captions.say(CAPTIONS.whole, t)
-  pointer.go(t, () => [WIDTH * 0.62, HEIGHT + 60], 900)
+  // It goes straight down with the card, so it does not pass over another button.
+  pointer.go(t, () => [undo()[0], HEIGHT + 60], 900)
   card.move(t, false)
   pro.look(t + 500, FULL, 900)
   cue(t, () => pro.go("#/"))
@@ -353,8 +356,8 @@ export async function story(stage: HTMLElement, log: Log): Promise<Film> {
       drawn.push(ways, part, tail)
       thread(above, ...ways, part, tail)
     }
-    for (const { from, until, on = pro, id } of shines) {
-      const lit = during(time, from, 400, land) * (1 - during(time, until, 1100))
+    for (const { from, until, on = pro, id, fades = 1100 } of shines) {
+      const lit = during(time, from, 400, land) * (1 - during(time, until, fades))
       if (!lit) continue
       if (id && !on.shown.where(id)) continue
       const at = id ? on.where(id, time) : on === pro ? dot() : on.where(star, time)
