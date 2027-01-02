@@ -27,7 +27,7 @@ const out = (kind) => join(folder, `one-map.${kind}`)
 async function serve() {
   const outDir = join(tmpdir(), "vixi-memory-stage")
   const root = join(here, "stage")
-  const input = ["index.html", "window.html"].map((page) => join(root, page))
+  const input = ["index.html", "window.html", "card.html"].map((page) => join(root, page))
   const options = { root, configFile: false, logLevel: "warn" }
   const size = { chunkSizeWarningLimit: 5000, modulePreload: false }
   await build({ ...options, build: { outDir, emptyOutDir: true, rollupOptions: { input }, ...size } })

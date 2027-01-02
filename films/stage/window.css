@@ -28,17 +28,7 @@ html {
   pointer-events: none;
 }
 
-/* One thing at a time: the sentence and the question. */
-.memory .part {
+/* Nothing but the map. */
+.panel {
   display: none;
-}
-
-/* About a topic there is nothing to do in the film. */
-.panel:has(.topic) {
-  display: none;
-}
-
-.panel.leaves {
-  translate: 120%;
-  transition: translate 0.7s cubic-bezier(0.5, 0, 0.5, 1);
 }

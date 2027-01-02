@@ -1,6 +1,6 @@
 // A computer on the stage: the real window of Vixi Memory, and how near the film looks at it.
 
-import type { Note, NoteStory, State } from "../../web/src/api/types"
+import type { Note, State } from "../../web/src/api/types"
 import { element, HEIGHT, WIDTH } from "./parts"
 import type { Point } from "./sky"
 import { between, during } from "./time"
@@ -9,7 +9,10 @@ import type { Shown } from "./window"
 /** How large the window is for itself. */
 export const WINDOW = { w: 800, h: 500 }
 
-/** The box on the stage, how much larger the window is in it, and which point of the window is in its corner. */
+/**
+ * The box on the stage, how much larger the window is in it, which point of the window is in its corner, and whether it has
+ * a frame and is to be seen.
+ */
 export type View = {
   x: number
   y: number
@@ -19,6 +22,7 @@ export type View = {
   left: number
   top: number
   frame: number
+  seen: number
 }
 export const FULL: View = {
   x: 0,
@@ -29,6 +33,7 @@ export const FULL: View = {
   left: 0,
   top: 0,
   frame: 0,
+  seen: 1,
 }
 
 const TICK = 1000 / 60
@@ -80,8 +85,8 @@ export class Computer {
     return this.frame.contentWindow!.shown
   }
 
-  know(notes: Note[], story?: NoteStory) {
-    this.shown.know(notes, story)
+  know(notes: Note[]) {
+    this.shown.know(notes)
   }
 
   /** Opens an address of the window, such as the whole map. */
@@ -89,17 +94,6 @@ export class Computer {
     const window = this.frame.contentWindow! as Window & typeof globalThis
     window.history.pushState({ depth: 1 }, "", to)
     window.dispatchEvent(new window.PopStateEvent("popstate"))
-  }
-
-  press(id: string) {
-    const { x, y } = this.shown.where(id)
-    this.shown.map.press({ x, y }, false)
-  }
-
-  find(selector: string) {
-    const found = this.frame.contentDocument!.querySelector<HTMLElement>(selector)
-    if (!found) throw new Error(`The window has no ${selector}`)
-    return found
   }
 
   look(at: number, view: View, length = 1600) {
@@ -151,9 +145,15 @@ export class Computer {
   }
 
   draw(now: number) {
-    const { x, y, w, h, near, left, top, frame } = this.view(now)
-    Object.assign(this.root.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` })
-    this.root.style.visibility = x >= WIDTH ? "hidden" : ""
+    const { x, y, w, h, near, left, top, frame, seen } = this.view(now)
+    Object.assign(this.root.style, {
+      left: `${x}px`,
+      top: `${y}px`,
+      width: `${w}px`,
+      height: `${h}px`,
+    })
+    this.root.style.visibility = x >= WIDTH || !seen ? "hidden" : ""
+    this.root.style.opacity = `${seen}`
     this.root.style.setProperty("--frame", `${frame}`)
     this.frame.style.transform = `scale(${near}) translate(${-left}px, ${-top}px)`
     Object.assign(this.label.style, { left: `${x + 4}px`, top: `${y - 50}px`, opacity: `${frame}` })

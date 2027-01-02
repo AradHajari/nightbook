@@ -29,6 +29,12 @@ iframe {
   transform-origin: 0 0;
 }
 
+/* As in a chat, only nearer. */
+.card {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
 .name-of-it {
   position: absolute;
   font: 560 30px/1.2 var(--title);

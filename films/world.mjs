@@ -25,7 +25,7 @@ export const program = join(root, "target/release/vixi-memory")
 export const BRIEF =
   "The online shop of Fernleaf, which sells plants.\n\nAnswer in one short sentence, at most eight words.\nKeep memories just as short and plain.\n"
 
-const PLACE = process.env.MARA ?? "/tmp/mara"
+export const PLACE = process.env.MARA ?? "/tmp/mara"
 /** The search models are downloaded once and kept between runs. */
 const MODELS = "/tmp/mara-models"
 
