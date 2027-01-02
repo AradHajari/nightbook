@@ -94,7 +94,7 @@ enum Command {
         #[command(flatten)]
         way: share_command::Way,
     },
-    /// List the maps that were kept before something changed many memories. With an id: go back to that one
+    /// List the maps that were kept before each larger change. With an id: go back to that one
     Checkpoints { id: Option<String> },
     /// What is remembered, what is connected and what needs you
     Status,

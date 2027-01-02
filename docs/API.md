@@ -247,6 +247,6 @@ from any page. Whatever is wrong with the key, the status is 403 and the error s
 
 | Request | |
 |---|---|
-| `GET /card/this` | What the card shows, as it is now: the `Plan`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: the person approved, renamed, moved or edited it since, so it stays. `null` for a card that only shows memories |
+| `GET /card/this` | What the card shows, as it is now: the `Plan`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: the person approved, renamed, moved, edited or brought it back since, so it stays. `null` for a card that only shows memories |
 | `POST /card/undo` `{mark, groups?: number[]}` | Takes that back, or only these groups of a plan, and answers as `this`. Of a plan only if `mark` is still the one that `this` gave. A new memory is forgotten, if it is still as it was saved and nobody brought it back since. Otherwise nothing is done, and the status is 409 |
 | `GET /card/{state, map, notes, search, around}` | What an agent can read at `/api/` |

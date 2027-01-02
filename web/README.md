@@ -36,7 +36,8 @@ protocol, and the app passes everything on to the program. Nothing comes from th
 
 - In a chat it is a card: the map, the search, and what was opened. In fullscreen it is the whole window.
 - Where an agent used the memory it is a smaller card with only those memories.
-- It can only be read, unless the app says `vixi-memory: { write: true }` in its `hostContext`.
+- It can only be read, unless the app says `vixi-memory: { write: true }` in its `hostContext`. But the card of a change can
+  undo it: for that it asks the program itself (`src/api/straight.ts`).
 - Without an answer from the app within a second it talks to the program itself.
 
 After a build, `npm run demo` shows it in a made-up chat at `/host`. `mock/host.html` says what can be added to that

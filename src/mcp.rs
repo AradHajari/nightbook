@@ -1898,8 +1898,9 @@ mod tests {
         );
         assert!(text.contains(" 1 other memory in the same topics stay"), "{text}");
         assert!(!other.view(&ids[0]).stands());
+        // What was changed by its id is for the person. A card has its key.
         let path = format!("plans/{}", plan["id"].as_str().unwrap());
-        assert!(resource(&other.app, &format!("ui://vixi-memory/api/{path}")).is_ok());
+        assert!(resource(&other.app, &format!("ui://vixi-memory/api/{path}")).is_err());
         let known = other.person("GET", "activity", Value::Null);
         assert_eq!(known["activity"][0]["plan"]["state"], "applied");
         assert!(other.call("rearrange", json!({"changes": ["all"]})).0.contains("Write changes as"));
