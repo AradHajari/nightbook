@@ -128,6 +128,21 @@ describe("names", () => {
     expect(place([wish(a, { must: true })], { dots: crowd }).size).toBe(1)
   })
 
+  test("what has to be seen goes farther away, rather than over what the map is about now or over a topic", () => {
+    const a = dot("a", 500, 300)
+    const around = (r: number, more: Partial<Dot>) =>
+      range(24).map((i) => {
+        const turn = (i / 24) * 2 * Math.PI
+        return dot(`${i}`, 500 + r * Math.cos(turn), 300 + r * Math.sin(turn), more)
+      })
+    for (const dots of [around(22, { of: "a", isMeant: true }), around(22, { isHub: true })]) {
+      expect(place([wish(a)], { dots }).size).toBe(0)
+      const { box } = place([wish(a, { must: true })], { dots }).get("a")!
+      for (const { x, y, r } of dots)
+        expect(touch(box, { x: x - r, y: y - r, w: 2 * r, h: 2 * r })).toBe(false)
+    }
+  })
+
   test("stand beside their dot, whatever its size", () => {
     for (const r of [2, 40]) {
       const a = dot("a", 500, 300, { r })

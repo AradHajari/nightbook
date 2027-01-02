@@ -15,7 +15,7 @@ import {
 import { drawMap, fadeNames } from "./draw"
 import { inkFor, sectionInk, type Ink, type Rgb, type Theme } from "./ink"
 import type { Placed } from "./labels"
-import { EVEN, HIGH, layoutOf, WIDE, type Layout, type Point } from "./layout"
+import { EVEN, HIGH, layoutOf, OPEN, WIDE, type Layout, type Point } from "./layout"
 import { AT_REST, type Look } from "./look"
 import { nameAll, nameOf, placeHint } from "./names"
 import { sizeOf } from "./paint"
@@ -149,7 +149,11 @@ export class MemoryMap {
     const { ground } = tree
     if (!ground) return layoutOf(tree, this.wide, before)
     if (this.ground?.tree !== ground.tree || this.ground.wide !== this.wide)
-      this.ground = { tree: ground.tree, wide: this.wide, layout: layoutOf(ground.tree, this.wide, before) }
+      this.ground = {
+        tree: ground.tree,
+        wide: this.wide,
+        layout: layoutOf(ground.tree, this.wide, before, OPEN),
+      }
     const { layout } = this.ground
     const own = [...tree.topics, ...tree.leaves].map(
       (node) => [node.id, layout.places.get(ground.seatOf(node))!] as const,
