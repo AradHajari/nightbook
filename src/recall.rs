@@ -150,7 +150,12 @@ pub fn answer(
     question: &Question,
     asker: impl FnOnce() -> Asker,
 ) -> Result<Answer> {
-    let memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
+    let mut memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
+    for hit in std::mem::take(&mut memories) {
+        if !matches!(&hit.found, Found::Note(view) if is_unsaid(&lock(store), view)?) {
+            memories.push(hit);
+        }
+    }
     let is_needed = question.chats || !memories.iter().any(|hit| hit.enough);
     let in_chats = || Question { chats: true, asker: asker(), ..question.clone() };
     let chats = is_needed.then(|| recall(store, models, &in_chats())).transpose()?;
@@ -298,6 +303,17 @@ pub fn heard(store: &Store, view: &NoteView) -> Result<Option<String>> {
         let at = view.note.quote.as_ref().and_then(|quote| text::place_of(&words, quote)).unwrap_or(0);
         excerpt(&words, &in_short(&words, at))
     }))
+}
+
+/// Whether an agent put this where no AI may miss it, and the person let the words go that it is from. What is left is only
+/// what the agent made of them, and that can be the opposite.
+pub fn is_unsaid(store: &Store, view: &NoteView) -> Result<bool> {
+    let is_theirs = view.confirmed || !topics::is_must_know(&view.spot.place) || view.note.quote.is_none();
+    let Some(source) = view.source.as_ref().filter(|_| !is_theirs) else { return Ok(false) };
+    match store.find(source.as_str())? {
+        Some(Found::Message(message)) => store.is_message_hidden(&message),
+        _ => store.is_erased(source),
+    }
 }
 
 /// The piece around `at` that has room among what comes with every answer.
@@ -714,8 +730,9 @@ fn lay_out(chosen: &[(&Hit, Range<usize>)]) -> String {
             Found::Note(view) => {
                 let mut view = view.clone();
                 if hit.must {
-                    // It may come without being asked for, and the rest of the name can be from an agent.
+                    // It may come without being asked for, and the rest of the name and the title can be from an agent.
                     view.spot.place.truncate(topics::MUST_KNOW.len());
+                    view.note.title = None;
                 }
                 *(if hit.far { &mut far } else { &mut out }) += &format!("\n{}", note_part(&view, range, hit.far));
             }
@@ -752,8 +769,10 @@ pub fn note_line(view: &NoteView) -> String {
 
 /// The same without its place, which stands above all of a topic.
 pub fn line_in_topic(view: &NoteView) -> String {
-    let title = title_of(view).map_or(String::new(), |title| format!("{title}: "));
-    format!("[{}] {title}{} ({})", view.note.id.short(), text::quoted(&view.note.text), facts(view, false))
+    let title = title_of(view);
+    let facts = facts(view, title.is_some(), false);
+    let title = title.map_or(String::new(), |title| format!("{title}: "));
+    format!("[{}] {title}{} ({facts})", view.note.id.short(), text::quoted(&view.note.text))
 }
 
 /// Its title. One that is how the sentence begins says nothing.
@@ -763,18 +782,21 @@ fn title_of(view: &NoteView) -> Option<&str> {
     (!is_said).then_some(title)
 }
 
-/// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`
+/// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (sentence said by the user,
+/// 2026-12-28)`
 ///
 /// In `short` only what the words alone do not say: `[k3ts8x2m] Me › Home: Has an induction stove. (unconfirmed)`
 fn note_part(view: &NoteView, range: &Range<usize>, short: bool) -> String {
-    let title = title_of(view).filter(|_| !short).map_or(String::new(), |title| format!(" · {title}"));
+    let title = title_of(view).filter(|_| !short);
+    let facts = facts(view, title.is_some(), short);
+    let title = title.map_or(String::new(), |title| format!(" · {title}"));
     let place = topics::write(&view.spot.place);
-    let facts = facts(view, short);
     let facts = if facts.is_empty() { facts } else { format!(" ({facts})") };
     format!("[{}] {place}{title}: {}{facts}", view.note.id.short(), excerpt(&view.note.text, range))
 }
 
-fn facts(view: &NoteView, short: bool) -> String {
+/// Any agent can give it another title, so beside one it says that the sentence is what the person said.
+fn facts(view: &NoteView, titled: bool, short: bool) -> String {
     let note = &view.note;
     let said = match note.agent {
         None => "said by the user",
@@ -783,7 +805,8 @@ fn facts(view: &NoteView, short: bool) -> String {
         _ if view.accepted => "shown to the user",
         _ => "unconfirmed",
     };
-    let mut facts = if short { vec![] } else { vec![said.to_string(), day(note.made)] };
+    let of = if titled && (note.agent.is_none() || view.confirmed) { "sentence " } else { "" };
+    let mut facts = if short { vec![] } else { vec![format!("{of}{said}"), day(note.made)] };
     if short && said == "unconfirmed" {
         facts.push(said.into());
     }

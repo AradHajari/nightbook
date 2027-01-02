@@ -203,10 +203,11 @@ impl Store {
         Ok(self.db.execute_batch("UPDATE file SET goes=1")?)
     }
 
-    /// Chooses the files whose place others should take, and answers with all that is loose then. The uses that had to wait
-    /// are written first.
+    /// Chooses the files whose place others should take, and answers with all that is loose then. First is written what had
+    /// to wait: the uses, and what older versions do not work out themselves.
     pub fn repack(&mut self) -> Result<BTreeSet<String>> {
         self.whole(Store::write_uses)?;
+        self.tell_older()?;
         self.db.prepare_cached(OUTDATED)?.execute([])?;
         for (least, most) in [(0, SMALL[0]), (SMALL[0], SMALL[1])] {
             let sql = "UPDATE file SET goes=1 WHERE NOT goes AND text>=?1 AND text<?2

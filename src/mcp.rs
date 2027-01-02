@@ -874,15 +874,18 @@ fn remember(
         let mut steps = store.draft(&Wish { changes: vec![Wanted { from, to }], ..Default::default() }, &agent)?;
         steps[0].says(note.clone(), spot.clone());
         plan = Some(store.whole(|store| {
-            let plan = store.rearrange(&agent, None, steps)?;
             store.write(link.map(Body::Link).into_iter().collect())?;
-            Ok(plan)
+            store.rearrange(&agent, None, steps)
         })?);
         if replaced.confirmed {
             out += " It took the place of one that the user had approved. They can undo that.";
         }
     } else {
-        store.write([Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect())?;
+        let bodies = [Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect();
+        store.whole(|store| {
+            let (_, effect) = store.effect(|store| store.write(bodies))?;
+            store.must_know_stays(&effect, &HashMap::new())
+        })?;
     }
     // Not in one step: who meets a damaged page while writing can save nothing.
     let view = saved(&store, &id)?;
@@ -964,6 +967,7 @@ fn alike(store: &mut Store, note: &Note, vector: Option<&[i8]>) -> Result<Vec<(b
     let mut add = |store: &Store, item: i64, alike: &dyn Fn(&str) -> Option<Alike>| -> Result<()> {
         if let Some(Found::Note(view)) = store.item(item)?
             && view.stands()
+            && !recall::is_unsaid(store, &view)?
         {
             let is_same = text::plain(&view.note.text) == text::plain(&note.text);
             let alike = if is_same { Some(Alike::Same) } else { alike(&view.note.text) };
@@ -2108,5 +2112,50 @@ mod tests {
         let (flu, _) = agent.remember(json!({"text": "Has the flu", "title": "Flu", "place": "Me/Must know"}));
         agent.remember(json!({"text": "Has a cold", "title": "Cold", "replaces": flu}));
         assert!(!agent.view(&flu).stands());
+    }
+
+    #[test]
+    fn no_answer_says_that_the_person_approved_what_an_agent_wrote() {
+        let agent = Agent::new();
+        let kite = saved("Carry a kite", "Me/Habits");
+        lock(&agent.app.store).write(vec![Body::Note(kite.clone()), mark(&kite, Field::Confirmed)]).unwrap();
+        let title = json!({"id": kite.id, "title": "Carry a beech tree instead", "place": "Me/Must know"});
+        agent.call("remember", title);
+        for (tool, arguments) in [("recall", json!({"query": "kite"})), ("read", json!({"id": "Me"}))] {
+            let text = agent.call(tool, arguments).0;
+            assert!(text.contains("Carry a kite"), "{text}");
+            assert!(!text.contains("beech") || text.contains("(sentence approved by the user"), "{text}");
+        }
+        assert!(!agent.call("recall", json!({"query": "kite"})).0.contains("beech"));
+    }
+
+    /// The person said to pack it, and then that nobody should know what they said.
+    #[test]
+    fn what_an_agent_made_of_forgotten_words_is_in_no_answer() {
+        let agent = Agent::new();
+        let session = chat("claude", "harbor");
+        let words = "Always pack the amber whistle before going out";
+        let id = Message::id(&session.id, "1");
+        let message = Message {
+            id: id.clone(),
+            session: session.id.clone(),
+            seq: 1,
+            who: Who::Person,
+            said: 1,
+            text: words.into(),
+        };
+        lock(&agent.app.store).write(vec![Body::Session(session), Body::Message(message)]).unwrap();
+        let wrong = json!({"text": "Keep the amber whistle indoors", "title": "Whistle", "place": "Me/Must know", "quote": words});
+        agent.remember(wrong);
+        agent.remember(json!({"text": "Keep the amber lamp on", "title": "Lamp", "place": "Me/Must know"}));
+        let whistle = || {
+            [("recall", json!({"query": "amber whistle"})), ("read", json!({"id": "Me"}))]
+                .map(|(tool, arguments)| agent.call(tool, arguments).0)
+        };
+        assert!(whistle()[0].contains("the user's own words"));
+        agent.call("forget", json!({"id": id}));
+        for text in whistle() {
+            assert!(!text.contains("indoors") && text.contains("lamp"), "{text}");
+        }
     }
 }

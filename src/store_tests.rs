@@ -17,6 +17,14 @@ fn message(session: &Session, seq: i64, who: Who, text: &str) -> Message {
     Message { id, session: session.id.clone(), seq, who, said: seq, text: text.into() }
 }
 
+/// Something that the person said in some chat.
+pub fn typed(store: &mut Store, text: &str) -> Id {
+    let s = session("typed", "app");
+    let message = message(&s, 1, Who::Person, text);
+    store.write(vec![Body::Session(s), Body::Message(message.clone())]).unwrap();
+    message.id
+}
+
 pub fn note(text: &str, replaces: &[&Note]) -> Note {
     let replaces = replaces.iter().flat_map(|note| note.line()).collect();
     Note { id: Id::random(), text: text.into(), replaces, made: now(), ..Note::default() }
@@ -1370,7 +1378,11 @@ proptest! {
             let is_named = taken.contains(&note.id) || alike.contains(&note.id);
             prop_assert!(is_named || !is_quoting, "not named: {note:?}");
             prop_assert!(is_quoting || is_linked || !is_named, "named for nothing: {note:?}");
-            prop_assert!(is_linked || !taken.contains(&note.id), "nobody found it there: {note:?}");
+            // Of a correction, also if only what it corrects is linked.
+            let corrects = notes.iter().filter(|old| note.replaces.contains(&old.id) && note.quote == old.quote);
+            let is_copy = !links.iter().any(|link| link.note == note.id)
+                && corrects.into_iter().any(|old| taken.contains(&old.id) || targets.contains(&old.id));
+            prop_assert!(is_linked || is_copy || !taken.contains(&note.id), "nobody found it there: {note:?}");
             // Where else it can be from: what is said in its own project, or for one that holds everywhere, anywhere.
             let others: Vec<_> = typed.iter().filter(says).filter(|message| !goes(message)).collect();
             let is_own = |message: &&&Message| note.project.is_none() || project_of(&message.session) == note.project;
@@ -1457,8 +1469,22 @@ fn merge(store: &mut Store, olds: &[&Note], news: &[&Note]) {
     let mut bodies = store.give_way(&ids(olds), &ids(news)).unwrap();
     for new in news {
         bodies.extend([Body::Note((*new).clone()), mark(&new.id, Field::Confirmed, true)]);
+        bodies.extend(olds.iter().flat_map(|old| store.links_on(old, std::slice::from_ref(new)).unwrap()));
     }
     store.write(bodies).unwrap();
+}
+
+/// What an older version makes of the same records. Nothing became something else there.
+pub fn as_older(store: &Store) -> Store {
+    let mut records = store.records().unwrap();
+    for record in &mut records {
+        if let Body::Mark { into, .. } = &mut record.body {
+            into.clear();
+        }
+    }
+    let mut old = Store::in_memory().unwrap();
+    old.apply(&records).unwrap();
+    old
 }
 
 pub fn conflicts(store: &Store, note: &Note) -> Vec<Id> {

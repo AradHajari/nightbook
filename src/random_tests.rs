@@ -9,12 +9,13 @@ use crate::{
     app::App,
     home::Home,
     mcp::{self, Client},
-    recall::lock,
-    record::{Body, Field, Id, Note, now},
+    recall::{self, lock},
+    record::{Body, Field, Id, Message, Note, Session, Who, now},
     store::{
-        Found, NoteView,
+        Found, NoteView, Store,
         checkpoints::{Checkpoint, WayBack},
         plans::{After, Group, Kind, Plan, Seen},
+        tests::as_older,
     },
 };
 use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
@@ -38,6 +39,7 @@ enum What {
     Hide,
     Show,
     Erase,
+    Silence,
     Rearrange,
     Undo,
     GoBack,
@@ -48,7 +50,7 @@ enum What {
 }
 
 /// So often, compared to the others.
-const OFTEN: [(What, u32); 19] = [
+const OFTEN: [(What, u32); 20] = [
     (What::Save, 6),
     (What::Write, 3),
     (What::Correct, 5),
@@ -60,7 +62,8 @@ const OFTEN: [(What, u32); 19] = [
     (What::Forget, 3),
     (What::Hide, 2),
     (What::Show, 1),
-    (What::Erase, 1),
+    (What::Erase, 2),
+    (What::Silence, 1),
     (What::Rearrange, 10),
     (What::Undo, 6),
     (What::GoBack, 3),
@@ -141,12 +144,29 @@ impl Computer {
     }
 
     fn map(&self) -> Map {
-        let one = |view: NoteView| {
-            let NoteView { note, spot, confirmed, conflicts_with, .. } = view;
-            let (title, place, rivals) = (spot.title, spot.place, conflicts_with.into_iter().collect());
-            (note.id, Shown { text: note.text, title, place, about: note.about, confirmed, rivals })
-        };
-        lock(&self.app.store).standing().unwrap().into_iter().map(one).collect()
+        map_of(&lock(&self.app.store))
+    }
+
+    /// What comes with every answer.
+    fn must_know(&self) -> BTreeSet<String> {
+        let all = recall::must_know(&lock(&self.app.store)).unwrap().into_iter();
+        all.map(|hit| hit.typed.unwrap_or_else(|| recall::words_of(&hit.found).into())).collect()
+    }
+
+    /// What the person typed in chats, and did not forget.
+    fn typed(&self) -> Vec<Message> {
+        let store = lock(&self.app.store);
+        let all = store.records().unwrap().into_iter().filter_map(|record| match record.body {
+            Body::Message(message) if !store.is_message_hidden(&message).unwrap() => Some(message),
+            _ => None,
+        });
+        let mut all: Vec<_> = all.collect();
+        all.sort_by(|one, other| one.text.cmp(&other.text));
+        all
+    }
+
+    fn checkpoint(&self) -> Option<Id> {
+        self.get::<Vec<Checkpoint>>("checkpoints", "checkpoints").into_iter().next().map(|point| point.id)
     }
 
     fn view(&self, id: &Id) -> Option<NoteView> {
@@ -159,6 +179,15 @@ impl Computer {
     fn plan(&self, id: &Id) -> Plan {
         self.get(&format!("plans/{id}"), "")
     }
+}
+
+fn map_of(store: &Store) -> Map {
+    let one = |view: NoteView| {
+        let NoteView { note, spot, confirmed, conflicts_with, .. } = view;
+        let (title, place, rivals) = (spot.title, spot.place, conflicts_with.into_iter().collect());
+        (note.id, Shown { text: note.text, title, place, about: note.about, confirmed, rivals })
+    };
+    store.standing().unwrap().into_iter().map(one).collect()
 }
 
 fn words(text: &str, first: char) -> BTreeSet<String> {
@@ -183,6 +212,10 @@ struct World {
     both: BTreeSet<String>,
     /// The sentences that were erased on some computer.
     erased: BTreeMap<String, Id>,
+    /// What the person typed and then erased with all that came of it.
+    unsaid: BTreeMap<String, Id>,
+    /// Which sentence the person corrected, and with what.
+    corrected: BTreeMap<String, Id>,
     /// What agents did on each computer.
     plans: [Vec<Id>; 3],
 }
@@ -230,6 +263,7 @@ impl World {
         let pick = |chance: &mut StdRng| notes.get(chance.random_range(0..notes.len().max(1))).copied();
         let place = |chance: &mut StdRng| PLACES[chance.random_range(0..PLACES.len())];
         let chat = chance.random_range(0..9);
+        let (must, point) = (pc.must_know(), pc.checkpoint());
         let (text, is_done, plan) = match what {
             _ if notes.is_empty() => Default::default(),
             What::Correct => {
@@ -251,7 +285,15 @@ impl World {
         };
         if [What::Correct, What::Name, What::Forget, What::Rearrange].contains(&what) {
             must!(is_done || pc.map() == map, "Something was changed, and the agent hears: {text}");
+            let is = pc.must_know();
+            must!(must.is_subset(&is), "An agent took away what no AI may miss: {must:?} is {is:?}");
             if let Some(plan) = plan {
+                let is_kept = pc.checkpoint() != point;
+                let alone =
+                    plan.groups.len() == 1 && plan.groups[0].kind != Kind::Topic && plan.groups[0].also.is_empty();
+                let apart = plan.groups.len() > 1 && plan.groups.iter().any(|group| group.kind == Kind::Add);
+                let apart = apart && plan.groups.iter().all(|group| group.kind != Kind::Topic);
+                must!(!(is_kept && alone || !is_kept && apart), "A checkpoint: {is_kept}, for {}", json!(plan.groups));
                 self.happened(pc, me, &map, &plan)?;
                 self.plans[me].push(plan.id);
             }
@@ -268,15 +310,20 @@ impl World {
                     pc.ask("POST", "notes", json!({"text": text, "title": title, "place": place}))?;
                 } else {
                     let about = if chance.random_bool(0.3) { vec!["Harbor"] } else { vec![] };
-                    let said =
-                        pc.call(chat, "remember", json!({"text": text, "title": title, "place": to, "about": about}));
+                    let mut new = json!({"text": text, "title": title, "place": to, "about": about});
+                    if chance.random_bool(0.5) {
+                        new["quote"] = json!(self.types(pc));
+                    }
+                    let said = pc.call(chat, "remember", new);
                     must!(said.1, "{}", said.0);
                 }
             }
             What::Rewrite => {
                 let Some((id, old)) = pick(&mut chance) else { return Ok(()) };
                 let text = self.say(me, &facts(&old.text));
-                pc.ask("PUT", &format!("notes/{id}"), json!({"text": text}))?;
+                let new = pc.ask("PUT", &format!("notes/{id}"), json!({"text": text}))?;
+                let new = Id::deserialize(&new["id"]).unwrap();
+                self.corrected.extend(words(&old.text, 's').into_iter().map(|said| (said, new.clone())));
             }
             What::Approve | What::Doubt | What::Hide => {
                 let Some((id, old)) = pick(&mut chance) else { return Ok(()) };
@@ -306,7 +353,14 @@ impl World {
                 self.touch(me, &facts(&view.note.text));
                 // What was made of it, or what it was made of, can be there too.
                 self.both.extend(self.near.last().unwrap().0.clone());
+                self.corrected.clear();
                 pc.ask("POST", "marks", json!({"marks": [{"id": view.note.id, "field": "hidden", "on": false}]}))?;
+            }
+            What::Erase if chance.random_bool(0.5) => self.erase_said(pc, me, &mut chance)?,
+            What::Silence => {
+                let typed = pc.typed();
+                let Some(message) = typed.get(chance.random_range(0..typed.len().max(1))) else { return Ok(()) };
+                pc.call(chat, "forget", json!({"id": message.id}));
             }
             What::Erase => {
                 let Some((id, old)) = pick(&mut chance) else { return Ok(()) };
@@ -346,7 +400,9 @@ impl World {
                 let mut records = lock(&all[from].app.store).records().unwrap();
                 records.shuffle(&mut chance);
                 records.truncate(chance.random_range(0..=records.len()));
-                lock(&pc.app.store).apply(&records).unwrap();
+                let mut store = lock(&pc.app.store);
+                store.apply(&records).unwrap();
+                store.link_quotes().unwrap();
             }
             What::HearAll => self.hear_all(all)?,
             _ => {}
@@ -356,7 +412,62 @@ impl World {
             // Who chooses differently on two computers at the same time lets go of both.
             self.gone.extend(map.iter().filter(|(id, _)| !now.contains_key(id)).flat_map(|(_, one)| facts(&one.text)));
         }
+        // An older version can show what was corrected, when the correction is forgotten there.
+        let there: BTreeSet<String> = now.values().flat_map(|one| words(&one.text, 's')).collect();
+        self.corrected.retain(|said, new| !there.contains(said) || pc.view(new).is_none());
         self.agents_read(pc, me, chat, &mut chance)
+    }
+
+    /// The person says something in a chat. Each time it has a word of its own.
+    fn types(&mut self, pc: &Computer) -> String {
+        self.said += 1;
+        let (n, text) = (self.said, format!("Please never forget t{}", self.said));
+        let [agent, native, project, title] = ["claude", "chat", "harbor", "Chat"].map(String::from);
+        let session = Session { id: Id::of(&["chat", &n.to_string()]), agent, native, project, title, started: 1 };
+        let (id, session_id) = (Id::of(&["typed", &n.to_string()]), session.id.clone());
+        let message = Message { id, session: session_id, seq: 1, who: Who::Person, said: 1, text: text.clone() };
+        lock(&pc.app.store).write(vec![Body::Session(session), Body::Message(message)]).unwrap();
+        text
+    }
+
+    /// The person erases what they typed once, with all that came of it.
+    fn erase_said(&mut self, pc: &Computer, me: usize, chance: &mut StdRng) -> Checked {
+        let typed = pc.typed();
+        let Some(message) = typed.get(chance.random_range(0..typed.len().max(1))) else { return Ok(()) };
+        let before = lock(&pc.app.store).every_note().unwrap();
+        pc.ask("POST", "erase", json!({"id": message.id, "notes": true}))?;
+        for NoteView { note, .. } in before.into_iter().filter(|view| pc.view(&view.note.id).is_none()) {
+            self.erased.extend(words(&note.text, 's').into_iter().map(|said| (said, note.id.clone())));
+            self.touch(me, &facts(&note.text));
+            self.gone.extend(self.near.last().unwrap().0.clone());
+        }
+        self.unsaid.extend(words(&message.text, 't').into_iter().map(|said| (said, message.id.clone())));
+        self.is_unsaid(pc)
+    }
+
+    /// What was erased is in no copy, as far as this computer heard.
+    fn is_unsaid(&self, pc: &Computer) -> Checked {
+        let ids: Vec<Id> =
+            pc.get::<Vec<Checkpoint>>("checkpoints", "checkpoints").into_iter().map(|one| one.id).collect();
+        let store = lock(&pc.app.store);
+        let mut all = format!("{:?}", store.records().unwrap());
+        all.extend(ids.iter().map(|id| json!(store.checkpoint_map(id).notes()).to_string()));
+        let left = words(&all, 't')
+            .into_iter()
+            .find(|said| self.unsaid.get(said).is_some_and(|id| store.is_erased(id).unwrap()));
+        must!(left.is_none(), "{left:?} was erased, and is still there");
+        Ok(())
+    }
+
+    /// What came by an undo is nothing that the person had corrected.
+    fn is_last(&self, pc: &Computer, map: &Map, now: &Map) -> Checked {
+        for (_, one) in now.iter().filter(|(id, _)| !map.contains_key(id)) {
+            for said in words(&one.text, 's') {
+                let Some(new) = self.corrected.get(&said).and_then(|id| pc.view(id)) else { continue };
+                must!(!new.confirmed, "{said} is there again, and the person had said {} since", new.note.text);
+            }
+        }
+        Ok(())
     }
 
     /// An agent reads the map and changes several things.
@@ -421,6 +532,8 @@ impl World {
         for (id, one) in map.iter().filter(|(_, one)| one.confirmed && crate::topics::is_must_know(&one.place)) {
             let is = now.get(id).map(|one| (&one.title, &one.place));
             must!(is == Some((&one.title, &one.place)), "An agent changed what no AI may miss: {one:?} is {is:?}");
+            let is_about = now[id].about == one.about || done.groups.iter().any(|group| group.kind == Kind::Topic);
+            must!(is_about, "An agent changed what it is about: {one:?}");
         }
         let before = || done.groups.iter().flat_map(|one| one.before.iter().map(|seen| (one.kind, seen)));
         let also = || done.groups.iter().flat_map(|one| &one.also);
@@ -483,8 +596,12 @@ impl World {
         if let Some(one) = one {
             yes["groups"] = json!([one.n]);
         }
+        let point = pc.checkpoint();
         let undone = pc.ask("POST", &format!("plans/{id}"), yes);
         let now = pc.map();
+        let mut taken = plan.groups.iter().filter(|group| takes(group));
+        let is_one = taken.next().is_some_and(|group| group.kind != Kind::Topic && group.also.is_empty());
+        must!(!is_one || taken.next().is_some() || pc.checkpoint() == point, "An undo of one thing kept a checkpoint");
         if !plan.groups.iter().any(takes) {
             must!(undone.is_err() && now == *map, "Nothing of it can be undone, and something was");
             return Ok(());
@@ -522,6 +639,7 @@ impl World {
             let is_named = is_new || named.contains(id) || topics().next().is_some() && was.is_some_and(is_in);
             must!(was == is || is_named || topics().next().is_some() && is.is_some(), "{was:?} is {is:?} by an undo");
         }
+        self.is_last(pc, map, &now)?;
         let old = plan.groups.iter().flat_map(|one| one.before.iter().chain(one.also.iter().map(|one| &one.seen)));
         self.touch(me, &old.flat_map(|seen| facts(&seen.text)).collect());
         // What it added goes.
@@ -542,8 +660,29 @@ impl World {
             without.extend(since.iter().filter(|_| chance.random_bool(0.3)).cloned());
         }
         let ids: Vec<&Id> = without.iter().map(|seen| &seen.id).collect();
+        // Sometimes the person decides something about one of them after they looked.
+        if let Some(seen) = without.first().filter(|seen| map.contains_key(&seen.id) && chance.random_bool(0.3)) {
+            self.touch(me, &facts(&seen.text));
+            self.said += 1;
+            let title = format!("Title {}", self.said);
+            pc.ask("PUT", &format!("notes/{}", seen.id), json!({"title": title}))?;
+            let now = pc.map();
+            self.gone.extend(map.iter().filter(|(id, _)| !now.contains_key(id)).flat_map(|(_, one)| facts(&one.text)));
+            let is_done = pc.ask("POST", &path, json!({"without": ids, "mark": mark})).is_ok();
+            must!(!is_done && pc.map() == now, "{title} was hidden, and nobody had seen that");
+            return Ok(());
+        }
+        let plans: Vec<Plan> = self.plans[me].iter().map(|id| pc.plan(id)).collect();
         pc.ask("POST", &path, json!({"without": ids, "mark": mark}))?;
         let now = pc.map();
+        self.is_last(pc, map, &now)?;
+        for plan in &plans {
+            for (was, is) in plan.groups.iter().zip(pc.plan(&plan.id).groups) {
+                let is_there = |after: &After| now.contains_key(&after.id) && map.contains_key(&after.id);
+                let stands = was.kind != Kind::Move && !was.undone && was.after.iter().any(is_there);
+                must!(!stands || !is.undone, "{was:?} stands, and is called undone");
+            }
+        }
         let went: BTreeSet<&Id> = map.keys().filter(|id| !now.contains_key(id)).collect();
         let came: BTreeSet<&Id> = now.keys().filter(|id| !map.contains_key(id)).collect();
         // One that was saved or corrected since and became something else since is its own again.
@@ -595,6 +734,7 @@ impl World {
                 vec![Body::Erased { target: (*id).clone() }]
             }
             _ => {
+                self.corrected.clear();
                 // The way back after a choice.
                 let mut hidden = lock(&pc.app.store).every_note().unwrap();
                 hidden.retain(|view| view.hidden);
@@ -611,11 +751,27 @@ impl World {
     }
 
     fn hear_all(&mut self, all: &[Computer]) -> Checked {
-        for (me, from) in [(0, 1), (0, 2), (2, 0), (1, 2)] {
+        // The second time, what each of them had to write about it.
+        for (me, from) in [(0, 1), (0, 2), (2, 0), (1, 2), (0, 1), (0, 2), (2, 0), (1, 2)] {
             let records = lock(&all[from].app.store).records().unwrap();
-            lock(&all[me].app.store).apply(&records).unwrap();
+            let mut store = lock(&all[me].app.store);
+            store.apply(&records).unwrap();
+            store.link_quotes().unwrap();
+            store.repack().unwrap();
         }
         let map = all[0].map();
+        // To an older version nothing became something else, and two that were made of the same do not disagree.
+        let old = as_older(&lock(&all[0].app.store));
+        let plain = |map: &Map| -> Map {
+            map.iter().map(|(id, one)| (id.clone(), Shown { rivals: BTreeSet::new(), ..one.clone() })).collect()
+        };
+        let (old, map_now) = (plain(&map_of(&old)), plain(&map));
+        let more: Vec<_> = old.iter().filter(|one| !map_now.contains_key(one.0)).collect();
+        let less: Vec<_> = map_now.iter().filter(|one| !old.contains_key(one.0)).collect();
+        must!(old == map_now, "An older version has another map, with {more:?}, without {less:?}");
+        for pc in all {
+            self.is_unsaid(pc)?;
+        }
         for other in &all[1..] {
             must!(
                 other.map() == map,
@@ -645,6 +801,11 @@ impl World {
 
     /// No answer to an agent has a sentence that was let go or erased.
     fn agents_read(&self, pc: &Computer, me: usize, chat: u32, chance: &mut StdRng) -> Checked {
+        let store = lock(&pc.app.store);
+        let standing = store.standing().unwrap();
+        let unsaid = standing.iter().filter(|view| recall::is_unsaid(&store, view).unwrap());
+        let unsaid: BTreeSet<String> = unsaid.flat_map(|view| words(&view.note.text, 's')).collect();
+        drop(store);
         let mut answers = vec![];
         let fact = format!("f{}", chance.random_range(1..=self.facts.max(1)));
         let said = format!("s{}", chance.random_range(1..=self.said.max(1)));
@@ -653,6 +814,11 @@ impl World {
         }
         let place = PLACES[chance.random_range(0..PLACES.len())];
         answers.push(pc.call(chat + 100, "read", json!({"id": place})).0);
+        for answer in &answers {
+            must!(words(answer, 's').is_disjoint(&unsaid), "An agent reads what was made of forgotten words: {answer}");
+            let named = answer.lines().find(|line| line.contains("(approved by the user") && line.contains("Title "));
+            must!(named.is_none(), "The title was not approved: {named:?}");
+        }
         let start = json!({"id": 1, "method": "initialize", "params": {}});
         answers.push(mcp::handle(&pc.app, &start, &Client::default()).unwrap().to_string());
         let store = lock(&pc.app.store);
@@ -726,6 +892,8 @@ fn whatever_several_do_on_three_computers_is_what_they_were_shown() {
     for seed in first..first + runs {
         let steps = steps(seed, many as usize);
         if let Err((at, error)) = run(&steps) {
+            // Looking for fewer can take long.
+            eprintln!("Seed {seed}, step {at}: {error}");
             let fewer = fewest(steps[..(at + 1).min(steps.len())].to_vec(), &error);
             let again = run(&fewer).err().map(|(_, error)| error);
             panic!("Seed {seed}, step {at}: {error}\n\nWith {} steps: {again:?}\n{fewer:#?}", fewer.len());

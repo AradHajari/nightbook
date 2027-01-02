@@ -928,9 +928,9 @@ fn a_change_is_undone_and_a_checkpoint_leads_back() {
         let said = agent.tool("remember", json!({"text": text, "title": "Tool", "place": "Projects/Harbor"}));
         said.split(['[', ']']).nth(1).unwrap().to_string()
     });
-    let change = json!({"from": saved, "to": [{"text": "Harbor uses pnpm with Node 24."}]});
-    let said = agent.tool("rearrange", json!({"why": "One for both tools", "changes": [change]}));
-    assert!(said.contains("2 memories become 1 (2 merged)"), "{said}");
+    let changes = json!([{"from": [saved[0]], "to": []}, {"from": [saved[1]], "to": [{"text": "Harbor uses Bun."}]}]);
+    let said = agent.tool("rearrange", json!({"why": "One tool for both", "changes": changes}));
+    assert!(said.contains("2 memories become 1 ("), "{said}");
 
     let run = |words: &[&str]| {
         let run = program(home.path()).args(words).output().unwrap();
@@ -938,7 +938,7 @@ fn a_change_is_undone_and_a_checkpoint_leads_back() {
         String::from_utf8(run.stdout).unwrap()
     };
     let all = run(&["checkpoints"]);
-    assert!(all.contains("Before “One for both tools”, 2 memories"), "{all}");
+    assert!(all.contains("Before “One tool for both”, 2 memories"), "{all}");
     let way = run(&["checkpoints", all.split(' ').next().unwrap()]);
     assert!(way.contains("Comes back:") && way.contains("Goes:"), "{way}");
     let many = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();

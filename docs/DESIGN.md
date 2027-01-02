@@ -58,8 +58,10 @@ with. No search finds "is allergic to shellfish" every time somebody asks for a 
 enough to do harm. The limit is 12, the approved ones first and then the newest, and both the agent that saves one more
 and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
 what the person did not approve is there only in the words that they typed themselves, or not at all. That is so for
-one too many as well, when a question finds it. It is the one place where agents only add, and correct what nobody approved.
-They cannot take anything out, change what the person approved there, or move more in than the 12. Recognising such sentences
+one too many as well, when a question finds it. If the person forgets those words, no answer has what an agent made of them.
+It is the one place where agents only add, and correct what nobody approved. They cannot take anything out, change what the
+person approved there, or move more in than the 12. Each memory there is checked against what takes its place, and words
+that the person typed give way only to others that they typed. Recognising such sentences
 by their meaning was tried and is not built: it missed insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
@@ -118,14 +120,17 @@ simply shows what was made and not what it was made of. With the mark gone, the 
 them was corrected on another computer meanwhile, that correction and the merged one are a conflict. If the person takes
 the correction, the other memories that had been merged come back. If everything that was made of them is erased, they
 come back too, in whatever order the records arrive: then the mark is still there, and a list of this computer says that
-it does not count. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
+it does not count. Older versions do not work that out, so the next time that this computer shares, it writes for them
+what came of it. What the person forgot before it was erased stays away with all that it was made of. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
 as something that the person forgot. If two computers rearrange the same memory at the same time, both results stand and
 nothing is lost, but only the later one is known to come from it, so that is not always shown as a conflict.
 
-**Checkpoints.** Before everything that changes more than one memory, the map is kept: which memories stand, with title,
+**Checkpoints.** Before everything that changes memories which do not belong together, also by an undo, the map is kept. A
+correction or a merge is one change, and its own undo is enough. The checkpoint has which memories stand, with title,
 place, subjects and marks, without their sentences, which never change. It is a few kilobytes, only on this computer,
 and the last 50 stay. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
-it out. What the person corrected since stays corrected, with all that belongs to it. Going back keeps a checkpoint too,
+it out. What the person corrected or approved since stays, with all that belongs to it. If that correction was forgotten,
+it comes back, and not what it corrected. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
 and writes ordinary records, so the other computers follow.
 
 What is erased goes from plans and checkpoints as well, with the reason that the agent gave for the plan.
@@ -237,7 +242,7 @@ Both searches work in the same way:
    words, for o200k: in 40 of the 376 answers of [the comparison](../bench/compare/README.md) the real number was
    higher, 1,065 at most.
 7. **Order**: notes come first, the best first, one line each: `[k3ts8x2m] Projects › Harbor · Deploys on Fridays:
-   Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts
+   Harbor is deployed on Fridays only. (sentence said by the user, 2026-12-28)`. Then, under a heading of their own, the excerpts
    of past chats, oldest first, and neighbours from the same day of one session share a header. Each excerpt carries its
    date, project, agent, speaker and an id that `read` opens. If the excerpt is from further on in a long message, the
    id says which passage it is (`k3ts8x2m:4`), and `read` opens the message there. Each note says whether the person

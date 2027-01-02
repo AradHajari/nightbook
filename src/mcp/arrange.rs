@@ -3,7 +3,7 @@
 use super::{Client, close_line, is_whole};
 use crate::{
     app::App,
-    recall::{line_in_topic, lock, note_line},
+    recall::{is_unsaid, line_in_topic, lock, note_line},
     record::{Id, now},
     store::{
         Found, NoteView, Store,
@@ -259,7 +259,12 @@ fn place_called(store: &Store, name: &str) -> Result<Option<Vec<String>>> {
 
 /// Every memory in a topic, those elsewhere that are about it, and which others name it.
 fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
-    let mut all = store.standing()?;
+    let mut all = vec![];
+    for view in store.standing()? {
+        if !is_unsaid(store, &view)? {
+            all.push(view);
+        }
+    }
     all.sort_by_key(|view| (view.note.made, view.note.id.clone()));
     let (here, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|view| is_in(&view.spot.place, place));
     let mut inside: BTreeMap<Vec<String>, Vec<NoteView>> = BTreeMap::new();

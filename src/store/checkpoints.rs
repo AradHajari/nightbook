@@ -140,6 +140,9 @@ impl Store {
                 way.back.push(seen);
             }
         }
+        // Who leaves one of these out has read it as it is.
+        let since = way.since.iter().filter_map(|seen| now.get(&seen.id)).map(NoteView::version);
+        way.mark = Id::of(&["way", &way.mark, &since.collect::<String>()]).to_string();
         Ok(Some(way))
     }
 
@@ -156,8 +159,8 @@ impl Store {
             }
             let before = store.keep("Before going back", None, &store.map()?)?;
             store.return_to(&then)?;
-            store.set_done(&then.done)?;
             store.mark(&without.iter().map(|id| (id.clone(), Field::Hidden, true)).collect::<Vec<_>>())?;
+            store.set_done(&then.done)?;
             Ok(Some(before))
         })
     }
@@ -167,7 +170,6 @@ impl Store {
     fn return_to(&mut self, then: &Map) -> Result<HashSet<Id>> {
         let old: HashMap<&Id, &Memory> = then.notes.iter().map(|note| (&note.id, note)).collect();
         let now: HashMap<Id, Memory> = self.map()?.notes.into_iter().map(|note| (note.id.clone(), note)).collect();
-        let by_plan = self.made_by_plans()?;
         let (mut stays, mut settled, mut goes): (HashSet<Id>, HashSet<Id>, HashSet<Id>) = Default::default();
         let mut bodies = vec![];
         // First those that stood. Of the others, only what came of them since matters.
@@ -189,11 +191,8 @@ impl Store {
             }
             let family = self.family_then(&was.id, then)?;
             let mut decided = vec![];
-            for note in family.iter().filter(|id| !by_plan.contains(id)).filter_map(|id| now.get(id)) {
-                let is_new = !old.get(&note.id).is_some_and(|was| was.confirmed || was.stands && !note.stands);
-                // What it became since may not be in the person's words. If that is forgotten, so is this.
-                let stands = |id: &Id| now.get(id).is_some_and(|note| note.stands);
-                if is_new && note.confirmed && self.later(&note.id)?.iter().any(stands) {
+            for note in family.iter().filter_map(|id| now.get(id)).filter(|note| note.confirmed) {
+                if !old.get(&note.id).is_some_and(|was| was.confirmed || was.stands && !note.stands) {
                     decided.push(note);
                 }
             }
@@ -203,6 +202,10 @@ impl Store {
                 if decided.iter().any(|other| other.id != note.id && later.contains(&other.id)) {
                     decided.retain(|other| other.id != note.id);
                 }
+            }
+            // One that is forgotten comes back too, because what it corrected is not true any more.
+            if decided.iter().any(|note| note.stands) {
+                decided.retain(|note| note.stands);
             }
             if decided.is_empty() {
                 goes.extend(since);
@@ -235,8 +238,8 @@ impl Store {
                 bodies.push(Body::mark(id, Field::Hidden, !hidden));
             }
         }
-        let (_, effect) = self.effect(|store| store.write(bodies))?;
-        self.say_what_came(&effect)?;
+        self.write(bodies)?;
+        self.tell_older()?;
         Ok(stays)
     }
 
@@ -266,7 +269,7 @@ impl Store {
     }
 
     /// A note and all that came from it, however long after, also what has not arrived here yet.
-    fn later(&self, id: &Id) -> Result<Vec<Id>> {
+    pub(super) fn later(&self, id: &Id) -> Result<Vec<Id>> {
         let (mut line, mut at) = (vec![id.clone()], 0);
         while let Some(id) = line.get(at).cloned() {
             at += 1;
@@ -344,7 +347,7 @@ impl Store {
 
 #[cfg(test)]
 impl Store {
-    pub(super) fn checkpoint_map(&self, id: &Id) -> Map {
+    pub fn checkpoint_map(&self, id: &Id) -> Map {
         self.checkpoint(id.as_str()).unwrap().unwrap()
     }
 }

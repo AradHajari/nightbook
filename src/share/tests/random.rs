@@ -2,6 +2,7 @@
 //! person has not erased is missing, and all of them come to rest.
 
 use super::*;
+use crate::store::tests::{as_older, current};
 use proptest::prelude::*;
 
 /// What the three computers do, one after the other. Numbers choose something that is there.
@@ -11,6 +12,8 @@ enum Act {
     Say(usize),
     /// A note that takes the place of an earlier one.
     Correct(usize, usize),
+    /// Two notes become one.
+    Merge(usize, usize, usize),
     /// A note with new text under the id of an earlier one, as an attacker or a later version might write it.
     Change(usize, usize),
     Mark(usize, usize, Field, bool),
@@ -134,6 +137,7 @@ fn act() -> impl Strategy<Value = Act> {
     prop_oneof![
         8 => who.clone().prop_map(Act::Say),
         2 => (who.clone(), what).prop_map(|(who, what)| Act::Correct(who, what)),
+        3 => (who.clone(), what, what).prop_map(|(who, one, other)| Act::Merge(who, one, other)),
         2 => (who.clone(), what).prop_map(|(who, what)| Act::Change(who, what)),
         3 => (who.clone(), what, field, on).prop_map(|(who, what, field, on)| Act::Mark(who, what, field, on)),
         1 => (who.clone(), what, what).prop_map(|(who, note, source)| Act::Link(who, note, source)),
@@ -536,6 +540,13 @@ impl World {
                 let old = self.note(what)?;
                 let new = Note { id: id.clone(), text, replaces: vec![old], made: 6, ..Note::default() };
                 self.machines[who].write(Body::Note(new));
+                self.said.push((id, true));
+            }
+            Act::Merge(who, one, other) => {
+                let (one, other, id) = (self.note(one)?, self.note(other)?, Id::random());
+                let bodies =
+                    lock(&self.machines[who].store).give_way(&[one, other], std::slice::from_ref(&id)).unwrap();
+                bodies.into_iter().chain([note(&id, &text)]).for_each(|body| self.machines[who].write(body));
                 self.said.push((id, true));
             }
             Act::Change(who, what) => {
@@ -1245,7 +1256,10 @@ impl World {
         let had: Vec<_> = self.machines.iter().flat_map(|machine| lock(&machine.store).records().unwrap()).collect();
         let used: Vec<_> = (0..3).filter(|n| self.mix.iter().any(|mine| mine.contains(n))).collect();
         check(&all, &used.iter().map(|n| &self.places[*n]).collect::<Vec<_>>());
-        assert_eq!(lock(&self.machines[0].store).unknown(&had).unwrap(), Vec::<Record>::new(), "lost");
+        let store = lock(&self.machines[0].store);
+        assert_eq!(store.unknown(&had).unwrap(), Vec::<Record>::new(), "lost");
+        assert_eq!(current(&as_older(&store)), current(&store), "an older version has another map");
+        drop(store);
 
         // Whoever comes now gets the same, by a code or with the words.
         let (code, words) = (machine("Dee"), machine("Eff"));
