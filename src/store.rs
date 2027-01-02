@@ -1348,7 +1348,10 @@ impl Store {
         for old in &note.replaces {
             // One that was confirmed and still stands is no past.
             if before.is_none() && self.is_shown(old)? && self.replaced_by(old)?.as_ref() == Some(&note.id) {
-                let sql = "SELECT text FROM item WHERE id=?";
+                // Nor is one of which the person let the words go.
+                let sql = "SELECT text FROM item WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM link WHERE note=?1 AND (
+                           EXISTS (SELECT 1 FROM mark WHERE target=source AND field='hidden' AND is_on) OR
+                           EXISTS (SELECT 1 FROM mark WHERE target=session AND field='hidden' AND is_on)))";
                 before = self.db.prepare_cached(sql)?.query_row([old.as_str()], |row| row.get(0)).optional()?;
             }
         }
@@ -1413,14 +1416,12 @@ impl Store {
         let mut seen: HashSet<Id> = line.iter().cloned().collect();
         let mut out = vec![];
         while let Some(id) = line.pop() {
-            if id != *note && self.is_shown(&id)? && self.replaced_by(&id)?.is_none() {
-                let theirs = self.past(&id)?;
-                let is_same_split = |one: &HashSet<_>, other: &HashSet<_>| {
-                    !one.contains(&None) && !other.contains(&None) && !one.is_disjoint(other)
-                };
-                if ours.iter().any(|(old, one)| theirs.get(old).is_some_and(|other| !is_same_split(one, other))) {
-                    out.push(id.clone());
-                }
+            if id != *note
+                && self.is_shown(&id)?
+                && self.replaced_by(&id)?.is_none()
+                && is_one_place(&ours, &self.past(&id)?)
+            {
+                out.push(id.clone());
             }
             line.extend(self.newer(&id)?.into_iter().filter(|id| seen.insert(id.clone())));
         }
@@ -1429,9 +1430,9 @@ impl Store {
     }
 
     /// The note itself and all it came from. With each, which split lies between, if one does.
-    pub fn past(&self, note: &Id) -> Result<HashMap<Id, HashSet<Option<Id>>>> {
+    pub fn past(&self, note: &Id) -> Result<Past> {
         let mut query = self.db.prepare_cached(PAST)?;
-        let mut all: HashMap<Id, HashSet<Option<Id>>> = HashMap::new();
+        let mut all = Past::new();
         let mut line = vec![(note.clone(), None)];
         while let Some((id, split)) = line.pop() {
             if all.entry(id.clone()).or_default().insert(split.clone()) {
@@ -1567,7 +1568,13 @@ impl Store {
                 {
                     mark
                 }
-                Some(Body::Mark { on: true, used, into, .. }) => {
+                Some(Body::Mark { on: true, used, mut into, .. }) => {
+                    // Of what was erased, nothing takes its place again, see [`Store::tell_older`].
+                    for id in std::mem::take(&mut into) {
+                        if *on || !self.is_erased(&id)? {
+                            into.push(id);
+                        }
+                    }
                     Body::Mark { target: target.clone(), field: *field, on: *on, used: used.filter(|_| *on), into }
                 }
                 _ => mark,
@@ -2305,6 +2312,17 @@ const LOOKING: &str =
                        AND NOT EXISTS (SELECT 1 FROM link l LEFT JOIN session s ON s.id=l.session
                                        WHERE l.note=item.id AND coalesce(s.project=item.project,1)
                                        AND NOT EXISTS (SELECT 1 FROM erased WHERE target IN (l.source,l.session)))";
+/// What a note came from. With each, which split lies between, if one does.
+type Past = HashMap<Id, HashSet<Option<Id>>>;
+
+/// Whether two notes came from the same one, and not as the parts of a split.
+pub(super) fn is_one_place(ours: &Past, theirs: &Past) -> bool {
+    let is_same_split = |one: &HashSet<_>, other: &HashSet<_>| {
+        !one.contains(&None) && !other.contains(&None) && !one.is_disjoint(other)
+    };
+    ours.iter().any(|(old, one)| theirs.get(old).is_some_and(|other| !is_same_split(one, other)))
+}
+
 /// What a note replaces or was made of, and whether others were made of that too.
 const PAST: &str = "SELECT old, 0 FROM replaces WHERE new=?1 UNION ALL
     SELECT old, (SELECT count(*)>1 FROM became b WHERE b.old=i.old) FROM instead i WHERE new=?1";

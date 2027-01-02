@@ -291,13 +291,17 @@ impl World {
                 let is_kept = pc.checkpoint() != point;
                 let alone =
                     plan.groups.len() == 1 && plan.groups[0].kind != Kind::Topic && plan.groups[0].also.is_empty();
-                let apart = plan.groups.len() > 1 && plan.groups.iter().any(|group| group.kind == Kind::Add);
-                let apart = apart && plan.groups.iter().all(|group| group.kind != Kind::Topic);
+                let (is_add, is_move) = (|one: &Group| one.kind == Kind::Add, |one: &Group| one.kind == Kind::Move);
+                // Each that is new is a change of its own, and each that only moves, whatever it was made of.
+                let apart = plan.groups.iter().any(is_add) || plan.groups.iter().all(is_move);
+                let apart = plan.groups.len() > 1 && apart && plan.groups.iter().all(|one| one.kind != Kind::Topic);
+                let is_alone = |one: &Group| one.kind != Kind::Add || one.after.len() == 1;
+                must!(plan.groups.iter().all(is_alone), "Two are new in one group: {}", json!(plan.groups));
                 must!(!(is_kept && alone || !is_kept && apart), "A checkpoint: {is_kept}, for {}", json!(plan.groups));
                 self.happened(pc, me, &map, &plan)?;
                 self.plans[me].push(plan.id);
             }
-            return self.agents_read(pc, me, chat, &mut chance);
+            return self.agents_read(pc, me, chat, text, &mut chance);
         }
         match what {
             What::Save | What::Write => {
@@ -360,7 +364,13 @@ impl World {
             What::Silence => {
                 let typed = pc.typed();
                 let Some(message) = typed.get(chance.random_range(0..typed.len().max(1))) else { return Ok(()) };
-                pc.call(chat, "forget", json!({"id": message.id}));
+                if chance.random_bool(0.5) {
+                    pc.ask("POST", "marks", json!({"marks": [{"id": message.id, "field": "hidden", "on": true}]}))?;
+                } else {
+                    pc.call(chat, "forget", json!({"id": message.id}));
+                    let is = pc.must_know();
+                    must!(must.is_subset(&is), "An agent took away what no AI may miss: {must:?} is {is:?}");
+                }
             }
             What::Erase => {
                 let Some((id, old)) = pick(&mut chance) else { return Ok(()) };
@@ -415,7 +425,7 @@ impl World {
         // An older version can show what was corrected, when the correction is forgotten there.
         let there: BTreeSet<String> = now.values().flat_map(|one| words(&one.text, 's')).collect();
         self.corrected.retain(|said, new| !there.contains(said) || pc.view(new).is_none());
-        self.agents_read(pc, me, chat, &mut chance)
+        self.agents_read(pc, me, chat, text, &mut chance)
     }
 
     /// The person says something in a chat. Each time it has a word of its own.
@@ -505,7 +515,13 @@ impl World {
                     let text = self.say(me, &new);
                     // If nothing of it is done.
                     self.gone.extend(new);
-                    json!({"to": [{"text": text, "title": "New", "place": place}]})
+                    let mut to = vec![json!({"text": text, "title": "New", "place": place})];
+                    if chance.random_bool(0.3) {
+                        let new = self.fact();
+                        to.push(json!({"text": self.say(me, &new), "title": "New", "place": place}));
+                        self.gone.extend(new);
+                    }
+                    json!({"to": to})
                 }
                 _ => json!({"from": [id], "to": [{"place": place, "title": format!("Title {}", self.said)}]}),
             });
@@ -530,10 +546,8 @@ impl World {
             must!(!one.confirmed || map.get(id).is_some_and(|one| one.confirmed), "An agent approved {one:?}");
         }
         for (id, one) in map.iter().filter(|(_, one)| one.confirmed && crate::topics::is_must_know(&one.place)) {
-            let is = now.get(id).map(|one| (&one.title, &one.place));
-            must!(is == Some((&one.title, &one.place)), "An agent changed what no AI may miss: {one:?} is {is:?}");
-            let is_about = now[id].about == one.about || done.groups.iter().any(|group| group.kind == Kind::Topic);
-            must!(is_about, "An agent changed what it is about: {one:?}");
+            let is = now.get(id).map(seen);
+            must!(is == Some(seen(one)), "An agent changed what no AI may miss: {one:?} is {is:?}");
         }
         let before = || done.groups.iter().flat_map(|one| one.before.iter().map(|seen| (one.kind, seen)));
         let also = || done.groups.iter().flat_map(|one| &one.also);
@@ -799,8 +813,8 @@ impl World {
         Ok(())
     }
 
-    /// No answer to an agent has a sentence that was let go or erased.
-    fn agents_read(&self, pc: &Computer, me: usize, chat: u32, chance: &mut StdRng) -> Checked {
+    /// No answer to an agent has a sentence that was let go or erased. `told` is what it heard about what it did.
+    fn agents_read(&self, pc: &Computer, me: usize, chat: u32, told: String, chance: &mut StdRng) -> Checked {
         let store = lock(&pc.app.store);
         let standing = store.standing().unwrap();
         let unsaid = standing.iter().filter(|view| recall::is_unsaid(&store, view).unwrap());
@@ -815,11 +829,11 @@ impl World {
         let place = PLACES[chance.random_range(0..PLACES.len())];
         answers.push(pc.call(chat + 100, "read", json!({"id": place})).0);
         for answer in &answers {
-            must!(words(answer, 's').is_disjoint(&unsaid), "An agent reads what was made of forgotten words: {answer}");
             let named = answer.lines().find(|line| line.contains("(approved by the user") && line.contains("Title "));
             must!(named.is_none(), "The title was not approved: {named:?}");
         }
         let start = json!({"id": 1, "method": "initialize", "params": {}});
+        answers.push(told);
         answers.push(mcp::handle(&pc.app, &start, &Client::default()).unwrap().to_string());
         let store = lock(&pc.app.store);
         let every = store.every_note().unwrap();
@@ -844,6 +858,7 @@ impl World {
             for said in words(&answer, 's') {
                 must!(!hidden.contains(&said), "An agent reads {said}, which was let go: {answer}");
                 must!(!erased.contains(&said), "An agent reads {said}, which was erased: {answer}");
+                must!(!unsaid.contains(&said), "An agent reads {said}, made of forgotten words: {answer}");
             }
         }
         Ok(())

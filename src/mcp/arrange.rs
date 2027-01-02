@@ -3,7 +3,7 @@
 use super::{Client, close_line, is_whole};
 use crate::{
     app::App,
-    recall::{is_unsaid, line_in_topic, lock, note_line},
+    recall::{self, line_in_topic, lock, note_line, readable},
     record::{Id, now},
     store::{
         Found, NoteView, Store,
@@ -83,16 +83,14 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
     let mut store = lock(&app.store);
     let mut others = vec![];
     for id in wish.changes.iter().flat_map(|change| &change.from) {
-        if let Some(Found::Note(view)) = store.find(id)?
-            && view.stands()
-            && with(app, chat, |chat| chat.read.get(&view.note.id) != Some(&view.version()))
-        {
+        let Some(Found::Note(view)) = recall::find(&store, id)? else { bail!("There is no memory with the id {id}") };
+        if view.stands() && with(app, chat, |chat| chat.read.get(&view.note.id) != Some(&view.version())) {
             others.push(view);
         }
     }
     // Who gives a topic another name has to know what is in it.
     let from: Vec<_> = wish.topics.iter().filter_map(|topic| topics::parse(&topic.from).ok()).collect();
-    let mut inside = if from.is_empty() { vec![] } else { store.standing()? };
+    let mut inside = if from.is_empty() { vec![] } else { readable(&store, store.standing()?)? };
     inside.retain(|view| {
         from.iter().any(|from| is_in(&view.spot.place, from))
             && !others.iter().any(|other| other.note.id == view.note.id)
@@ -115,7 +113,7 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
     let plan = store.rearrange(&client.agent, wish.why.as_deref(), steps)?;
     // What this chat wrote, it has read.
     let new: HashSet<&Id> = plan.groups.iter().flat_map(|group| &group.after).map(|after| &after.id).collect();
-    let all = store.standing()?;
+    let all = readable(&store, store.standing()?)?;
     has_read(app, chat, all.iter().filter(|view| new.contains(&view.note.id)));
     let mut text = format!("Done: {}. The user can undo it in Vixi Memory.", in_short(&plan.counts));
     let left = left_out(all, &plan);
@@ -259,12 +257,7 @@ fn place_called(store: &Store, name: &str) -> Result<Option<Vec<String>>> {
 
 /// Every memory in a topic, those elsewhere that are about it, and which others name it.
 fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
-    let mut all = vec![];
-    for view in store.standing()? {
-        if !is_unsaid(store, &view)? {
-            all.push(view);
-        }
-    }
+    let mut all = readable(store, store.standing()?)?;
     all.sort_by_key(|view| (view.note.made, view.note.id.clone()));
     let (here, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|view| is_in(&view.spot.place, place));
     let mut inside: BTreeMap<Vec<String>, Vec<NoteView>> = BTreeMap::new();
@@ -305,7 +298,7 @@ fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
 
 /// Every topic with how many memories are in it, and what the person has to sort out.
 fn map(store: &Store) -> Result<(String, Lines)> {
-    let all = store.standing()?;
+    let all = readable(store, store.standing()?)?;
     let topics = store.topics()?;
     let mut lines: Lines = vec![];
     for section in topics.inside(&[]) {

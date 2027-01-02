@@ -196,16 +196,23 @@ impl Store {
                     decided.push(note);
                 }
             }
-            // Of several that the person wrote one after the other, the last.
+            // Of several that the person wrote one after the other, the last, also if it was there then.
             for note in decided.clone() {
                 let later = self.later(&note.id)?;
-                if decided.iter().any(|other| other.id != note.id && later.contains(&other.id)) {
+                let is_theirs = |id: &Id| *id != note.id && now.get(id).is_some_and(|other| other.confirmed);
+                if later.iter().any(is_theirs) {
                     decided.retain(|other| other.id != note.id);
                 }
             }
-            // One that is forgotten comes back too, because what it corrected is not true any more.
-            if decided.iter().any(|note| note.stands) {
-                decided.retain(|note| note.stands);
+            // One that is forgotten comes back too, because what it corrected is not true any more, unless another one that
+            // the person decided stands in its place.
+            let stand = decided.iter().filter(|note| note.stands).map(|note| self.past(&note.id));
+            let stand = stand.collect::<Result<Vec<_>>>()?;
+            for note in decided.clone().into_iter().filter(|note| !note.stands) {
+                let past = self.past(&note.id)?;
+                if stand.iter().any(|other| is_one_place(&past, other)) {
+                    decided.retain(|other| other.id != note.id);
+                }
             }
             if decided.is_empty() {
                 goes.extend(since);

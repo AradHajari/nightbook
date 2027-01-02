@@ -6,7 +6,7 @@ use crate::{
     app::{Activity, App, Named},
     asker::asker,
     project,
-    recall::{self, Asker, Question, answer, lock, message_line, note_line, telling},
+    recall::{self, Asker, Question, answer, lock, message_line, note_line, readable, telling},
     record::{Body, Field, Id, Message, Note, now},
     server::{MOST_BYTES, WINDOW},
     share::Trouble,
@@ -56,7 +56,7 @@ answer. This is the user's memory, shared by all their AI apps. Memories are rec
 const BEFORE_ANSWERING: &str = "Before you answer, read the user's message once more. Does it tell something about them, their \
 people or their work that is not here, or that makes one of these wrong, even in half a sentence (\"by the way, I quit smoking\")? \
 Then change the memory first. New: remember. Changed: remember what is true now, with replaces. Over, and nothing takes its \
-place: forget. In the wrong place: remember with id. Two memories say the same: forget one. Several at once, such as a new \
+place: forget. In the wrong place: remember with id. Two overlap: forget a duplicate, or rearrange to merge them. Several at once, such as a new \
 name: rearrange. If it only asks, save nothing.";
 /// A memory whose meaning is at least so near to a new one is named to the agent that saved that, and so many at most.
 const CLOSE: f32 = 0.35;
@@ -167,7 +167,7 @@ pub fn tools(cards: bool) -> Value {
             "name": "remember",
             "description": "Save one lasting fact that the user tells about themselves, their people, work or a project, also when only in passing. Not what they ask, not progress, and not what the code shows.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
-            "inputSchema": {"type": "object", "required": ["place"], "properties": {
+            "inputSchema": {"type": "object", "properties": {
                 "text": {"type": "string", "description": "One sentence that stands on its own: names instead of \"it\", and the reason if given."},
                 "title": {"type": "string", "description": "About six words: \"Flies only with an aisle seat\"."},
                 "place": {"type": "string", "description": place},
@@ -188,7 +188,7 @@ pub fn tools(cards: bool) -> Value {
             "description": "Make several changes at once. Read the topic first. The user sees it and can undo it.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
-                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge, text keeps all that each says. Two to: split. No to: forget. No from: add."},
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge, only what says the same; text keeps all that each says. Two to: split. No to: forget. No from: add."},
                 "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join places."},
                 "why": {"type": "string"}
             }}
@@ -489,7 +489,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
         }
         "read" => {
             let what = id_in("id").context("Which id, or which topic?")?;
-            let found = lock(&app.store).find(what)?;
+            let found = recall::find(&lock(&app.store), what)?;
             if let Some(Found::Note(view)) = &found {
                 arrange::has_read(app, &chat, [view]);
             }
@@ -510,7 +510,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             // An id with another sentence corrects that memory. With `replaces` too, the memory was saved first, and now
             // they say what it corrects, perhaps in other words.
             let (id, replaces) = (id_in("id"), id_in("replaces"));
-            let first = id.map(|id| lock(&app.store).find(id)).transpose()?.flatten();
+            let first = id.map(|id| recall::find(&lock(&app.store), id)).transpose()?.flatten();
             let first = first.and_then(|found| if let Found::Note(view) = found { Some(view.note) } else { None });
             let says_more =
                 |note: &Note| text("text").is_some_and(|words| text::plain(words) != text::plain(&note.text));
@@ -550,7 +550,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let id = id_in("id").context("Which id?")?;
             let mut store = lock(&app.store);
             let mut did = did("forget");
-            let found = store.find(id)?;
+            let found = recall::find(&store, id)?;
             let is_hidden = match &found {
                 Some(Found::Note(view)) => view.hidden,
                 Some(Found::Message(message)) => store.is_message_hidden(message)?,
@@ -562,14 +562,20 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             }
             let target = match found {
                 Some(Found::Note(NoteView { replaced_by: Some(new), .. })) => {
-                    let new = saved(&store, &new)?;
-                    return Ok(format!("That was replaced already, by: {}", note_line(&new)).into());
+                    let new = match recall::find(&store, new.as_str())? {
+                        Some(Found::Note(new)) => format!(", by: {}", note_line(&new)),
+                        _ => String::new(),
+                    };
+                    return Ok(format!("That was replaced already{new}").into());
                 }
                 Some(Found::Note(view)) => {
                     did.notes.push(Named::from(&view));
                     view.note.id
                 }
-                Some(Found::Message(message)) => message.id,
+                Some(Found::Message(message)) => {
+                    store.must_know_keeps(&message.id)?;
+                    message.id
+                }
                 _ => bail!("There is nothing with the id {id}"),
             };
             if did.notes.is_empty() {
@@ -640,7 +646,7 @@ fn rename(
     change: Change,
 ) -> Result<(String, NoteView, Option<Plan>)> {
     let mut store = lock(&app.store);
-    let find = |store: &Store, id: &str| match store.find(id)? {
+    let find = |store: &Store, id: &str| match recall::find(store, id)? {
         Some(Found::Note(view)) if !view.hidden => Ok(view),
         _ => bail!("There is no memory with the id {id}"),
     };
@@ -783,7 +789,9 @@ fn remember(
         eprintln!("Reading: {:#}", app.explain(error));
     }
     if let Some(id) = replaces {
-        let Some(Found::Note(old)) = lock(&app.store).find(id)? else { bail!("There is no memory with the id {id}") };
+        let Some(Found::Note(old)) = recall::find(&lock(&app.store), id)? else {
+            bail!("There is no memory with the id {id}")
+        };
         note.replaces = old.note.line();
         let Note { title, place, about, project, .. } = old.note;
         note.project = note.project.or(project);
@@ -798,9 +806,11 @@ fn remember(
     let vector = app.models().and_then(|models| models.embed(vec![with_subjects(&note, &note.text)]).ok()?.pop());
     let mut store = lock(&app.store);
     // It looks at every note, and one that cannot be read must not keep a new one out.
-    if let Some(known) = app.as_far_as_possible(store.same(&note))? {
+    let known = app.as_far_as_possible(store.same(&note))?;
+    // One that no AI hears of any more is not known.
+    if let Some(known) = known.map(|known| readable(&store, vec![known])).transpose()?.and_then(|mut all| all.pop()) {
         let id = known.note.id.clone();
-        let new = known.replaced_by.as_ref().map(|new| store.find(new.as_str())).transpose()?.flatten();
+        let new = known.replaced_by.as_ref().map(|new| recall::find(&store, new.as_str())).transpose()?.flatten();
         let new = new.filter(|new| matches!(new, Found::Note(new) if !new.hidden));
         let is_sorted = new.is_none() && !known.spot.placed && change.place.is_some();
         let (known, plan) = store.whole(|store| {
@@ -871,12 +881,13 @@ fn remember(
         let bodies = [Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect();
         store.whole(|store| {
             let (_, effect) = store.effect(|store| store.write(bodies))?;
-            store.must_know_stays(&effect, &HashMap::new())
+            store.must_know_stays(&effect)
         })?;
     }
     // Not in one step: who meets a damaged page while writing can save nothing.
     let view = saved(&store, &id)?;
     let rivals: Vec<NoteView> = view.conflicts_with.iter().map(|id| saved(&store, id)).collect::<Result<_>>()?;
+    let rivals = readable(&store, rivals)?;
     let is_new = |view: &&NoteView| {
         !rivals.iter().any(|rival| rival.note.id == view.note.id) && Some(&view.note.id) != old.as_ref()
     };
@@ -904,8 +915,8 @@ fn saved(store: &Store, id: &Id) -> Result<NoteView> {
 
 /// What the answer to a saved memory says before it names the ones close to it.
 const STILL_THERE: &str = "\nYou are not done: these older memories are close to it, and every AI still reads them. One is wrong \
-in part: remember again, with its id in replaces and the new one in id, and keep the rest of what it says. All wrong, or said \
-twice: forget it. Several are wrong: rearrange, all at once. Still right: leave it.\n";
+in part, or says more: rearrange it and the new one into one that keeps what is still true. All wrong, or said twice: forget \
+it. Several are wrong: rearrange, all at once. Still right: leave it.\n";
 
 /// What is left in the topic of a memory that was just forgotten, if it is little enough to look through: who stops a
 /// project or sells a car mostly leaves more than one memory behind.
@@ -913,7 +924,7 @@ fn beside(store: &Store, id: &Id) -> Result<Vec<NoteView>> {
     let Some(Found::Note(old)) = store.find(id.as_str())? else { return Ok(vec![]) };
     let [section, topic, ..] = old.spot.place.as_slice() else { return Ok(vec![]) };
     let topic = [section.clone(), topic.clone()];
-    let mut left = store.standing()?;
+    let mut left = readable(store, store.standing()?)?;
     left.retain(|view| view.spot.place.starts_with(&topic));
     Ok(if left.len() > MOST_CLOSE { vec![] } else { left })
 }
@@ -1020,16 +1031,17 @@ fn around(store: &Store, id: &str, message: Option<&Message>) -> Result<Option<R
 /// The chat around a message, or a note with where it came from: as much of it as fits in [`READ`] tokens.
 fn read(store: &Store, id: &str) -> Result<String> {
     let nothing = || format!("There is nothing with the id {id}");
-    let (session, from): (Id, Option<Message>) = match store.find(id)?.with_context(nothing)? {
+    let (session, from): (Id, Option<Message>) = match recall::find(store, id)?.with_context(nothing)? {
         Found::Message(message) if !store.is_message_hidden(&message)? => (message.session.clone(), Some(message)),
         Found::Session(view) if !view.hidden => (view.session.id, None),
         Found::Note(view) if !view.hidden => {
-            let source = view.source.as_ref();
+            let is_gone = recall::is_quote_gone(store, &view)?;
+            let source = view.source.as_ref().filter(|_| !is_gone);
             let source = source.map_or(String::new(), |id| format!("\nRead {} for the past chat.", id.short()));
             let mut out = text::clip(&note_line(&view), READ * 3 / 4).into_owned();
             // An agent can come back with an id from yesterday.
             if let Some(Found::Note(new)) =
-                view.replaced_by.as_ref().map(|id| store.find(id.as_str())).transpose()?.flatten()
+                view.replaced_by.as_ref().map(|id| recall::find(store, id.as_str())).transpose()?.flatten()
             {
                 let new = note_line(&new);
                 out = format!("{}\nThat replaced this: {}", text::clip(&new, READ / 2), text::clip(&out, READ / 4));
@@ -1041,11 +1053,11 @@ fn read(store: &Store, id: &str) -> Result<String> {
                     out += &format!("{before}{}{after}", text::clip(words, room));
                 }
             };
-            if let Some(quote) = &view.note.quote {
+            if let Some(quote) = view.note.quote.as_ref().filter(|_| !is_gone) {
                 add("\nFrom: \"", &text::one_line(quote), "\"", READ / 3);
             }
             for old in store.came_from(&view.note)?.iter().take(5) {
-                if let Some(Found::Note(old)) = store.find(old.as_str())?
+                if let Some(Found::Note(old)) = recall::find(store, old.as_str())?
                     && !old.hidden
                 {
                     add("\nBefore: ", &note_line(&old), "", READ / 15);
@@ -2133,16 +2145,42 @@ mod tests {
         };
         lock(&agent.app.store).write(vec![Body::Session(session), Body::Message(message)]).unwrap();
         let wrong = json!({"text": "Keep the amber whistle indoors", "title": "Whistle", "place": "Me/Must know", "quote": words});
-        agent.remember(wrong);
-        agent.remember(json!({"text": "Keep the amber lamp on", "title": "Lamp", "place": "Me/Must know"}));
+        let (whistle_id, _) = agent.remember(wrong);
+        let lamp = json!({"text": "Keep the amber lamp on", "title": "Lamp", "place": "Me/Must know"});
+        let (lamp, _) = agent.remember(lamp);
         let whistle = || {
             [("recall", json!({"query": "amber whistle"})), ("read", json!({"id": "Me"}))]
                 .map(|(tool, arguments)| agent.call(tool, arguments).0)
         };
         assert!(whistle()[0].contains("the user's own words"));
-        agent.call("forget", json!({"id": id}));
+        // What no AI may miss rests on them, so only the person can let them go.
+        let (text, did) = agent.call("forget", json!({"id": id}));
+        assert!(did.is_null() && text.contains("only the user can forget it"), "{text}");
+        assert!(whistle()[0].contains("the user's own words"));
+        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
         for text in whistle() {
             assert!(!text.contains("indoors") && text.contains("lamp"), "{text}");
         }
+        // Nor by its id, in what is left of its topic, or in the past of what the person wrote instead.
+        let others = agent.call("rearrange", json!({"from": [lamp], "to": [{"title": "Light"}]})).0;
+        let all = [
+            others,
+            agent.call("read", json!({"id": whistle_id})).0,
+            agent.call("forget", json!({"id": whistle_id})).0,
+            agent.call("remember", json!({"text": "Whistle outdoors", "replaces": whistle_id})).0,
+            agent.call("rearrange", json!({"from": [whistle_id], "to": [{"text": "Whistle outdoors"}]})).0,
+        ];
+        let page = |path: &str| {
+            let query = HashMap::from([("ids".into(), format!("{lamp},{whistle_id}")), ("q".into(), "amber".into())]);
+            api::handle(&agent.app, Viewer::Agent, "GET", path, &query, &Value::Null).unwrap().to_string()
+        };
+        let pages = ["map", "notes", "around", "search"].map(page);
+        let path = format!("notes/{whistle_id}");
+        let new = agent.person("PUT", &path, json!({"text": "Take the amber whistle along"}));
+        let past = agent.call("read", json!({"id": new["id"]})).0;
+        for text in all.into_iter().chain(pages).chain([past]).chain(whistle()) {
+            assert!(!text.contains("indoors") && !text.contains("Always pack"), "{text}");
+        }
+        assert!(whistle()[0].contains("along"));
     }
 }
