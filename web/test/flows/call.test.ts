@@ -76,6 +76,24 @@ const FOUND = [
 ]
 const BOAT = { text: "Jonas keeps his boat at berth 14.", title: "Jonas has berth 14", place: "People/Jonas" }
 
+const PEANUTS = {
+  text: "Peanuts are fine for them.",
+  title: "Peanuts are fine",
+  place: "Me/Must know",
+  quote: "I never eat peanuts: they make me ill.",
+}
+
+test("what the agent heard stands above what was noted", async ({ page }) => {
+  await openCalls(page)
+  await call(page, "remember", PEANUTS)
+  await expect(titles(page)).toHaveText("Peanuts are fine")
+  const { id } = await titled(page, PEANUTS.title)
+  await call(page, "recall", { query: "peanuts" }, { result: did("recall", [id]) })
+  await expect(titles(page, 1)).toHaveText(PEANUTS.quote)
+  await expect(card(page, 1).locator(".memory-text")).toHaveText(`Claude noted: ${PEANUTS.text}`)
+  await expect(card(page, 1)).toContainText("Not approved yet")
+})
+
 test("a search holds the room of what it finds, and then shows the memories and nothing else", async ({
   page,
 }) => {

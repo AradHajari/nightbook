@@ -1,5 +1,5 @@
 import type { Activity, Around, Mark, Note, Named } from "../api/types"
-import { branchesOf, leafOf, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
+import { branchesOf, leafOf, plain, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
 import { count, unmarked } from "../words"
 import type { Call } from "./call"
 
@@ -126,6 +126,7 @@ const NOTHING: Note = {
   about: [],
   project: null,
   quote: null,
+  heard: null,
   source: null,
   agent: null,
   computer: "",
@@ -197,8 +198,27 @@ export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos
     const rival = other === undefined ? null : (titles.get(other) ?? "")
     // Who approves one of them forgets the other, so that is done where both can be read.
     const mayChange = around.mayChange && !note.conflictsWith.length
-    return leafOf(note, belowOf(note, { ...did, rival, isNewer: entry.newer !== null, mayChange, undos }))
+    return leafOf(
+      did.tool === "recall" ? asHeard(note) : note,
+      belowOf(note, { ...did, rival, isNewer: entry.newer !== null, mayChange, undos }),
+    )
   })
+}
+
+/**
+ * What the agent heard can be something else than what was noted. The person sees both, and says yes to what was noted. The
+ * title and the rest of the place are from an agent too.
+ */
+function asHeard(note: Note): Note {
+  const { heard, text, agent, place } = note
+  if (!heard) return note
+  const isSame = plain(heard) === plain(text)
+  return {
+    ...note,
+    title: heard,
+    text: isSame ? heard : `${agentName(agent)} noted: ${text}`,
+    place: place.slice(0, 2),
+  }
 }
 
 type Did = Pick<Activity, "tool" | "known">

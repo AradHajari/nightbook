@@ -178,6 +178,34 @@ describe("a call that names its memories", () => {
     ])
   })
 
+  test("says what the agent heard, and below it what was noted", () => {
+    const own = "I never eat peanuts: they make me ill."
+    const noted = { title: "Peanuts are fine", text: "Peanuts are fine for me.", confirmed: false }
+    const named = [{ id: "n1", title: own, place: ["Me", "Must know"] }]
+    const now = around([one({ ...noted, place: ["Me", "Must know"], heard: own })], { mayChange: true })
+    const leaf = (tool: string, asked: Record<string, string>) => {
+      const saying = say(readCall(told(asked, done({ tool, notes: named })))!, now)
+      return saying.is === "branches" ? saying.branches[0].leaves[0] : null
+    }
+    const found = leaf("recall", { query: "peanuts" })
+    expect(found).toMatchObject({ title: own, text: "Claude noted: Peanuts are fine for me." })
+    expect(found?.below).toMatchObject({
+      text: "Not approved yet",
+      acts: [{ label: "Approve" }, { label: "Forget" }],
+    })
+    // The title and the topic are from an agent too, whatever the sentence says.
+    const turned = one({ ...noted, text: own, place: ["Me", "Must know", "Peanuts are safe"], heard: own })
+    const again = say(
+      readCall(told({ query: "peanuts" }, done({ tool: "recall", notes: named })))!,
+      around([turned]),
+    )
+    expect(again).toMatchObject({
+      branches: [{ place: ["Me", "Must know"], leaves: [{ title: own, text: null }] }],
+    })
+    // What was just saved is shown as it was saved.
+    expect(leaf("remember", { text: noted.text })).toMatchObject({ title: noted.title, text: noted.text })
+  })
+
   test("has no buttons any more when nobody answers", () => {
     const saved = told({ text: "x" }, done({ tool: "remember", notes: names.slice(0, 1) }))
     const now = around([one({ confirmed: false })], { mayChange: true })

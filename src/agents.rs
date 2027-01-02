@@ -300,8 +300,10 @@ impl Agent {
             let entry = all.get(self.key())?.context("It has no servers")?.get(name)?.context("It has no entry")?;
             let mut all = vec![];
             for (key, _) in entry.names() {
-                let value = entry.get(key)?.map(|value| text[value.span.clone()].to_string());
-                all.push((key.to_string(), value.unwrap_or_default()));
+                let value = entry.get(key)?.map_or("", |value| &text[value.span.clone()]);
+                // However it is spaced. With a comment in it, it stands as it is written.
+                let plain = serde_json::from_str::<serde_json::Value>(value).map(|value| value.to_string());
+                all.push((key.to_string(), plain.unwrap_or_else(|_| value.into())));
             }
             all
         };
@@ -861,6 +863,13 @@ mod tests {
             assert_eq!(new.as_ref().is_ok_and(|new| new.contains(&tool(NAME, "forget"))), is_same, "{both}");
             assert_eq!(new.is_ok(), is_same, "{both}");
         }
+        // How it is spaced says nothing.
+        let claude = Agent::find("claude").unwrap();
+        let [former, now] = [(FORMER, "{ }"), (NAME, "{}")].map(|(name, env)| {
+            format!(r#""{name}": {{"command": "{name}", "args": ["mcp"], "env": {env}, "a": [1,2]}}"#)
+        });
+        let both = format!(r#"{{"mcpServers": {{{former}, {}}}}}"#, now.replace("[1,2]", "[1, 2]"));
+        assert!(is_on(claude, &claude.edit(&both, here).unwrap()), "{both}");
         for agent in json_agents() {
             let now = on(agent, "");
             let all = json::parse(&now).unwrap();

@@ -12,7 +12,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OpenFlags};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::{
     fs::{self, File, TryLockError},
     io::{self, ErrorKind},
@@ -36,9 +36,12 @@ pub fn settle(home: &Path) -> Result<PathBuf> {
         (true, true) if chooses_else(&old, &new)? => bail!(two_choices(&old, &new)),
         // Somebody moved the memory by hand, and not what says which chats not to read.
         (false, true) if !is_link(&old, &new) && holds_choices(&old)? && chooses_else(&old, &new)? => {
-            bail!(two_choices(&old, &new))
+            bail!(left_behind(&old, &new))
         }
         (_, true) => Ok(new),
+        (false, false) if !is_link(&old, &new) && holds_choices(&old)? && !holds_only_ours(&old)? => {
+            bail!(left_behind(&old, &new))
+        }
         (was_used, false) if was_used || !is_link(&old, &new) && holds_choices(&old)? => {
             // Windows has no such step, and the old program would hold files in the folder.
             if cfg!(unix) { bring(old, new) } else { Ok(old) }
@@ -100,9 +103,22 @@ fn chooses_else(old: &Path, new: &Path) -> Result<bool> {
 fn two_choices(old: &Path, new: &Path) -> Trouble {
     let [one, two] = [old, new].map(|folder| folder.display().to_string());
     let text = format!("{one} and {two} have different settings for the same memory.");
+    // Not a copy in both: they would differ again with the next change.
     let help = format!(
-        "Copy the {SETTINGS} that is right into the other folder too, then start again. Nothing was changed, and no \
-         chats were read."
+        "Put the {SETTINGS} that is right into {two} and take the one in {one} away, then start again. Nothing was \
+         changed, and no chats were read."
+    );
+    Trouble { text, help: Some(help), needs: None }
+}
+
+/// The memory was moved by hand, or something else is beside the settings, so the folder is not ours to move.
+fn left_behind(old: &Path, new: &Path) -> Trouble {
+    let text = format!("The {SETTINGS} of Nightbook is still in {}.", old.display());
+    let make = if new.exists() { "" } else { " (make that folder first)" };
+    let help = format!(
+        "If it is right, move it to {}{make}, otherwise delete it. Then start again. Nothing was changed, and no chats \
+         were read.",
+        new.display()
     );
     Trouble { text, help: Some(help), needs: None }
 }
@@ -164,32 +180,31 @@ fn holds_memory(folder: &Path) -> Result<bool> {
     }
 }
 
-/// Whether it has settings without a memory. They can say which chats not to read before there is one.
+/// Whether it has settings without a memory. They can say which chats not to read before there is one. Another program may
+/// be called Nightbook too, and its settings say something else.
 fn holds_choices(folder: &Path) -> Result<bool> {
     if fs::symlink_metadata(folder.join(SETTINGS)).is_err() {
         return Ok(false);
     }
-    if fs::read(folder.join(SETTINGS)).is_ok_and(|settings| are_ours(&settings)) {
-        return Ok(true);
+    let read = |bytes: Vec<u8>| serde_json::from_slice::<Map<String, Value>>(&bytes).ok();
+    match fs::read(folder.join(SETTINGS)).ok().and_then(read) {
+        Some(these) if !these.is_empty() => {
+            let ours = serde_json::to_value(Settings::default())?;
+            // Which chats not to read counts, whatever else somebody has written there.
+            Ok(these.contains_key("unread") || these.keys().all(|key| ours.get(key).is_some()))
+        }
+        // What is in it does not say whose it is.
+        _ => holds_only_ours(folder),
     }
-    // Another program may be called Nightbook too.
+}
+
+fn holds_only_ours(folder: &Path) -> Result<bool> {
     for entry in fs::read_dir(folder)? {
         if !is_ours(&entry?.file_name().to_string_lossy()) {
             return Ok(false);
         }
     }
     Ok(true)
-}
-
-/// Whether settings say something that only this program knows.
-fn are_ours(settings: &[u8]) -> bool {
-    let all = |settings: serde_json::Result<Value>| settings.ok()?.as_object().cloned();
-    let (Some(these), Some(ours)) =
-        (all(serde_json::from_slice(settings)), all(serde_json::to_value(Settings::default())))
-    else {
-        return false;
-    };
-    !these.is_empty() && these.keys().all(|key| ours.contains_key(key))
 }
 
 /// A link to itself, for the moment before the two change places. A start that was killed then leaves it.
@@ -328,13 +343,35 @@ mod tests {
         assert_eq!(settle(home.path()).unwrap(), new);
         // Settings that were left behind count, whatever is beside them. Those of another program do not.
         fs::create_dir(&old).unwrap();
-        fs::write(old.join("settings.json.bak"), "{}").unwrap();
-        for (settings, is_chosen) in
-            [(r#"{"theme": "dark"}"#, true), ("{}", true), (r#"{"unread": ["claude"]}"#, false)]
-        {
-            fs::write(old.join("settings.json"), settings).unwrap();
-            assert_eq!(settle(home.path()).is_ok_and(|folder| folder == new), is_chosen, "{settings}");
+        let no = r#"{"unread": ["claude"]}"#;
+        let is_chosen = || match settle(home.path()) {
+            Ok(folder) => folder == new,
+            Err(error) => {
+                let error = error.to_string();
+                assert!(error.starts_with("The settings.json of Nightbook is still in "), "{error}");
+                false
+            }
+        };
+        for is_alone in [true, false] {
+            if !is_alone {
+                fs::write(old.join("settings.json.bak"), "{}").unwrap();
+            }
+            let mixed = r#"{"models": false, "unread": ["claude"], "theme": "dark"}"#;
+            for (settings, expected) in [(r#"{"theme": "dark"}"#, true), (no, false), (mixed, false)] {
+                fs::write(old.join("settings.json"), settings).unwrap();
+                assert_eq!(is_chosen(), expected, "{settings}");
+            }
         }
+        // Without a memory too, if the folder is not ours alone.
+        fs::remove_dir_all(&new).unwrap();
+        assert!(!is_chosen());
+        // Whoever does what it says can change the settings after that.
+        fs::create_dir_all(&new).unwrap();
+        fs::rename(old.join("settings.json"), new.join("settings.json")).unwrap();
+        assert!(is_chosen());
+        fs::write(new.join("settings.json"), "{}").unwrap();
+        fs::write(new.join(DATABASE), "").unwrap();
+        assert!(is_chosen());
     }
 
     #[test]

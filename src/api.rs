@@ -7,7 +7,7 @@ use crate::{
     app::{self, App, Named, Settings},
     cuts::GONE,
     project::NONE,
-    recall::{Hit, Question, is_weak, lock, recall, same, shown, telling, words_of},
+    recall::{Hit, Question, heard, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
     share::{Needs, Trouble},
     store::{
@@ -417,7 +417,7 @@ fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
         "changed": view.changed.word(),
         "strength": strength(store, view)?, "text": note.text, "about": note.about, "project": note.project, "quote": note.quote, "source": view.source,
         "agent": note.agent, "computer": view.computer, "made": note.made, "confirmed": view.confirmed, "accepted": view.accepted,
-        "hidden": view.hidden, "used": used,
+        "hidden": view.hidden, "used": used, "heard": heard(store, view)?,
         "replaces": replaces, "replacedBy": view.replaced_by, "conflictsWith": view.conflicts_with,
     }))
 }

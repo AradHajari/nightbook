@@ -469,7 +469,7 @@ fn chats_that_were_left_out_stay_out() {
         assert!(error.contains("have different settings for the same memory."), "{error}");
         assert!(error.contains("no chats were read."), "{error}");
     }
-    fs::copy(two.old().join("settings.json"), two.new_place().join("settings.json")).unwrap();
+    fs::rename(two.old().join("settings.json"), two.new_place().join("settings.json")).unwrap();
     is_left_out(&two);
 
     // Somebody moved the memory by hand, and left what says no where it was, with a copy of it.
@@ -485,8 +485,11 @@ fn chats_that_were_left_out_stay_out() {
         }
     }
     let error = three.refuses(&["status"]);
-    assert!(error.contains("have different settings for the same memory."), "{error}");
-    fs::copy(three.old().join("settings.json"), three.new_place().join("settings.json")).unwrap();
+    assert!(
+        error.contains("The settings.json of Nightbook is still in ") && error.contains("no chats were read."),
+        "{error}"
+    );
+    fs::rename(three.old().join("settings.json"), three.new_place().join("settings.json")).unwrap();
     is_left_out(&three);
 }
 

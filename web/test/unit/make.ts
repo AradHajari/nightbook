@@ -16,6 +16,7 @@ export function note(id: string, place = "Unsorted", more: Partial<Note> = {}): 
     about: [],
     project: null,
     quote: null,
+    heard: null,
     source: null,
     agent: "claude",
     computer: "one",
