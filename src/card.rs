@@ -136,7 +136,7 @@ pub fn handle(
 }
 
 /// What the card shows, as it is now: a plan, or a memory that was saved. That one cannot be taken back any more if the
-/// person approved or changed it since.
+/// person approved, changed or brought it back since.
 fn this(app: &App, did: &Did) -> Result<Value> {
     match did {
         Did::Nothing => Ok(Value::Null),
@@ -146,7 +146,7 @@ fn this(app: &App, did: &Did) -> Result<Value> {
             let view = api::find_note(&store, id.as_str())?;
             let state = match &view {
                 NoteView { hidden: true, .. } => "undone",
-                view if is_as_saved(view, version) => "done",
+                view if is_as_saved(&store, view, version)? => "done",
                 _ => "changed",
             };
             Ok(json!({"state": state, "note": api::note(&store, Viewer::Person, &view)?}))
@@ -154,8 +154,10 @@ fn this(app: &App, did: &Did) -> Result<Value> {
     }
 }
 
-fn is_as_saved(view: &NoteView, version: &str) -> bool {
-    view.replaced_by.is_none() && !view.confirmed && view.changed.word() == version
+/// One that was forgotten, by this card or in the window, and brought back is as the person wants it.
+fn is_as_saved(store: &Store, view: &NoteView, version: &str) -> Result<bool> {
+    let is_same = view.replaced_by.is_none() && !view.confirmed && view.changed.word() == version;
+    Ok(is_same && store.marked(&view.note.id, Field::Hidden)?.is_none())
 }
 
 /// Takes it back, or only these groups of a plan, and gives what is left of it. Never what the person decided since: of a
@@ -170,7 +172,7 @@ fn undo(app: &App, did: &Did, body: &Value) -> Result<Value> {
         Did::Saved(id, version) => {
             lock(&app.store).whole(|store| {
                 let view = api::find_note(store, id.as_str())?;
-                if !view.hidden && !is_as_saved(&view, version) {
+                if !view.hidden && !is_as_saved(store, &view, version)? {
                     return Err(api::stale());
                 }
                 store.mark(&[(view.note.id, Field::Hidden, true)])

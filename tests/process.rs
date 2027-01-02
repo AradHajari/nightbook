@@ -1130,6 +1130,26 @@ fn a_card_never_takes_back_what_the_person_decided_since() {
         assert_eq!((this(), undo(&card, Value::Null).0, standing()), (json!("changed"), 409, n + 1));
     }
 
+    // One that was forgotten, by its card or in the window, and brought back.
+    for is_by_card in [true, false] {
+        let text = format!("Bakes {}.", if is_by_card { "cakes" } else { "pies" });
+        let (card, did) =
+            card_of(&mut agent, "remember", json!({"text": text, "title": "Bakes", "place": "Me/Hobbies"}));
+        let before = standing();
+        let forget = |on: bool| {
+            let marks = json!({"marks": [{"id": did["notes"][0]["id"], "field": "hidden", "on": on}]});
+            assert_eq!(ask(home.path(), "POST", "marks", &marks.to_string()).0, 200);
+        };
+        if is_by_card {
+            assert_eq!(undo(&card, Value::Null).1["state"], "undone")
+        } else {
+            forget(true)
+        }
+        forget(false);
+        let this = press(&card, card["key"].as_str().unwrap(), "GET", "/card/this").1;
+        assert_eq!((&this["state"], undo(&card, Value::Null).0, standing()), (&json!("changed"), 409, before));
+    }
+
     // Of several, the card says which state of it the person saw. Here they approved it after that.
     let saved = ["Uses pnpm.", "Uses Node 24."].map(|text| save(&mut agent, text));
     let change = json!({"from": saved, "to": [{"text": "Uses pnpm with Node 24."}]});
@@ -1140,7 +1160,7 @@ fn a_card_never_takes_back_what_the_person_decided_since() {
     let yes = json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}).to_string();
     assert_eq!(ask(home.path(), "POST", "marks", &yes).0, 200);
     let late = press_with(&card, key, "POST", "/card/undo", &json!({"mark": seen}).to_string());
-    assert_eq!((late.0, standing()), (409, 5), "{}", late.1);
+    assert_eq!((late.0, standing()), (409, 7), "{}", late.1);
 }
 
 /// What a card says then has to be true.
