@@ -1,11 +1,11 @@
 import { changed } from "./changes"
+import { savedPlan } from "../plan/plain"
 import { direct } from "./direct"
 import type { Problem } from "./problem"
 import type { Transport } from "./transport"
 import type {
   Activity,
   Around,
-  AskedPlan,
   Before,
   Checkpoint,
   Edited,
@@ -58,6 +58,12 @@ function query(values: Record<string, string | number | boolean | null | undefin
 
 const id = encodeURIComponent
 
+/** Nothing is left of what was erased since. */
+const withoutErased = (plan: Plan): Plan => ({
+  ...plan,
+  groups: plan.groups.filter(({ before, after, to }) => before.length || after.length || to),
+})
+
 export const api = {
   state: () => call<State>("GET", "/api/state"),
   map: () => call<{ notes: Note[] }>("GET", "/api/map"),
@@ -78,32 +84,9 @@ export const api = {
     call<Moved>("POST", "/api/places", { notes: [{ id: note, place }] }),
   putBack: (notes: Before) => call<Moved>("POST", "/api/places", { notes }),
 
-  /** Those that wait first, and then the last ones. */
-  plans: () => call<{ plans: Plan[] }>("GET", "/api/plans"),
-  plan: async (plan: string): Promise<AskedPlan> => {
-    const { groups, ...asked } = await call<Omit<AskedPlan, "rest">>("GET", `/api/plans/${id(plan)}`)
-    const stand = groups.flatMap(({ outdated, before, also }) =>
-      outdated ? [...before, ...also.filter(({ goes }) => goes)] : [],
-    )
-    const old = [...new Set(stand.map(({ id }) => id))]
-    const isAsked = old.length && asked.state === "waiting" && groups.some(({ from }) => from)
-    const { notes } = isAsked ? await api.around(old) : { notes: [] }
-    return {
-      ...asked,
-      // Nothing is left of what was erased since.
-      groups: groups.filter(({ before, after, to }) => before.length || after.length || to),
-      rest: notes.flatMap(({ note, newer }) => (newer || note.hidden ? [] : [note.place])),
-    }
-  },
-  /** The plan with this id, or the one that took its place. */
-  latestPlan: async (id: string): Promise<AskedPlan> => {
-    const plan = await api.plan(id)
-    return plan.state === "withdrawn" && plan.next ? api.latestPlan(plan.next) : plan
-  },
-  /** Does these groups of it, and no others, and nothing if it does something else by now than `plan` says. */
-  applyPlan: ({ id: plan, mark }: Plan, groups: number[]) =>
-    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "apply", groups, mark }),
-  refusePlan: (plan: Plan) => call<Plan>("POST", `/api/plans/${id(plan.id)}`, { do: "refuse" }),
+  /** What an agent changed with one call. */
+  plan: (plan: string) => call<Plan>("GET", `/api/plans/${id(plan)}`).then(withoutErased),
+  /** Nothing is done if something else would be taken back by now than `plan` says. */
   undoPlan: ({ id: plan, mark }: Plan) => call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "undo", mark }),
   checkpoints: () => call<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints"),
   checkpoint: (checkpoint: string) => call<WayBack>("GET", `/api/checkpoints/${id(checkpoint)}`),
@@ -144,9 +127,16 @@ export const api = {
   settings: (change: Partial<Settings>) => call<Settings>("POST", "/api/settings", change),
 
   /** What this card in a chat shows, as it is now. */
-  card: () => call<Shown | AskedPlan>("GET", "/api/this"),
+  card: async () => {
+    const shown = await call<Shown | Plan>("GET", "/api/this")
+    if ("groups" in shown) return withoutErased(shown)
+    const { note, state } = shown
+    const plan = savedPlan(note, note.text, note.agent, note.made)
+    const groups = plan.groups.map((one) => ({ ...one, outdated: state === "changed" }))
+    return { ...plan, groups, state: state === "undone" ? state : plan.state }
+  },
   /** Takes that back. */
-  undoCard: () => call<Shown | AskedPlan>("POST", "/api/undo"),
+  undoCard: () => call<unknown>("POST", "/api/undo"),
 
   activity: () => call<{ activity: Activity[] }>("GET", "/api/activity"),
   /** An address that opens this window once, in another browser. */

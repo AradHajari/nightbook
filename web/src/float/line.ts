@@ -7,29 +7,20 @@ const MANY = 3
 const LEFT_ALONE = 60_000
 const SAME_AGAIN = 5 * 60_000
 
-/** What the window shows: all that was saved or forgotten together, or one plan, one lookup, or one that was moved. */
-export type Turn = { kind: "saved" | "forgotten" | "found" | "moved" | "plan"; activities: Activity[] }
-
-const KIND = {
-  remember: "saved",
-  forget: "forgotten",
-  recall: "found",
-  move: "moved",
-  rearrange: "plan",
-} as const
+/** What the window shows: all that was saved together, or what one call changed or found. */
+export type Turn = { kind: "saved" | "found" | "change"; activities: Activity[] }
 
 /** What something new changes: another turn, or more in this one. */
 export type Change = "next" | "more" | null
 
 /**
- * Decides what is worth a window, and in which order. What was saved or forgotten always is. The rest is only shown
+ * Decides what is worth a window, and in which order. What was saved, changed or removed always is. The rest is only shown
  * when there is nothing else, and not too often: an agent that sorts the memory moves dozens.
  */
 export class Line {
   current: Turn | null = null
   private saved: Activity[] = []
-  private forgotten: Activity[] = []
-  private plans: Activity[] = []
+  private changes: Activity[] = []
   private small: Activity | null = null
   private lastSmall = -Infinity
   private times: number[] = []
@@ -37,23 +28,21 @@ export class Line {
   private readonly results = new Map<string, number>()
 
   add(activity: Activity, now: number): Change {
-    const { tool, plan } = activity
-    const kind = KIND[tool]
-    // One that was only added to a plan is not news.
-    const isNew = plan && (tool === "rearrange" || plan.groups.length === 1)
-    if (isNew) this.plans.push(activity)
-    // What was saved is shown as such, and then the plan with the one that it takes the place of.
-    if (plan && kind !== "saved") return isNew && !this.isBusy ? "next" : null
+    const { tool, plan, notes, near } = activity
+    if (plan && tool !== "move") {
+      this.changes.push(activity)
+      return this.isBusy ? null : "next"
+    }
     // What only may matter is in the chat's card, and no news.
-    if (!activity.notes.length || activity.near) return null
-    if (kind === "saved" || kind === "forgotten") {
-      const isShown = this.current?.kind === kind
-      const line = isShown ? this.current!.activities : this[kind]
-      if (line.some((one) => one.notes[0].id === activity.notes[0].id)) return null
+    if (!notes.length || near) return null
+    if (tool === "remember") {
+      const isShown = this.current?.kind === "saved"
+      const line = isShown ? this.current!.activities : this.saved
+      if (line.some((one) => one.notes[0].id === notes[0].id)) return null
       line.push(activity)
       if (isShown) return "more"
-      // A plan comes only once, so it is not taken away before the person saw it.
-      return this.current?.kind === "plan" ? null : "next"
+      // A change comes only once, so it is not taken away before the person saw it.
+      return this.isBusy ? null : "next"
     }
     if (!this.isWorthIt(activity, now)) return null
     this.small = activity
@@ -63,32 +52,26 @@ export class Line {
   }
 
   next(): Turn | null {
-    const small = this.small
+    const { small, saved } = this
     this.small = null
-    this.current = null
-    for (const kind of ["saved", "forgotten"] as const) {
-      if (!this[kind].length) continue
-      this.current = { kind, activities: this[kind] }
-      this[kind] = []
-      return this.current
-    }
-    const plan = this.plans.shift()
-    if (plan) this.current = { kind: "plan", activities: [plan] }
-    else if (small) this.current = { kind: KIND[small.tool], activities: [small] }
+    this.saved = []
+    const change = saved.length ? undefined : (this.changes.shift() ?? (small?.plan && small))
+    if (saved.length) this.current = { kind: "saved", activities: saved }
+    else if (change) this.current = { kind: "change", activities: [change] }
+    else this.current = small && { kind: "found", activities: [small] }
     return this.current
   }
 
-  /** Something is shown that waits for an answer. */
+  /** Something is shown that can be undone. */
   private get isBusy() {
-    return this.current !== null && this.current.kind !== "found" && this.current.kind !== "moved"
+    return this.current !== null && this.current.kind !== "found"
   }
 
   private isWorthIt(activity: Activity, now: number) {
     this.times = [...this.times.filter((at) => now - at < QUIET), now]
     if (this.times.length > MANY) this.quietUntil = now + LEFT_ALONE
     if (now < this.quietUntil || now - this.lastSmall < QUIET) return false
-    if (this.current || this.small || this.plans.length || this.saved.length || this.forgotten.length)
-      return false
+    if (this.current || this.small || this.changes.length || this.saved.length) return false
     return now - (this.results.get(resultOf(activity)) ?? -Infinity) >= SAME_AGAIN
   }
 }

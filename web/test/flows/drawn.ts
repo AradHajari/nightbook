@@ -16,7 +16,10 @@ export const readMap = (page: Page) =>
     window.picture = { texts: [], discs: [] }
     const paint = CanvasRenderingContext2D.prototype
     const { clearRect, fillText, arc } = paint
-    const isMap = (canvas: HTMLCanvasElement) => canvas.parentElement?.classList.contains("map")
+    /** What changed has a map of its own, over that of the window. */
+    const isMap = (canvas: HTMLCanvasElement) =>
+      canvas.parentElement?.classList.contains("map") &&
+      (canvas.closest(".compare") || !document.querySelector(".compare"))
     paint.clearRect = function (...box) {
       if (isMap(this.canvas)) window.picture = { texts: [], discs: [] }
       clearRect.apply(this, box)

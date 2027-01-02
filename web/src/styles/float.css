@@ -64,23 +64,6 @@ body {
   color: var(--text);
 }
 
-/* What the agent wants to do is the news here. */
-.plan-card h2 {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.plan-card .sum {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-}
-
 .float .branches {
   --ground: var(--page);
 }

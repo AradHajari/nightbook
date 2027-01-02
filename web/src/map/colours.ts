@@ -60,5 +60,4 @@ export function colourOf(section: string): Colour {
 
 /** The colour as a style, in the theme of the page. */
 export const inkOf = (section: string) => asStyle(colourOf(section))
-export const kindInk = (kind: Kind) => asStyle(KINDS[kind])
 const asStyle = ({ light, dark }: Colour) => `light-dark(${light}, ${dark})`

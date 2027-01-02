@@ -115,49 +115,24 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("tree")).toBeVisible()
     },
   },
-  "a plan": { ticket: "plan", go: openPlan },
-  "a plan, as it is": {
-    ticket: "plan",
-    go: async (page) => {
-      await openPlan(page)
-      await page.getByRole("radio", { name: /Before/ }).check({ force: true })
-      await page.getByRole("switch", { name: "Wind in knots" }).click()
-    },
-  },
-  "a plan for one memory": { ticket: "small-plan", go: openPlan },
-  "a plan of every kind": {
+  "what changed": { ticket: "demo", go: (page) => openPlan(page) },
+  "what changed, as it was": {
     ticket: "demo",
     go: async (page) => {
-      await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: await everyKind(page) })
       await openPlan(page)
-      await page.locator(".fold").click()
+      await page.getByRole("radio", { name: "Before" }).check({ force: true })
+      await page.getByRole("button", { name: /^Wind in knots/ }).click()
     },
   },
-  "a plan that was refused": {
-    ticket: "plan",
+  "one memory that changed": { ticket: "demo", go: (page) => openPlan(page, { size: "one" }) },
+  "changes of every kind": { ticket: "demo", go: async (page) => openPlan(page, await everyKind(page)) },
+  "many that changed": { ticket: "demo", go: (page) => openPlan(page, { size: "many" }) },
+  "what was undone": {
+    ticket: "demo",
     go: async (page) => {
       await openPlan(page)
-      await page.keyboard.press("r")
-      await expect(page.locator(".became")).toContainText("You refused this.")
-    },
-  },
-  "a large plan": { ticket: "large-plan", go: openPlan },
-  "a plan that is done": {
-    ticket: "plan",
-    go: async (page) => {
-      await openPlan(page)
-      await page.keyboard.press("y")
-      await expect(page.getByRole("button", { name: "Undo" })).toBeVisible()
-    },
-  },
-  "a plan that is outdated": {
-    ticket: "small-plan",
-    go: async (page) => {
-      const { id } = await titled(page, "Wind in metres per second")
-      await openPlan(page)
-      await ask(page, "POST", "/api/marks", { marks: [{ id, field: "hidden", on: true }] })
-      await page.reload()
-      await expect(page.locator(".became")).toContainText("cannot be done any more")
+      await page.keyboard.press("ControlOrMeta+z")
+      await expect(page.locator(".compare h1")).toHaveText("Undone")
     },
   },
   checkpoints: { ticket: "demo", go: async (page) => void (await page.goto("/#/checkpoints")) },
@@ -325,7 +300,7 @@ export const SCREENS: Record<string, Screen> = {
   },
 }
 
-/** Each thing that a plan can do, and a few more moves than are named one by one. */
+/** Each thing that an agent can do with one call. */
 async function everyKind(page: Page) {
   const all = await memories(page)
   const id = (title: string) => all.find((note) => note.title === title)!.id
@@ -362,15 +337,17 @@ async function everyKind(page: Page) {
   }
 }
 
-export async function openPlan(page: Page) {
-  await page.getByRole("button", { name: "1 plan" }).click()
-  await expect(page.locator(".change").first()).toBeVisible()
+/** An agent changes this, and the page of it is opened. */
+export async function openPlan(page: Page, asks: object = { size: "some" }) {
+  const { _meta } = await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: asks })
+  await page.evaluate((id) => (location.hash = `#/plan/${id}`), _meta["vixi-memory/activity"].plan.id)
+  await expect(page.locator(".rows li").first()).toBeVisible()
 }
 
 export async function openCheckpoint(page: Page) {
   await page.goto("/#/checkpoints")
   await page.getByRole("button", { name: /Watch app goes into Tidemark/ }).click()
-  await expect(page.locator(".change").first()).toBeVisible()
+  await expect(page.locator(".compare")).toBeVisible()
 }
 
 async function giveWords(page: Page) {

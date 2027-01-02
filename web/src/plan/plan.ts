@@ -1,31 +1,18 @@
-import type { Group, Note, Plan, Seen } from "../api/types"
+import type { Group, Note, Seen } from "../api/types"
 import type { Kind, Look } from "../map/look"
 import { topicId, treeOf, type Ground, type Tree } from "../map/tree"
 
 export type Changes = NonNullable<Look["changes"]>
 
-export const isMoved = ({ before: [old], after: [next] }: Group) => topicId(old.place) !== topicId(next.place)
+/** Whether it only went somewhere else, perhaps with another title. */
+export const isMoved = ({ kind, before: [old], after: [next] }: Group) =>
+  kind === "move" && topicId(old.place) !== topicId(next.place)
 
 /** As what it is shown: a memory that stays where it is only has another name, or is about something else too. */
 export function lookOf(group: Group): Kind {
   const { kind, before, after } = group
   if (kind !== "move" || isMoved(group)) return kind
   return before[0].title === after[0].title ? "about" : "topic"
-}
-
-export type Names = { placeOf: (place: string[]) => string[]; calls: (name: string) => string }
-
-/** What the places and the names of topics are once these are done. */
-export function namesWith(chosen: Group[]): Names {
-  const topics = chosen.filter(({ from }) => from)
-  const isName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-  return {
-    placeOf: (place: string[]) => {
-      const topic = topics.find(({ from }) => isUnder(place, from!))
-      return topic ? [...topic.to!, ...place.slice(topic.from!.length)] : place
-    },
-    calls: (name: string) => topics.find(({ from }) => isName(from!.at(-1)!, name))?.to!.at(-1)! ?? name,
-  }
 }
 
 /** What stops standing with a group, without being one of those that it is about. */
@@ -105,17 +92,17 @@ const newId = (n: number, i: number) => `plan ${n} ${i}`
 export type Side = { tree: Tree; changes: Changes | null }
 
 /**
- * The topics that a plan touches, as the map was and as it will be with the groups that are chosen. The rest of the memory
- * is not there.
+ * The topics that a plan touches, as the map was and as it is with the groups that are chosen. The rest of the memory is not
+ * there. `isDone`: these `notes` are those after it.
  */
-export function sidesOf({ state, groups }: Pick<Plan, "state" | "groups">, notes: Note[]) {
+export function sidesOf(groups: Group[], notes: Note[], isDone: boolean) {
   const places = groups.flatMap((one) => [
     ...[...one.before, ...goesWith(one), ...one.after].map(({ place }) => place),
     ...(one.from && one.to ? [one.from, one.to] : []),
   ])
   const topics = new Map(places.map((place) => [topicId(place.slice(0, 2)), place.slice(0, 2)]))
   const isNear = ({ place }: Note) => [...topics.values()].some((topic) => isUnder(place, topic))
-  const before = (state === "applied" ? without(notes, groups) : notes).filter(isNear)
+  const before = (isDone ? without(notes, groups) : notes).filter(isNear)
   const ground = groundOf(before, groups)
   const was = { ...treeOf(before), ground: ground([]) }
   return (chosen: Group[]): [Side, Side] => {

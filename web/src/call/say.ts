@@ -1,7 +1,6 @@
-import type { Activity, Around, Group, Note, Named } from "../api/types"
+import type { Activity, Around, Note, Named } from "../api/types"
 import { branchesOf, leafOf, plain, type Below, type Branch, type Leaf } from "../branch/branch-of"
-import { isMoved } from "../plan/plan"
-import { memories, placeFrom, wasOf } from "../plan/plain"
+import { memories } from "../plan/plain"
 import { unmarked } from "../words"
 import type { Call } from "./call"
 
@@ -27,6 +26,7 @@ export const agentName = (id: string | null) =>
   id !== null && Object.hasOwn(NAMES, id) ? NAMES[id] : "An AI app"
 
 const DID = { recall: "used", remember: "saved", move: "changed", forget: "removed", rearrange: "changed" }
+
 type Who = Did & { agent: string | null; near?: boolean }
 
 /** "Claude used 2 memories". Of a memory that got another title or place, or other words, `did` says what it was. */
@@ -50,6 +50,7 @@ export function say(call: Call, around: Around | null, offline = false): Saying 
       return line(
         state === "stopped" ? "The search in the memory was stopped." : "The memory could not be searched.",
       )
+    if (tool === "rearrange") return line("Nothing was changed.")
     return tool === "forget" ? line("Nothing was removed.") : sayAsked(call, FAILED)
   }
   if (tool === "forget" && known) return line("It was removed already.")
@@ -58,6 +59,7 @@ export function say(call: Call, around: Around | null, offline = false): Saying 
       `${agentName(agent)} ${tool === "forget" ? "removed something from" : "looked in"} past chats.`,
     )
   }
+  if (tool === "rearrange") return line(`${agentName(agent)} changed the memory.`)
   if (!notes.length)
     return tool === "forget"
       ? line(`${agentName(agent)} removed something from the memory.`)
@@ -94,37 +96,12 @@ function sayFound(call: Call, around: Around | null, offline: boolean): Saying {
   }
 }
 
-const DONE = { reword: "changed", forget: "removed", add: "saved" } as Partial<Record<Group["kind"], string>>
-
-/** The one memory that a call saved, changed, moved or removed, as the call left it. */
-export function leafOfChange(call: Call, group: Group | null) {
-  const { asks, notes } = call
-  const [was, is] = [group?.before[0], group?.after[0]]
-  const note = is ?? was ?? { text: asks.text, ...notes[0], about: [] }
-  const isGone = group?.kind === "forget"
-  const below = was && is ? wasOf(was, is) : null
-  const did = group?.kind === "move" && isMoved(group) ? "moved" : DONE[group?.kind ?? "add"]
-  const leaf = leafOf(
-    { ...NOTHING, ...note, text: note.text || note.title, id: notes[0].id, strength: 0.5, confirmed: true },
-    below?.line ? { text: below.line, place: below.place, section: below.of, loud: true } : null,
-  )
-  return {
-    head: headOf(call, 1, did),
-    leaf: {
-      ...leaf,
-      gone: isGone,
-      // Its sentence says nothing new.
-      ...((isGone || group?.kind === "move") && { text: null }),
-      old: was && is && was.text !== is.text ? unmarked(was.text) : null,
-    },
-  }
-}
-
 const FAILED = "This was not saved"
 
 function sayRunning(call: Call): Saying {
   if (call.tool === "recall") return { is: "wait", head: "Looking in the memory", leaves: 1 }
   if (call.tool === "forget") return line("Removing a memory")
+  if (call.tool === "rearrange") return line("Changing the memory")
   return sayAsked(call, call.tool === "move" || call.asks.corrects ? "Changing a memory" : "Saving a memory")
 }
 
@@ -184,7 +161,7 @@ export function leavesOf(notes: Around["notes"], around: Around, did: Did) {
     const rival = other === undefined ? null : (titles.get(other) ?? "")
     return leafOf(
       did.tool === "recall" ? asHeard(note) : note,
-      belowOf(note, { ...did, rival, isNewer: entry.newer !== null }),
+      belowOf({ ...did, rival, isNewer: entry.newer !== null }),
     )
   })
 }
@@ -213,10 +190,8 @@ type Known = Did & {
   isNewer: boolean
 }
 
-function belowOf(note: Note, { tool, rival, isNewer }: Known): Below | null {
+function belowOf({ rival, isNewer }: Known): Below | null {
   if (rival !== null) return { text: `Disagrees with ${rival ? `“${rival}”` : "another memory"}`, loud: true }
   if (isNewer) return { text: "Changed since then" }
-  return tool === "move" && note.was
-    ? { text: "Was in", place: placeFrom(note.was, note.place), section: note.was[0] }
-    : null
+  return null
 }

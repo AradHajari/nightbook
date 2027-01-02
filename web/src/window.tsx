@@ -24,7 +24,7 @@ import { mayGoTo } from "./panel/place"
 import { TopicPanel } from "./panel/topic"
 import { Way } from "./panel/way"
 import { CheckpointView } from "./plan/checkpoint-view"
-import { nextPlan, PlanView } from "./plan/plan-view"
+import { PlanView } from "./plan/plan-view"
 import { MemoryButtons } from "./parts/memory-buttons"
 import { Failed, IconButton, Loading } from "./parts/parts"
 import { Toaster } from "./parts/toaster"
@@ -39,7 +39,7 @@ import { AddComputer, AddWay, JoinComputer } from "./settings/pairing"
 import { Recovery } from "./settings/recovery"
 import { Settings } from "./settings/settings"
 import { FirstRun, isFirstRun } from "./start/first-run"
-import { count, wayOf } from "./words"
+import { wayOf } from "./words"
 
 const STAGES = ["add", "way", "join", "recovery", "lost"]
 const PAGES = ["settings", "chats", "forgotten", "plan", "checkpoints", "checkpoint"]
@@ -334,16 +334,6 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
           />
         )}
         <div className="bar-tools" data-over>
-          {canChange && (!card || isGrowing) && Boolean(state.value?.counts.plans) && (
-            <button
-              className="button small plans"
-              onClick={() =>
-                void (card ? askFor("fullscreen") : Promise.resolve()).then(nextPlan).catch(fail)
-              }
-            >
-              {count(state.value!.counts.plans, "plan")}
-            </button>
-          )}
           {canChange && check.count > 0 && !check.isOn && (
             <button
               className="button small to-check"

@@ -1,22 +1,29 @@
-import { useState, type CSSProperties } from "react"
+import { useState, type CSSProperties, type ReactNode } from "react"
 import { Place } from "../branch/branch"
 import { inkOf } from "../map/colours"
 import type { Row } from "./plain"
 
+type Shown = {
+  /** Somebody looks at a row, or at none any more. */
+  onNear?: (n: number | null) => void
+  /** Stands beside a row. */
+  controlOf?: (row: Row) => ReactNode
+}
+
 /** What changed, a row for each. A press on one shows the words before and now. */
-export function Rows({ of }: { of: Row[] }) {
+export function Rows({ of, ...shown }: Shown & { of: Row[] }) {
   return (
     <ul className="rows">
       {of.map((row) => (
-        <One key={row.key} row={row} />
+        <One key={row.key} row={row} {...shown} />
       ))}
     </ul>
   )
 }
 
-function One({ row: { n, section, title, isGone, line, place, old, now, isOpen } }: { row: Row }) {
+function One({ row, onNear, controlOf }: Shown & { row: Row }) {
+  const { n, section, title, isGone, line, place, old, now, isOpen } = row
   const [isShown, setShown] = useState(isOpen)
-  const hasMore = old.length + now.length > 0
   const head = (
     <>
       <span className="row-title" dir="auto" data-gone={isGone || undefined}>
@@ -28,14 +35,21 @@ function One({ row: { n, section, title, isGone, line, place, old, now, isOpen }
     </>
   )
   return (
-    <li style={{ "--ink": inkOf(section) } as CSSProperties}>
-      {hasMore ? (
-        <button data-n={n} aria-expanded={isShown} onClick={() => setShown(!isShown)}>
+    <li
+      style={{ "--ink": inkOf(section) } as CSSProperties}
+      onPointerEnter={(event) => event.pointerType === "mouse" && onNear?.(n)}
+      onPointerLeave={() => onNear?.(null)}
+    >
+      {old.length + now.length > 0 ? (
+        <button className="row-head" data-n={n} aria-expanded={isShown} onClick={() => setShown(!isShown)}>
           {head}
         </button>
       ) : (
-        <div data-n={n}>{head}</div>
+        <div className="row-head" data-n={n}>
+          {head}
+        </div>
       )}
+      {controlOf?.(row)}
       {isShown && <Words of={old} name="Before" />}
       {isShown && <Words of={now} name="Now" />}
     </li>

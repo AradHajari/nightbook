@@ -1,4 +1,4 @@
-/* A plan: the map before and after, and beside it what makes the difference. */
+/* The map before and after a change, and beside it what makes the difference. */
 
 .compare {
   position: absolute;
@@ -38,6 +38,10 @@
 
   p {
     grid-column: 1 / -1;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
   }
 }
 
@@ -65,12 +69,6 @@
     height: max(2rem, var(--target));
     background: none;
     border-radius: 9px;
-  }
-
-  .looks b {
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.75;
   }
 }
 
@@ -105,139 +103,15 @@
 }
 
 .change {
-  padding: 15px 0 17px;
-  border-top: 1px solid var(--line);
-}
-
-.change-top {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-height: 26px;
-
-  > strong {
-    flex: none;
-    font-size: 0.875rem;
-    font-weight: 620;
-    color: var(--kind);
-  }
-
-  .switch {
-    flex: none;
-    margin-left: auto;
-  }
-}
-
-/* Many stand below each other, so they are quiet. */
-.change .switch {
-  /* Over what is faded below it. */
-  z-index: 1;
-  width: 36px;
-  height: 22px;
-  background: light-dark(#b9bbc6, #3b3c4a);
-
-  &::after {
-    width: 16px;
-    height: 16px;
-  }
-
-  &[aria-checked="true"] {
-    background: light-dark(#565b78, #8d8da6);
-  }
-
-  &[aria-checked="true"]::after {
-    translate: 14px 0;
-  }
-}
-
-.since {
-  margin-left: auto;
-  text-align: end;
-}
-
-.sides {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
-  gap: 0 14px;
-  margin-top: 6px;
-
-  > div {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-  }
-
-  > .icon {
-    margin-top: 3px;
-    color: var(--quiet);
-  }
-
-  > div:only-child {
-    grid-column: 1 / -1;
-  }
-
-  .old {
-    color: var(--quiet);
-  }
-}
-
-.memory-seen {
-  overflow-wrap: anywhere;
+  padding-bottom: 1.25rem;
 
   h2 {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 600;
-    line-height: 1.35;
-    text-wrap: pretty;
-
-    > .icon {
-      margin: 0 2px;
-      vertical-align: -2px;
-      color: var(--quiet);
-    }
-  }
-
-  p {
-    margin-top: 2px;
-    font-size: 0.875rem;
-    line-height: 1.5;
-  }
-
-  p[data-cut] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
   }
 }
 
-[data-kind="forget"] h2 {
-  text-decoration: line-through;
-}
-
-.from-to {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  align-items: center;
-  margin-top: 4px;
-
-  .icon {
-    color: var(--quiet);
-  }
-}
-
-.change-body small {
-  display: block;
-  margin-top: 4px;
-
-  .place {
-    display: inline;
-  }
-}
-
-.goal + .goal,
-.goal + .fold {
+.fold {
   margin-top: 8px;
 }
 
@@ -286,36 +160,6 @@
   font-weight: 540;
 }
 
-.inners {
-  margin-top: 2px;
-}
-
-.inner {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--target);
-  padding: 9px 0;
-
-  .switch {
-    flex: none;
-  }
-}
-
-.sides .change-more {
-  justify-self: start;
-  margin-top: -6px;
-  font-size: 0.875rem;
-}
-
-/* What is left out can still be read. */
-[data-off] > .change-body,
-.change[data-off] > .change-top > strong {
-  color: var(--quiet);
-  filter: grayscale(1);
-}
-
 @media (max-width: 899px) {
   .compare {
     display: flex;
@@ -349,11 +193,8 @@
   }
 
   .compare-list {
+    padding-top: 12px;
     overflow: visible;
-  }
-
-  .change:first-child {
-    border-top: 0;
   }
 
   .compare-foot {
@@ -363,27 +204,5 @@
     margin-top: auto;
     padding: 12px 20px;
     background: var(--page);
-  }
-}
-
-@media (max-width: 519px) {
-  .change-top,
-  .inner {
-    flex-wrap: wrap;
-  }
-
-  .since {
-    flex-basis: 100%;
-    text-align: start;
-  }
-
-  .sides {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-
-    > .icon {
-      margin: 0;
-      rotate: 90deg;
-    }
   }
 }

@@ -20,7 +20,7 @@ function isHere({ protocol, hostname }: Location) {
 
 export function wayOf({ call }: Host): Way | null {
   const way = call.result?._meta?.["vixi-memory/card"] as Partial<Way> | undefined
-  if (!isHere(location) || typeof way?.key !== "string") return null
+  if (typeof way?.key !== "string" || !isHere(location)) return null
   return /^http:\/\/127\.0\.0\.1:\d+$/.test(way.at ?? "") ? (way as Way) : null
 }
 

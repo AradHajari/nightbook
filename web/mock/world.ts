@@ -82,9 +82,6 @@ export type Scenario =
   | "restored"
   | "restored-member"
   | "troubles"
-  | "plan"
-  | "small-plan"
-  | "large-plan"
 
 const DAMAGE = {
   text: "The file with your memory is damaged.",
@@ -194,9 +191,7 @@ export class World {
     this.seen = scenario === "fresh" ? 0 : this.memory.sessions.length
     this.agents = makeAgents(connected, scenario === "empty")
     if (scenario === "alone") for (const agent of this.agents) agent.installed = false
-    if (["demo", "plan", "small-plan", "large-plan"].includes(scenario)) this.plans.addOld()
-    const asks = { plan: "some", "small-plan": "one", "large-plan": "many" } as const
-    if (scenario in asks) this.plans.make(askedOf(this.live(), asks[scenario as keyof typeof asks]))
+    if (scenario === "demo") this.plans.addOld()
     this.models = {
       state: "ready",
       done: MODEL_BYTES,
@@ -288,8 +283,7 @@ export class World {
     if (at === "GET around") return this.around(query)
     if (at === "GET plans" && parts[1])
       return { ...this.plan(parts[1]), mayChange: query.get("viewer") !== "agent" }
-    if (at === "GET plans") return { plans: this.plans.list() }
-    if (at === "POST plans") return this.changePlan(parts[1], body)
+    if (at === "POST plans") return this.undoPlan(parts[1], body)
     if (at === "GET checkpoints")
       return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
     if (at === "POST checkpoints") {
@@ -349,7 +343,6 @@ export class World {
         memories: notes.length,
         unsorted: notes.filter(({ place }) => place[0] === UNSORTED).length,
         review: notes.filter(needsYou).length,
-        plans: this.plans.waiting,
       },
       revision: this.revision,
       forgotten: this.forgotten(),
@@ -594,28 +587,26 @@ export class World {
     return plan
   }
 
-  private changePlan(id: string, { do: what, groups, mark }: Body) {
+  private undoPlan(id: string, { mark }: Body) {
     const plan = this.plan(id)
-    const chosen = groups as number[]
-    for (const one of plan.groups)
-      for (const n of one.with)
-        if (what === "apply" && chosen.includes(one.n) && !chosen.includes(n))
-          throw new Refusal(`Group ${one.n} needs group ${n}. Choose both, or neither`)
-    const isRight =
-      what === "apply"
-        ? mark === plan.mark && this.plans.apply(id, chosen)
-        : what === "refuse"
-          ? plan.state === "waiting"
-          : plan.state === "applied" && mark === plan.mark
-    if (!isRight) {
-      const isTaken = plan.state === "withdrawn" && plan.next
-      const text = isTaken ? "A newer plan took the place of this one, so nothing was done" : undefined
-      throw changedSince({ plan }, text)
-    }
-    if (what === "refuse") this.plans.refuse(id)
-    if (what === "undo") this.plans.undo(id)
+    if (plan.state === "undone" || mark !== plan.mark) throw changedSince({ plan })
+    this.plans.undo(id)
     this.tell("memory", "activity")
     return { ...this.plan(id), mayChange: true }
+  }
+
+  /** What a card shows, and only that, may be taken back with its key: a plan, or a memory that was saved. */
+  card(id: string, method: string, path: string, query: Query) {
+    if (path !== "this" && path !== "undo") {
+      if (method !== "GET") throw new Refusal(`There is nothing at ${path}`, null, 404)
+      return this.handle(method, path, { get: (name) => (name === "viewer" ? "agent" : query.get(name)) }, {})
+    }
+    const plan = this.plans.one(id)
+    if (path === "undo" && plan?.state === "applied") this.undoPlan(id, plan)
+    if (plan) return this.plan(id)
+    if (path === "undo") this.mark([{ id, field: "hidden", on: true }])
+    const note = this.findNote(id)
+    return { state: note.hidden ? "undone" : note.replacedBy ? "changed" : "done", note }
   }
 
   private wayBack(id: string) {
@@ -639,22 +630,16 @@ export class World {
       _meta: { "vixi-memory/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
-    const wait = (plan: Plan) => {
+    const changed = (plan: Plan) => {
       did.plan = plan
       this.activity.unshift(did)
       this.tell("memory", "activity")
-      return answer("It waits for the user's yes. Nothing changed yet.")
+      return answer("Done. The user can undo it.")
     }
     if (name === "rearrange") {
       // Mara's own plan is asked for by its size.
       const { size, ...given } = asks as { size?: "one" | "some" | "many" } & Asked
-      return wait(this.plans.make(size ? askedOf(this.live(), size) : given))
-    }
-    // One change too many of a chat is not done at once either.
-    if (asks.waits) {
-      const { id, text, title, place } = asks as Record<string, string | undefined>
-      did.tool = name === "forget" ? "forget" : "move"
-      return wait(this.plans.add({ from: [id!], to: name === "forget" ? [] : [{ text, title, place }] }))
+      return changed(this.plans.make(size ? askedOf(this.live(), size) : given))
     }
     if (name === "recall") {
       const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
@@ -676,20 +661,13 @@ export class World {
       return answer(lines.length ? lines.join("\n") : "Nothing is saved about this.")
     }
     const place = asks.place ? this.settled(String(asks.place).split("/")) : undefined
-    if (name === "remember" && asks.id) {
-      const note = this.stored(String(asks.id))
-      const was = place && this.findNote(note.id).place
-      Object.assign(note, {
-        was,
-        title: asks.title ?? note.title,
-        place: place ?? note.place,
-        about: asks.about ?? note.about,
-        changed: this.nextVersion(),
-      })
-      did.tool = "move"
-      did.notes = [this.named(note.id)]
-      this.tell("memory")
-      return answer(`Moved: ${said(this.findNote(note.id))}.`)
+    const old = asks.id ?? asks.replaces
+    if (old) {
+      const { text, title, about } = asks as { text?: string; title?: string; about?: string[] }
+      const to = name === "forget" ? [] : [{ text, title, about, place: place?.join("/") }]
+      if (name === "remember" && !text) did.tool = "move"
+      did.notes = [this.named(String(old))]
+      return changed(this.plans.make({ changes: [{ from: [String(old)], to }] }))
     }
     if (name === "remember") {
       const known = this.live().find(({ text }) => text === asks.text)
@@ -702,16 +680,7 @@ export class World {
       did.notes = [this.named(saved.id)]
       return answer(`Saved as ${said(saved)}.`)
     }
-    const id = String(asks.id)
-    const note = this.stored(id)
-    if (note.confirmed) {
-      const text =
-        "The user approved this memory, so only they can forget it. Tell them that it is in Vixi Memory"
-      return { content: [{ type: "text", text }], isError: true }
-    }
-    did.notes = [this.named(id)]
-    this.mark([{ id, field: "hidden", on: true }])
-    return answer("Forgotten. The user can bring it back in Vixi Memory.")
+    throw new Refusal(`There is no tool ${name}`)
   }
 
   private notePage(query: Query) {

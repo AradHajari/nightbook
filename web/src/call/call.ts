@@ -55,7 +55,10 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
       corrects: tool === "remember" && Boolean(given("replaces") || asks),
     },
     known:
-      did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
+      did?.known ??
+      ["Already known: ", "It is forgotten already", "That was replaced already"].some((words) =>
+        text.startsWith(words),
+      ),
     // The text does not say which of them it was really about, so nobody can say that they were used.
     near: did ? (did.near ?? false) : tool === "recall" && answer.notes.length > 0,
     at: did?.at ?? null,

@@ -5,7 +5,7 @@ import { readAround } from "../branch/read-around"
 import type { Turn } from "./line"
 
 /** Everything a card needs, read when it is shown: a memory can have been erased since the agent used it. */
-export type Content = Touched | AskedFor
+export type Content = Touched | Did
 
 type Each = {
   key: string
@@ -14,11 +14,11 @@ type Each = {
   /** Whether screenshots show it. */
   inPictures: boolean
 }
-/** What an agent wants to change. */
-export type AskedFor = Each & { kind: "plan"; plan: Plan; activity: Activity }
-/** What an agent did. */
+/** What an agent changed with one call. */
+export type Did = Each & { kind: "change"; plan: Plan }
+/** What an agent saved or found. */
 export type Touched = Each & {
-  kind: Exclude<Turn["kind"], "plan">
+  kind: Exclude<Turn["kind"], "change">
   /** `notes` has only what the agent touched. */
   around: Around
   /** The same as it stands on the card, from the top. The card goes on through it by itself. */
@@ -29,20 +29,16 @@ export type Touched = Each & {
   approvesItself: boolean
 }
 
-/** What was added to a plan is not shown by itself, so a plan that grew is followed. One that another took the place of is over. */
-export const planOf = ({ tool, plan }: Activity) =>
-  tool === "rearrange" ? api.plan(plan!.id) : api.latestPlan(plan!.id)
-
 type Entry = Around["notes"][0]
 
 /** `known` are those that are in the card already and stay, answered or not. `null` when nothing is left to show. */
 export async function read({ kind, activities }: Turn, known: Set<string>): Promise<Content | null> {
   const [activity] = activities
   const { id: key, process = null } = activity
-  if (kind === "plan") {
-    const [{ settings }, plan] = await Promise.all([api.state(), planOf(activity)])
-    if (plan.state !== "waiting") return null
-    return { kind, key, plan, activity, process, inPictures: settings.floatingInPictures }
+  if (kind === "change") {
+    const [{ settings }, plan] = await Promise.all([api.state(), api.plan(activity.plan!.id)])
+    if (plan.state === "undone") return null
+    return { kind, key, plan, process, inPictures: settings.floatingInPictures }
   }
   const [{ settings }, around] = await Promise.all([
     api.state(),
@@ -50,7 +46,6 @@ export async function read({ kind, activities }: Turn, known: Set<string>): Prom
   ])
   const isLeft = ({ note, newer }: Entry) => {
     if (known.has(note.id)) return true
-    if (kind === "forgotten") return note.hidden
     if (kind === "saved") return !(newer || note.confirmed || note.accepted || note.hidden)
     return !(newer ?? note).hidden
   }

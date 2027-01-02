@@ -27,7 +27,7 @@ function theme(): "dark" | "light" {
 
 export function applyTheme() {
   document.documentElement.dataset.theme = theme()
-  page = getComputedStyle(document.body).backgroundColor
+  page = getComputedStyle(document.documentElement).getPropertyValue("--page")
   for (const tell of listeners) tell()
 }
 

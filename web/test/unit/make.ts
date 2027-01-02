@@ -112,7 +112,7 @@ export function crowded(seed: number) {
       n < 12 ? "Projects/Tidemark/Harbour guide" : one(CROWDED.filter((to) => to !== place.join("/")))
     const next = { title, text, about, place: kind === "move" ? to.split("/") : place }
     const after = kind === "forget" ? [] : [kind === "reword" ? { ...next, text: `${text}, always` } : next]
-    return { n, kind, before: [old], after, also: [], with: [], outdated: false }
+    return { n, kind, before: [old], after, also: [], outdated: false }
   })
   return { notes, groups }
 }

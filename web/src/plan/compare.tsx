@@ -3,17 +3,15 @@ import { flushSync } from "react-dom"
 import type { Problem } from "../api/client"
 import type { Group } from "../api/types"
 import { pressButton, useKeys } from "../keys"
-import { kindInk } from "../map/colours"
 import { AT_REST, type Look } from "../map/look"
 import { MapView } from "../map/map-view"
 import { useFocusStays } from "../parts/focus-stays"
 import { Failed, IconButton, Loading } from "../parts/parts"
 import { reveal } from "../parts/scroll"
-import { sumOf, type Now } from "./now"
 import { marksOf, type Side } from "./plan"
 
-/** A map, what it is called, and how many memories it has. */
-export type Named = Side & { name: string; count: number }
+/** A map, and what it is called. */
+export type Named = Side & { name: string }
 
 type Props = {
   title: string
@@ -81,12 +79,10 @@ export function Compare({ title, maps, groups, near, lead, foot, onClose, childr
           <div className="bar">
             <fieldset className="looks" data-over>
               <legend className="unseen">Map</legend>
-              {maps.map(({ name, count }, i) => (
+              {maps.map(({ name }, i) => (
                 <label key={name}>
                   <input type="radio" name="side" checked={at === i} onChange={() => setSide(i)} />
-                  <span>
-                    {name} <b>{count.toLocaleString("en")}</b>
-                  </span>
+                  <span>{name}</span>
                 </label>
               ))}
             </fieldset>
@@ -95,24 +91,13 @@ export function Compare({ title, maps, groups, near, lead, foot, onClose, childr
         <MapView tree={tree} look={look} onPick={(node) => node && pick(node.id)} onLeave={() => {}} />
       </section>
       {/* It scrolls with the keys too, also where there is nothing to press in it. */}
-      <ul className="compare-list" tabIndex={0} aria-label="What changes">
+      <section className="compare-list" tabIndex={0} aria-label="What changed">
         {children}
-      </ul>
-      <footer className="compare-foot">{foot}</footer>
+      </section>
+      {foot && <footer className="compare-foot">{foot}</footer>}
     </main>
   )
 }
-
-/** In one line: "22 memories become 19", and what makes that. */
-export const Sum = ({ of }: { of: Now }) => (
-  <p className="sum">
-    {sumOf(of).map(({ kind, text }, i) => (
-      <span key={i} style={{ color: kind ? kindInk(kind) : undefined }}>
-        {text}
-      </span>
-    ))}
-  </p>
-)
 
 type NotYetProps = { problem: Problem | null; again: () => void; onClose: () => void }
 

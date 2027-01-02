@@ -194,8 +194,9 @@ describe("the crowded map of a plan at first sight", () => {
     for (const seed of range(40)) {
       const { notes, groups } = crowded(seed)
       sidesOf(
-        { state: "waiting", groups },
+        groups,
         notes,
+        false,
       )(groups).forEach((side, i) => {
         const at = `in ${seed}, ${i ? "after" : "before"}`
         const { scene, on } = lookAtPlan(w, h, side)

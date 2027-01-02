@@ -36,6 +36,7 @@ export function Foot({ state, hasLeft, ask, onView, isStuck }: Props) {
     setBusy(false)
   }
   const isKnown = state !== null && state !== "wait"
+  const hasMap = canGrow && !isStuck
   const said =
     problem ??
     (state === "changed" ? "It was changed since, and that stays." : null) ??
@@ -47,12 +48,12 @@ export function Foot({ state, hasLeft, ask, onView, isStuck }: Props) {
           Undo
         </button>
       )}
-      {isKnown && canGrow && !isStuck && (
+      {isKnown && hasMap && (
         <button className="button" onClick={() => void onView()}>
           View map
         </button>
       )}
-      {(state === null || isStuck) && (
+      {(state === null || (isKnown && !hasMap)) && (
         <p>
           To {state ? "see the map" : "undo this"}, run <Command>{OPEN}</Command>
         </p>

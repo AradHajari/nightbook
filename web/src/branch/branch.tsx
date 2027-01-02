@@ -130,8 +130,7 @@ type SmallProps = { below: Below; role?: "status"; onAct: () => void }
 function Small({ below: { text, place = [], section, act, loud }, role, onAct }: SmallProps) {
   return (
     <div className="memory-below" role={role} data-loud={loud || undefined}>
-      {text && <span dir="auto">{text}</span>}
-      {place.length > 0 && <Place of={place} section={section} />}
+      {text && <span dir="auto">{text}</span>} {place.length > 0 && <Place of={place} section={section} />}
       {act && <button onClick={onAct}>{act}</button>}
     </div>
   )

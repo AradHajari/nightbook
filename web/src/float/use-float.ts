@@ -36,7 +36,7 @@ export function useFloat() {
   }
 
   const put = (content: Content) => {
-    known.current = new Set(content.kind === "plan" ? [] : content.order)
+    known.current = new Set(content.kind === "change" ? [] : content.order)
     setShown(content)
   }
   /** The same turn again, with what has come to it. */
@@ -98,7 +98,7 @@ export function useFloat() {
   }, [])
 
   const seen = useRef("")
-  const lookup = shown?.kind === "found" || shown?.kind === "moved" ? shown.key : null
+  const lookup = shown?.kind === "found" ? shown.key : null
   useEffect(() => {
     if (!lookup) return
     if (visible) return void (seen.current = lookup)

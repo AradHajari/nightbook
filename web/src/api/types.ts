@@ -130,8 +130,6 @@ export type State = {
     unsorted: number
     /** Those that wait for a yes, or disagree with another. */
     review: number
-    /** Plans that wait for a yes. */
-    plans: number
   }
   /** Another one after every change of the memory. */
   revision: number
@@ -356,7 +354,7 @@ export type Seen = {
   state: "approved" | "shown" | "waiting"
   about: string[]
 }
-/** What belongs together in a plan. */
+/** What belongs together in such a change. */
 export type Group = {
   n: number
   kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
@@ -371,40 +369,24 @@ export type Group = {
   from?: string[]
   to?: string[]
   count?: number
-  /** Those that this one needs. */
-  with: number[]
-  /** Something in it was changed since, so it is not done. Once the plan is undone: that stayed. */
+  /** Something in it was changed since, so it stays. */
   outdated: boolean
 }
-/** Changes of several memories that an agent wants to make, and that wait for the person. */
+/** What an agent changed with one call. */
 export type Plan = {
   id: string
   agent: string
   at: number
+  /** Why, in the words of the agent. */
   why: string | null
-  state: "waiting" | "applied" | "refused" | "withdrawn" | "outdated" | "undone"
-  /** The one that took its place. */
-  next: string | null
-  /** Stands for all that it does as things are now. A yes or an undo says which one the person saw. */
+  /** `undone`: what of it was not changed since is as it was before. */
+  state: "applied" | "undone"
+  /** Stands for all that an undo does as things are now, so that it does what the person saw. */
   mark: string
-  counts: {
-    before: number
-    after: number
-    merged: number
-    reworded: number
-    moved: number
-    renamed: number
-    split: number
-    forgotten: number
-    added: number
-  }
+  /** How many memories there were of those that it touched, and how many there are. */
+  counts: { before: number; after: number }
   groups: Group[]
 }
-/**
- * `mayChange`: whether who asks may decide about it. `rest`: the places of memories that still stand, but whose group is
- * outdated, as far as a topic could take them along.
- */
-export type AskedPlan = Plan & { mayChange: boolean; rest: string[][] }
 /** How the whole map was before a larger change, which is `why` it was kept. */
 export type Checkpoint = { id: string; at: number; why: string; memories: number }
 /**
@@ -435,7 +417,7 @@ export type Activity = {
   process?: number
   /** `move`: another title, place or `about`. */
   tool: "recall" | "remember" | "move" | "forget" | "rearrange"
-  /** It waits for the person. With another tool, one change too many became a part of it. */
+  /** What it changed. A new memory, and nothing else with it, has none. */
   plan?: Plan
 }
 export type SharingPage = { sharing: Sharing; offers: Offer[]; pairing: Pairing }

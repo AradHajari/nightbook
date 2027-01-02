@@ -1,10 +1,10 @@
 // What changed, in the words of every day. The cards in a chat, the small window and the page beside the map all ask here.
 
-import type { Group, Note, Plan } from "../api/types"
+import type { Group, Named, Note, Plan } from "../api/types"
+import { leafOf, type Leaf } from "../branch/branch-of"
 import { isInMustKnow } from "../panel/place"
 import { count, unmarked } from "../words"
-import { nowOf } from "./now"
-import { isMoved } from "./plan"
+import { isMoved, noteOf } from "./plan"
 
 /** One thing that changed. */
 export type Row = {
@@ -66,10 +66,52 @@ export function oneOf({ groups }: Plan) {
   return isOne && group.before.length < 2 && group.after.length < 2 ? group : null
 }
 
-/** How several together are said: "Claude changed 5 memories". */
-export function sizeOf(plan: Plan) {
-  const { before, after } = nowOf(plan).counts
-  return { n: before || after, line: before && after && before !== after ? `${before} became ${after}` : "" }
+/** What saving one new memory did, said as a plan is. */
+export function savedPlan({ id, title, place }: Named, text: string, agent: string | null, at: number): Plan {
+  const after = [{ title, place, text, about: [] }]
+  return {
+    ...{ id, agent: agent ?? "", at, why: null, state: "applied", mark: "", counts: { before: 0, after: 1 } },
+    groups: [{ n: 0, kind: "add", before: [], after, also: [], outdated: false }],
+  }
+}
+
+/** Whether anything of it can be taken back. What was changed since stays. */
+export const mayUndo = ({ state, groups }: Plan) =>
+  state === "applied" && groups.some(({ outdated }) => !outdated)
+
+/** What the only one on a card is known by. */
+export const ONE = "one"
+
+/** The only memory that changed, as the change left it. */
+export function leafOfOne({ kind, before: [was], after: [is] }: Group): Leaf {
+  const below = was && is ? wasOf(was, is) : null
+  const leaf = leafOf(
+    noteOf(is ?? was, ONE),
+    below?.line ? { text: below.line, place: below.place, section: below.of } : null,
+  )
+  const gone = kind === "forget"
+  return {
+    ...leaf,
+    gone,
+    // Its sentence says nothing new.
+    ...((gone || kind === "move") && { text: null }),
+    old: was && is && was.text !== is.text ? unmarked(was.text) : null,
+  }
+}
+
+const DONE: Partial<Record<Group["kind"], string>> = { forget: "removed", add: "saved" }
+
+/** "Claude changed 5 memories", or what it did with the only one. */
+export function headOf(plan: Plan, agent: string) {
+  const one = oneOf(plan)
+  const did = (one && (isMoved(one) ? "moved" : DONE[one.kind])) || "changed"
+  return `${agent} ${did} ${memories(plan.counts.before || plan.counts.after)}`
+}
+
+/** "58 became 32", if the number is another one. */
+export function becameOf({ counts: { before, after } }: Plan) {
+  const isOther = before !== after && before > 0 && after > 0
+  return isOther ? `${before.toLocaleString("en")} became ${after.toLocaleString("en")}` : ""
 }
 
 /** A row for each thing that changed, also for what went along without being asked for. */
@@ -78,7 +120,8 @@ export function rowsOf(groups: Group[]): Row[] {
     const { n, also } = group
     const row = { key: String(n), n, place: [], isGone: false, ...rowOf(group) }
     return [
-      { ...row, isOpen: isIntoMustKnow(group) },
+      // Words that stayed are there once.
+      { ...row, ...(String(row.old) === String(row.now) && { old: [] }), isOpen: isIntoMustKnow(group) },
       ...also.map((one) => ({
         key: `${n} ${one.id}`,
         n,

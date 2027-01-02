@@ -3,7 +3,6 @@ import { changedHere } from "../api/changes"
 import { api } from "../api/client"
 import type { Checkpoint, Group, Seen, WayBack } from "../api/types"
 import { useLive } from "../api/use-live"
-import { Place } from "../branch/branch"
 import { topicId } from "../map/tree"
 import { Icon } from "../parts/icon"
 import { MemoryButtons } from "../parts/memory-buttons"
@@ -12,9 +11,10 @@ import { go } from "../route"
 import { useAct } from "../settings/use-act"
 import { useVixiMemory } from "../vixi-memory"
 import { clock, count, onDay } from "../words"
-import { Inner, Line, Memory, Moves, What } from "./change"
 import { Compare, NotYet, type Named } from "./compare"
+import { rowsOf, type Row } from "./plain"
 import { sidesOf } from "./plan"
+import { Rows } from "./rows"
 
 const leave = () => go({ page: "checkpoints" })
 
@@ -34,7 +34,7 @@ function groupsOf({ back, change, goes, since }: WayBack) {
   let n = 0
   const group = (kind: Group["kind"], before: Seen[], after: Seen[]): Group => ({
     ...{ n: n++, kind, before, after },
-    ...{ also: [], with: [], outdated: false },
+    ...{ also: [], outdated: false },
   })
   const topic = ({ before, after }: Group) => topicId([...before, ...after][0].place)
   return {
@@ -54,21 +54,19 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
   const { act, problem, busy } = useAct("memory")
   /** What was saved since stays, unless the person says something else. */
   const [without, setWithout] = useState<ReadonlySet<string>>(new Set())
-  const [near, setNear] = useState<Group[] | null>(null)
+  const [near, setNear] = useState<number | null>(null)
   const { moves, others, since } = useMemo(() => groupsOf(back), [back])
   const groups = useMemo(() => [...moves, ...others, ...since], [moves, others, since])
   const gone = useMemo(() => since.filter(({ before: [one] }) => without.has(one.id)), [since, without])
   const chosen = useMemo(() => [...moves, ...others, ...gone], [moves, others, gone])
-  const sidesWith = useMemo(() => sidesOf({ state: "waiting", groups }, notes.value!), [groups, notes.value])
+  const sidesWith = useMemo(() => sidesOf(groups, notes.value!, false), [groups, notes.value])
   const [before, after] = useMemo(() => sidesWith(chosen), [sidesWith, chosen])
-  const now = notes.value!.length
-  const then = now + back.back.length - back.goes.length - gone.length
   const isSame = !chosen.length
   const maps: [Named] | [Named, Named] = isSame
-    ? [{ name: "Now", count: now, ...before, changes: null }]
+    ? [{ name: "Now", ...before, changes: null }]
     : [
-        { name: "Now", count: now, ...before },
-        { name: "After", count: then, ...after },
+        { name: "Now", ...before },
+        { name: "After", ...after },
       ]
 
   const goBack = async () => {
@@ -104,10 +102,10 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
       title={checkpoint.why}
       maps={maps}
       groups={groups}
-      near={near}
+      near={near === null ? null : groups.filter(({ n }) => n === near)}
       onClose={leave}
       lead={
-        <p className="became">
+        <p className="quiet">
           Your map {onDay(checkpoint.at)} at {clock(checkpoint.at)}, with{" "}
           {count(checkpoint.memories, "memory", "memories")}.{" "}
           {groups.length ? !isSame && "Nothing has changed yet." : "It is the same now."}
@@ -132,68 +130,61 @@ function Shown({ back, checkpoint }: { back: WayBack; checkpoint: Checkpoint }) 
       {since.length > 0 && (
         <Rest
           name="saved since then"
+          many={since.length}
           lead={
             since.length === 1 ? "It stays, unless you turn it off." : "They stay. Turn off what should go."
           }
         >
-          {since.map((group) => {
-            const [one] = group.before
-            const isOn = !without.has(one.id)
-            return (
-              <Inner
-                key={one.id}
-                n={group.n}
-                isOff={!isOn}
-                control={<Switch label={one.title} on={isOn} onChange={(on) => keep(one, on)} />}
-              >
-                <Memory of={one} place={one.place} />
-              </Inner>
-            )
-          })}
+          <Rows
+            of={since.flatMap((group) => {
+              const isGone = without.has(group.before[0].id)
+              return rowsOf([group]).map((row) => ({ ...row, isGone, line: isGone ? "Goes" : "Stays" }))
+            })}
+            controlOf={(row) => {
+              const [one] = since.find(({ n }) => n === row.n)!.before
+              return <Switch label={one.title} on={!row.isGone} onChange={(on) => keep(one, on)} />
+            }}
+          />
         </Rest>
       )}
-      {others.map((group) => (
-        <Line
-          key={group.n}
-          n={group.n}
-          kind={group.kind}
-          name={group.kind === "add" ? "Comes back" : "Goes"}
-          about={<Place of={(group.after[0] ?? group.before[0]).place} />}
-          onNear={(is) => setNear(is ? [group] : null)}
-        >
-          <What group={group} />
-        </Line>
-      ))}
-      <Moves isBack groups={moves} onNear={setNear} />
+      <Rows of={rowsOf([...others, ...moves]).map(asThen)} onNear={setNear} />
       {back.stays.length > 0 && (
         <Rest
           name="corrected by you since then"
+          many={back.stays.length}
           lead={back.stays.length === 1 ? "It stays as you wrote it." : "They stay as you wrote them."}
         >
-          {back.stays.map((one) => (
-            <Inner key={one.id}>
-              <Memory of={one} place={one.place} />
-            </Inner>
-          ))}
+          <Rows of={rowsOf(back.stays.map(staying)).map((row) => ({ ...row, line: "", old: [] }))} />
         </Rest>
       )}
     </Compare>
   )
 }
 
+/** As it would be after going back. */
+const asThen = (row: Row): Row => ({
+  ...row,
+  line: { New: "Comes back", Removed: "Goes" }[row.line] ?? row.line.replace("Now", "Then"),
+})
+
+const staying = (one: Seen): Group => ({
+  ...{ n: -1, kind: "move", before: [one], after: [one] },
+  ...{ also: [], outdated: false },
+})
+
 /** So many stand there one by one. More are one line that opens, so that what follows is seen. */
 const FEW = 3
 
-type RestProps = { name: string; lead: string; children: ReactNode[] }
+type RestProps = { name: string; lead: string; many: number; children: ReactNode }
 
-function Rest({ name, lead, children }: RestProps) {
-  const [isOpen, setOpen] = useState(children.length <= FEW)
+function Rest({ name, lead, many, children }: RestProps) {
+  const [isOpen, setOpen] = useState(many <= FEW)
   return (
-    <li className="change">
+    <section className="change">
       <h2>
-        {children.length.toLocaleString("en")} {name}
+        {many.toLocaleString("en")} {name}
       </h2>
-      {children.length <= FEW ? (
+      {many <= FEW ? (
         <p className="quiet">{lead}</p>
       ) : (
         <button className="fold" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
@@ -201,7 +192,7 @@ function Rest({ name, lead, children }: RestProps) {
           <Icon name="open" size={16} />
         </button>
       )}
-      {isOpen && <ul className="inners">{children}</ul>}
-    </li>
+      {isOpen && children}
+    </section>
   )
 }
