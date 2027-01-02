@@ -359,7 +359,7 @@ export type Group = {
   n: number
   kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
   before: Seen[]
-  after: Omit<Seen, "id" | "state">[]
+  after: Omit<Seen, "state">[]
   /**
    * What else changes with it, such as what it is about when a topic gets another name. Or `goes` with it: an approved
    * memory that one of these had replaced, for example.
@@ -369,6 +369,9 @@ export type Group = {
   from?: string[]
   to?: string[]
   count?: number
+  /** The later ones that are undone with this one: they needed it, or changed the same memories. */
+  with: number[]
+  undone: boolean
   /** Something in it was changed since, so it stays. */
   outdated: boolean
 }
@@ -379,7 +382,7 @@ export type Plan = {
   at: number
   /** Why, in the words of the agent. */
   why: string | null
-  /** `undone`: what of it was not changed since is as it was before. */
+  /** `undone`: nothing is left to undo. What was not changed since is as it was before. */
   state: "applied" | "undone"
   /** Stands for all that an undo does as things are now, so that it does what the person saw. */
   mark: string

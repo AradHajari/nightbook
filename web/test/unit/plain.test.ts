@@ -1,13 +1,23 @@
 import { describe, expect, test } from "vitest"
 import type { Group, Plan, Seen } from "../../src/api/types"
-import { becameOf, headOf, leafOfOne, mayUndo, oneOf, rowsOf, savedPlan } from "../../src/plan/plain"
+import { ALONE } from "../../src/plan/plan"
+import {
+  becameOf,
+  headOf,
+  leafOfOne,
+  oneOf,
+  rowsOf,
+  rowsOfPlan,
+  savedPlan,
+  undoable,
+} from "../../src/plan/plain"
 
 const seen = (title: string, place: string, more: Partial<Seen> = {}): Seen => ({
   ...{ id: title, title, text: `${title}, in a sentence.`, place: place.split("/") },
   ...{ state: "shown", about: [], ...more },
 })
 const group = (kind: Group["kind"], before: Seen[], after: Seen[], more: Partial<Group> = {}): Group => ({
-  ...{ n: 0, kind, before, after, also: [], outdated: false, ...more },
+  ...{ n: 0, kind, before, after, ...ALONE, ...more },
 })
 const plan = (groups: Group[], before = 1, after = 1, more: Partial<Plan> = {}): Plan => ({
   ...{ id: "p", agent: "claude", at: 0, why: null, state: "applied", mark: "m" },
@@ -132,7 +142,13 @@ describe("the only memory", () => {
 
 test("only what nobody changed since can be undone", () => {
   const old = { ...moved, outdated: true }
-  expect(mayUndo(plan([old, moved]))).toBe(true)
-  expect(mayUndo(plan([old]))).toBe(false)
-  expect(mayUndo(plan([moved], 1, 1, { state: "undone" }))).toBe(false)
+  expect(undoable(plan([old, moved, { ...moved, undone: true }]))).toEqual([moved])
+  expect(undoable(plan([moved], 1, 1, { state: "undone" }))).toEqual([])
+})
+
+test("what was undone alone says so, and nothing says it twice", () => {
+  const groups = [moved, { ...group("forget", [tide], []), undone: true }]
+  const lines = (state: Plan["state"]) => rowsOfPlan(plan(groups, 2, 1, { state })).map(({ line }) => line)
+  expect(lines("applied")).toEqual(["Now under", "Undone"])
+  expect(lines("undone")).toEqual(["Now under", "Removed"])
 })

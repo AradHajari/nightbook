@@ -43,9 +43,10 @@ export class Plans {
   /** One of these changes is done at once, and one undo takes it back. */
   make({ why, topics = [], changes = [] }: Asked, agent = "claude"): Plan {
     const live = this.ground.live()
+    const id = idOf(`plan ${this.plans.length} ${why}`)
     const moved = topics.map(({ from, to }, i): Group => {
       return {
-        ...{ n: i + 1, kind: "topic", before: [], after: [], also: [], outdated: false },
+        ...{ n: i + 1, kind: "topic", before: [], after: [], ...ALONE },
         ...{ from: placeOf(from), to: placeOf(to) },
       }
     })
@@ -56,24 +57,37 @@ export class Plans {
         const own = one.place ? placeOf(one.place) : first.place
         const text = one.text ?? first.text
         const about = one.about ?? first?.about ?? []
-        return { title: one.title ?? first?.title ?? text, place: own, text, about }
+        const isNew = before.length !== 1 || to.length !== 1 || one.text !== undefined
+        return {
+          id: isNew ? idOf(`${id} ${text}`) : first.id,
+          title: one.title ?? first?.title ?? text,
+          place: own,
+          text,
+          about,
+        }
       })
       const n = moved.length + i + 1
-      return { n, kind: kindOf(before, to), before, after, also: [], outdated: false }
+      return { n, kind: kindOf(before, to), before, after, ...ALONE }
     })
     const named = new Set(others.flatMap(({ before }) => before.map(({ id }) => id)))
     const rest = live.filter(({ id }) => !named.has(id))
     const groups = [...moved, ...others].map((one): Group => {
       if (one.from) {
-        const also = rest.filter((note) => isNamed(note, one)).map((note) => ({ ...seen(note), goes: false }))
+        const also = rest
+          .filter((note) => isNamed(note, one))
+          .map((note) => ({ ...seen(note), about: renamed(note.about, one.from!, one.to!), goes: false }))
         return { ...one, count: rest.filter(({ place }) => isUnder(place, one.from!)).length, also }
       }
       const behind = one.kind === "move" ? [] : this.behind(one)
       const also = rest.filter(({ id }) => behind.includes(id)).map((note) => ({ ...seen(note), goes: true }))
       return { ...one, also }
     })
+    for (const [i, one] of [...groups.entries()].reverse()) {
+      const near = groups.slice(i + 1).filter((later) => needs(later, one))
+      one.with = [...new Set(near.flatMap(({ n, with: more }) => [n, ...more]))].sort((a, b) => a - b)
+    }
     const plan: Plan = {
-      ...{ id: idOf(`plan ${this.plans.length} ${why}`), agent, at: now(), why: why ?? null },
+      ...{ id, agent, at: now(), why: why ?? null },
       ...{ state: "applied", mark: "", counts: countsOf(groups), groups },
     }
     this.plans.unshift(plan)
@@ -104,7 +118,7 @@ export class Plans {
       after.forEach((one) => {
         const like = old[0] ?? stored[0]
         const replaces = old.slice(0, 1).map(({ id }) => id)
-        const made = { id: idOf(`${id} ${one.text}`), made: now(), agent, replaces }
+        const made = { made: now(), agent, replaces }
         stored.push({ ...like, ...one, ...made, confirmed: true, hidden: false, quote: null, source: null })
       })
       const gone = after.length && kind !== "split" ? old.slice(1) : old
@@ -124,26 +138,38 @@ export class Plans {
     )
     const isSame = (id: string) => JSON.stringify(now.get(id)) === JSON.stringify(after.get(id))
     const all = groups.map((group) => {
-      const made = group.after.map(({ text }) => idOf(`${id} ${text}`))
-      const ids = [...group.before.map(({ id }) => id), ...made.filter((id) => after.has(id))]
-      return { group: { ...group, outdated: !ids.every(isSame) }, ids }
+      const ids = [...group.before, ...group.after].map(({ id }) => id)
+      return { group: { ...group, outdated: !group.undone && !ids.every(isSame) }, ids }
     })
     return { before, after, now, isSame, groups: all }
   }
 
-  /** What was changed since stays. */
-  undo(id: string) {
+  /** Takes back all that is left, or these groups and what needs them. What was changed since stays. */
+  undo(id: string, wanted?: number[]) {
     this.save("Before an undo")
     const { before, after, now, isSame, groups } = this.left(id, this.one(id)!.groups)
-    const stays = new Set(groups.flatMap(({ group, ids }) => (group.outdated ? ids : [])))
+    const named = groups
+      .filter(({ group }) => wanted?.includes(group.n))
+      .flatMap(({ group: one }) => [one.n, ...one.with])
+    const isMeant = ({ n, undone }: Group) => !undone && (!wanted || named.includes(n))
+    const stays = new Set(groups.flatMap(({ group, ids }) => (!isMeant(group) || group.outdated ? ids : [])))
+    const topics = groups.flatMap(({ group }) => (isMeant(group) && group.to ? [group.to] : []))
+    const mine = new Set(
+      groups.flatMap(({ group, ids }) => (isMeant(group) ? [...ids, ...this.behind(group)] : [])),
+    )
+    const isMine = ({ id, place }: StoredNote) =>
+      !wanted || mine.has(id) || (place && topics.some((topic) => isUnder(place, topic)))
     this.ground.stored = [...now.values()].flatMap((note) => {
-      if (stays.has(note.id) || !after.has(note.id) || !isSame(note.id)) return [note]
+      if (stays.has(note.id) || !after.has(note.id) || !isSame(note.id) || !isMine(note)) return [note]
       return before.get(note.id) ?? []
     })
-    Object.assign(
-      this.plans.find((one) => one.id === id)!,
-      { state: "undone", groups: groups.map(({ group }) => group) },
-    )
+    const all = groups.map(({ group }) => ({
+      ...group,
+      undone: group.undone || (isMeant(group) && !group.outdated),
+    }))
+    const isOver = all.every(({ undone, outdated }) => undone || outdated)
+    const plan = this.plans.find((one) => one.id === id)!
+    Object.assign(plan, { state: isOver ? "undone" : "applied", groups: all })
   }
 
   /** What was changed since is outdated. */
@@ -237,6 +263,19 @@ export class Plans {
     ]
     return before
   }
+}
+
+const ALONE = { also: [], with: [], undone: false, outdated: false }
+
+/** Whether it changed the same memories after that one, or is in the topic that got its name with that one. */
+function needs({ before, after }: Group, one: Group) {
+  const ids = [...one.before, ...one.after, ...one.also].map(({ id }) => id)
+  return (
+    [...before, ...after].some(({ id }) => ids.includes(id)) ||
+    (one.kind === "topic" &&
+      (before.some(({ place }) => isUnder(place, one.from!)) ||
+        after.some(({ place }) => isUnder(place, one.to!))))
+  )
 }
 
 /** Another one as soon as anything in it is something else. */

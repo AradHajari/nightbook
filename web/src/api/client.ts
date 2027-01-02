@@ -87,7 +87,8 @@ export const api = {
   /** What an agent changed with one call. */
   plan: (plan: string) => call<Plan>("GET", `/api/plans/${id(plan)}`).then(withoutErased),
   /** Nothing is done if something else would be taken back by now than `plan` says. */
-  undoPlan: ({ id: plan, mark }: Plan) => call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "undo", mark }),
+  undoPlan: ({ id: plan, mark }: Plan, groups?: number[]) =>
+    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "undo", mark, groups }),
   checkpoints: () => call<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints"),
   checkpoint: (checkpoint: string) => call<WayBack>("GET", `/api/checkpoints/${id(checkpoint)}`),
   /** Of what was saved since, `without` is forgotten. `mark`: what the person saw. Answers with the checkpoint that undoes it. */
@@ -135,8 +136,8 @@ export const api = {
     const groups = plan.groups.map((one) => ({ ...one, outdated: state === "changed" }))
     return { ...plan, groups, state: state === "undone" ? state : plan.state }
   },
-  /** Takes that back. */
-  undoCard: () => call<unknown>("POST", "/api/undo"),
+  /** Takes that back, or only these groups of it. */
+  undoCard: (groups?: number[]) => call<unknown>("POST", "/api/undo", { groups }),
 
   activity: () => call<{ activity: Activity[] }>("GET", "/api/activity"),
   /** An address that opens this window once, in another browser. */

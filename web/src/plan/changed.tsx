@@ -1,7 +1,7 @@
 import { Branches } from "../branch/branch"
 import { branchesOf } from "../branch/branch-of"
 import type { Plan } from "../api/types"
-import { becameOf, headOf, leafOfOne, ONE, oneOf, rowsOf } from "./plain"
+import { becameOf, headOf, leafOfOne, ONE, oneOf, rowsOfPlan } from "./plain"
 import { Rows } from "./rows"
 
 /** So many changes are all on a card, and of more only the first ones. */
@@ -14,7 +14,7 @@ type Props = { plan: Plan; agent: string; head: "h1" | "h2"; arrives?: boolean }
 export function Changed({ plan, agent, head: Head, arrives }: Props) {
   const isUndone = plan.state === "undone"
   const one = oneOf(plan)
-  const rows = rowsOf(plan.groups)
+  const rows = rowsOfPlan(plan)
   const isAll = rows.length <= MOST
   return (
     <div data-undone={isUndone || undefined}>

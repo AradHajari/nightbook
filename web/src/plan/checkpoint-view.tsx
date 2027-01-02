@@ -13,7 +13,7 @@ import { useVixiMemory } from "../vixi-memory"
 import { clock, count, onDay } from "../words"
 import { Compare, NotYet, type Named } from "./compare"
 import { rowsOf, type Row } from "./plain"
-import { sidesOf } from "./plan"
+import { ALONE, sidesOf } from "./plan"
 import { Rows } from "./rows"
 
 const leave = () => go({ page: "checkpoints" })
@@ -33,8 +33,7 @@ export function CheckpointView({ id }: { id: string }) {
 function groupsOf({ back, change, goes, since }: WayBack) {
   let n = 0
   const group = (kind: Group["kind"], before: Seen[], after: Seen[]): Group => ({
-    ...{ n: n++, kind, before, after },
-    ...{ also: [], outdated: false },
+    ...{ n: n++, kind, before, after, ...ALONE },
   })
   const topic = ({ before, after }: Group) => topicId([...before, ...after][0].place)
   return {
@@ -168,8 +167,7 @@ const asThen = (row: Row): Row => ({
 })
 
 const staying = (one: Seen): Group => ({
-  ...{ n: -1, kind: "move", before: [one], after: [one] },
-  ...{ also: [], outdated: false },
+  ...{ n: -1, kind: "move", before: [one], after: [one], ...ALONE },
 })
 
 /** So many stand there one by one. More are one line that opens, so that what follows is seen. */

@@ -4,7 +4,7 @@ import type { Group, Named, Note, Plan } from "../api/types"
 import { leafOf, type Leaf } from "../branch/branch-of"
 import { isInMustKnow } from "../panel/place"
 import { count, unmarked } from "../words"
-import { isMoved, noteOf } from "./plan"
+import { ALONE, isMoved, noteOf } from "./plan"
 
 /** One thing that changed. */
 export type Row = {
@@ -15,6 +15,7 @@ export type Row = {
   section: string
   title: string
   isGone: boolean
+  isUndone?: true
   /** In a few words, and perhaps a part of a place that ends them. */
   line: string
   place: string[]
@@ -68,16 +69,16 @@ export function oneOf({ groups }: Plan) {
 
 /** What saving one new memory did, said as a plan is. */
 export function savedPlan({ id, title, place }: Named, text: string, agent: string | null, at: number): Plan {
-  const after = [{ title, place, text, about: [] }]
+  const after = [{ id, title, place, text, about: [] }]
   return {
     ...{ id, agent: agent ?? "", at, why: null, state: "applied", mark: "", counts: { before: 0, after: 1 } },
-    groups: [{ n: 0, kind: "add", before: [], after, also: [], outdated: false }],
+    groups: [{ n: 0, kind: "add", before: [], after, ...ALONE }],
   }
 }
 
-/** Whether anything of it can be taken back. What was changed since stays. */
-export const mayUndo = ({ state, groups }: Plan) =>
-  state === "applied" && groups.some(({ outdated }) => !outdated)
+/** What of it can be taken back. What was changed since stays. */
+export const undoable = ({ state, groups }: Plan) =>
+  state === "applied" ? groups.filter(({ undone, outdated }) => !undone && !outdated) : []
 
 /** What the only one on a card is known by. */
 export const ONE = "one"
@@ -113,6 +114,15 @@ export function becameOf({ counts: { before, after } }: Plan) {
   const isOther = before !== after && before > 0 && after > 0
   return isOther ? `${before.toLocaleString("en")} became ${after.toLocaleString("en")}` : ""
 }
+
+/** The rows of a change. What was undone alone says so. */
+export const rowsOfPlan = ({ state, groups }: Plan) =>
+  groups.flatMap((group) => {
+    const rows = rowsOf([group])
+    if (state === "undone" || !group.undone) return rows
+    return rows.map((row) => ({ ...row, ...UNDONE }))
+  })
+const UNDONE: Partial<Row> = { isUndone: true, isGone: false, line: "Undone", place: [], old: [], now: [] }
 
 /** A row for each thing that changed, also for what went along without being asked for. */
 export function rowsOf(groups: Group[]): Row[] {

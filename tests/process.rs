@@ -951,9 +951,13 @@ fn a_change_is_undone_and_a_checkpoint_leads_back() {
 
 /// Asks as a card in a chat does, with the key that came with its call, and gives the status and the answer.
 fn press(card: &Value, key: &str, method: &str, path: &str) -> (u16, Value) {
+    press_with(card, key, method, path, "")
+}
+
+fn press_with(card: &Value, key: &str, method: &str, path: &str, body: &str) -> (u16, Value) {
     let http = ureq::Agent::config_builder().http_status_as_error(false).build().new_agent();
     let request = ureq::http::Request::builder().method(method).uri(format!("{}{path}", card["at"].as_str().unwrap()));
-    let mut answer = http.run(request.header("x-card", key).body(String::new()).unwrap()).unwrap();
+    let mut answer = http.run(request.header("x-card", key).body(body.to_string()).unwrap()).unwrap();
     let text = answer.body_mut().read_to_string().unwrap();
     (answer.status().as_u16(), serde_json::from_str(&text).unwrap_or_default())
 }
@@ -1059,6 +1063,15 @@ fn what_a_card_took_back_can_still_be_had() {
     let way = ask(home.path(), "GET", &path, "").1;
     assert_eq!(ask(home.path(), "POST", &path, &json!({"mark": way["mark"]}).to_string()).0, 200);
     assert_eq!(standing(), 2);
+
+    // On the page that opens from a card one of several can be undone alone.
+    let saved = ["Has a boat.", "Has a dog."].map(|text| save(&mut agent, text));
+    let changes: Vec<_> = saved.iter().map(|id| json!({"from": [id], "to": []})).collect();
+    let (card, _) = card_of(&mut agent, "rearrange", json!({"changes": changes}));
+    let key = card["key"].as_str().unwrap();
+    let (_, answer) = press_with(&card, key, "POST", "/card/undo", r#"{"groups": [2]}"#);
+    assert_eq!((&answer["state"], &answer["groups"][0]["undone"]), (&json!("applied"), &json!(false)));
+    assert_eq!((&answer["groups"][1]["undone"], standing()), (&json!(true), 3));
 }
 
 #[test]

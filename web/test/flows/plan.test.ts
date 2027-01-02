@@ -107,6 +107,28 @@ test("undo takes all of it back, also with the keys", async ({ page }) => {
   await expect(page.locator(".compare")).toHaveCount(0)
 })
 
+test("one of several is undone alone, or with those that need it, and the line says so", async ({ page }) => {
+  await open(page, "demo")
+  const before = await memories(page)
+  await openPlan(page)
+  await row(page, "Wind in knots").getByRole("button").click()
+  await expect(row(page, "Wind in knots")).not.toContainText("with it")
+  await button(page, "Undo Wind in knots").click()
+  await expect(row(page, "Wind in knots")).toHaveText("Wind in knotsUndone")
+  await expect(title(page)).toHaveText(CHANGED)
+  expect((await memories(page)).map(({ title }) => title)).toContain("Wind in metres per second")
+  await expect.poll(() => words(page)).not.toContain("Wind in knots")
+  await row(page, "TidemarkNow").getByRole("button").click()
+  await expect(row(page, "TidemarkNow")).toContainText("Undoes 7 more with it")
+  await button(page, "Undo Tidemark").click()
+  // One is not in this topic. Nothing else is left, so the button for all is enough.
+  await expect(rows(page).filter({ hasNotText: "Undone" })).toHaveText([/^Noor reviews/])
+  await expect(page.locator(".row-undo")).toHaveCount(0)
+  await button(page, "Undo").click()
+  await expect(title(page)).toHaveText("Undone")
+  expect(new Set(await memories(page))).toEqual(new Set(before))
+})
+
 test("undo leaves what was changed since, and the map shows what there is then", async ({ page }) => {
   await open(page, "demo")
   await openPlan(page)
@@ -149,7 +171,7 @@ test("what is pressed on the map is shown in the list", async ({ page }) => {
   await expect(row(page, "Wind in knots").getByRole("button")).toHaveAttribute("aria-expanded", "false")
   await expect.poll(() => words(page)).toContain("Wind in knots")
   await pressOn(page, "Wind in knots")
-  await expect(row(page, "Wind in knots").getByRole("button")).toHaveAttribute("aria-expanded", "true")
+  await expect(row(page, "Wind in knots").locator(".row-head")).toHaveAttribute("aria-expanded", "true")
   await expect(row(page, "Wind in knots")).toBeInViewport()
 })
 

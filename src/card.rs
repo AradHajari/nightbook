@@ -117,10 +117,17 @@ pub fn listen(home: &Home) -> Result<TcpListener> {
 }
 
 /// Answers a card that had the right key.
-pub fn handle(app: &App, did: &Did, method: &str, path: &str, query: &HashMap<String, String>) -> Result<Value> {
+pub fn handle(
+    app: &App,
+    did: &Did,
+    method: &str,
+    path: &str,
+    query: &HashMap<String, String>,
+    body: &Value,
+) -> Result<Value> {
     match (method, path) {
         ("GET", "this") => this(app, did),
-        ("POST", "undo") => undo(app, did),
+        ("POST", "undo") => undo(app, did, &body["groups"]),
         // It cannot change anything.
         _ => api::handle(app, Viewer::Agent, method, path, query, &Value::Null),
     }
@@ -145,12 +152,12 @@ fn this(app: &App, did: &Did) -> Result<Value> {
     }
 }
 
-/// Takes it back, and gives what is left of it. What somebody has changed since stays.
-fn undo(app: &App, did: &Did) -> Result<Value> {
+/// Takes it back, or only these groups of a plan, and gives what is left of it. What somebody has changed since stays.
+fn undo(app: &App, did: &Did, groups: &Value) -> Result<Value> {
     let now = this(app, did)?;
     match did {
         Did::Plan(id) if now["state"] == "applied" => {
-            person(app, "POST", &format!("plans/{id}"), &json!({"do": "undo", "mark": now["mark"]}))
+            person(app, "POST", &format!("plans/{id}"), &json!({"do": "undo", "mark": now["mark"], "groups": groups}))
         }
         Did::Saved(id) if now["state"] == "done" => {
             let hide = json!({"id": id, "field": "hidden", "on": true});

@@ -29,7 +29,7 @@ export function ChangeCard({ content, float, runs, over }: Props) {
   useCountdown({ ms, what: `${plan.id} ${plan.state}`, runs: runs && !over }, () => void float.next())
   return (
     <article ref={box} className="card">
-      <Changed plan={{ ...content.plan, state: plan.state }} agent={agentName(plan.agent)} head="h1" />
+      <Changed plan={plan} agent={agentName(plan.agent)} head="h1" />
       <div className="actions">
         {plan.state === "applied" && (
           <button className="button" disabled={busy} onClick={() => void act(() => api.undoPlan(plan))}>

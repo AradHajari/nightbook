@@ -76,7 +76,7 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
     const [token, id] = String(request.headers["x-card"]).split(" ")
     const world = worlds.get(token)
     if (!world) throw new Refusal("This is not for you", null, 403)
-    return send(response, 200, world.card(id, request.method!, path, url.searchParams))
+    return send(response, 200, world.card(id, request.method!, path, url.searchParams, await read(request)))
   }
   const body = await read(request)
 

@@ -248,5 +248,5 @@ from any page. Whatever is wrong with the key, the status is 403 and the error s
 | Request | |
 |---|---|
 | `GET /card/this` | What the card shows, as it is now: the `Plan & { mayChange: boolean }`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: another one took its place. `null` for a card that only shows memories |
-| `POST /card/undo` | Takes that back, if it is still there, and answers as `this`. A new memory is forgotten |
+| `POST /card/undo` `{groups?: number[]}` | Takes that back, if it is still there, or only these groups of a plan, and answers as `this`. A new memory is forgotten |
 | `GET /card/{state, map, notes, search, around, plans/{id}}` | What an agent can read at `/api/` |

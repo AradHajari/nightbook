@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { Group, Seen } from "../../src/api/types"
 import { EVEN, layoutOf } from "../../src/map/layout"
-import { lookOf, sidesOf } from "../../src/plan/plan"
+import { ALONE, lookOf, sidesOf } from "../../src/plan/plan"
 import { note } from "./make"
 
 const seen = (id: string, place: string, more: Partial<Seen> = {}): Seen => ({
@@ -9,7 +9,7 @@ const seen = (id: string, place: string, more: Partial<Seen> = {}): Seen => ({
   ...{ state: "shown", about: [], ...more },
 })
 const group = (n: number, kind: Group["kind"], more: Partial<Group> = {}): Group => ({
-  ...{ n, kind, before: [], after: [], also: [], outdated: false },
+  ...{ n, kind, before: [], after: [], ...ALONE },
   ...more,
 })
 /** Harbour is called Port from now on. Two memories of it become one, and one goes to Charts. */
@@ -24,7 +24,7 @@ const notes = [
 const rename = group(0, "topic", { from: ["Projects", "Harbour"], to: ["Projects", "Port"], count: 2 })
 const merge = group(1, "merge", {
   before: [seen("a", "Projects/Harbour"), seen("b", "Projects/Harbour")],
-  after: [{ title: "Both", text: "Both of them", place: ["Projects", "Port"], about: [] }],
+  after: [{ id: "new", title: "Both", text: "Both of them", place: ["Projects", "Port"], about: [] }],
 })
 const move = group(2, "move", {
   before: [seen("c", "Projects/Harbour")],
@@ -54,7 +54,7 @@ describe("the two maps", () => {
     })
     expect([...after.changes!]).toEqual([
       ["/projects/port", "topic"],
-      ["plan 1 0", "merge"],
+      ["new", "merge"],
       ["c", "move"],
     ])
   })
@@ -86,7 +86,7 @@ describe("the two maps", () => {
     }
     const [was, is] = sides(groups).map(standing)
     // What becomes of a memory stands where that one was, and what moves goes.
-    expect(is("plan 1 0")).toEqual(was("a"))
+    expect(is("new")).toEqual(was("a"))
     expect(is("c")).not.toEqual(was("c"))
   })
 
@@ -99,10 +99,7 @@ describe("the two maps", () => {
 
   test("are the same again when it is done", () => {
     const [, after] = sides(groups)
-    const done = after.tree.leaves.map(({ note }) => ({
-      ...note,
-      id: note.title === "Both" ? "new" : note.id,
-    }))
+    const done = after.tree.leaves.map(({ note }) => note)
     const [before, now] = sides(groups, done, true)
     expect(places(before)).toEqual(places(sides(groups)[0]))
     expect(places(now)).toEqual(places(after))

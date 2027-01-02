@@ -587,22 +587,22 @@ export class World {
     return plan
   }
 
-  private undoPlan(id: string, { mark }: Body) {
+  private undoPlan(id: string, { mark, groups }: Body) {
     const plan = this.plan(id)
     if (plan.state === "undone" || mark !== plan.mark) throw changedSince({ plan })
-    this.plans.undo(id)
+    this.plans.undo(id, groups as number[] | undefined)
     this.tell("memory", "activity")
     return { ...this.plan(id), mayChange: true }
   }
 
   /** What a card shows, and only that, may be taken back with its key: a plan, or a memory that was saved. */
-  card(id: string, method: string, path: string, query: Query) {
+  card(id: string, method: string, path: string, query: Query, body: Body) {
     if (path !== "this" && path !== "undo") {
       if (method !== "GET") throw new Refusal(`There is nothing at ${path}`, null, 404)
       return this.handle(method, path, { get: (name) => (name === "viewer" ? "agent" : query.get(name)) }, {})
     }
     const plan = this.plans.one(id)
-    if (path === "undo" && plan?.state === "applied") this.undoPlan(id, plan)
+    if (path === "undo" && plan?.state === "applied") this.undoPlan(id, { ...body, mark: plan.mark })
     if (plan) return this.plan(id)
     if (path === "undo") this.mark([{ id, field: "hidden", on: true }])
     const note = this.findNote(id)

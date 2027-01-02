@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { api } from "../api/client"
 import { Changed } from "../plan/changed"
-import { mayUndo, savedPlan } from "../plan/plain"
+import { savedPlan, undoable } from "../plan/plain"
 import type { Props } from "./card"
 import { Foot } from "./foot"
 import { CardFrame } from "./frame"
@@ -20,10 +20,26 @@ export function ChangeCard({ call, isNew, onOpen }: Props) {
   const { fresh, offline, ask, askIfOld } = useFresh(plan.id, card, api.card)
   const now = fresh ?? plan
   const isKnown = fresh !== null && !offline
-  const state = isKnown ? (mayUndo(fresh) ? "done" : now.state === "undone" ? "undone" : "changed") : null
+  const state = isKnown
+    ? undoable(fresh).length
+      ? "done"
+      : now.state === "undone"
+        ? "undone"
+        : "changed"
+    : null
+  // Of several, some can have been undone alone.
+  const groups = plan.groups.map((one) => {
+    const { undone = false } = now.groups.find(({ n }) => n === one.n) ?? one
+    return { ...one, undone }
+  })
   return (
     <CardFrame card={card} is="branches" onLook={askIfOld}>
-      <Changed plan={{ ...plan, state: now.state }} agent={agentName(agent)} head="h2" arrives={isNew} />
+      <Changed
+        plan={{ ...plan, groups, state: now.state }}
+        agent={agentName(agent)}
+        head="h2"
+        arrives={isNew}
+      />
       <Foot
         state={offline ? null : (state ?? "wait")}
         hasLeft={now.state === "undone" && now.groups.some(({ outdated }) => outdated)}

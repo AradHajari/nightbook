@@ -12,7 +12,7 @@ import { useAct } from "../settings/use-act"
 import { useVixiMemory } from "../vixi-memory"
 import { ago } from "../words"
 import { Compare, NotYet } from "./compare"
-import { becameOf, headOf, mayUndo, rowsOf } from "./plain"
+import { becameOf, headOf, rowsOfPlan, undoable, type Row } from "./plain"
 import { sidesOf } from "./plan"
 import { Rows } from "./rows"
 
@@ -32,19 +32,36 @@ export function PlanView({ id }: { id: string }) {
   )
   const { notes } = useVixiMemory()
   if (!value || !notes.value) return <NotYet problem={problem} again={again} onClose={leave} />
-  return <Done plan={value} undo={isCall ? api.undoCard : () => api.undoPlan(value)} />
+  return (
+    <Done plan={value} undo={(groups) => (isCall ? api.undoCard(groups) : api.undoPlan(value, groups))} />
+  )
 }
 
-function Done({ plan, undo }: { plan: Plan; undo: () => Promise<unknown> }) {
+function Done({ plan, undo }: { plan: Plan; undo: (groups?: number[]) => Promise<unknown> }) {
   const { notes } = useVixiMemory()
   const { canChange } = useHost()
   const { act, problem, busy } = useAct("memory")
   const [near, setNear] = useState<number | null>(null)
-  const { state, groups, why, at, agent } = plan
+  const { state, why, at, agent } = plan
   const isDone = state === "applied"
-  const canUndo = mayUndo(plan)
-  const [before, after] = useMemo(() => sidesOf(groups, notes.value!, isDone)(groups), [plan, notes.value])
-  const left = groups.some(({ outdated }) => outdated)
+  const left = undoable(plan)
+  const mayUndo = canChange || isCall
+  /** Under an opened row, if there are others. */
+  const alone = (row: Row) => {
+    const one = mayUndo && left.length > 1 && row.key === String(row.n) && left.find(({ n }) => n === row.n)
+    return (
+      one && (
+        <Alone
+          others={left.filter(({ n }) => one.with.includes(n)).length}
+          {...{ row, busy }}
+          onUndo={() => void act(() => undo([one.n]))}
+        />
+      )
+    )
+  }
+  const groups = useMemo(() => plan.groups.filter(({ undone }) => !isDone || !undone), [plan])
+  const [before, after] = useMemo(() => sidesOf(groups, notes.value!, isDone)(groups), [groups, notes.value])
+  const stays = groups.some(({ outdated }) => outdated)
   return (
     <Compare
       title={state === "undone" ? "Undone" : headOf(plan, agentName(agent))}
@@ -66,25 +83,42 @@ function Done({ plan, undo }: { plan: Plan; undo: () => Promise<unknown> }) {
         </>
       }
       foot={
-        (isDone || left) && (
+        (isDone || stays) && (
           <>
             {problem && <Failed problem={problem} />}
-            {left && <p>{canUndo ? "Some of it was" : "It was"} changed since, and that stays.</p>}
-            {canUndo && (canChange || isCall) && (
+            {stays && <p>{left.length ? "Some of it was" : "It was"} changed since, and that stays.</p>}
+            {left.length > 0 && mayUndo && (
               <MemoryButtons>
-                <button className="button" data-key="z" disabled={busy} onClick={() => void act(undo)}>
+                <button
+                  className="button"
+                  data-key="z"
+                  disabled={busy}
+                  onClick={() => void act(() => undo())}
+                >
                   Undo
                 </button>
               </MemoryButtons>
             )}
-            {canUndo && !canChange && !isCall && <Elsewhere />}
+            {left.length > 0 && !mayUndo && <Elsewhere />}
           </>
         )
       }
     >
       <div data-undone={state === "undone" || undefined}>
-        <Rows of={rowsOf(groups)} onNear={setNear} />
+        <Rows of={rowsOfPlan(plan)} onNear={setNear} insideOf={alone} />
       </div>
     </Compare>
   )
 }
+
+type AloneProps = { row: Row; others: number; busy: boolean; onUndo: () => void }
+
+/** Takes back only this one of several changes, and those after it that need it. */
+const Alone = ({ row, others, busy, onUndo }: AloneProps) => (
+  <MemoryButtons className="row-undo">
+    <button className="link" aria-label={`Undo ${row.title}`} disabled={busy} onClick={onUndo}>
+      Undo
+    </button>
+    {others > 0 && <span>Undoes {others.toLocaleString("en")} more with it</span>}
+  </MemoryButtons>
+)

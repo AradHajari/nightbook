@@ -1,5 +1,6 @@
 import { seeded } from "../../mock/seeded"
 import type { Group, Note, Seen } from "../../src/api/types"
+import { ALONE } from "../../src/plan/plan"
 
 let made = 0
 
@@ -110,9 +111,9 @@ export function crowded(seed: number) {
     const kind = n < 12 || n % 3 ? "move" : n % 2 ? "reword" : "forget"
     const to =
       n < 12 ? "Projects/Tidemark/Harbour guide" : one(CROWDED.filter((to) => to !== place.join("/")))
-    const next = { title, text, about, place: kind === "move" ? to.split("/") : place }
+    const next = { id, title, text, about, place: kind === "move" ? to.split("/") : place }
     const after = kind === "forget" ? [] : [kind === "reword" ? { ...next, text: `${text}, always` } : next]
-    return { n, kind, before: [old], after, also: [], outdated: false }
+    return { n, kind, before: [old], after, ...ALONE }
   })
   return { notes, groups }
 }
