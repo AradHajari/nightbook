@@ -30,7 +30,8 @@ pub trait Panel {
     fn scale(&self) -> f64;
     /// The part of each screen that is free of the Dock, the menu bar and the taskbar, the main one first. One that
     /// an app fills is left out.
-    fn screens(&self) -> Vec<Rect>;
+    /// Not one that is filled by anything else than this app, such as a film.
+    fn screens(&self, app: Option<u32>) -> Vec<Rect>;
     fn pointer(&self) -> (f64, f64);
     /// The app that a process runs in: the first of those it was started by that has windows of its own.
     fn app_of(&self, process: u32) -> Option<u32>;
@@ -41,8 +42,9 @@ pub trait Panel {
     /// The window of Vixi that shows what an agent does in a browser or on the screen. It keeps its place, and ours
     /// stands beside it.
     fn preview(&self) -> Option<Rect>;
-    /// The screen is locked, dark or shown to others, or the system says that this is no time for messages.
-    fn is_away(&self) -> bool;
+    /// The screen is locked, dark or shown to others, or the system says that this is no time for messages. That this
+    /// app fills the screen is no reason.
+    fn is_away(&self, app: Option<u32>) -> bool;
     /// A button of the mouse is held down.
     fn is_pressed(&self) -> bool;
     /// A key was pressed a moment ago, and if an app is named, in that one. Which key it was nobody asks.
@@ -268,8 +270,9 @@ impl<P: Panel + 'static> Float<P> {
 
     /// Comes or leaves as the person has time for it.
     fn look(self: &Rc<Self>, card: Card) {
-        self.screens.replace(self.panel.screens());
-        if self.panel.is_away() || self.screens.borrow().is_empty() {
+        let app = card.process.and_then(|process| self.panel.app_of(process));
+        self.screens.replace(self.panel.screens(app));
+        if self.panel.is_away(app) || self.screens.borrow().is_empty() {
             self.was_away.set(true);
             return self.hide(0.0);
         }
@@ -421,6 +424,8 @@ mod tests {
     struct Desk {
         /// In which app somebody is typing.
         typing: Cell<Option<u32>>,
+        /// Which app fills the screen.
+        filled_by: Cell<Option<u32>>,
         is_seen: Cell<bool>,
         waiting: RefCell<Vec<Work>>,
     }
@@ -429,8 +434,9 @@ mod tests {
         fn scale(&self) -> f64 {
             1.0
         }
-        fn screens(&self) -> Vec<Rect> {
-            vec![Rect { x: 0.0, y: 0.0, w: 1500.0, h: 900.0 }]
+        fn screens(&self, app: Option<u32>) -> Vec<Rect> {
+            let is_free = self.filled_by.get().is_none_or(|by| app == Some(by));
+            Vec::from_iter(is_free.then_some(Rect { x: 0.0, y: 0.0, w: 1500.0, h: 900.0 }))
         }
         fn pointer(&self) -> (f64, f64) {
             (0.0, 0.0)
@@ -447,7 +453,7 @@ mod tests {
         fn preview(&self) -> Option<Rect> {
             None
         }
-        fn is_away(&self) -> bool {
+        fn is_away(&self, _: Option<u32>) -> bool {
             false
         }
         fn is_pressed(&self) -> bool {
@@ -524,6 +530,19 @@ mod tests {
         desk.typing.set(Some(8));
         desk.goes_on();
         assert!(desk.is_seen.get());
+    }
+
+    #[test]
+    fn it_comes_in_its_app_in_full_screen_and_not_over_another_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let (desk, float) = float(&folder);
+        desk.filled_by.set(Some(EDITOR.app));
+        float.grant(card(), "");
+        assert!(desk.is_seen.get());
+        desk.filled_by.set(Some(8));
+        float.grant(card(), "");
+        desk.goes_on();
+        assert!(!desk.is_seen.get());
     }
 
     #[test]
