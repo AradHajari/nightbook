@@ -521,9 +521,10 @@ export class MemoryMap {
     if (this.mustArrange) this.arrange(performance.now())
     const from = this.pointed
     const { open, rows } = this
-    const { lit } = this.look
+    const { lit, changes } = this.look
     const all = this.targets().filter(({ node, id }) => {
       if (lit) return lit.has(id) || !node.up
+      if (changes?.has(id)) return true
       if (rows) return rows.rows.has(id) || rows.above.has(id) || rows.below.has(id) || node === open
       return node.kind === "topic"
     })

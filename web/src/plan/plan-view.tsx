@@ -12,12 +12,13 @@ import { Icon } from "../parts/icon"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Switch } from "../parts/parts"
 import { go } from "../route"
-import { useAct } from "../settings/use-act"
 import { useVixiMemory } from "../vixi-memory"
 import { ago } from "../words"
 import { Line, Moves, What } from "./change"
 import { Compare, NotYet, Sum } from "./compare"
-import { countsWith, inOrder, leaning, nameOf, needed, possible, sidesOf, titleOf, undoneOf } from "./plan"
+import { inOrder, leaning, nameOf, needed, nowOf, undoneOf } from "./now"
+import { namesWith, sidesOf } from "./plan"
+import { useDecide } from "./use-decide"
 
 /** Who came here from a card in a chat goes back to the chat. */
 function leave() {
@@ -52,68 +53,65 @@ const SAID: Record<Exclude<Plan["state"], "waiting">, (plan: Plan) => string> = 
 
 function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
   const { notes, state } = useVixiMemory()
-  const { act, problem, busy } = useAct("memory")
+  const { decide, problem, busy } = useDecide(plan)
   const [out, setOut] = useState<ReadonlySet<number>>(new Set())
   const [near, setNear] = useState<Group[] | null>(null)
-  const { groups, mayChange } = plan
+  const now = useMemo(() => nowOf(plan, out), [plan, out])
+  const { groups, can, chosen, counts, left } = now
+  const { mayChange } = plan
   const waits = plan.state === "waiting"
+  /** Otherwise there is only the map as it is. */
+  const hasTwo = (waits || plan.state === "applied") && chosen.length > 0
 
-  const can = useMemo(() => possible(groups), [groups])
-  const chosen = useMemo(
-    () =>
-      groups.filter(({ n, outdated }) =>
-        waits ? can.has(n) && !out.has(n) : plan.state !== "undone" || !outdated,
-      ),
-    [groups, plan.state, waits, can, out],
-  )
-  const counts = waits ? countsWith(groups, chosen) : plan.counts
-  const sidesWith = useMemo(() => sidesOf(plan, notes.value!), [plan, notes.value])
-  const now = useMemo(() => sidesWith(chosen), [sidesWith, chosen])
-  // What the person said yes to, they go on seeing just so.
-  const [seen, setSeen] = useState<typeof now | null>(null)
-  const sides = seen ?? now
+  const sidesWith = useMemo(() => sidesOf({ state: plan.state, groups }, notes.value!), [plan, notes.value])
+  const sides = useMemo(() => sidesWith(chosen), [sidesWith, chosen])
+  // What the person said yes to, they go on seeing just so. And until the map is read again after an undo, too.
+  const [seen, setSeen] = useState<{ sides: typeof sides; notes: unknown } | null>(null)
+  const isFrozen = seen && (waits || plan.state === "applied" || seen.notes === notes.value)
+  const [before, after] = isFrozen ? seen.sides : sides
 
-  const isOn = (group: Group) => chosen.includes(group)
+  const on = new Set(chosen.map(({ n }) => n))
+  const isOn = ({ n }: Group) => on.has(n)
   const turn = (some: Group[], on: boolean) => {
     const ns = some.flatMap(({ n }) => (on ? needed : leaning)(groups, n))
     setOut((old) => new Set(on ? [...old].filter((n) => !ns.includes(n)) : [...old, ...ns]))
   }
   const controlOf = (some: Group[], label = nameOf(some[0])) => {
     const mine = some.filter(({ n }) => can.has(n))
-    if (waits ? !mine.length : !some.some(isOn))
+    // Where none of them can be done, it is said once for all.
+    if (waits ? !mine.length : plan.state === "undone" && !some.some(isOn))
       return <small className="since">Changed since. It stays as it is.</small>
     if (!waits || !mayChange) return null
     return <Switch label={label} on={mine.some(isOn)} onChange={(on) => turn(mine, on)} />
   }
-  const placeOf = (place: string[]) => {
-    const topic = chosen.find(({ from }) => from && topicId(from) === topicId(place.slice(0, from.length)))
-    return topic ? [...topic.to!, ...place.slice(topic.from!.length)] : place
-  }
 
   const { first, moves } = inOrder(groups)
+  const names = namesWith(chosen)
   const press = async (work: () => Promise<unknown>) => {
-    setSeen(sides)
-    if (await act(work)) return
-    setSeen(null)
-    // It may be that the plan is not any more what the person sees.
+    setSeen({ sides: [before, after], notes: notes.value })
+    if (await decide(work)) return
+    setSeen(seen)
+    // It may be that the memory is not any more what the person sees.
     changedHere("memory")
   }
   const hasNext = mayChange && !waits && Boolean(state.value?.counts.plans)
-  const left = groups.length - chosen.length
   return (
     <Compare
-      title={titleOf(plan)}
-      names={[
-        ["Before", counts.before],
-        ["After", counts.after],
-      ]}
-      sides={sides}
+      title={now.title}
+      maps={
+        hasTwo
+          ? [
+              { name: "Before", count: counts.before, ...before },
+              { name: "After", count: counts.after, ...after },
+            ]
+          : [{ name: "Now", count: counts.before, ...before, changes: null }]
+      }
       groups={groups}
-      near={near?.filter(isOn) ?? null}
+      near={hasTwo ? (near?.filter(isOn) ?? null) : near}
       onClose={leave}
       lead={
         <>
-          <Sum counts={counts} />
+          {(waits || plan.state === "applied") && <Sum of={now} />}
           <p className="became" data-state={plan.state} role="status">
             {plan.state === "applied" && <Icon name="check" size={16} />}
             {plan.state !== "waiting"
@@ -138,7 +136,7 @@ function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
                     onClick={() =>
                       void press(() =>
                         api.applyPlan(
-                          plan.id,
+                          plan,
                           chosen.map(({ n }) => n),
                         ),
                       )
@@ -150,7 +148,7 @@ function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
                     className="button"
                     data-key="r"
                     disabled={busy}
-                    onClick={() => void press(() => api.endPlan(plan.id, "refuse"))}
+                    onClick={() => void press(() => api.refusePlan(plan))}
                   >
                     Refuse
                   </button>
@@ -161,7 +159,7 @@ function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
                   className="button"
                   data-key="z"
                   disabled={busy}
-                  onClick={() => void press(() => api.endPlan(plan.id, "undo"))}
+                  onClick={() => void press(() => api.undoPlan(plan))}
                 >
                   Undo
                 </button>
@@ -169,7 +167,7 @@ function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
               <button className="button" data-key="l" onClick={() => (hasNext ? void nextPlan() : leave())}>
                 {waits ? "Later" : hasNext ? "Next plan" : "Close"}
               </button>
-              {waits && left > 0 && <small>{left.toLocaleString("en")} left out</small>}
+              {left > 0 && <small>{left.toLocaleString("en")} left out</small>}
             </MemoryButtons>
           </>
         ) : (
@@ -182,15 +180,21 @@ function Shown({ plan, isNewer }: { plan: AskedPlan; isNewer: boolean }) {
           key={group.n}
           n={group.n}
           kind={group.kind}
-          about={group.kind !== "topic" && <Place of={(group.after[0] ?? group.before[0]).place} />}
+          about={<Where {...group} />}
           isOff={!isOn(group)}
           control={controlOf([group])}
           onNear={(is) => setNear(is ? [group] : null)}
         >
-          <What group={group} placeOf={placeOf} />
+          <What group={group} names={names} />
         </Line>
       ))}
-      <Moves groups={moves} isOn={isOn} controlOf={controlOf} onNear={setNear} />
+      <Moves groups={moves} isOn={isOn} controlOf={controlOf} onNear={setNear} names={names} />
     </Compare>
   )
+}
+
+/** Where it is, if that is one place. */
+function Where({ before, after }: Group) {
+  const places = new Map((after.length ? after : before).map(({ place }) => [topicId(place), place]))
+  return places.size === 1 && <Place of={[...places.values()][0]} />
 }

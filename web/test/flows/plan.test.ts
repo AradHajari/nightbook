@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import type { Plan } from "../../src/api/types"
-import { names } from "./drawn"
+import { find, names, pressOn } from "./drawn"
 import { ask, memories, open, titled } from "./open"
 import { openCheckpoint, openPlan } from "./screens"
 import { test } from "./test"
@@ -24,6 +24,25 @@ async function forget(page: Page, title: string) {
   await ask(page, "POST", "/api/marks", { marks: [{ id, field: "hidden", on: true }] })
 }
 
+/** Something changes between the last that the window heard and what the person presses. */
+const justBefore = (page: Page, path: string, sent: [method: string, path: string, body: object]) =>
+  page.evaluate(
+    ([path, [method, way, body]]) => {
+      const send = window.fetch
+      window.fetch = async (asked, options) => {
+        if (options?.method !== "POST" || !String(asked).startsWith(path)) return send(asked, options)
+        window.fetch = send
+        await send(way, { method, headers: options.headers, body: JSON.stringify(body) })
+        return send(asked, options)
+      }
+    },
+    [path, sent] as const,
+  )
+const hides = async (page: Page, title: string): Promise<["POST", string, object]> => {
+  const { id } = await titled(page, title)
+  return ["POST", "/api/marks", { marks: [{ id, field: "hidden", on: true }] }]
+}
+
 const RENAMED = "Tidemark is now called Seamark"
 
 test("a plan says what it is about, what is there now, and what takes its place", async ({ page }) => {
@@ -31,7 +50,7 @@ test("a plan says what it is about, what is there now, and what takes its place"
   await openPlan(page)
   await expect(title(page)).toHaveText(RENAMED)
   await expect(title(page)).toBeFocused()
-  await expect(sum(page)).toHaveText("23 memories become 204 merged2 reworded16 moved1 goes")
+  await expect(sum(page)).toHaveText("24 memories become 214 merged2 reworded16 moved1 goes")
   await expect(became(page)).toContainText("Claude suggests this, just now. Nothing has changed yet.")
   const kinds = page.locator(".change-top strong")
   await expect(kinds).toHaveText(["Rename", "Reword", "Reword", "Merge", "Merge", "Let go", "Move"])
@@ -84,17 +103,27 @@ test("one yes does all of it, and undo takes all of it back", async ({ page }) =
   await expect(page.locator(".plans")).toHaveCount(0)
 })
 
-test("undo leaves what was changed since, and says so", async ({ page }) => {
+test("undo leaves what was changed since, and the map shows what there is then", async ({ page }) => {
   await open(page, "plan")
   await openPlan(page)
   await button(page, "Yes, do it").click()
   await expect(became(page)).toContainText("Done.")
   await forget(page, "Wind in knots")
-  await button(page, "Undo").click()
-  await expect(became(page)).toHaveText("Undone, except for what was changed since.")
+  // The window hears of it a moment later.
+  await expect(async () => {
+    await button(page, "Undo").click()
+    await expect(became(page)).toHaveText("Undone, except for what was changed since.", { timeout: 500 })
+  }).toPass()
   const wind = page.locator(".change", { hasText: "Wind in knots" })
   await expect(wind).toContainText("Changed since. It stays as it is.")
+  await expect(wind).toHaveAttribute("data-off")
   await expect(page.locator(".since")).toHaveCount(1)
+  // There is one map, and it is that of now.
+  await expect(page.getByRole("radio")).toHaveCount(0)
+  await expect(sum(page)).toHaveCount(0)
+  await expect.poll(() => words(page)).toContain("Tidemark")
+  expect(await words(page)).not.toEqual(expect.arrayContaining(["Seamark"]))
+  expect(await words(page)).not.toEqual(expect.arrayContaining(["Harbours"]))
   const all = (await memories(page)).map(({ title }) => title)
   expect(all).toContain("Works fully offline")
   expect(all).not.toContain("Wind in metres per second")
@@ -112,6 +141,11 @@ test("single changes too many wait in a plan that has their names", async ({ pag
 test("what is left out is not counted and not done, and takes along what needs it", async ({ page }) => {
   await open(page, "plan")
   await openPlan(page)
+  await toggle(page, "Wind in knots").click()
+  // It keeps its words, and goes along with its topic.
+  await expect(sum(page)).toHaveText("24 memories become 214 merged1 reworded17 moved1 goes")
+  await expect(page.locator(".change").first()).toContainText("13 memories go with it")
+  await toggle(page, "Wind in knots").click()
   await toggle(page, "Noor reviews the design").click()
   await expect(sum(page)).toContainText("1 reworded")
   await expect(page.getByText("1 left out")).toBeVisible()
@@ -135,26 +169,69 @@ test("without anything chosen there is nothing to say yes to", async ({ page }) 
   await open(page, "small-plan")
   await openPlan(page)
   await page.getByRole("switch").click()
+  await expect(sum(page)).toHaveText("Nothing changes")
+  await expect(page.getByRole("radio")).toHaveCount(0)
   await expect(button(page, "Yes, do it")).toBeDisabled()
   await page.keyboard.press("y")
   expect((await plans(page))[0].state).toBe("waiting")
 })
 
-test("simple moves are one line that opens", async ({ page }) => {
-  await open(page, "plan")
+/** Three that nobody approved go to one place, and one that the person approved goes there too. */
+async function moveFour(page: Page) {
+  const all = await memories(page)
+  const waiting = all.filter(({ confirmed, conflictsWith }) => !confirmed && !conflictsWith.length)
+  const approved = await titled(page, "Uses pnpm in every project")
+  const four = [approved, ...waiting.slice(0, 3)]
+  const to = [{ place: "Me/Habits" }]
+  await rearrange(page, { why: "Habits", changes: four.map(({ id }) => ({ from: [id], to })) })
+  return waiting.slice(0, 3).map(({ title }) => title)
+}
+
+test("what the person approved is moved by its name, and the rest is one line that opens", async ({
+  page,
+}) => {
+  await open(page, "demo")
+  const [first] = await moveFour(page)
   await openPlan(page)
-  const fold = page.getByRole("button", { name: /^4 memories to/ })
-  await expect(page.locator(".inner")).toHaveCount(0)
-  await fold.click()
+  await expect(page.locator(".inner h2")).toHaveText("Uses pnpm in every project")
+  await expect(page.locator(".inner").getByRole("img", { name: "approved" })).toBeVisible()
+  await expect(page.locator(".goal .from-to")).toHaveText("How I work › ToolsMe › Habits")
+  await page.getByRole("button", { name: "3 more to Me › Habits" }).click()
   await expect(page.locator(".inner")).toHaveCount(4)
-  await toggle(page, "Search ignores accents").click()
+  await toggle(page, first).click()
+  await expect(sum(page)).toHaveText("3 memories moved")
   await expect(toggle(page, "All moves")).toHaveAttribute("aria-checked", "true")
   await toggle(page, "All moves").click()
-  await expect(toggle(page, "Opens on the last harbour")).toHaveAttribute("aria-checked", "false")
-  // They still go along with their topic, until it keeps its name too.
-  await expect(sum(page)).toContainText("16 moved")
-  await toggle(page, "Seamark").click()
-  await expect(sum(page)).not.toContainText("moved")
+  await expect(toggle(page, "Uses pnpm in every project")).toHaveAttribute("aria-checked", "false")
+  await expect(sum(page)).toHaveText("Nothing changes")
+})
+
+test("what is pressed on the map is shown in the list, also where that is folded", async ({ page }) => {
+  await open(page, "demo")
+  const [first] = await moveFour(page)
+  await openPlan(page)
+  await expect(page.locator(".inner")).toHaveCount(1)
+  const { x, y } = await find(page, new RegExp(`^${first.slice(0, 12)}`))
+  await page.mouse.click(x, y)
+  await expect(page.locator(".inner")).toHaveCount(4)
+  await expect(page.locator(".inner", { hasText: first })).toBeInViewport()
+  // The next one leads to where it stands by now.
+  await pressOn(page, /^Uses pnpm/)
+  await expect(page.locator(".inner")).toHaveCount(4)
+})
+
+test("the arrow keys find what changes on the map", async ({ page }) => {
+  await open(page, "small-plan")
+  await openPlan(page)
+  await find(page, "Wind in knots")
+  await page.locator(".compare .map").focus()
+  const said = page.locator(".compare-map").getByRole("status")
+  const heard = new Set<string | null>()
+  for (const way of ["Right", "Right", "Up", "Up", "Right", "Down", "Left", "Down", "Right", "Up"]) {
+    await page.keyboard.press(`Arrow${way}`)
+    heard.add(await said.textContent())
+  }
+  expect([...heard].filter((words) => words?.startsWith("Wind in knots."))).toHaveLength(1)
 })
 
 test("what only gets another name does not go anywhere", async ({ page }) => {
@@ -166,10 +243,58 @@ test("what only gets another name does not go anywhere", async ({ page }) => {
   await openPlan(page)
   await expect(page.locator(".change-top strong")).toHaveText("Rename")
   await expect(sum(page)).toHaveText("3 memories renamed")
-  await expect(page.locator(".fold")).toHaveText("3 memories with another name")
-  await page.locator(".fold").click()
   await expect(page.locator(".inner").first()).toContainText("Vegetarian, always")
-  await expect(page.locator(".inner .from-to")).toHaveCount(0)
+  await expect(page.locator(".inner", { hasText: "from" })).toHaveCount(0)
+  await expect(page.locator(".change .from-to svg")).toHaveCount(0)
+})
+
+test("what a memory is about too is said as that, and not as another name", async ({ page }) => {
+  await open(page, "demo")
+  const { id, about } = await titled(page, "Vegetarian")
+  await rearrange(page, { changes: [{ from: [id], to: [{ about: [...about, "Tidemark"] }] }] })
+  await openPlan(page)
+  await expect(page.locator(".change-top strong")).toHaveText("Topics")
+  await expect(sum(page)).toHaveText("1 memory with other topics")
+  await expect(page.locator(".change")).toContainText("Also about Tidemark")
+  await button(page, "Yes, do it").click()
+  await expect(became(page)).toContainText("Done.")
+  expect((await titled(page, "Vegetarian")).about).toContain("Tidemark")
+})
+
+test("each part of a memory says where it goes", async ({ page }) => {
+  await open(page, "demo")
+  const { id } = await titled(page, "Uses pnpm in every project")
+  const parts = (...places: string[]) =>
+    rearrange(page, {
+      changes: [
+        { from: [id], to: places.map((place, i) => ({ title: `Part ${i}`, text: `Part ${i}.`, place })) },
+      ],
+    })
+  await parts("Work", "Taste")
+  await openPlan(page)
+  await expect(page.locator(".next .place")).toHaveText(["Work", "Taste"])
+  // Above both it would be said of both.
+  await expect(page.locator(".change-top .place")).toHaveCount(0)
+  // In one place it is said once.
+  await parts("Work", "Work")
+  await expect(page.locator(".change-top .place")).toHaveText("Work")
+  await expect(page.locator(".next .place")).toHaveCount(0)
+})
+
+test("an approved memory that goes with another one is named", async ({ page }) => {
+  await open(page, "odd")
+  const wanted = (await memories(page)).find(({ text }) => text.startsWith("Tags a build first"))!
+  await rearrange(page, { changes: [{ from: [wanted.id], to: [] }] })
+  await openPlan(page)
+  await expect(sum(page)).toHaveText("2 memories go")
+  const goes = page.locator(".goes-too")
+  // Once: its sentence is its title, but for the signs around a command.
+  await expect(goes.getByText("checks the build before tagging")).toHaveCount(1)
+  await expect(goes.getByRole("img", { name: "approved" })).toBeVisible()
+  const before = (await memories(page)).length
+  await button(page, "Yes, do it").click()
+  await expect(became(page)).toContainText("Done.")
+  expect((await memories(page)).length).toBe(before - 2)
 })
 
 test("a refused plan changes nothing", async ({ page }) => {
@@ -178,6 +303,10 @@ test("a refused plan changes nothing", async ({ page }) => {
   await openPlan(page)
   await button(page, "Refuse").click()
   await expect(became(page)).toHaveText("You refused this. Nothing was changed.")
+  // So nothing is shown that never came to be.
+  await expect(page.getByRole("radio")).toHaveCount(0)
+  await expect.poll(() => words(page)).toContain("Tidemark")
+  expect(await words(page)).not.toContain("Seamark")
   expect(await memories(page)).toEqual(before)
   expect((await plans(page))[0].state).toBe("refused")
 })
@@ -215,9 +344,15 @@ test("what was changed since is left as it is, and the rest can be done", async 
   const merge = page.locator(".change", { hasText: "Works fully offline" })
   await expect(merge).toContainText("Changed since. It stays as it is.")
   await expect(merge).toHaveAttribute("data-off")
-  await expect(sum(page)).toContainText("2 merged")
+  // It is not counted, and nobody has left it out. What still stands goes along with its topic.
+  const said = "23 memories become 212 merged2 reworded17 moved1 goes"
+  await expect(sum(page)).toHaveText(said)
+  await expect(page.locator(".change").first()).toContainText("13 memories go with it")
+  await expect(page.locator(".compare-foot")).not.toContainText("left out")
   await button(page, "Yes, do it").click()
   await expect(became(page)).toContainText("Done.")
+  await expect(sum(page)).toHaveText(said)
+  await expect(page.locator(".change").first()).toContainText("13 memories go with it")
   await expect(merge).toHaveCount(0)
   expect((await memories(page)).map(({ title }) => title)).toContain("Works fully offline")
 })
@@ -228,6 +363,36 @@ test("a plan can be too old", async ({ page }) => {
   await forget(page, "Wind in metres per second")
   await expect(became(page)).toHaveText("Your memory has changed since, so this cannot be done any more.")
   await expect(button(page, "Yes, do it")).toHaveCount(0)
+  await expect(page.locator(".change")).toHaveAttribute("data-off")
+  await expect(page.getByRole("radio")).toHaveCount(0)
+  expect(await words(page)).not.toContain("Wind in knots")
+})
+
+test("a yes to what is something else by now does nothing, and shows what it is now", async ({ page }) => {
+  await open(page, "plan")
+  await openPlan(page)
+  await justBefore(page, "/api/plans/", await hides(page, "Works with no signal at all"))
+  const before = (await memories(page)).length
+  await button(page, "Yes, do it").click()
+  await expect(page.locator(".compare-foot")).toContainText("Something in it changed since you read it")
+  await expect(sum(page)).toContainText("23 memories become 21")
+  expect((await memories(page)).length).toBe(before - 1)
+  await button(page, "Yes, do it").click()
+  await expect(became(page)).toContainText("Done.")
+  await expect(page.locator(".compare-foot")).not.toContainText("Something in it changed")
+})
+
+test("an undo of what is something else by now asks again", async ({ page }) => {
+  await open(page, "plan")
+  await openPlan(page)
+  await button(page, "Yes, do it").click()
+  await expect(became(page)).toContainText("Done.")
+  await justBefore(page, "/api/plans/", await hides(page, "Wind in knots"))
+  await button(page, "Undo").click()
+  await expect(page.locator(".compare-foot")).toContainText("Something in it changed since you read it")
+  expect((await plans(page))[0].state).toBe("applied")
+  await button(page, "Undo").click()
+  await expect(became(page)).toHaveText("Undone, except for what was changed since.")
 })
 
 test("a yes that comes too late does nothing, and shows what is asked now", async ({ page }) => {
@@ -284,15 +449,28 @@ test("a plan that is not there leads back", async ({ page }) => {
   await expect(page.locator(".map")).toBeVisible()
 })
 
-test("a large plan has room for all its words, and a long sentence opens", async ({ page }) => {
+test("a large plan has room for all its words", async ({ page }) => {
   await open(page, "large-plan")
   await openPlan(page)
   await expect(title(page)).toHaveAttribute("data-long")
-  const more = page.getByRole("button", { name: "Show all of it" }).first()
-  await more.click()
-  await expect(page.getByRole("button", { name: "Show less" })).toBeVisible()
   const list = page.locator(".compare-list")
   expect(await list.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
+})
+
+test("of a long sentence the old one is cut, and never the new one", async ({ page }) => {
+  await open(page, "odd")
+  const long = (await memories(page)).toSorted((a, b) => b.text.length - a.text.length)[0]
+  const text = "This is what it says from now on. ".repeat(25).trim()
+  await rearrange(page, { changes: [{ from: [long.id], to: [{ text, title: "A new one" }] }] })
+  await openPlan(page)
+  await expect(page.locator(".next p")).toHaveText(text)
+  const hidden = (side: string) =>
+    page.locator(`${side} p`).evaluate((one) => one.scrollHeight - one.clientHeight)
+  expect(await hidden(".next")).toBe(0)
+  expect(await hidden(".old")).toBeGreaterThan(20)
+  await page.getByRole("button", { name: "Show all of it" }).click()
+  await expect(page.getByRole("button", { name: "Show less" })).toBeVisible()
+  expect(await hidden(".old")).toBe(0)
 })
 
 test("on a phone all of it is one page, and the answer is always there", async ({ page }) => {
@@ -342,6 +520,39 @@ test("what was saved after a checkpoint stays, unless the person says something 
   expect(all).not.toContain("Summaries before code")
   expect(all).toContain("Opens on the last harbour")
   expect(await placeOf(page, "One number on the watch")).toBe("Projects/Watch app")
+})
+
+test("a checkpoint after which only more was saved has nothing to go back to", async ({ page }) => {
+  await open(page, "small-plan")
+  await openPlan(page)
+  await button(page, "Yes, do it").click()
+  await button(page, "Undo").click()
+  await expect(became(page)).toContainText("Undone.")
+  await ask(page, "POST", "/api/notes", { text: "The dog is called Pixel.", title: "The dog", place: ["Me"] })
+  await page.goto("/#/checkpoints")
+  await page.getByRole("button", { name: /The wind is in knots/ }).click()
+  await expect(became(page)).toBeVisible()
+  await expect(button(page, "Go back to this")).toHaveCount(0)
+  await expect(page.getByRole("radio")).toHaveCount(0)
+  await expect(became(page)).not.toContainText("Nothing has changed yet.")
+  // Unless the person wants to be without it.
+  await toggle(page, "The dog").click()
+  await expect(page.getByRole("radio", { name: /^After / })).toBeChecked()
+  await button(page, "Go back to this").click()
+  await expect(page.locator(".toast")).toContainText("You went back")
+  expect((await memories(page)).map(({ title }) => title)).not.toContain("The dog")
+})
+
+test("going back to what is something else by now asks again", async ({ page }) => {
+  await open(page, "demo")
+  await openCheckpoint(page)
+  await justBefore(page, "/api/checkpoints/", await hides(page, "Opens on the last harbour"))
+  const before = (await memories(page)).length
+  await button(page, "Go back to this").click()
+  await expect(page.locator(".compare-foot")).toContainText("Something in it changed since you read it")
+  expect((await memories(page)).length).toBe(before - 1)
+  await button(page, "Go back to this").click()
+  await expect(page.locator(".toast")).toContainText("You went back")
 })
 
 test("what is said at the bottom covers no button", async ({ page }) => {

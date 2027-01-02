@@ -123,8 +123,12 @@ with every answer, up to 12 memories.
   screenshots and shared screens.
 - **Automatic approval.** Say nothing while that window shows a new memory, and it is approved. An AI that hears something
   newer can still correct such a memory, unlike one you approved yourself.
+- **Plans.** What an AI wants to rearrange waits for you in the window, on a card in the chat, or with `vixi-memory review`. You
+  see the map before and after and every new sentence, leave out what you do not want, and say yes once. Undo takes it back.
+- **Checkpoints.** Before each larger change the map is kept as it was. Go back with **Settings → Checkpoints** or
+  `vixi-memory checkpoints`.
 
-The last two are off until you turn them on under **Settings**.
+The small window and automatic approval are off until you turn them on under **Settings**.
 
 ## Benchmark
 

@@ -6,10 +6,10 @@ import { useHost } from "../host/use-host"
 import { Icon } from "../parts/icon"
 import { Command, OPEN } from "../parts/parts"
 import { Sum } from "../plan/compare"
-import { possible, sumOf, titleOf, undoneOf } from "../plan/plan"
+import { nowOf, sumOf, undoneOf } from "../plan/now"
 import { Short } from "../plan/short"
+import { useDecide } from "../plan/use-decide"
 import type { Route } from "../route"
-import { useAct } from "../settings/use-act"
 import type { Call } from "./call"
 import { CardFrame } from "./frame"
 import { agentName } from "./say"
@@ -51,7 +51,7 @@ export function PlanCard({ call, onOpen }: Props) {
 }
 
 const BECAME: Record<Exclude<Plan["state"], "waiting">, (plan: Plan) => string> = {
-  applied: ({ counts }) => `Done. ${sumOf(counts)[0].text}.`,
+  applied: (plan) => `Done. ${sumOf(nowOf(plan))[0].text}.`,
   refused: () => "You refused this. Nothing was changed.",
   withdrawn: ({ next }) =>
     next ? "A newer plan took its place." : "It was taken back. Nothing was changed.",
@@ -69,7 +69,7 @@ type AskedProps = Pick<Props, "onOpen"> & {
 
 function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
   const { canGrow } = useHost()
-  const { act, problem, busy } = useAct()
+  const { decide, problem, busy } = useDecide(plan, ask)
   const [isLater, setLater] = useState(false)
   const foot = useRef<HTMLDivElement>(null)
   const isPressed = useRef(false)
@@ -77,8 +77,7 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
 
   const press = async (work: () => Promise<unknown>) => {
     isPressed.current = true
-    await act(work)
-    await ask()
+    await decide(work)
     changed("memory")
   }
   useEffect(() => {
@@ -89,9 +88,12 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
   }, [plan.state, isLater])
 
   const look = (id = plan.id) => void onOpen({ page: "plan", id })
-  const groups = [...possible(plan.groups)]
-  const left = plan.groups.length - groups.length
-  const title = <h3 dir="auto">{titleOf(plan)}</h3>
+  const now = nowOf(plan)
+  const { chosen, can, isSmall } = now
+  const old = plan.groups.length - can.size
+  // Nobody says yes to what they did not see.
+  const canSayYes = mayChange && isSmall && chosen.length > 0
+  const title = <h3 dir="auto">{now.title}</h3>
 
   if (waits && isLater)
     return (
@@ -114,12 +116,13 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
       {title}
       {waits ? (
         <>
-          <Sum counts={plan.counts} />
-          <Short of={plan} />
-          {isKnown && left > 0 && (
+          <Sum of={now} />
+          <Short of={now} />
+          {isKnown && old > 0 && (
             <p className="call-note">
-              {left === 1 ? "One of them has" : `${left} of them have`} changed since, and will stay as{" "}
-              {left === 1 ? "it is" : "they are"}.
+              {old === 1
+                ? "One more has changed since, and stays as it is."
+                : `${old.toLocaleString("en")} more have changed since, and stay as they are.`}
             </p>
           )}
         </>
@@ -136,21 +139,28 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
       )}
       {isKnown && (
         <div className="actions" ref={foot}>
-          {waits && mayChange && (
+          {waits && canSayYes && (
             <button
               className="button strong"
               disabled={busy}
-              onClick={() => void press(() => api.applyPlan(plan.id, groups))}
+              onClick={() =>
+                void press(() =>
+                  api.applyPlan(
+                    plan,
+                    chosen.map(({ n }) => n),
+                  ),
+                )
+              }
             >
               Yes, do it
             </button>
           )}
           {waits && canGrow && (
-            <button className="button" onClick={() => look()}>
+            <button className={canSayYes ? "button" : "button strong"} onClick={() => look()}>
               Review
             </button>
           )}
-          {waits && (mayChange || canGrow) && (
+          {waits && (canSayYes || canGrow) && (
             <button
               className="button"
               onClick={() => {
@@ -161,17 +171,13 @@ function Asked({ plan, mayChange, isKnown, ask, onOpen }: AskedProps) {
               Later
             </button>
           )}
-          {waits && !mayChange && !canGrow && (
+          {waits && !canSayYes && !canGrow && (
             <p className="call-note">
-              To say yes, run <Command>{OPEN}</Command>
+              {isSmall ? "To say yes" : "To see all of it and say yes"}, run <Command>{OPEN}</Command>
             </p>
           )}
           {plan.state === "applied" && mayChange && (
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() => void press(() => api.endPlan(plan.id, "undo"))}
-            >
+            <button className="button" disabled={busy} onClick={() => void press(() => api.undoPlan(plan))}>
               Undo
             </button>
           )}

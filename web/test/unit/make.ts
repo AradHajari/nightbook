@@ -1,3 +1,4 @@
+import { seeded } from "../../mock/seeded"
 import type { Note } from "../../src/api/types"
 
 let made = 0
@@ -44,3 +45,20 @@ export const many = (count: number) =>
     const inner = i % 5 ? "" : `/Part ${(i * 7) % 3}`
     return note(`n${i}`, `${section}/Topic ${topic}${inner}`, { strength: ((i * 31) % 100) / 100 })
   })
+
+/** A map that somebody could have, however odd: 1 to 1,000 memories, also right in the sections, in any number of topics. */
+export function anyMap(seed: number) {
+  const chance = seeded(`map ${seed}`)
+  const upTo = (most: number) => Math.round(most ** chance())
+  const sections = [...SECTIONS, "Unsorted", ...range(12).map((i) => `Own ${i}`)]
+  const own = sections.sort(() => chance() - 0.5).slice(0, upTo(sections.length))
+  const [topics, parts] = [upTo(60), upTo(12)]
+  const [direct, inner, skew] = [chance() ** 2, chance() * 0.8, 1 + 3 * chance()]
+  const one = (of: number) => Math.floor(chance() ** skew * of)
+  return range(upTo(1000)).map((i) => {
+    const place = [own[one(own.length)]]
+    if (chance() > direct) place.push(`Topic ${one(topics)}`)
+    if (place.length === 2 && chance() < inner) place.push(`Part ${one(parts)}`)
+    return note(`n${i}`, place.join("/"))
+  })
+}

@@ -2,11 +2,12 @@ import { beforeAll, describe, expect, test, vi } from "vitest"
 import { madeUpMemory, memoryOf } from "../../mock/memory"
 import { onScreen, wholeOf } from "../../src/map/camera"
 import { inkFor } from "../../src/map/ink"
-import { HIGH, layoutOf, WIDE } from "../../src/map/layout"
+import { EVEN, HIGH, layoutOf, WIDE } from "../../src/map/layout"
+import { touch } from "../../src/map/labels"
 import { AT_REST } from "../../src/map/look"
 import { newSpot, type Scene, type Spot } from "../../src/map/scene"
 import { treeOf, type Topic } from "../../src/map/tree"
-import { note } from "./make"
+import { anyMap, note, range } from "./make"
 
 /** How wide the letters of Inter Tight are, in hundredths of their size. */
 const LETTERS = Object.entries({
@@ -42,11 +43,13 @@ beforeAll(async () => {
   return () => vi.unstubAllGlobals()
 })
 
-/** The whole map of the made-up person in a window, as it comes up. */
-function firstLook(w: number, h: number, memory = madeUpMemory()) {
-  const notes = memory.notes.map(({ id, place, made }) => note(id, place?.join("/"), { made }))
+const mara = (memory = madeUpMemory()) =>
+  memory.notes.map(({ id, place, made }) => note(id, place?.join("/"), { made }))
+
+/** A whole map in a window, as it comes up: that of the made-up person, or another one. */
+function firstLook(w: number, h: number, notes = mara()) {
   const tree = treeOf(notes)
-  const { places } = layoutOf(tree, w < h ? HIGH : WIDE)
+  const { places } = layoutOf(tree, w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE)
   const size = { w, h }
   const bar = { x: 14, y: 14, h: 38 }
   const free = { x: 0, y: 66, w, h: h - 66 }
@@ -117,13 +120,34 @@ describe("the whole map at first sight", () => {
   })
 
   test("where not all have room, those with the most in them have their names", () => {
-    const { scene } = firstLook(1100, 700, memoryOf(1000))
+    const { scene } = firstLook(1100, 700, mara(memoryOf(1000)))
     const topics = scene.spots.filter(({ node }) => node.kind === "topic" && node.up)
     const large = topics.filter(({ node }) => (node as Topic).topics.length)
     expect(topics.some(({ name }) => !name)).toBe(true)
     expect(large.length).toBeGreaterThan(12)
     expect(large.filter(({ name }) => !name).map(({ id }) => id)).toEqual([])
   })
+
+  test("however odd a map is, its sections have their names, and no name lies on another one", () => {
+    const [nameless, onEachOther]: [string[], string[]] = [[], []]
+    for (const seed of range(40))
+      for (const [w, h] of [
+        [1440, 900],
+        [820, 834],
+        [390, 844],
+      ]) {
+        const { spots } = firstLook(w, h, anyMap(seed)).scene
+        const named = spots.filter(({ name }) => name)
+        for (const { id, node, name } of spots)
+          if (node.kind === "topic" && node.depth === 1 && !name) nameless.push(`${id} on ${seed} at ${w}`)
+        named.forEach((one, i) => {
+          const others = named.slice(i + 1).filter((other) => touch(one.name!, other.name!))
+          onEachOther.push(...others.map(({ id }) => `${one.id} and ${id} on ${seed} at ${w}`))
+        })
+      }
+    expect(onEachOther).toEqual([])
+    expect(nameless).toEqual([])
+  }, 60_000)
 
   test.each(SIZES)("%d × %d: the margin is the same on all sides that the map reaches", (w, h) => {
     const { scene, on } = firstLook(w, h)

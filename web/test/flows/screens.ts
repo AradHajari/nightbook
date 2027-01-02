@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { CODES, WORDS } from "../../mock/world"
-import { ask, mustKnow, openMemory, openTopic, panel, search, titled } from "./open"
+import { ask, memories, mustKnow, openMemory, openTopic, panel, search, titled } from "./open"
 
 export async function join(page: Page, code: string) {
   await page.goto("/#/join")
@@ -121,11 +121,26 @@ export const SCREENS: Record<string, Screen> = {
     go: async (page) => {
       await openPlan(page)
       await page.getByRole("radio", { name: /Before/ }).check({ force: true })
-      await page.getByRole("button", { name: /^4 memories to/ }).click()
       await page.getByRole("switch", { name: "Wind in knots" }).click()
     },
   },
   "a plan for one memory": { ticket: "small-plan", go: openPlan },
+  "a plan of every kind": {
+    ticket: "demo",
+    go: async (page) => {
+      await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: await everyKind(page) })
+      await openPlan(page)
+      await page.locator(".fold").click()
+    },
+  },
+  "a plan that was refused": {
+    ticket: "plan",
+    go: async (page) => {
+      await openPlan(page)
+      await page.keyboard.press("r")
+      await expect(page.locator(".became")).toContainText("You refused this.")
+    },
+  },
   "a large plan": { ticket: "large-plan", go: openPlan },
   "a plan that is done": {
     ticket: "plan",
@@ -308,6 +323,43 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("alert")).toBeVisible()
     },
   },
+}
+
+/** Each thing that a plan can do, and a few more moves than are named one by one. */
+async function everyKind(page: Page) {
+  const all = await memories(page)
+  const id = (title: string) => all.find((note) => note.title === title)!.id
+  const waiting = all.filter(({ confirmed, conflictsWith }) => !confirmed && !conflictsWith.length)
+  const moves = ["Vegetarian", "Coffee without milk"].map(id).concat(waiting.slice(0, 3).map(({ id }) => id))
+  return {
+    why: "Habits have a place of their own",
+    topics: [{ from: "Projects/Greenhouse", to: "Projects/Glasshouse" }],
+    changes: [
+      ...moves.map((id) => ({ from: [id], to: [{ place: "Me/Habits" }] })),
+      {
+        from: [id("Works fully offline"), id("Works with no signal at all")],
+        to: [{ title: "Works without a connection", text: "Tidemark works without a connection." }],
+      },
+      {
+        from: [id("Uses pnpm in every project")],
+        to: [
+          {
+            title: "pnpm, not npm",
+            text: "Uses pnpm in every project, and never npm.",
+            place: "How I work/Tools",
+          },
+          { title: "Lockfiles are read", text: "A lockfile is read before it goes in.", place: "Work" },
+        ],
+      },
+      { from: [id("Noor reviews the design")], to: [{ about: ["Tidemark", "Anchor alarm"] }] },
+      { from: [id("Config is TOML")], to: [{ title: "TOML for all that is set by hand" }] },
+      { from: [id("Version 3 ships before 1 May")], to: [] },
+      {
+        from: [],
+        to: [{ title: "No calls on Fridays", text: "There are no calls on Fridays.", place: "Work" }],
+      },
+    ],
+  }
 }
 
 export async function openPlan(page: Page) {

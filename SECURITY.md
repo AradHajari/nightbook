@@ -46,8 +46,8 @@ Include the steps to reproduce it, your system and `vixi-memory --version`. You 
 - **The address is another one each time** the process starts, so nobody can wait for you at an old one.
 - **No key is read:** to stay out of the way of somebody who types, the small window on macOS asks the system how many
   seconds ago a key was pressed, never which one, and that needs no permission.
-- **Agents get five tools**: search, read, save or move a memory, hide one and show the map. They cannot erase, approve, share, or
-  change settings, and hiding can be undone.
+- **Agents get six tools**: search, read, save or move a memory, hide one, propose to rearrange several and show the map. What they
+  propose waits for your yes. They cannot erase, approve, share, or change settings, and hiding can be undone.
 
 ## Between your computers
 

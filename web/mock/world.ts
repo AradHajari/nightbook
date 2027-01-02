@@ -15,6 +15,7 @@ import type {
   Lost,
   Note,
   Plan,
+  WayBack,
   Offer,
   Pairing,
   Project,
@@ -94,14 +95,26 @@ export class Refusal extends Error {
   readonly status: number
   readonly help: string | null
   readonly needs: Needs | null
+  /** What it was about, as it is by now. */
+  readonly now: { plan?: Plan; checkpoint?: WayBack }
 
-  constructor(message: string, help: string | null = null, status = 400, needs: Needs | null = null) {
+  constructor(
+    message: string,
+    help: string | null = null,
+    status = 400,
+    needs: Needs | null = null,
+    now: Refusal["now"] = {},
+  ) {
     super(message)
     this.help = help
     this.status = status
     this.needs = needs
+    this.now = now
   }
 }
+
+const CHANGED = "Something in it changed since you read it, so nothing was done"
+const changedSince = (now: Refusal["now"], text = CHANGED) => new Refusal(text, null, 409, "reading", now)
 
 type Query = { get: (name: string) => string | null }
 type Body = Record<string, unknown>
@@ -280,7 +293,8 @@ export class World {
     if (at === "GET checkpoints")
       return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
     if (at === "POST checkpoints") {
-      this.wayBack(parts[1])
+      const now = this.wayBack(parts[1])
+      if (body.mark !== now.mark) throw changedSince({ checkpoint: now })
       const checkpoint = this.plans.goBack(parts[1], (body.without ?? []) as string[])
       this.tell("memory")
       return { checkpoint }
@@ -580,7 +594,7 @@ export class World {
     return plan
   }
 
-  private changePlan(id: string, { do: what, groups }: Body) {
+  private changePlan(id: string, { do: what, groups, mark }: Body) {
     const plan = this.plan(id)
     const chosen = groups as number[]
     for (const one of plan.groups)
@@ -589,15 +603,15 @@ export class World {
           throw new Refusal(`Group ${one.n} needs group ${n}. Choose both, or neither`)
     const isRight =
       what === "apply"
-        ? this.plans.apply(id, chosen)
-        : plan.state === (what === "refuse" ? "waiting" : "applied")
-    if (!isRight)
-      throw new Refusal(
-        "Something in it changed since you read it, so nothing was done",
-        null,
-        409,
-        "reading",
-      )
+        ? mark === plan.mark && this.plans.apply(id, chosen)
+        : what === "refuse"
+          ? plan.state === "waiting"
+          : plan.state === "applied" && mark === plan.mark
+    if (!isRight) {
+      const isTaken = plan.state === "withdrawn" && plan.next
+      const text = isTaken ? "A newer plan took the place of this one, so nothing was done" : undefined
+      throw changedSince({ plan }, text)
+    }
     if (what === "refuse") this.plans.refuse(id)
     if (what === "undo") this.plans.undo(id)
     this.tell("memory", "activity")

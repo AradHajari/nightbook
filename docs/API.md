@@ -2,7 +2,8 @@
 
 The window of Vixi Memory talks to the background process over HTTP on `127.0.0.1`. AI apps do not use this; they use MCP. The
 window in a chat reads the same addresses as MCP resources (`ui://vixi-memory/api/map`). Because an AI can do that too,
-there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was forgotten.
+there is only `state`, `map`, `notes`, `search`, `around` and one of the `plans` by its id, all without past chats and without
+anything that was forgotten.
 
 - `vixi-memory open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
   to `POST /api/session` `{ticket}`, gets `{token}`, keeps that in `sessionStorage` and clears the address bar. Every
