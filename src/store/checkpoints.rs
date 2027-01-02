@@ -95,7 +95,7 @@ impl Store {
                 hidden: into.is_some(),
                 into: into.unwrap_or_default(),
                 confirmed: self.has_mark(&note.id, Field::Confirmed)?,
-                stands: self.is_shown(&note.id)? && self.replaced_by(&note.id)?.is_none(),
+                stands: self.stands(&note.id)?,
                 id: note.id,
                 title: note.title,
                 place: note.place,
@@ -247,7 +247,11 @@ impl Store {
                 let into = self.ids("SELECT new FROM instead WHERE old=?", id)?;
                 if goes.contains(id) {
                     bodies.extend(self.is_shown(id)?.then(|| Body::mark(id.clone(), Field::Hidden, true)));
-                } else if !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
+                } else if !into.is_empty()
+                    && into.iter().all(|id| goes.contains(id))
+                    // What it corrects was split, merged or forgotten then, and is so again.
+                    && !self.past(id)?.keys().any(|id| old.get(id).is_some_and(|note| note.hidden))
+                {
                     bodies.extend(self.marks(&[(id.clone(), Field::Hidden, false)])?);
                 }
                 continue;

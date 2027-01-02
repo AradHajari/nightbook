@@ -459,3 +459,46 @@ fn what_nobody_may_miss_stays_there_in_a_merge_and_moves_only_with_a_yes() {
     apply(&mut store, &plan);
     assert_eq!(view(&store, &nuts).spot.place, ["Me", "Health"]);
 }
+
+#[test]
+fn a_part_that_was_forgotten_does_not_come_back_beside_what_it_was_split_from() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let split = json!({"changes": [{"from": [node.id], "to": [{"text": "Harbor uses Node"}, {"text": "Version 24"}]}]});
+    let split = propose(&mut store, split);
+    let split = apply(&mut store, &split);
+    let part = made(&store, &split).remove(0);
+    let forget = propose(&mut store, json!({"changes": [{"from": [part.id], "to": []}]}));
+    let forget = apply(&mut store, &forget);
+    // The newest is from before it was forgotten, the one before that from before the split.
+    let before = store.checkpoints().unwrap()[1].id.clone();
+    store.go_back(before.as_str(), &[]).unwrap();
+    let merge = json!({"changes": [{"from": [pnpm.id, node.id], "to": [{"text": "Harbor uses pnpm and Node 24"}]}]});
+    let merge = propose(&mut store, merge);
+    apply(&mut store, &merge);
+    // Another computer does not know that going back took the plan back too.
+    store.db.execute("UPDATE plan SET state='applied' WHERE id=?", [forget.id.as_str()]).unwrap();
+    let now = map(&store);
+    assert!(refused(store.undo_plan(forget.id.as_str())).groups[0].outdated);
+    assert_eq!(map(&store), now);
+}
+
+#[test]
+fn going_back_to_a_split_brings_no_correction_back_that_came_after_it_was_undone() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let split = json!({"changes": [{"from": [node.id], "to": [{"text": "Harbor uses Node"}, {"text": "Version 24"}]}]});
+    let split = propose(&mut store, split);
+    let split = apply(&mut store, &split);
+    let then = map(&store);
+    let before = store.keep("", None, &store.map().unwrap()).unwrap();
+    store.undo_plan(split.id.as_str()).unwrap();
+    let corrected = Note { place: node.place.clone(), ..note("Harbor uses Node 26", &[&node]) };
+    store.write(vec![Body::Note(corrected.clone()), mark(&corrected.id, Field::Confirmed, true)]).unwrap();
+    let merge =
+        json!({"changes": [{"from": [pnpm.id, corrected.id], "to": [{"text": "Harbor uses pnpm and Node 26"}]}]});
+    let merge = propose(&mut store, merge);
+    let merge = apply(&mut store, &merge);
+    let both = made(&store, &merge).remove(0);
+    store.mark(&[(both.id, Field::Hidden, true)]).unwrap();
+    store.go_back(before.as_str(), &[]).unwrap();
+    assert_eq!(map(&store), then);
+}

@@ -20,7 +20,7 @@ enum Act {
     Move(usize, usize),
     Undo(usize),
     GoBack(usize),
-    /// All that another computer has, or so much of what it wrote first.
+    /// All that another computer has, or the first changes of it.
     Hear(usize, Option<usize>),
 }
 
@@ -182,7 +182,11 @@ impl Told {
 fn hear(stores: &mut [Store], me: usize, from: usize, some: Option<usize>) {
     let mut records = stores[from].records().unwrap();
     records.sort_by(|one, other| one.stamp.cmp(&other.stamp));
-    records.truncate(some.unwrap_or(usize::MAX));
+    // What one change wrote comes together.
+    if let Some(next) = some.and_then(|some| records.get(some)).map(|next| (next.stamp.at, next.stamp.by.clone())) {
+        let whole = records.iter().take_while(|one| (one.stamp.at, &one.stamp.by) < (next.0, &next.1)).count();
+        records.truncate(whole);
+    }
     stores[me].apply(&records).unwrap();
 }
 

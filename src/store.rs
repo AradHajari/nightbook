@@ -1367,6 +1367,10 @@ impl Store {
         project.map_or(Ok(false), |name| Ok(!self.is_hidden(&[id.as_str(), project_id(&name).as_str()])?))
     }
 
+    fn stands(&self, id: &Id) -> Result<bool> {
+        Ok(self.is_shown(id)? && self.replaced_by(id)?.is_none())
+    }
+
     pub fn has_mark(&self, id: &Id, field: Field) -> Result<bool> {
         let sql = "SELECT 1 FROM mark WHERE target=? AND field=? AND is_on";
         Ok(self.db.prepare_cached(sql)?.exists([id.as_str(), field.name()])?)

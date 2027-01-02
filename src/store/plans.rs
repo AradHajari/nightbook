@@ -169,6 +169,9 @@ struct Undo {
     marks: Vec<(Id, Field, bool, Option<String>)>,
     /// What the plan made, as it made it.
     made: Vec<(Id, String)>,
+    /// What the hidden ones came from, the version of the mark that hides that, and whether it stood beside them.
+    #[serde(default)]
+    from: Vec<(Id, Option<String>, bool)>,
 }
 
 /// A plan as it is kept.
@@ -647,6 +650,13 @@ impl Store {
                 for (id, field, _, version) in &mut undo.marks {
                     *version = store.marked(id, *field)?.map(|stamp| stamp.word());
                 }
+                for id in undo.marks.iter().filter(|(_, field, ..)| *field == Field::Hidden).map(|(id, ..)| id) {
+                    for old in store.past(id)?.into_keys().filter(|old| old != id) {
+                        let version = store.marked(&old, Field::Hidden)?.map(|stamp| stamp.word());
+                        let stands = store.stands(&old)?;
+                        undo.from.push((old, version, stands));
+                    }
+                }
             }
             plan.state = State::Applied;
             store.decide(&plan)?;
@@ -697,10 +707,14 @@ impl Store {
                     } else {
                         is_same &= *field != Field::Hidden;
                     }
-                    // What it was made of came back some other way.
-                    for old in store.ids("SELECT old FROM became WHERE new=?", id)? {
-                        is_same &= *field != Field::Hidden || !store.is_shown(&old)?;
-                    }
+                }
+                // What it came from came back some other way, and may be in something else by now.
+                for (id, version, stood) in &undo.from {
+                    let is_as_it_was = store.marked(id, Field::Hidden)?.map(|stamp| stamp.word()) == *version;
+                    is_same &= store.is_erased(id)?
+                        || is_as_it_was && (*stood || !store.stands(id)?)
+                        || store.has_mark(id, Field::Hidden)?
+                            && store.ids("SELECT new FROM became WHERE old=?", id)?.is_empty();
                 }
                 group.outdated = !is_same || notes.is_empty() && !undo.notes.is_empty();
                 if !group.outdated {
