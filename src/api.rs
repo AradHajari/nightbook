@@ -50,7 +50,7 @@ impl std::error::Error for Missing {}
 
 /// What should change is not any more as the person read it. An app that shows the window in a frame passes on what it
 /// `needs`, and not the status.
-fn stale() -> Error {
+pub fn stale() -> Error {
     let text = "This memory was changed since you read it, so nothing was saved".to_owned();
     Trouble { text, help: None, needs: Some(Needs::Reading) }.into()
 }

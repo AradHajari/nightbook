@@ -118,8 +118,8 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
                         // For the card. The agent does not see it.
                         result["_meta"] = json!({"vixi-memory/activity": did});
                         if let Some(door) = app.door.get().filter(|_| lock(&app.settings).cards) {
-                            result["_meta"]["vixi-memory/card"] =
-                                json!({"at": door.address(), "key": door.key(&Did::of(&did))});
+                            let what = Did::of(&did, &lock(&app.store)).unwrap_or(Did::Nothing);
+                            result["_meta"]["vixi-memory/card"] = json!({"at": door.address(), "key": door.key(&what)});
                         }
                         app.did(Activity { process: client.process, ..did });
                     }
