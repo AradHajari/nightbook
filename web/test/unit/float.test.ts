@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import type { Activity, Named } from "../../src/api/types"
+import type { Activity, Named, Plan } from "../../src/api/types"
 import { Line } from "../../src/float/line"
 import { firstInView } from "../../src/float/steps"
 
@@ -24,6 +24,43 @@ const show = () => line.next()?.activities.map(({ notes }) => notes[0].id) ?? nu
 
 beforeEach(() => {
   line = new Line()
+})
+
+describe("what one call changed", () => {
+  const change = (tool: Activity["tool"] = "rearrange", notes = [named("a")]) =>
+    did({ tool, notes, plan: {} as Plan })
+
+  test("is shown by itself, and comes only once", () => {
+    const one = change()
+    expect(line.add(one, 0)).toBe("next")
+    expect(line.next()).toEqual({ kind: "change", activities: [one] })
+    expect(line.next()).toBe(null)
+  })
+
+  test("waits for what can be undone, and nothing takes it away", () => {
+    line.add(saved("a"), 0)
+    line.next()
+    expect(line.add(change("forget"), 0)).toBe(null)
+    expect(line.add(change(), 0)).toBe(null)
+    expect(line.next()?.kind).toBe("change")
+    expect(line.add(saved("b"), 0)).toBe(null)
+    expect(line.add(found("c"), 0)).toBe(null)
+    expect(show()).toEqual(["b"])
+    expect(line.next()?.kind).toBe("change")
+  })
+
+  test("is more than a lookup", () => {
+    line.add(found("a"), 0)
+    line.next()
+    expect(line.add(change(), 0)).toBe("next")
+  })
+
+  test("is as small as a lookup if one memory moved", () => {
+    expect(line.add(change("move"), 0)).toBe("next")
+    expect(line.add(change("move", [named("b")]), 0)).toBe(null)
+    expect(line.next()?.kind).toBe("change")
+    expect(line.add(change("move", [named("c")]), 10 * SECOND)).toBe(null)
+  })
 })
 
 describe("new memories", () => {
@@ -53,24 +90,6 @@ describe("new memories", () => {
     expect(line.add(found("other"), 40 * SECOND)).toBe(null)
     expect(show()).toBe(null)
   })
-})
-
-test("what was forgotten comes together too, after what was saved", () => {
-  line.add(did({ tool: "forget", notes: [named("a")] }), 0)
-  line.add(did({ tool: "forget", notes: [named("b")] }), 0)
-  line.add(saved("c"), 0)
-  expect(show()).toEqual(["c"])
-  expect(show()).toEqual(["a", "b"])
-  expect(line.current?.kind).toBe("forgotten")
-})
-
-test("one that was moved is as small a thing as a lookup", () => {
-  const moved = (note: string) => did({ tool: "move", notes: [named(note)] })
-  expect(line.add(moved("a"), 0)).toBe("next")
-  expect(line.add(moved("b"), 0)).toBe(null)
-  expect(show()).toEqual(["a"])
-  expect(line.current?.kind).toBe("moved")
-  expect(line.add(moved("c"), 10 * SECOND)).toBe(null)
 })
 
 test("what only may matter is no news", () => {

@@ -101,7 +101,7 @@
       const root = document.documentElement
       const chat = document.querySelector("main")
       const canWrite = asked.has("write")
-      const READABLE = /^(state|map|notes|search|around)\b/
+      const READABLE = /^(state|map|notes|search|around|plans\/)\b/
       let theme = asked.get("theme") ?? "dark"
 
       /** Every message of the windows, for the tests. */

@@ -16,7 +16,10 @@ export const readMap = (page: Page) =>
     window.picture = { texts: [], discs: [] }
     const paint = CanvasRenderingContext2D.prototype
     const { clearRect, fillText, arc } = paint
-    const isMap = (canvas: HTMLCanvasElement) => canvas.parentElement?.classList.contains("map")
+    /** What changed has a map of its own, over that of the window. */
+    const isMap = (canvas: HTMLCanvasElement) =>
+      canvas.parentElement?.classList.contains("map") &&
+      (canvas.closest(".compare") || !document.querySelector(".compare"))
     paint.clearRect = function (...box) {
       if (isMap(this.canvas)) window.picture = { texts: [], discs: [] }
       clearRect.apply(this, box)
@@ -60,7 +63,8 @@ export async function find(page: Page, name: string | RegExp, least?: number) {
   const isIt = ({ text }: Text) => (typeof name === "string" ? text === name : name.test(text))
   const found = (await names(page, least)).find(isIt)
   expect(found, `${name} is on the map`).toBeDefined()
-  const { x, y } = (await page.locator(".map canvas").boundingBox())!
+  // A plan has a map of its own, over that of the window.
+  const { x, y } = (await page.locator(".map canvas").last().boundingBox())!
   return { x: x + found!.x + found!.w / 2, y: y + found!.y + found!.h / 2 }
 }
 

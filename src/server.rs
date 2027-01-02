@@ -3,20 +3,20 @@
 use crate::{
     api,
     app::{App, explain},
-    asker, browser, float,
+    asker, browser, card, float,
     home::Home,
     login::{self, AtLogin},
     mcp,
     recall::lock,
-    share::Trouble,
-    store::{Saved, Store},
+    share::{Needs, Trouble},
+    store::{Saved, Store, checkpoints::AnotherWay, plans::Otherwise},
 };
 use anyhow::{Context, Result};
 use axum::{
     Router,
     body::{Body, Bytes},
     extract::{ConnectInfo, Query, Request, State},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response, Sse, sse::Event},
     routing::{any, get, post},
@@ -149,6 +149,8 @@ async fn serve(home: Home) -> Result<()> {
     let address =
         Address { port, token: token.clone(), version: env!("CARGO_PKG_VERSION").into(), process: std::process::id() };
     app.home.write("process.json", &address)?;
+    // The window lives without it.
+    let cards = open_door(&app);
     let server =
         Arc::new(Server { app: app.clone(), token, port, tickets: Mutex::default(), stop: tokio::sync::Notify::new() });
 
@@ -167,6 +169,11 @@ async fn serve(home: Home) -> Result<()> {
         .layer(from_fn_with_state(server.clone(), check_origin))
         .with_state(server.clone())
         .into_make_service_with_connect_info::<SocketAddr>();
+
+    match cards {
+        Ok(listener) => drop(tokio::spawn(axum::serve(listener, for_cards(server.clone())).into_future())),
+        Err(error) => eprintln!("The way for the cards in chats: {error:#}"),
+    }
 
     std::thread::spawn({
         let app = app.clone();
@@ -221,7 +228,8 @@ async fn serve(home: Home) -> Result<()> {
                         }
                     }
                     let is_watched = server.app.changes.receiver_count() > 0;
-                    if idle > IDLE && !is_watched && !server.app.is_sharing() {
+                    let has_cards = server.app.door.get().is_some_and(card::Door::is_needed);
+                    if idle > IDLE && !is_watched && !has_cards && !server.app.is_sharing() {
                         return;
                     }
                 }
@@ -388,6 +396,68 @@ async fn session(State(server): Shared, ConnectInfo(them): ConnectInfo<SocketAdd
     }
 }
 
+// ---- the cards in chats ----
+
+/// The header with the key of a card, which goes into no address and so into no log.
+const KEY: &str = "x-card";
+/// Who guesses a key waits so long for each answer.
+const WRONG: Duration = Duration::from_millis(300);
+
+fn open_door(app: &App) -> Result<tokio::net::TcpListener> {
+    let listener = card::listen(&app.home)?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let door = card::Door::new(&lock(&app.store), port)?;
+    let listener = tokio::net::TcpListener::from_std(listener)?;
+    let _ = app.door.set(door);
+    Ok(listener)
+}
+
+/// Nothing but the cards is at their port. It stays the same, so that the cards of older chats find it, and the window has
+/// another one each time.
+fn for_cards(server: Arc<Server>) -> axum::extract::connect_info::IntoMakeServiceWithConnectInfo<Router, SocketAddr> {
+    Router::new().fallback(card).with_state(server).into_make_service_with_connect_info::<SocketAddr>()
+}
+
+/// A card is a page without an origin, in an app that we do not know. So any page may ask, and only the key counts.
+async fn card(server: Shared, them: ConnectInfo<SocketAddr>, request: Request) -> Response {
+    let mut answer = if request.method() == Method::OPTIONS {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        with_key(server, them, request).await
+    };
+    for (name, value) in [
+        ("access-control-allow-origin", "*"),
+        ("access-control-allow-headers", "x-card, content-type"),
+        ("access-control-allow-private-network", "true"),
+        ("cache-control", "no-store"),
+        ("x-content-type-options", "nosniff"),
+    ] {
+        answer.headers_mut().insert(name, value.parse().unwrap());
+    }
+    answer
+}
+
+async fn with_key(State(server): Shared, ConnectInfo(them): ConnectInfo<SocketAddr>, request: Request) -> Response {
+    let did = server.app.door.get().and_then(|door| {
+        let text = |name: &str| request.headers().get(name)?.to_str().ok();
+        let is_right = request.uri().path().starts_with("/card/")
+            && text("host")? == format!("127.0.0.1:{}", door.port)
+            && browser::is_the_person(them, door.port);
+        door.open(text(KEY)?).filter(|_| is_right)
+    });
+    // The same answer whatever was wrong.
+    let Some(did) = did else {
+        tokio::time::sleep(WRONG).await;
+        return fail(StatusCode::FORBIDDEN, "This is not for you", None);
+    };
+    server.app.touch();
+    asked(server, request, "/card/", move |app, method, path, query, body| {
+        card::handle(app, &did, method, path, query, body)
+    })
+    .await
+}
+
 // ---- answers ----
 
 /// Nothing at all is fine, and something that is not JSON is not.
@@ -406,23 +476,42 @@ async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Re
 }
 
 async fn window(State(server): Shared, request: Request) -> Response {
+    asked(server, request, "/api/", |app, method, path, query, body| {
+        api::handle(app, api::Viewer::Person, method, path, query, body)
+    })
+    .await
+}
+
+async fn asked(
+    server: Arc<Server>,
+    request: Request,
+    start: &'static str,
+    answer: impl FnOnce(&App, &str, &str, &HashMap<String, String>, &Value) -> Result<Value> + Send + 'static,
+) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = axum::body::to_bytes(body, MOST_BYTES).await else {
         return fail(StatusCode::PAYLOAD_TOO_LARGE, "That is too much at once", None);
     };
     let Some(body) = json(&body) else { return not_json() };
-    let answer = work(move || {
+    let done = work(move || {
         let query: HashMap<String, String> = Query::try_from_uri(&parts.uri).map(|query| query.0).unwrap_or_default();
-        let path = parts.uri.path().trim_start_matches("/api/");
-        api::handle(&server.app, api::Viewer::Person, parts.method.as_str(), path, &query, &body)
+        let path = parts.uri.path().trim_start_matches(start);
+        answer(&server.app, parts.method.as_str(), path, &query, &body)
             .map_err(|error| (api::status(&error), server.app.explain(error)))
     });
-    match answer.await {
+    match done.await {
         Ok(Ok(value)) => axum::Json(value).into_response(),
         Ok(Err((status, error))) => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             let Trouble { text, help, needs } = Trouble::of(&error);
-            (status, axum::Json(json!({"error": text, "help": help, "needs": needs}))).into_response()
+            let mut answer = json!({"error": text, "help": help, "needs": needs});
+            if let Some(Otherwise(plan)) = error.downcast_ref() {
+                (answer["needs"], answer["plan"]) = (json!(Needs::Reading), json!(plan));
+            }
+            if let Some(AnotherWay(way)) = error.downcast_ref() {
+                (answer["needs"], answer["checkpoint"]) = (json!(Needs::Reading), json!(way));
+            }
+            (status, axum::Json(answer)).into_response()
         }
         Err(answer) => answer,
     }

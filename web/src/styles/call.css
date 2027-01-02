@@ -90,3 +90,14 @@
 .bones .memory-text i:first-child {
   width: 100%;
 }
+
+.call-foot {
+  min-height: max(2.25rem, var(--target));
+  padding-left: 2.125rem;
+  margin-top: 0.75rem;
+}
+
+.call-foot p {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}

@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { api, type Problem } from "./api/client"
 import type { Note, Pairing } from "./api/types"
 import { EmptyMap } from "./empty"
 import { Help } from "./help"
 import { askFor, useHost } from "./host/use-host"
 import { keep, useKept } from "./kept"
+import { pressButton, useKeys } from "./keys"
 import { ListView } from "./list/list"
 import { UNSORTED } from "./map/colours"
 import { AT_REST, type Look } from "./map/look"
@@ -22,6 +23,8 @@ import { Panel } from "./panel/panel"
 import { mayGoTo } from "./panel/place"
 import { TopicPanel } from "./panel/topic"
 import { Way } from "./panel/way"
+import { CheckpointView } from "./plan/checkpoint-view"
+import { PlanView } from "./plan/plan-view"
 import { MemoryButtons } from "./parts/memory-buttons"
 import { Failed, IconButton, Loading } from "./parts/parts"
 import { Toaster } from "./parts/toaster"
@@ -29,6 +32,7 @@ import { currentRoute, go, goBack, useRoute, type Route } from "./route"
 import { SearchField } from "./search/search"
 import { useSearch } from "./search/use-search"
 import { Chats } from "./settings/chats"
+import { Checkpoints } from "./settings/checkpoints"
 import { Forgotten } from "./settings/forgotten"
 import { LostComputers } from "./settings/lost"
 import { AddComputer, AddWay, JoinComputer } from "./settings/pairing"
@@ -38,7 +42,7 @@ import { FirstRun, isFirstRun } from "./start/first-run"
 import { wayOf } from "./words"
 
 const STAGES = ["add", "way", "join", "recovery", "lost"]
-const PAGES = ["settings", "chats", "forgotten"]
+const PAGES = ["settings", "chats", "forgotten", "plan", "checkpoints", "checkpoint"]
 
 export function Window({ offline }: { offline: Problem | null }) {
   const { state, notes, tree } = useVixiMemory()
@@ -92,6 +96,9 @@ export function Window({ offline }: { offline: Problem | null }) {
         {route.page === "settings" && <Settings at={route.at} onHelp={() => setHelp(true)} />}
         {route.page === "chats" && <Chats />}
         {route.page === "forgotten" && <Forgotten />}
+        {route.page === "checkpoints" && <Checkpoints />}
+        {route.page === "checkpoint" && <CheckpointView key={route.id} id={route.id} />}
+        {route.page === "plan" && <PlanView key={route.id} id={route.id} />}
         {route.page === "add" && <AddComputer onClose={closeStage} />}
         {route.page === "way" && <AddWay known={route.known} />}
         {route.page === "join" && <JoinComputer onClose={closeStage} />}
@@ -216,11 +223,7 @@ function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
       if (route.page === "home") askFor("inline")
       close()
     } else {
-      const button = document.querySelector<HTMLElement>(
-        `.panel [data-key="${CSS.escape(key.toLowerCase())}"]`,
-      )
-      if (!button || button.closest("[inert]")) return false
-      button.click()
+      return pressButton(".panel", key)
     }
     return true
   })
@@ -400,34 +403,14 @@ function useGoOnAdding(stage: Pairing["stage"] | undefined) {
   }, [stage])
 }
 
-type Press = { key: string; isCommand: boolean; isWriting: boolean }
-
-/** Keys count while `isOn`, and no dialog is open. `press` says whether the key meant something. */
-function useKeys(isOn: boolean, press: (pressed: Press) => boolean) {
-  const latest = useRef({ isOn, press })
-  useLayoutEffect(() => {
-    latest.current = { isOn, press }
-  })
-  useLayoutEffect(() => {
-    const listen = (event: KeyboardEvent) => {
-      const { isOn, press } = latest.current
-      if (!isOn || event.altKey || document.querySelector("dialog[open]")) return
-      const field = (event.target as Element).closest("input:not([type=radio], [type=checkbox]), textarea")
-      const isCommand = event.metaKey || event.ctrlKey
-      if (press({ key: event.key, isCommand, isWriting: field !== null })) event.preventDefault()
-    }
-    addEventListener("keydown", listen)
-    return () => removeEventListener("keydown", listen)
-  }, [])
-}
-
 /** One step out of a page that lies over the map. */
 function leave(page: Route["page"], closeStage: () => void) {
   if (page === "way" || page === "join") goBack()
   else if (page === "add" || page === "recovery") closeStage()
-  else if (page === "chats" || page === "forgotten") go({ page: "settings", at: "kept" })
+  else if (page === "chats" || page === "forgotten" || page === "checkpoints")
+    go({ page: "settings", at: "kept" })
   else if (page === "settings") go({ page: "home" })
-  // Recovery words are long to type, so no key throws them away.
+  // Recovery words are long to type, so no key throws them away. What is compared knows itself where it leads.
   else return false
   return true
 }

@@ -1,3 +1,10 @@
+/* So a script reads it as a colour, and not as the words below. */
+@property --page {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #080910;
+}
+
 :root {
   color-scheme: dark light;
 

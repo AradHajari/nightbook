@@ -1,6 +1,7 @@
-import type { Activity, Around, Mark, Note, Named } from "../api/types"
-import { branchesOf, leafOf, plain, type Act, type Below, type Branch, type Leaf } from "../branch/branch-of"
-import { count, unmarked } from "../words"
+import type { Activity, Around, Note, Named } from "../api/types"
+import { branchesOf, leafOf, plain, type Below, type Branch, type Leaf } from "../branch/branch-of"
+import { memories } from "../plan/plain"
+import { unmarked } from "../words"
 import type { Call } from "./call"
 
 export type Saying =
@@ -9,9 +10,6 @@ export type Saying =
   /** It is not known yet what there is, only how much of it. */
   | { is: "wait"; head: string; leaves: number }
   | { is: "branches"; head: string; branches: Branch[]; after: string | null }
-
-/** What the person did here a moment ago, and what takes it back. */
-export type Undos = ReadonlyMap<string, Act>
 
 const NAMES: Record<string, string> = {
   claude: "Claude",
@@ -27,81 +25,84 @@ const NAMES: Record<string, string> = {
 export const agentName = (id: string | null) =>
   id !== null && Object.hasOwn(NAMES, id) ? NAMES[id] : "An AI app"
 
-const some = (n: number) => (n === 1 ? "a memory" : count(n, "memory", "memories"))
-const DID = { recall: "used", remember: "saved", move: "changed", forget: "forgot" }
+const DID = { recall: "used", remember: "saved", move: "changed", forget: "removed", rearrange: "changed" }
+
 type Who = Did & { agent: string | null; near?: boolean }
 
-/** "Claude used 2 memories". Only one that was somewhere else before was moved. */
-export const headOf = ({ tool, agent, known, near }: Who, n: number, isMoved = false) => {
+/** "Claude used 2 memories". Of a memory that got another title or place, or other words, `did` says what it was. */
+export const headOf = ({ tool, agent, known, near }: Who, n: number, did = DID[tool]) => {
   if (known) return `${agentName(agent)} already knew this`
-  if (near) return `${agentName(agent)} found ${some(n)} that may matter`
-  return `${agentName(agent)} ${isMoved ? "moved" : DID[tool]} ${some(n)}`
+  if (near) return `${agentName(agent)} found ${memories(n)} that may matter`
+  return `${agentName(agent)} ${did} ${memories(n)}`
 }
 
 const line = (text: string): Saying => ({ is: "line", text })
 
 /**
  * One call in plain words. The call names its memories itself, so they are there at once and stay, whatever becomes of the
- * chat. `around` adds how they are now. `offline`: nothing can be asked now, and so nothing can be changed here.
+ * chat. `around` adds how they are now.
  */
-export function say(call: Call, around: Around | null, offline = false, undos: Undos = new Map()): Saying {
-  const saying = sayCall(call, around, offline, undos)
-  if (!offline || saying.is !== "branches") return saying
-  const still = ({ below, ...leaf }: Leaf): Leaf => ({ ...leaf, below: below && { ...below, acts: [] } })
-  return {
-    ...saying,
-    branches: saying.branches.map(({ place, leaves }) => ({ place, leaves: leaves.map(still) })),
+export function say(call: Call, around: Around | null, offline = false): Saying {
+  const { tool, state, notes, agent, known } = call
+  if (state === "running") return sayRunning(call)
+  if (state === "stopped" || state === "failed") {
+    if (tool === "recall")
+      return line(
+        state === "stopped" ? "The search in the memory was stopped." : "The memory could not be searched.",
+      )
+    if (tool === "rearrange") return line("Nothing was changed.")
+    return tool === "forget" ? line("Nothing was removed.") : sayAsked(call, FAILED)
   }
+  if (tool === "forget" && known) return line("It was removed already.")
+  if (call.chats) {
+    return line(
+      `${agentName(agent)} ${tool === "forget" ? "removed something from" : "looked in"} past chats.`,
+    )
+  }
+  if (tool === "rearrange") return line(`${agentName(agent)} changed the memory.`)
+  if (!notes.length)
+    return tool === "forget"
+      ? line(`${agentName(agent)} removed something from the memory.`)
+      : line(`${agentName(agent)} looked in the memory. Nothing directly about this.`)
+  return sayFound(call, around, offline)
 }
 
-function sayCall(call: Call, around: Around | null, offline: boolean, undos: Undos): Saying {
-  const { tool, state, notes, asks } = call
-  if (state === "running") return sayRunning(call)
-  if (tool === "forget") return sayForgotten(call, around, offline, undos)
-  if (state === "stopped")
-    return tool === "recall" ? line("The search in the memory was stopped.") : sayAsked(call, FAILED)
-  if (state === "failed")
-    return tool === "recall" ? line("The memory could not be searched.") : sayAsked(call, FAILED)
-  if (call.chats) return line(`${agentName(call.agent)} looked in past chats.`)
-  if (!notes.length)
-    return line(`${agentName(call.agent)} looked in the memory. Nothing directly about this.`)
+/** Whether it changed something, so that there is something to take back. */
+export const isChange = ({ tool, state, known, notes, plan }: Call) =>
+  state === "done" && !known && (plan !== null || (tool === "remember" && notes.length === 1))
 
-  const there = around?.notes.filter(
-    ({ note, newer }) => !(newer ?? note).hidden || undos.has((newer ?? note).id),
-  )
-  // It stays moved, also when somebody has changed its words since.
-  const isMoved = tool === "move" && ((asks.place.length > 0 && !asks.title) || Boolean(there?.[0]?.note.was))
-  const head = headOf(call, notes.length, isMoved)
-  const now = there && leavesOf(there, around!, call, undos)
+function sayFound(call: Call, around: Around | null, offline: boolean): Saying {
+  const { notes } = call
+  const there = around?.notes.filter(({ note, newer }) => !(newer ?? note).hidden)
+  const head = headOf(call, notes.length)
+  const now = there && leavesOf(there, around!, call)
   const leaves = notes.flatMap((named): Leaf[] => {
     const at = there?.findIndex(({ note }) => note.id.startsWith(named.id)) ?? -1
     if (at >= 0) return [now![at]]
     if (!named.title) return []
-    if (around) return [leafOfNamed(named, { text: "Forgotten since" }, true)]
-    return [leafOfNamed(tool === "remember" && !call.known ? { ...named, text: asks.text } : named)]
+    return [around ? leafOfNamed(named, { text: "Removed since" }, true) : leafOfNamed(named)]
   })
   if (!leaves.length) {
     if (!around) return offline ? line(`${head}.`) : { is: "wait", head, leaves: notes.length }
     const [it, they] = call.known || call.near ? [". It was", ". They were"] : [" that was", " that were"]
-    const all = notes.length === 1 ? it : they
-    return line(`${head}${all} forgotten since.`)
+    return line(`${head}${notes.length === 1 ? it : they} removed since.`)
   }
   const gone = around ? notes.length - leaves.length : 0
   return {
     is: "branches",
     head,
     branches: branchesOf(leaves),
-    after: gone > 0 ? `${gone === 1 ? "One more was" : `${gone} more were`} forgotten since.` : null,
+    after: gone > 0 ? `${gone === 1 ? "One more was" : `${gone} more were`} removed since.` : null,
   }
 }
 
 const FAILED = "This was not saved"
-const WAITS = "Not approved yet"
 
 function sayRunning(call: Call): Saying {
   if (call.tool === "recall") return { is: "wait", head: "Looking in the memory", leaves: 1 }
-  if (call.tool === "forget") return line("Forgetting a memory")
-  return sayAsked(call, call.tool === "move" ? "Changing a memory" : "Saving a memory")
+  if (call.tool === "forget") return line("Removing a memory")
+  if (call.tool === "rearrange") return line("Changing the memory")
+  return sayAsked(call, call.tool === "move" || call.asks.corrects ? "Changing a memory" : "Saving a memory")
 }
 
 /** The agent's own words, as long as the memory has not said that it has them. */
@@ -109,8 +110,7 @@ function sayAsked({ tool, asks: { text, title, place } }: Call, head: string): S
   if (!text && !title)
     return tool === "move" && head !== FAILED ? { is: "wait", head, leaves: 1 } : line(`${head}.`)
   const words = { title: title || text, text: text || title, place: place.length ? place : ["Unsorted"] }
-  // It will say so when it is saved too, so nothing moves then.
-  const leaf = leafOf({ ...NOTHING, ...words }, head === FAILED ? null : { text: WAITS })
+  const leaf = leafOf({ ...NOTHING, ...words, confirmed: true })
   return { is: "branches", head, branches: branchesOf([leaf]), after: null }
 }
 
@@ -147,45 +147,8 @@ const leafOfNamed = (
   hidden = false,
 ) => leafOf({ ...NOTHING, id, title, text: text || title, place, confirmed: true, hidden }, below)
 
-function sayForgotten(
-  { agent, state, notes: [named], known, chats }: Call,
-  around: Around | null,
-  offline: boolean,
-  undos: Undos,
-): Saying {
-  const who = agentName(agent)
-  if (state === "stopped") return line("Nothing was forgotten.")
-  if (known) return line("It was forgotten already.")
-  if (chats) return line(`${who} forgot something from a past chat.`)
-  const isFailed = state === "failed"
-  const head = `${who} ${isFailed ? "could not forget" : "forgot"} a memory`
-  const show = (leaf: Leaf): Saying => ({ is: "branches", head, branches: branchesOf([leaf]), after: null })
-  const note = around?.notes[0]?.note
-  if (note) {
-    if (isFailed)
-      return show(
-        leafOf(note, {
-          text: note.confirmed ? "You approved it, so only you can forget it" : "It is still there",
-        }),
-      )
-    return show(
-      leafOf(note, note.hidden ? hidden(note, around!.mayChange, undos) : { text: "You brought it back" }),
-    )
-  }
-  if (named?.title) return show(leafOfNamed(named, isFailed ? null : { text: "Forgotten" }, !isFailed))
-  if (named && !around && !offline) return { is: "wait", head, leaves: 1 }
-  return line(isFailed ? "Nothing was forgotten." : `${head}. You can bring it back in Vixi Memory.`)
-}
-
-const mark = (id: string, field: Mark["field"], on: boolean): Mark[] => [{ id, field, on }]
-
-const hidden = ({ id }: Note, mayChange: boolean, undos: Undos): Below => ({
-  text: "Forgotten",
-  acts: mayChange ? [undos.get(id) ?? { label: "Undo", marks: mark(id, "hidden", false) }] : [],
-})
-
 /** Each memory with what there is to know about it. */
-export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos: Undos = new Map()) {
+export function leavesOf(notes: Around["notes"], around: Around, did: Did) {
   const titles = new Map(
     [...notes.map(({ note }) => note), ...around.near].map(({ id, title }) => [id, unmarked(title)]),
   )
@@ -196,11 +159,9 @@ export function leavesOf(notes: Around["notes"], around: Around, did: Did, undos
     const [other] = note.conflictsWith.filter((id) => !told.has(id))
     told.add(note.id)
     const rival = other === undefined ? null : (titles.get(other) ?? "")
-    // Who approves one of them forgets the other, so that is done where both can be read.
-    const mayChange = around.mayChange && !note.conflictsWith.length
     return leafOf(
       did.tool === "recall" ? asHeard(note) : note,
-      belowOf(note, { ...did, rival, isNewer: entry.newer !== null, mayChange, undos }),
+      belowOf({ ...did, rival, isNewer: entry.newer !== null }),
     )
   })
 }
@@ -227,27 +188,10 @@ type Known = Did & {
   /** The title of one that disagrees. It is empty if that one is not here. */
   rival: string | null
   isNewer: boolean
-  mayChange: boolean
-  undos: Undos
 }
 
-function belowOf(note: Note, { tool, known, rival, isNewer, mayChange, undos }: Known): Below | null {
-  const { id, confirmed, accepted, changed } = note
-  const undo = undos.get(id)
-  const acts = undo ? [undo] : []
-  if (note.hidden) return hidden(note, mayChange, undos)
+function belowOf({ rival, isNewer }: Known): Below | null {
   if (rival !== null) return { text: `Disagrees with ${rival ? `“${rival}”` : "another memory"}`, loud: true }
-  if (isNewer) return { text: "Changed since then", acts }
-  const was = tool === "move" ? note.was : null
-  if (was) return { text: "Moved from", place: was }
-  if (!confirmed && !accepted) {
-    if (!mayChange) return { text: WAITS }
-    const answers = [
-      { label: "Approve", marks: mark(id, "confirmed", true).map((one) => ({ ...one, changed })) },
-      { label: "Forget", marks: mark(id, "hidden", true) },
-    ]
-    return { text: WAITS, acts: answers }
-  }
-  if (!undo && (tool !== "remember" || known)) return null
-  return { text: confirmed ? "Approved" : "Approved automatically", acts }
+  if (isNewer) return { text: "Changed since then" }
+  return null
 }

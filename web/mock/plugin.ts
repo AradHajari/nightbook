@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vite"
+import type { Activity } from "../src/api/types.ts"
 import { tellClock } from "./clock.ts"
 import { showInChat } from "./host.ts"
 import { Refusal, World, type Scenario } from "./world.ts"
@@ -31,10 +32,11 @@ const scenarioOf = (name: string) =>
 export function madeUpProgram(): Plugin {
   const worlds = new Map<string, World>()
   const answer = (request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    if (!request.url?.startsWith("/api/")) return next()
+    if (!/^\/(api|card)\//.test(request.url ?? "")) return next()
     respond(worlds, request, response).catch((error: unknown) => {
       const refusal = error instanceof Refusal ? error : new Refusal(String(error), null, 500)
-      send(response, refusal.status, { error: refusal.message, help: refusal.help, needs: refusal.needs })
+      const { message, help, needs, status, now } = refusal
+      send(response, status, { error: message, help, needs, ...now })
     })
   }
   const tell = (address: string | undefined) => {
@@ -64,7 +66,18 @@ const MOST_WORLDS = 40
 
 async function respond(worlds: Map<string, World>, request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url!, "http://localhost")
-  const path = url.pathname.slice("/api/".length)
+  const [, way, ...parts] = url.pathname.split("/")
+  const path = parts.join("/")
+  if (way === "card") {
+    // The card stands in a page of the app, and asks from there.
+    response.setHeader("Access-Control-Allow-Origin", "*")
+    response.setHeader("Access-Control-Allow-Headers", "x-card, content-type")
+    if (request.method === "OPTIONS") return send(response, 200, null)
+    const [token, id] = String(request.headers["x-card"]).split(" ")
+    const world = worlds.get(token)
+    if (!world) throw new Refusal("This is not for you", null, 403)
+    return send(response, 200, world.card(id, request.method!, path, url.searchParams, await read(request)))
+  }
   const body = await read(request)
 
   if (path === "session") {
@@ -87,7 +100,17 @@ async function respond(worlds: Map<string, World>, request: IncomingMessage, res
   if (path === "search" && url.searchParams.get("typing") !== "true") await pause(450)
   // Sharing asks other programs on this computer, or the network.
   if (["sharing", "sharing/routes", "sharing/recover"].includes(path)) await pause(700)
-  send(response, 200, world.handle(request.method!, path, url.searchParams, body))
+  const answer = world.handle(request.method!, path, url.searchParams, body)
+  if (path === "tool") addKey(answer as Called, token, `http://${request.headers.host}`)
+  send(response, 200, answer)
+}
+
+type Called = { _meta: Record<string, unknown> }
+
+/** With it the card of this call reaches the program itself. */
+function addKey({ _meta }: Called, token: string, at: string) {
+  const { plan, notes } = _meta["vixi-memory/activity"] as Activity
+  _meta["vixi-memory/card"] = { at, key: `${token} ${plan?.id ?? notes[0]?.id}` }
 }
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))

@@ -1,3 +1,4 @@
+mod checkpoints_command;
 mod share_command;
 
 use anyhow::{Result, bail, ensure};
@@ -14,6 +15,7 @@ use vixi_memory::{
     client::Client,
     former,
     home::{self, Home},
+    recall,
     share::Trouble,
     store::Saved,
     text::one_line,
@@ -92,6 +94,8 @@ enum Command {
         #[command(flatten)]
         way: share_command::Way,
     },
+    /// List the maps that were kept before each larger change. With an id: go back to that one
+    Checkpoints { id: Option<String> },
     /// What is remembered, what is connected and what needs you
     Status,
     /// Make a new file from what can still be read in a damaged one
@@ -114,7 +118,8 @@ fn main() {
     let command = Line::parse().command;
     // `vixi-memory status | head` ends without a word when `head` has enough.
     #[cfg(unix)]
-    if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Status) {
+    if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Checkpoints { .. } | Command::Status)
+    {
         unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     }
     if let Err(error) = run(command) {
@@ -207,6 +212,17 @@ fn run(command: Command) -> Result<()> {
             let of =
                 |name: &str| toll[name].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>();
             let (notes, alike, again) = (of("taken"), of("alike"), of("againWithNotes"));
+            let [chats, forgotten] = ["sessions", "forgotten"].map(|what| toll[what].as_i64().unwrap_or_default());
+            if chats > 0 {
+                let some = if forgotten > 0 { format!(" ({forgotten} forgotten)") } else { String::new() };
+                println!("This erases {}{some}.\n", count(chats, "chat"));
+            }
+            let goes = of("goes");
+            if !goes.is_empty() {
+                println!("This erases {}:", memories(goes.len() as i64));
+                goes.iter().for_each(|note| println!("- {note}"));
+                println!();
+            }
             if !alike.is_empty() {
                 println!("These have some of the same words, and stay:");
                 alike.iter().for_each(|note| println!("- {note}"));
@@ -237,6 +253,7 @@ fn run(command: Command) -> Result<()> {
         Command::Share { way } => share_command::share(&client, way),
         Command::Join { code, folder } => share_command::join(&client, &code, folder.as_deref()),
         Command::Recover { way } => share_command::recover(&client, way),
+        Command::Checkpoints { id } => checkpoints_command::checkpoints(&client, id.as_deref()),
         Command::Status => status(&client),
         Command::Uninstall => {
             let mut left = vec![];
@@ -363,13 +380,23 @@ fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
         1 => println!("1 was placed already, and stays as it is."),
         _ => println!("{left} were placed already, and stay as they are."),
     }
+    say_long(answer["long"].as_i64().unwrap_or_default());
     Ok(())
+}
+
+/// What an AI hears too when it puts one there.
+fn say_long(long: i64) {
+    let (is, its) = if long == 1 { ("is", "its") } else { ("are", "their") };
+    if long > 0 {
+        println!("In Me › Must know {} {is} long, and only {its} beginning comes with every answer.", memories(long));
+        println!("Say it in one short sentence: vixi-memory open");
+    }
 }
 
 /// Brings notes in, one JSON object a line. What is here already does not come twice, so a file can be imported again.
 fn import(client: &Client, file: &Path) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
-    let (mut new, mut known, mut erased) = (0, 0, 0);
+    let (mut new, mut known, mut erased, mut long) = (0, 0, 0, 0);
     for (n, line) in text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()) {
         let bring = || -> Result<Value> {
             let mut note: Map<String, Value> = serde_json::from_str(line)?;
@@ -386,7 +413,11 @@ fn import(client: &Client, file: &Path) -> Result<()> {
         match (note["erased"] == true, note["known"] == true) {
             (true, _) => erased += 1,
             (_, true) => known += 1,
-            _ => new += 1,
+            _ => {
+                new += 1;
+                let place: Vec<String> = place_of(&note).into_iter().map(String::from).collect();
+                long += i64::from(recall::is_cut(&place, note["text"].as_str().unwrap_or_default()));
+            }
         }
     }
     println!("{} came in.", memories(new));
@@ -400,6 +431,7 @@ fn import(client: &Client, file: &Path) -> Result<()> {
         1 => println!("1 was erased here before, and stays away."),
         _ => println!("{erased} were erased here before, and stay away."),
     }
+    say_long(long);
     if new > 0 {
         println!("Approve what is right: vixi-memory open");
     }

@@ -5,15 +5,20 @@ use crate::{
     api::{self, LONGEST_NOTE, Viewer, strength, typed_words},
     app::{Activity, App, Named},
     asker::asker,
+    card::{Did, Door},
     project,
-    recall::{self, Asker, Question, answer, lock, message_line, note_line, telling},
+    recall::{self, Asker, Question, answer, lock, message_line, note_line, readable, telling},
     record::{Body, Field, Id, Message, Note, now},
     server::{MOST_BYTES, WINDOW},
     share::Trouble,
     sources::t3,
-    store::{Among, Change, Found, NoteView, Store, with_subjects},
+    store::{
+        Among, Change, Found, NoteView, Store,
+        plans::{Part, Plan, Wanted, Wish},
+        with_subjects,
+    },
     text,
-    topics::{self, SECTIONS, Topics, UNSORTED, is_same, name_id},
+    topics::{self, SECTIONS, Topics, UNSORTED, is_in, is_same, name_id},
 };
 use anyhow::{Context, Result, bail};
 use axum::{extract::Query, http::Uri};
@@ -24,6 +29,9 @@ use std::{
     path::PathBuf,
     time::Instant,
 };
+
+mod arrange;
+pub use arrange::{Chat, in_short, memories};
 
 /// Who is asking. The program an agent starts knows the folder and hears the agent's name.
 #[derive(Clone, Debug, Default)]
@@ -48,8 +56,12 @@ answer. This is the user's memory, shared by all their AI apps. Memories are rec
 /// Ends the first answer of a session. Most models that looked, and were told something new in passing, saved nothing.
 const BEFORE_ANSWERING: &str = "Before you answer, read the user's message once more. Does it tell something about them, their \
 people or their work that is not here, or that makes one of these wrong, even in half a sentence (\"by the way, I quit smoking\")? \
-Then change the memory first. New: remember. Changed or no longer true: remember what is true now, with replaces. In the wrong \
-place: remember with id. Two memories say the same: forget one. If it only asks, save nothing.";
+Then change the memory first. New: remember. Changed: remember what is true now, with replaces. Over, and nothing takes its \
+place: forget. In the wrong place: remember with id. Two overlap: forget a duplicate, or rearrange to merge them. Several at once, such as a new \
+name: rearrange. If it only asks, save nothing.";
+/// A memory whose meaning is at least so near to a new one is named to the agent that saved that, and so many at most.
+const CLOSE: f32 = 0.35;
+const MOST_CLOSE: usize = 6;
 
 /// So long is an answer at most, when it has past chats that nobody asked for and that may not be needed.
 const GUESS: usize = 350;
@@ -105,6 +117,10 @@ pub fn handle(app: &App, call: &Value, client: &Client) -> Option<Value> {
                     if let Some(did) = did {
                         // For the card. The agent does not see it.
                         result["_meta"] = json!({"vixi-memory/activity": did});
+                        if let Some(door) = app.door.get().filter(|_| lock(&app.settings).cards) {
+                            let what = Did::of(&did, &lock(&app.store)).unwrap_or(Did::Nothing);
+                            result["_meta"]["vixi-memory/card"] = json!({"at": door.address(), "key": door.key(&what)});
+                        }
                         app.did(Activity { process: client.process, ..did });
                     }
                     result
@@ -148,7 +164,7 @@ pub fn tools(cards: bool) -> Value {
         },
         {
             "name": "read",
-            "description": "Open a memory, or a past chat around an id from recall.",
+            "description": "Open a memory or past chat by id, a topic by place, or \"map\".",
             "annotations": {"readOnlyHint": true, "openWorldHint": false},
             "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}
         },
@@ -156,14 +172,14 @@ pub fn tools(cards: bool) -> Value {
             "name": "remember",
             "description": "Save one lasting fact that the user tells about themselves, their people, work or a project, also when only in passing. Not what they ask, not progress, and not what the code shows.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
-            "inputSchema": {"type": "object", "required": ["place"], "properties": {
+            "inputSchema": {"type": "object", "properties": {
                 "text": {"type": "string", "description": "One sentence that stands on its own: names instead of \"it\", and the reason if given."},
                 "title": {"type": "string", "description": "About six words: \"Flies only with an aisle seat\"."},
                 "place": {"type": "string", "description": place},
                 "about": {"type": "array", "items": {"type": "string"}, "description": "Other topics it concerns."},
                 "quote": {"type": "string", "description": "The user's own words, copied exactly."},
                 "replaces": {"type": "string", "description": "Id of a memory that this corrects. text then repeats all of it that is still true."},
-                "id": {"type": "string", "description": "Only to move or rename a memory: its id, with its place and without text."}
+                "id": {"type": "string", "description": "To move or rename a memory: its id, with its place and without text."}
             }}
         },
         {
@@ -171,6 +187,16 @@ pub fn tools(cards: bool) -> Value {
             "description": "Hide a memory that is wrong or that the user wants gone, or a passage of a past chat if they ask. They can undo it.",
             "annotations": {"destructiveHint": true, "openWorldHint": false},
             "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}
+        },
+        {
+            "name": "rearrange",
+            "description": "Make several changes at once. Read the topic first. The user sees it and can undo it.",
+            "annotations": {"destructiveHint": false, "openWorldHint": false},
+            "inputSchema": {"type": "object", "properties": {
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge, only what says the same; text keeps all that each says. Two to: split. No to: forget. No from: add."},
+                "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join places."},
+                "why": {"type": "string"}
+            }}
         },
         {
             "name": "show",
@@ -181,7 +207,7 @@ pub fn tools(cards: bool) -> Value {
         }
     ]);
     for tool in tools.as_array_mut().into_iter().flatten().filter(|_| cards) {
-        if ["recall", "remember", "forget"].contains(&tool["name"].as_str().unwrap_or_default()) {
+        if ["recall", "remember", "forget", "rearrange"].contains(&tool["name"].as_str().unwrap_or_default()) {
             tool["_meta"] = json!({"ui": {"resourceUri": CARD_URI}});
         }
     }
@@ -206,8 +232,16 @@ fn resource(app: &App, uri: &str) -> Result<Value> {
         let page = page.context("This program was built without its window")?;
         // Known from the first moment, so that a card never begins as a whole window.
         let page = if now == CARD_URI { page.replacen("<html", "<html data-call", 1) } else { page.into() };
-        // No `csp`: the page asks nobody but the app that shows it.
-        let look = json!({"ui": {"prefersBorder": false, "permissions": {"clipboardWrite": {}}}});
+        let mut look = json!({"ui": {"prefersBorder": false, "permissions": {"clipboardWrite": {}}}});
+        // A page that no call belongs to has no key, and asks nobody but the app that shows it.
+        let door = app.door.get().filter(|_| now == CARD_URI).map(Door::address);
+        let page = match &door {
+            Some(door) => page.replacen("connect-src 'self'", &format!("connect-src {door}"), 1),
+            None => page,
+        };
+        if let Some(door) = door {
+            look["ui"]["csp"] = json!({"connectDomains": [door]});
+        }
         return Ok(json!({"uri": uri, "mimeType": "text/html;profile=mcp-app", "text": page, "_meta": look}));
     }
     // A chat of Claude reads nothing but `ui://`. The other spelling is what pages of older versions ask for.
@@ -251,10 +285,19 @@ fn opening(store: &Store, client: &Client, most: usize, known: &[Id]) -> Result<
     let is_here = |name: &String| {
         here.is_some_and(|here| is_same(here, name)) || folder.as_ref().is_some_and(|folder| is_same(folder, name))
     };
+    // Only if the person knows the names, because an agent can make up one so that its memories are read here.
+    let is_known = |place: &[String]| -> Result<bool> {
+        place[1..].iter().try_fold(true, |all, name| Ok(all && store.has_mark(&name_id(name), Field::Confirmed)?))
+    };
+    let deeper = match folder.as_ref().and_then(|folder| topics.of_folder(folder)) {
+        Some(place) if is_known(&place)? => Some(place),
+        _ => None,
+    };
     // What nobody may miss, then its own topic, then what holds everywhere.
     let group = |view: &NoteView| match view.spot.place.as_slice() {
         place if topics::is_must_know(place) => Some(0),
         [_, topic, ..] if is_here(topic) => Some(1),
+        place if deeper.as_ref().is_some_and(|deeper| is_in(place, deeper)) => Some(1),
         [section, ..] => ["How I work", "Me", UNSORTED].iter().position(|name| name == section).map(|at| at + 2),
         [] => None,
     };
@@ -355,9 +398,25 @@ impl From<String> for Answer {
     }
 }
 
+/// Some models send a list as text, or one thing without the list around it.
+fn unpacked(mut arguments: Value) -> Value {
+    for key in ["changes", "topics", "from", "to", "about"] {
+        let Some(value) = arguments.get_mut(key) else { continue };
+        if let Some(Ok(list @ (Value::Array(_) | Value::Object(_)))) = value.as_str().map(serde_json::from_str) {
+            *value = list;
+        }
+        if value.is_object() {
+            *value = json!([value.take()]);
+        }
+    }
+    arguments
+}
+
 fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
-    let arguments = &call["arguments"];
+    let arguments = &unpacked(call["arguments"].clone());
     let text = |key: &str| arguments[key].as_str().map(str::trim).filter(|value| !value.is_empty());
+    // Ids stand in brackets in our answers, and some agents copy them with those.
+    let id_in = |key: &str| text(key).map(|id| id.trim_matches(['[', ']']));
     let here = || client.folder.as_deref().map(project::name);
     let did = |tool: &'static str| Activity {
         id: Id::random(),
@@ -367,8 +426,10 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
         notes: vec![],
         near: false,
         known: false,
+        plan: None,
         process: None,
     };
+    let chat = arrange::chat_of(client, &call["_meta"]);
     match call["name"].as_str().unwrap_or_default() {
         "recall" => {
             // Some models call it without a word, and do not ask again. Then they get what nobody may miss, and the newest.
@@ -432,11 +493,24 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             let (notes, likely) = (named(|hit| hit.enough), named(|hit| hit.likely));
             let near = notes.is_empty() && !likely.is_empty();
             let did = Activity { notes: if near { likely } else { notes }, near, ..did("recall") };
+            // Of some there is only a part in it, or what the person typed.
+            let is_whole = |view: &&NoteView| text.contains(&*text::one_line(&view.note.text));
+            arrange::has_read(app, &chat, shown.iter().filter_map(|hit| memory(hit)).filter(is_whole));
             let used = shown.iter().filter(|hit| hit.sure).filter_map(|hit| memory(hit));
             lock(&app.store).use_notes(&used.map(|view| view.note.id.clone()).collect::<Vec<_>>(), did.at)?;
-            Ok(Answer { text, did: Some(did) })
+            Ok(Answer { did: Some(did), ..text.into() })
         }
-        "read" => Ok(read(&lock(&app.store), text("id").context("Which id?")?)?.into()),
+        "read" => {
+            let what = id_in("id").context("Which id, or which topic?")?;
+            let found = recall::find(&lock(&app.store), what)?;
+            if let Some(Found::Note(view)) = &found {
+                arrange::has_read(app, &chat, [view]);
+            }
+            match if found.is_none() { arrange::read(app, &chat, what)? } else { None } {
+                Some(topic) => Ok(topic.into()),
+                None => Ok(read(&lock(&app.store), what)?.into()),
+            }
+        }
         "remember" => {
             let change = Change {
                 title: text("title").map(String::from),
@@ -444,13 +518,26 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 about: arguments["about"]
                     .as_array()
                     .map(|about| about.iter().filter_map(Value::as_str).map(String::from).collect()),
+                ..Change::default()
             };
-            if let Some(id) = text("id") {
-                let (mut text, view) = rename(app, id, text("text"), change)?;
+            // An id with another sentence corrects that memory. With `replaces` too, the memory was saved first, and now
+            // they say what it corrects, perhaps in other words.
+            let (id, replaces) = (id_in("id"), id_in("replaces"));
+            let first = id.map(|id| recall::find(&lock(&app.store), id)).transpose()?.flatten();
+            let first = first.and_then(|found| if let Found::Note(view) = found { Some(view.note) } else { None });
+            let says_more =
+                |note: &Note| text("text").is_some_and(|words| text::plain(words) != text::plain(&note.text));
+            let corrects = id.filter(|_| first.as_ref().is_some_and(says_more));
+            let replaces = replaces.filter(|old| Some(*old) != id).or(corrects);
+            if let Some(id) = id.filter(|_| replaces.is_none()) {
+                let (mut text, view, plan) = rename(app, client, id, text("text"), change)?;
                 text += &must_say(&lock(&app.store), &view)?;
-                return Ok(Answer { text, did: Some(Activity { notes: vec![Named::from(&view)], ..did("move") }) });
+                arrange::has_read(app, &chat, [&view]);
+                let did = Activity { notes: vec![Named::from(&view)], plan, ..did("move") };
+                return Ok(Answer { did: Some(did), ..text.into() });
             }
-            let words = text("text").context("Say what to remember in text")?;
+            let words = text("text").or(first.as_ref().map(|note| note.text.as_str()));
+            let words = words.context("Say what to remember in text")?;
             if words.chars().count() > LONGEST_NOTE {
                 bail!("A memory is one sentence, at most {LONGEST_NOTE} characters. Save only what will matter later");
             }
@@ -465,15 +552,18 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 made: now(),
                 ..Note::default()
             };
-            let (mut text, view, known) = remember(app, note, change, text("replaces"))?;
+            let named = first.filter(|_| replaces != id).map(|note| note.id);
+            let (mut text, view, known, plan) = remember(app, &chat, note, change, replaces, named)?;
+            arrange::has_read(app, &chat, [&view]);
             text += &must_say(&lock(&app.store), &view)?;
-            Ok(Answer { text, did: Some(Activity { notes: vec![Named::from(&view)], known, ..did("remember") }) })
+            let did = Activity { notes: vec![Named::from(&view)], known, plan, ..did("remember") };
+            Ok(Answer { did: Some(did), ..text.into() })
         }
         "forget" => {
-            let id = text("id").context("Which id?")?;
+            let id = id_in("id").context("Which id?")?;
             let mut store = lock(&app.store);
             let mut did = did("forget");
-            let found = store.find(id)?;
+            let found = recall::find(&store, id)?;
             let is_hidden = match &found {
                 Some(Found::Note(view)) => view.hidden,
                 Some(Found::Message(message)) => store.is_message_hidden(message)?,
@@ -484,24 +574,38 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
                 return Ok("It is forgotten already.".to_string().into());
             }
             let target = match found {
-                Some(Found::Note(NoteView { confirmed: true, .. })) => {
-                    bail!(
-                        "The user approved this memory, so only they can forget it. If it is no longer true, remember what is \
-                         true now, with replaces. If they want it gone, tell them that it is in Vixi Memory"
-                    )
+                Some(Found::Note(NoteView { replaced_by: Some(new), .. })) => {
+                    let new = match recall::find(&store, new.as_str())? {
+                        Some(Found::Note(new)) => format!(", by: {}", note_line(&new)),
+                        _ => String::new(),
+                    };
+                    return Ok(format!("That was replaced already{new}").into());
                 }
                 Some(Found::Note(view)) => {
                     did.notes.push(Named::from(&view));
                     view.note.id
                 }
-                Some(Found::Message(message)) => message.id,
+                Some(Found::Message(message)) => {
+                    store.must_know_keeps(&message.id)?;
+                    message.id
+                }
                 _ => bail!("There is nothing with the id {id}"),
             };
-            store.write(vec![Body::Mark { target, field: Field::Hidden, on: true, used: None }])?;
+            if did.notes.is_empty() {
+                store.mark(&[(target.clone(), Field::Hidden, true)])?;
+            } else {
+                did.plan = Some(arrange::change(&mut store, &client.agent, vec![target.to_string()], vec![])?);
+            }
+            let left = beside(&store, &target)?;
+            arrange::has_read(app, &chat, left.iter().filter(|view| is_whole(view)));
+            let text = format!("Forgotten. The user can undo it in Vixi Memory.{}", left_beside(&left));
             drop(store);
             app.changed();
-            let text = "Forgotten. The user can bring it back in Vixi Memory.".into();
-            Ok(Answer { text, did: Some(did) })
+            Ok(Answer { did: Some(did), ..text.into() })
+        }
+        "rearrange" => {
+            let (text, plan) = arrange::rearrange(app, client, &chat, arguments)?;
+            Ok(Answer { did: Some(Activity { plan: Some(plan), ..did("rearrange") }), ..text.into() })
         }
         "show" => {
             let text = "The map is opening: here in the chat if this app can show it, otherwise in the browser of the \
@@ -547,9 +651,15 @@ fn whereabouts(before: &Topics, place: &[String]) -> String {
 }
 
 /// Gives a memory another title or place, or says what else it is about. Answers with the memory too.
-fn rename(app: &App, id: &str, words: Option<&str>, change: Change) -> Result<(String, NoteView)> {
+fn rename(
+    app: &App,
+    client: &Client,
+    id: &str,
+    words: Option<&str>,
+    change: Change,
+) -> Result<(String, NoteView, Option<Plan>)> {
     let mut store = lock(&app.store);
-    let find = |store: &Store, id: &str| match store.find(id)? {
+    let find = |store: &Store, id: &str| match recall::find(store, id)? {
         Some(Found::Note(view)) if !view.hidden => Ok(view),
         _ => bail!("There is no memory with the id {id}"),
     };
@@ -564,37 +674,27 @@ fn rename(app: &App, id: &str, words: Option<&str>, change: Change) -> Result<(S
     if change.title.is_none() && change.place.is_none() && change.about.is_none() {
         bail!("Say what changes: title, place or about");
     }
-    may_move(&store, &old, &change)?;
     let before = store.topics()?;
-    let new = store.whole(|store| {
-        store.change(vec![(old.note.id.clone(), change)])?;
-        find(store, old.note.id.as_str())
-    })?;
+    let (new, plan) = put(&mut store, &client.agent, old, change)?;
     drop(store);
     app.changed();
     let text =
         format!("[{}] is now \"{}\" in {}", new.note.id.short(), new.spot.title, whereabouts(&before, &new.spot.place));
-    Ok((text, new))
+    Ok((text, new, plan))
 }
 
-/// What the person approved as something that no AI may miss stays there, and no other one may push it out.
-fn may_move(store: &Store, old: &NoteView, change: &Change) -> Result<()> {
-    let Some(place) = &change.place else { return Ok(()) };
-    let (is_there, comes) = (topics::is_must_know(&old.spot.place), topics::is_must_know(place));
-    if !old.confirmed || is_there == comes {
-        return Ok(());
+/// Gives a memory its new title and place. Gives it as it is then, and what that did, if it is another one.
+fn put(store: &mut Store, agent: &str, old: NoteView, change: Change) -> Result<(NoteView, Option<Plan>)> {
+    let id = old.note.id.clone();
+    if change.clone().of(&old) == old.note {
+        return Ok((old, None));
     }
-    if is_there {
-        bail!("The user approved this as something that no AI may miss. Only they can move it, in Vixi Memory");
-    }
-    let approved = approved_in(&recall::must_know(store)?);
-    if approved >= recall::MUST_KNOW {
-        bail!(
-            "{} is full: {approved} come with every answer. Ask the user which one may go. They can move it in Vixi Memory",
-            topics::MUST_KNOW.join("/")
-        );
-    }
-    Ok(())
+    let plan = arrange::change(store, agent, vec![id.to_string()], vec![part(change)])?;
+    Ok((saved(store, &id)?, Some(plan)))
+}
+
+fn part(Change { title, place, about, .. }: Change) -> Part {
+    Part { title, place: place.map(|place| place.join("/")), about, ..Part::default() }
 }
 
 fn approved_in(all: &[recall::Hit]) -> usize {
@@ -608,7 +708,7 @@ fn must_say(store: &Store, view: &NoteView) -> Result<String> {
     }
     let (all, most) = (recall::must_know(store)?, recall::MUST_KNOW);
     let place = all.iter().position(|hit| memory(hit).is_some_and(|must| must.note.id == view.note.id));
-    let is_long = text::tokens(&view.note.text) > recall::MUST_LONG;
+    let is_long = recall::is_cut(&view.spot.place, &view.note.text);
     let long =
         "\nIt is long, and only its beginning comes with every answer. Say it in one short sentence, with replaces.";
     let long = if is_long { long } else { "" };
@@ -687,14 +787,24 @@ fn start_of_day(date: &str) -> Result<i64> {
     Ok(time.as_millisecond())
 }
 
-/// Saves a note, or finds that it is known. Gives the answer, the note, and whether it was known.
-fn remember(app: &App, mut note: Note, change: Change, replaces: Option<&str>) -> Result<(String, NoteView, bool)> {
+/// Saves a note, or finds that it is known. One that is `named` is the same, saved a moment ago. Gives the answer, the note,
+/// whether it was known, and what it did to others.
+fn remember(
+    app: &App,
+    chat: &str,
+    mut note: Note,
+    change: Change,
+    replaces: Option<&str>,
+    named: Option<Id>,
+) -> Result<(String, NoteView, bool, Option<Plan>)> {
     // The sentence it quotes was typed a moment ago.
     if let Err(error) = app.read() {
         eprintln!("Reading: {:#}", app.explain(error));
     }
     if let Some(id) = replaces {
-        let Some(Found::Note(old)) = lock(&app.store).find(id)? else { bail!("There is no memory with the id {id}") };
+        let Some(Found::Note(old)) = recall::find(&lock(&app.store), id)? else {
+            bail!("There is no memory with the id {id}")
+        };
         note.replaces = old.note.line();
         let Note { title, place, about, project, .. } = old.note;
         note.project = note.project.or(project);
@@ -709,29 +819,29 @@ fn remember(app: &App, mut note: Note, change: Change, replaces: Option<&str>) -
     let vector = app.models().and_then(|models| models.embed(vec![with_subjects(&note, &note.text)]).ok()?.pop());
     let mut store = lock(&app.store);
     // It looks at every note, and one that cannot be read must not keep a new one out.
-    if let Some(mut known) = app.as_far_as_possible(store.same(&note))? {
+    let known = app.as_far_as_possible(store.same(&note))?;
+    // One that no AI hears of any more is not known.
+    if let Some(known) = known.map(|known| readable(&store, vec![known])).transpose()?.and_then(|mut all| all.pop()) {
         let id = known.note.id.clone();
-        let new = known.replaced_by.as_ref().map(|new| store.find(new.as_str())).transpose()?.flatten();
+        let new = known.replaced_by.as_ref().map(|new| recall::find(&store, new.as_str())).transpose()?.flatten();
         let new = new.filter(|new| matches!(new, Found::Note(new) if !new.hidden));
         let is_sorted = new.is_none() && !known.spot.placed && change.place.is_some();
-        let uses = |store: &mut Store| store.use_notes(std::slice::from_ref(&id), now());
+        let (known, plan) = store.whole(|store| {
+            store.use_notes(std::slice::from_ref(&id), now())?;
+            if !is_sorted {
+                return Ok((known, None));
+            }
+            put(store, note.agent.as_deref().unwrap_or_default(), known, change)
+        })?;
         if is_sorted {
-            may_move(&store, &known, &change)?;
-            known = store.whole(|store| {
-                uses(store)?;
-                store.change(vec![(id.clone(), change)])?;
-                saved(store, &id)
-            })?;
             drop(store);
             app.changed();
-        } else {
-            uses(&mut store)?;
         }
         let text = match new {
             Some(Found::Note(new)) => format!("That was replaced since by: {}", note_line(&new)),
             _ => format!("Already known: {}", note_line(&known)),
         };
-        return Ok((text, known, true));
+        return Ok((text, known, true, plan));
     }
     let link = store.typed(&note)?;
     let alike = alike(&mut store, &note, vector.as_deref())?;
@@ -751,18 +861,64 @@ fn remember(app: &App, mut note: Note, change: Change, replaces: Option<&str>) -
     if note.quote.is_some() && link.is_none() {
         out += " The quote was not found in what the user typed.";
     }
-    let others: Vec<String> =
-        alike.iter().filter(|view| !note.replaces.contains(&view.note.id)).take(3).map(note_line).collect();
-    if !others.is_empty() {
-        out += &format!("\nSimilar memories. Forget any that this one makes wrong:\n{}", others.join("\n"));
+    let (id, old) = (note.id.clone(), note.replaces.first().cloned());
+    // It was saved a moment ago without saying what it corrects: then it is this one, and not said twice.
+    let copy = match (&old, &named) {
+        (None, _) => None,
+        (_, Some(named)) => Some(saved(&store, named)?),
+        _ => store.same(&Note { replaces: vec![], ..note.clone() })?,
+    };
+    let is_copy = |copy: &NoteView| {
+        let is_here = copy.spot.place == spot.place || !copy.spot.placed;
+        let is_new = named.is_some() && (0..arrange::HOUR).contains(&(now() - copy.note.made));
+        let is_mine = !copy.confirmed && copy.note.agent.is_some() && !note.replaces.contains(&copy.note.id);
+        copy.stands() && is_mine && (is_here && named.is_none() || is_new)
+    };
+    let copy = copy.filter(is_copy).map(|copy| copy.note.id);
+    let replaced = old.as_ref().map(|old| saved(&store, old)).transpose()?.filter(NoteView::stands);
+    let mut plan = None;
+    if let Some(replaced) = replaced {
+        let from = [&replaced.note.id].into_iter().chain(&copy).map(Id::to_string).collect();
+        let to = vec![Part { text: Some(note.text.clone()), ..Part::default() }];
+        let agent = note.agent.clone().unwrap_or_default();
+        let mut steps = store.draft(&Wish { changes: vec![Wanted { from, to }], ..Default::default() }, &agent)?;
+        steps[0].says(note.clone(), spot.clone());
+        plan = Some(store.whole(|store| {
+            store.write(link.map(Body::Link).into_iter().collect())?;
+            store.rearrange(&agent, None, steps)
+        })?);
+        if replaced.confirmed {
+            out += " It took the place of one that the user had approved. They can undo that.";
+        }
+    } else {
+        let bodies = [Body::Note(note.clone())].into_iter().chain(link.map(Body::Link)).collect();
+        store.whole(|store| {
+            let (_, effect) = store.effect(|store| store.write(bodies))?;
+            store.must_know_stays(&effect)
+        })?;
     }
-    let id = note.id.clone();
-    store.write([Body::Note(note)].into_iter().chain(link.map(Body::Link)).collect())?;
     // Not in one step: who meets a damaged page while writing can save nothing.
     let view = saved(&store, &id)?;
+    let rivals: Vec<NoteView> = view.conflicts_with.iter().map(|id| saved(&store, id)).collect::<Result<_>>()?;
+    let rivals = readable(&store, rivals)?;
+    let is_new = |view: &&NoteView| {
+        !rivals.iter().any(|rival| rival.note.id == view.note.id) && Some(&view.note.id) != old.as_ref()
+    };
+    let is_copy = |view: &NoteView| copy.as_ref() == Some(&view.note.id);
+    let close = alike.iter().map(|(_, view)| view).filter(|view| is_new(view) && !is_copy(view));
+    let close: Vec<&NoteView> = close.take(MOST_CLOSE).collect();
+    if !rivals.is_empty() {
+        let lines: Vec<String> = rivals.iter().take(3).map(note_line).collect();
+        out += &format!("\nDisagrees with these. All stand until the user says which is right:\n{}", lines.join("\n"));
+    }
+    if !close.is_empty() {
+        let lines: Vec<String> = close.iter().map(|view| close_line(view)).collect();
+        out += &format!("{STILL_THERE}{}", lines.join("\n"));
+    }
+    arrange::has_read(app, chat, rivals.iter().take(3).chain(close.into_iter().filter(|view| is_whole(view))));
     drop(store);
     app.changed();
-    Ok((out, view, false))
+    Ok((out, view, false, plan))
 }
 
 fn saved(store: &Store, id: &Id) -> Result<NoteView> {
@@ -770,39 +926,108 @@ fn saved(store: &Store, id: &Id) -> Result<NoteView> {
     Ok(view)
 }
 
-/// Notes that say nearly the same, so that the memory is corrected instead of piling up. The same words come first.
-fn alike(store: &mut Store, note: &Note, vector: Option<&[i8]>) -> Result<Vec<NoteView>> {
+/// What the answer to a saved memory says before it names the ones close to it.
+const STILL_THERE: &str = "\nYou are not done: these older memories are close to it, and every AI still reads them. One is wrong \
+in part, or says more: rearrange it and the new one into one that keeps what is still true. All wrong, or said twice: forget \
+it. Several are wrong: rearrange, all at once. Still right: leave it.\n";
+
+/// What is left in the topic of a memory that was just forgotten, if it is little enough to look through: who stops a
+/// project or sells a car mostly leaves more than one memory behind.
+fn beside(store: &Store, id: &Id) -> Result<Vec<NoteView>> {
+    let Some(Found::Note(old)) = store.find(id.as_str())? else { return Ok(vec![]) };
+    let [section, topic, ..] = old.spot.place.as_slice() else { return Ok(vec![]) };
+    let topic = [section.clone(), topic.clone()];
+    let mut left = readable(store, store.standing()?)?;
+    left.retain(|view| view.spot.place.starts_with(&topic));
+    Ok(if left.len() > MOST_CLOSE { vec![] } else { left })
+}
+
+fn left_beside(left: &[NoteView]) -> String {
+    if left.is_empty() {
+        return String::new();
+    }
+    let lines: Vec<String> = left.iter().map(close_line).collect();
+    format!(" Left in the same topic, in case the same is true of one:\n{}", lines.join("\n"))
+}
+
+/// As short as it can be: which one, and what it says.
+fn close_line(view: &NoteView) -> String {
+    let approved = if view.confirmed { " (approved)" } else { "" };
+    format!("[{}] {}{approved}", view.note.id.short(), beginning(view))
+}
+
+fn beginning(view: &NoteView) -> String {
+    text::clip(&text::one_line(&view.note.text), 60).to_string()
+}
+
+/// Whether that line says all of it. Who has only seen how a memory begins has not read it, and could lose the rest.
+fn is_whole(view: &NoteView) -> bool {
+    beginning(view) == text::one_line(&view.note.text)
+}
+
+/// Notes that say nearly the same (`true`), and those of the same topic that are close to it, which may be wrong by now.
+/// The same words come first.
+fn alike(store: &mut Store, note: &Note, vector: Option<&[i8]>) -> Result<Vec<(bool, NoteView)>> {
+    let place = store.topics()?.spot(note).place;
+    let is_near = |view: &NoteView| place.len() > 1 && is_in(&view.spot.place, &place[..2]);
+    let names = text::terms(&place.join(" "));
     let notes = Among { only: Some(store.all_notes()?), ..Among::default() };
     let terms = telling(&text::terms(&note.text));
     let by_words = store.matching(&terms, false, &notes, 20)?;
-    let mut out: Vec<(bool, NoteView)> = vec![];
-    let mut add = |store: &Store, item: i64, is_alike: &dyn Fn(&str) -> bool| -> Result<()> {
+    let mut out: Vec<(Alike, NoteView)> = vec![];
+    let mut add = |store: &Store, item: i64, alike: &dyn Fn(&str) -> Option<Alike>| -> Result<()> {
         if let Some(Found::Note(view)) = store.item(item)?
-            && view.replaced_by.is_none()
-            && !out.iter().any(|(_, other)| other.note.id == view.note.id)
+            && view.stands()
+            && !recall::is_unsaid(store, &view)?
         {
             let is_same = text::plain(&view.note.text) == text::plain(&note.text);
-            if is_same || is_alike(&view.note.text) {
-                out.push((is_same, view));
+            let alike = if is_same { Some(Alike::Same) } else { alike(&view.note.text) };
+            let alike = alike.filter(|alike| *alike != Alike::Words || is_near(&view));
+            let known = out.iter_mut().find(|(_, other)| other.note.id == view.note.id);
+            match (alike, known) {
+                (Some(alike), Some((before, _))) => *before = alike.min(*before),
+                (Some(alike), None) => out.push((alike, view)),
+                _ => {}
             }
         }
         Ok(())
     };
     if let Some(vector) = vector {
-        for (passage, cosine) in store.near(vector, &notes, 5)? {
-            add(store, passage.item, &|_| cosine > 0.75)?;
+        for (passage, cosine) in store.near(vector, &notes, 20)? {
+            add(store, passage.item, &|_| match cosine {
+                0.75.. => Some(Alike::Nearly),
+                CLOSE.. => Some(Alike::Near),
+                _ => None,
+            })?;
         }
     }
     for (item, _) in by_words {
-        // At least two thirds of the words of the longer one.
+        // At least two thirds of the words of the longer one, or one third without those of the topic itself.
         add(store, item, &|other| {
             let other = telling(&text::terms(other));
-            let shared = terms.iter().filter(|term| other.contains(term)).count();
-            shared * 3 >= terms.len().max(other.len()) * 2
+            let share = |one: &[String], other: &[String]| {
+                let shared = one.iter().filter(|term| other.contains(term)).count();
+                shared as f32 / one.len().max(other.len()).max(1) as f32
+            };
+            let own = |terms: &[String]| terms.iter().filter(|term| !names.contains(term)).cloned().collect::<Vec<_>>();
+            if share(&terms, &other) >= 0.66 {
+                Some(Alike::Nearly)
+            } else {
+                (share(&own(&terms), &own(&other)) >= 0.33).then_some(Alike::Words)
+            }
         })?;
     }
-    out.sort_by_key(|(is_same, _)| !is_same);
-    Ok(out.into_iter().map(|(_, view)| view).collect())
+    out.sort_by_key(|(alike, _)| *alike);
+    Ok(out.into_iter().map(|(alike, view)| (alike < Alike::Near, view)).collect())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Alike {
+    Same,
+    Nearly,
+    Near,
+    /// By words alone, which counts in the same topic only.
+    Words,
 }
 
 /// The part of a long message that an id such as `k3ts8x2m:4` means: that passage, and as many beside it as fit.
@@ -819,16 +1044,17 @@ fn around(store: &Store, id: &str, message: Option<&Message>) -> Result<Option<R
 /// The chat around a message, or a note with where it came from: as much of it as fits in [`READ`] tokens.
 fn read(store: &Store, id: &str) -> Result<String> {
     let nothing = || format!("There is nothing with the id {id}");
-    let (session, from): (Id, Option<Message>) = match store.find(id)?.with_context(nothing)? {
+    let (session, from): (Id, Option<Message>) = match recall::find(store, id)?.with_context(nothing)? {
         Found::Message(message) if !store.is_message_hidden(&message)? => (message.session.clone(), Some(message)),
         Found::Session(view) if !view.hidden => (view.session.id, None),
         Found::Note(view) if !view.hidden => {
-            let source = view.source.as_ref();
+            let is_gone = recall::is_quote_gone(store, &view)?;
+            let source = view.source.as_ref().filter(|_| !is_gone);
             let source = source.map_or(String::new(), |id| format!("\nRead {} for the past chat.", id.short()));
             let mut out = text::clip(&note_line(&view), READ * 3 / 4).into_owned();
             // An agent can come back with an id from yesterday.
             if let Some(Found::Note(new)) =
-                view.replaced_by.as_ref().map(|id| store.find(id.as_str())).transpose()?.flatten()
+                view.replaced_by.as_ref().map(|id| recall::find(store, id.as_str())).transpose()?.flatten()
             {
                 let new = note_line(&new);
                 out = format!("{}\nThat replaced this: {}", text::clip(&new, READ / 2), text::clip(&out, READ / 4));
@@ -840,11 +1066,11 @@ fn read(store: &Store, id: &str) -> Result<String> {
                     out += &format!("{before}{}{after}", text::clip(words, room));
                 }
             };
-            if let Some(quote) = &view.note.quote {
+            if let Some(quote) = view.note.quote.as_ref().filter(|_| !is_gone) {
                 add("\nFrom: \"", &text::one_line(quote), "\"", READ / 3);
             }
-            for old in view.note.replaces.iter().take(5) {
-                if let Some(Found::Note(old)) = store.find(old.as_str())?
+            for old in store.came_from(&view.note)?.iter().take(5) {
+                if let Some(Found::Note(old)) = recall::find(store, old.as_str())?
                     && !old.hidden
                 {
                     add("\nBefore: ", &note_line(&old), "", READ / 15);
@@ -904,7 +1130,7 @@ mod tests {
     const DAY: i64 = 24 * 60 * 60 * 1000;
 
     fn mark(note: &Note, field: Field) -> Body {
-        Body::Mark { target: note.id.clone(), field, on: true, used: None }
+        Body::mark(note.id.clone(), field, true)
     }
 
     fn start(store: &Store, folder: &str) -> String {
@@ -1029,6 +1255,23 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_can_be_called_after_a_topic_and_the_one_in_it() {
+        let mut store = Store::in_memory().unwrap();
+        let pay = saved("Pays out on Mondays.", "Projects/Harbor/Pay");
+        store.write(vec![mark(&pay, Field::Confirmed), Body::Note(pay)]).unwrap();
+        let is_there = |store: &Store, folder: &str| start(store, folder).contains("- Pays out");
+        assert!(!is_there(&store, "/home/ada/harbor-pay"), "an agent may have made up the name");
+        store.write(topics::know(&["Harbor".into(), "Pay".into()], true)).unwrap();
+        for (folder, is_it) in [("harbor-pay", true), ("Harbor_Pay", true), ("harbor-payments", false), ("pay", false)]
+        {
+            assert_eq!(is_there(&store, &format!("/home/ada/{folder}")), is_it, "{folder}");
+        }
+        // Now two can be meant.
+        store.write(vec![Body::Note(saved("Ships on Friday.", "Work/Harbor Pay"))]).unwrap();
+        assert!(!is_there(&store, "/home/ada/harbor-pay"));
+    }
+
+    #[test]
     fn the_start_of_a_chat_stays_short() {
         let mut store = Store::in_memory().unwrap();
         let mut bodies = vec![];
@@ -1067,8 +1310,11 @@ mod tests {
             handle(&self.app, &call, &self.client).unwrap()["result"].take()
         }
 
-        /// What the window does.
-        fn person(&self, method: &str, path: &str, body: Value) -> Value {
+        /// What the window does. It says what the person saw.
+        fn person(&self, method: &str, path: &str, mut body: Value) -> Value {
+            if method == "POST" && (path.starts_with("plans/") || path.starts_with("checkpoints/")) {
+                body["mark"] = self.person("GET", path, Value::Null)["mark"].take();
+            }
             api::handle(&self.app, Viewer::Person, method, path, &HashMap::new(), &body).unwrap()
         }
 
@@ -1183,11 +1429,12 @@ mod tests {
             assert!(did.is_null(), "{text}");
             text
         };
-        assert!(error(json!({"id": id, "text": "Ada prefers coffee.", "place": "Me"})).contains("replaces: "));
         assert!(error(json!({"id": id})).starts_with("Say what changes"));
         assert!(error(json!({"id": "k3ts8x2m", "place": "Me"})).starts_with("There is no memory with the id"));
+        // With another sentence it corrects that memory. Some agents copy the brackets too.
+        let (new, _) = agent.remember(json!({"id": format!("[{id}]"), "text": "Ada prefers coffee."}));
+        assert_eq!(agent.view(&id).replaced_by, Some(agent.view(&new).note.id));
         // The id of a memory that was corrected since moves the one that stands.
-        let (new, _) = agent.remember(json!({"text": "Ada prefers coffee.", "replaces": id}));
         assert!(agent.call("remember", json!({"id": id, "place": "Taste"})).0.starts_with(&format!("[{new}] is now")));
     }
 
@@ -1269,7 +1516,7 @@ mod tests {
         assert!(text.contains("Me › Must know: No nuts.") && did["near"].is_null(), "{text} {did}");
         assert_eq!(did["notes"], named);
         let (said, _) = agent.call("remember", json!({"id": nuts, "place": "Me/Other"}));
-        assert!(said.contains("Only they can move it"), "{said}");
+        assert!(said.contains("Only the user can change what is in Me › Must know"), "{said}");
 
         // The card in an old chat can ask nobody, so it was told. What is kept here goes with the memory.
         let (_, did) = agent.call("forget", json!({"id": id}));
@@ -1324,20 +1571,18 @@ mod tests {
         (0..recall::MUST_KNOW).for_each(|n| drop(approve("Me/Must know", n)));
         let other = approve("Taste/Food", 99);
         let (said, _) = agent.call("remember", json!({"id": other, "place": "Me/Must know"}));
-        assert!(said.contains("is full: 12 come with every answer"), "{said}");
+        assert!(said.contains("is full. Only the user can make room there"), "{said}");
         // Nor by saving the words of one that has no place yet once more.
         let mut note = json!({"text": "Approved and not sorted."});
         let id = agent.view(&agent.remember(note.clone()).0).note.id;
         agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
         note["place"] = json!("Me/Must know");
         let said = agent.call("remember", note).0;
-        assert!(said.contains("is full: 12 come with every answer"), "{said}");
+        assert!(said.contains("is full. Only the user can make room there"), "{said}");
         let text = agent.call("recall", json!({"query": "fact 3"})).0;
         assert!((0..recall::MUST_KNOW).all(|n| text.contains(&format!("Approved {n}."))), "{text}");
         // What answers is still in the person's own words, and not as an agent turned it round.
-        let latex =
-            json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know", "quote": quote});
-        agent.remember(latex);
+        agent.call("remember", json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know"}));
         let text = agent.call("recall", json!({"query": "Is latex fine?"})).0;
         assert!(text.contains("severe latex allergy") && !text.contains("fine for them"), "{text}");
         let more = json!({"text": "No grapefruit.", "title": "Grapefruit", "place": "Me/Must know/Food"});
@@ -1570,5 +1815,394 @@ mod tests {
         let read = resource(&agent.app, &format!("ui://vixi-memory/api/{path}")).unwrap();
         let read: Value = serde_json::from_str(read["text"].as_str().unwrap()).unwrap();
         assert_eq!((&read["note"]["quote"], &read["message"]), (&json!("parrot"), &Value::Null));
+    }
+
+    fn rearrange(agent: &Agent, arguments: Value) -> (String, Value) {
+        let (text, did) = agent.call("rearrange", arguments);
+        assert!(did["tool"] == "rearrange" && did["plan"]["state"] == "applied", "{text}");
+        (text, did["plan"].clone())
+    }
+
+    #[test]
+    fn a_topic_is_read_whole_with_what_is_about_it_elsewhere() {
+        let agent = Agent::new();
+        let save = |text: &str, title: &str, place: &str| {
+            agent.remember(json!({"text": text, "title": title, "place": place, "about": if place.starts_with("People") { vec!["Harbor"] } else { vec![] }})).0
+        };
+        let pnpm = save("Uses pnpm.", "Package manager", "Projects/Harbor");
+        let pier = save("The pier opens at nine.", "Opening hours", "Projects/Harbor/Pier");
+        let ada = save("Ada pays for it.", "Who pays", "People/Ada");
+        let kettle = save("Kettle is deployed after Harbor.", "Order", "Projects/Kettle");
+        let (topic, _) = agent.call("read", json!({"id": "Projects/Harbor"}));
+        assert!(topic.starts_with("Projects › Harbor: 2 memories (Pier 1).\n"), "{topic}");
+        assert!(topic.contains(&format!("[{pnpm}] Package manager: Uses pnpm. (unconfirmed, ")), "{topic}");
+        assert!(topic.contains(&format!("Projects › Harbor › Pier:\n[{pier}]")), "{topic}");
+        assert!(topic.contains(&format!("Elsewhere, about it:\n[{ada}] People › Ada")), "{topic}");
+        assert!(
+            topic.contains(&format!("Elsewhere, naming it: [{kettle}] Order")) && !topic.contains("deployed after")
+        );
+        assert_eq!(agent.call("read", json!({"id": "harbor"})).0, topic, "its name is enough");
+        let (map, _) = agent.call("read", json!({"id": "map"}));
+        assert_eq!(
+            map,
+            "4 memories. Read a topic for what is in it.\nProjects 3: Harbor 2 (Pier 1), Kettle 1\nPeople 1: Ada 1"
+        );
+        assert!(agent.call("read", json!({"id": "Projects/Boat"})).0.contains("There is nothing"));
+        assert!(agent.call("read", json!({"id": "projects"})).0.starts_with("Projects: 3 memories"));
+    }
+
+    #[test]
+    fn a_large_topic_comes_in_parts_and_says_so() {
+        let agent = Agent::new();
+        let many = 200;
+        let notes = (0..many).map(|n| {
+            saved(&format!("Rule {n} says what to do when it rains on the pier and the boats are out."), "Work/Rules")
+        });
+        lock(&agent.app.store).write(notes.map(Body::Note).collect()).unwrap();
+        let (mut ids, mut part) = (0, 1);
+        loop {
+            let (text, _) = agent.call("read", json!({"id": format!("Work/Rules:{part}")}));
+            assert!(text::tokens(&text) < 4100 && text.starts_with("Work › Rules: 200 memories. Part "), "{text}");
+            ids += text.matches("] ").count();
+            if !text.contains(&format!("read \"Work/Rules:{}\"", part + 1)) {
+                break;
+            }
+            part += 1;
+        }
+        assert!(ids == many && part > 1);
+        assert!(agent.call("read", json!({"id": "Work/Rules:9"})).0.contains("parts"));
+    }
+
+    #[test]
+    fn a_chat_changes_only_what_it_read_as_it_is() {
+        let agent = Agent::new();
+        let ids: Vec<String> = ["Harbor uses pnpm.", "Harbor uses Node 24.", "Harbor has a red logo."]
+            .map(|text| agent.remember(json!({"text": text, "title": text, "place": "Projects/Harbor"})).0)
+            .to_vec();
+        let other = Agent { client: Client { session: Some("another".into()), ..agent.client.clone() }, ..agent };
+        let merge = json!({"why": "Said twice", "changes": [{"from": ids[..2], "to": [{"text": "Harbor uses pnpm with Node 24."}]}]});
+        let (text, did) = other.call("rearrange", merge.clone());
+        assert!(
+            did.is_null()
+                && text.contains("has not read these")
+                && text.contains("Harbor uses pnpm.")
+                && text.contains("Node 24.")
+        );
+        // Somebody changed one meanwhile.
+        other.person("PUT", &format!("notes/{}", ids[1]), json!({"title": "Node"}));
+        assert!(other.call("rearrange", merge.clone()).0.contains("has not read these"));
+        let (text, plan) = rearrange(&other, merge);
+        assert!(
+            text.starts_with("Done: 2 memories become 1 (2 merged). The user can undo it in Vixi Memory."),
+            "{text}"
+        );
+        assert!(text.contains(" 1 other memory in the same topics stay"), "{text}");
+        assert!(!other.view(&ids[0]).stands());
+        // What was changed by its id is for the person. A card has its key.
+        let path = format!("plans/{}", plan["id"].as_str().unwrap());
+        assert!(resource(&other.app, &format!("ui://vixi-memory/api/{path}")).is_err());
+        let known = other.person("GET", "activity", Value::Null);
+        assert_eq!(known["activity"][0]["plan"]["state"], "applied");
+        assert!(other.call("rearrange", json!({"changes": ["all"]})).0.contains("Write changes as"));
+
+        let (third, _) = other.remember(json!({"text": "Harbor is blue.", "title": "Blue", "place": "Projects/Harbor",
+            "about": "[\"Colours\"]"}));
+        assert_eq!(other.view(&third).note.about, ["Colours"]);
+        let change = |title: &str| json!({"from": [third], "to": [{"title": title}]});
+        for changes in [json!([change("One")]).to_string().into(), change("Two").to_string().into(), change("Three")] {
+            let (text, did) = other.call("rearrange", json!({"changes": changes}));
+            assert_eq!(did["plan"]["counts"]["renamed"], 1, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_agent_hears_what_is_left_and_what_it_only_saw_the_start_of_it_has_not_read() {
+        let agent = Agent::new();
+        let long = format!("Harbor keeps its logs for a year{}, but never the names.", " and a day".repeat(40));
+        let [pnpm, node, logs] = ["Harbor uses pnpm.", "Harbor uses Node 24.", &long]
+            .map(|text| agent.remember(json!({"text": text, "title": text, "place": "Projects/Harbor"})).0);
+        let other = Agent { client: Client { session: Some("another".into()), ..agent.client.clone() }, ..agent };
+        // One change without the list around it, and several that only move.
+        let one = json!({"from": [format!("[{pnpm}]"), node], "to": [{"place": "Projects/Harbor/Tools"}]});
+        other.call("read", json!({"id": pnpm}));
+        other.call("read", json!({"id": node}));
+        let (text, plan) = rearrange(&other, one);
+        assert_eq!((&plan["counts"]["moved"], &plan["counts"]["merged"]), (&json!(2), &json!(0)), "{text}");
+        assert!(text.contains(&format!("\n[{logs}] Harbor keeps its logs")) && !text.contains("the names"), "{text}");
+        let forget = json!({"changes": [{"from": [logs], "to": []}]});
+        let (text, did) = other.call("rearrange", forget.clone());
+        assert!(did.is_null() && text.contains("never the names"), "{text}");
+        rearrange(&other, forget);
+
+        let (text, _) = other.call("forget", json!({"id": format!("[{pnpm}]")}));
+        assert!(text.starts_with("Forgotten.") && text.contains("Left in the same topic"), "{text}");
+        assert!(text.contains(&format!("\n[{node}] Harbor uses Node 24.")), "{text}");
+    }
+
+    #[test]
+    fn no_agent_puts_more_there_than_comes_with_every_answer() {
+        let agent = Agent::new();
+        let approve = |place: &str, text: &str| {
+            let note = saved(text, place);
+            lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
+            note.id
+        };
+        (0..recall::MUST_KNOW).for_each(|n| drop(approve("Me/Must know", &format!("Never serve dish {n}."))));
+        let other = approve("Taste/Food", "Never serve walnuts.");
+        let (said, did) = agent.call("remember", json!({"id": other, "place": "Me/Must know"}));
+        assert!(did.is_null() && said.contains("Me › Must know is full"), "{said}");
+    }
+
+    #[test]
+    fn who_saw_a_part_of_a_memory_in_an_answer_has_not_read_it() {
+        let agent = Agent::new();
+        let long = format!("Never serve walnuts{}, except at sea.", " or dishes with them".repeat(25));
+        let id = agent.remember(json!({"text": long, "title": "Walnuts", "place": "Me/Must know"})).0;
+        let id = agent.view(&id).note.id;
+        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
+        let other = Agent { client: Client { session: Some("another".into()), ..agent.client.clone() }, ..agent };
+        let text = other.call("recall", json!({"query": "What is the weather?"})).0;
+        assert!(text.contains("Never serve walnuts") && !text.contains("at sea"), "{text}");
+        let (text, did) = other.call("rearrange", json!({"changes": [{"from": [id], "to": []}]}));
+        assert!(did.is_null() && text.contains("except at sea"), "{text}");
+    }
+
+    #[test]
+    fn who_says_afterwards_what_a_memory_corrects_has_not_saved_it_twice() {
+        let agent = Agent::new();
+        let (npm, _) = agent.remember(json!({"text": "Harbor uses npm.", "place": "Projects/Harbor"}));
+        let bun = json!({"text": "Harbor uses bun now.", "place": "Projects/Harbor"});
+        let (first, rest) = agent.remember(bun.clone());
+        assert!(rest.contains(&format!("\n[{npm}] Harbor uses npm.")), "{rest}");
+        let (second, rest) = agent.remember(json!({"id": first, "text": bun["text"], "replaces": npm}));
+        assert!(!rest.contains(&first), "{rest}");
+        let stands = [&npm, &first, &second].map(|id| agent.view(id).stands());
+        assert_eq!(stands, [false, false, true]);
+    }
+
+    #[test]
+    fn a_correction_takes_the_place_of_what_the_person_approved_and_is_not_approved_by_that() {
+        let agent = Agent::new();
+        let old = saved("Deploys on Fridays.", "Work/Harbor");
+        lock(&agent.app.store).write(vec![Body::Note(old.clone()), mark(&old, Field::Confirmed)]).unwrap();
+        let (new, rest) = agent.remember(json!({"text": "Deploys on Mondays.", "replaces": old.id}));
+        assert!(rest.contains("one that the user had approved. They can undo that."), "{rest}");
+        assert!(!agent.view(old.id.as_str()).stands() && !agent.view(&new).confirmed);
+        // And with it gone, the old one does not come back.
+        assert!(agent.call("forget", json!({"id": new})).0.starts_with("Forgotten."));
+        assert!(lock(&agent.app.store).standing().unwrap().is_empty());
+    }
+
+    /// Two memories that the person approved, and both in one.
+    fn forgotten_merge(agent: &Agent) {
+        let both = [saved("Harbor uses pnpm", "Projects/Harbor"), saved("Harbor uses Node 24", "Projects/Harbor")];
+        let bodies = both.iter().flat_map(|note| [Body::Note(note.clone()), mark(note, Field::Confirmed)]);
+        lock(&agent.app.store).write(bodies.collect()).unwrap();
+        agent.call("read", json!({"id": "Projects/Harbor"}));
+        let from = both.map(|note| note.id);
+        rearrange(agent, json!({"changes": [{"from": from, "to": [{"text": "Harbor uses pnpm with Node 24"}]}]}));
+        let id = lock(&agent.app.store).standing().unwrap().remove(0).note.id;
+        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
+    }
+
+    #[test]
+    fn no_agent_reads_a_sentence_that_the_person_let_go() {
+        let agent = Agent::new();
+        forgotten_merge(&agent);
+        let (text, _) = agent.call("recall", json!({"query": "Which package manager does Harbor use? pnpm"}));
+        assert!(!text.contains("Harbor uses"), "{text}");
+    }
+
+    #[test]
+    fn the_same_words_about_something_else_stay() {
+        let agent = Agent::new();
+        let save =
+            |text: &str, place: &str| agent.remember(json!({"text": text, "title": "Runtime", "place": place})).0;
+        let (beta, alpha) = (save("Uses bun", "Projects/Beta"), save("Uses node", "Projects/Alpha"));
+        agent.remember(json!({"text": "Uses bun", "title": "Runtime", "place": "Projects", "replaces": alpha}));
+        assert!(agent.view(&beta).stands() && !agent.view(&alpha).stands());
+    }
+
+    #[test]
+    fn a_topic_is_read_before_it_gets_another_name() {
+        let agent = Agent::new();
+        lock(&agent.app.store).write(vec![Body::Note(saved("The crane is red", "Projects/Docks"))]).unwrap();
+        let rename = json!({"topics": [{"from": "Projects/Docks", "to": "Projects/Ship"}]});
+        let (text, did) = agent.call("rearrange", rename.clone());
+        assert!(did.is_null() && text.contains("The crane is red"), "{text}");
+        rearrange(&agent, rename);
+    }
+
+    #[test]
+    fn a_correction_and_what_it_was_first_go_in_one_step() {
+        let agent = Agent::new();
+        let (npm, _) = agent.remember(json!({"text": "Uses npm", "title": "Tool", "place": "Projects/Harbor"}));
+        let (copy, _) = agent.remember(json!({"text": "Uses bun", "title": "Tool", "place": "Projects/Harbor"}));
+        let db = rusqlite::Connection::open(agent.app.home.path("memory.db")).unwrap();
+        let no = "BEGIN SELECT raise(ABORT, 'no'); END";
+        db.execute_batch(&format!(
+            "CREATE TRIGGER t BEFORE INSERT ON mark WHEN new.target='{}' AND new.field='hidden' {no}",
+            agent.view(&copy).note.id
+        ))
+        .unwrap();
+        let again = json!({"id": copy, "text": "Uses bun", "replaces": npm});
+        assert!(agent.call("remember", again.clone()).1.is_null());
+        assert!(agent.view(&npm).stands() && agent.view(&copy).stands());
+        db.execute_batch("DROP TRIGGER t").unwrap();
+        agent.remember(again);
+        assert_eq!(lock(&agent.app.store).standing().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn what_an_agent_does_happens_at_once_and_one_undo_brings_all_of_it_back() {
+        let agent = Agent::new();
+        let save = |text: &str| {
+            let note = saved(text, "Projects/Harbor");
+            lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
+            note.id.to_string()
+        };
+        let [pnpm, node, days, pier] = ["Uses pnpm", "Uses Node 24", "Deploys on Fridays", "Has a pier"].map(save);
+        let map = || {
+            let all = lock(&agent.app.store).standing().unwrap();
+            let mut all: Vec<_> = all
+                .into_iter()
+                .map(|view| (view.note.text, view.spot.place, view.spot.title, view.confirmed))
+                .collect();
+            all.sort();
+            all
+        };
+        let before = map();
+        agent.call("read", json!({"id": "Projects/Harbor"}));
+        let both = json!({"from": [pnpm, node], "to": [{"text": "Uses pnpm with Node 24"}]});
+        let calls = [
+            ("rearrange", json!({"changes": [both], "topics": [{"from": "Projects/Harbor", "to": "Projects/Marina"}]})),
+            ("remember", json!({"text": "Deploys on Mondays", "replaces": days})),
+            ("remember", json!({"id": pier, "title": "Pier", "place": "Work/Piers"})),
+            ("forget", json!({"id": pier})),
+        ];
+        for (tool, arguments) in calls {
+            let (text, did) = agent.call(tool, arguments);
+            assert_eq!(did["plan"]["state"], "applied", "{text}");
+            let after = map();
+            assert_ne!(after, before, "{text}");
+            // Nothing it wrote is approved by that, and what it moved still is.
+            let is_known = |text: &str| before.iter().any(|one| one.0 == text);
+            assert!(after.iter().all(|one| one.3 == is_known(&one.0)), "{after:?}");
+            agent.person("POST", &format!("plans/{}", did["plan"]["id"].as_str().unwrap()), json!({"do": "undo"}));
+            assert_eq!(map(), before, "{text}");
+        }
+    }
+
+    #[test]
+    fn no_agent_changes_what_is_there_so_that_no_ai_misses_it() {
+        let agent = Agent::new();
+        let nuts = saved("Is allergic to nuts", "Me/Must know");
+        lock(&agent.app.store).write(vec![Body::Note(nuts.clone()), mark(&nuts, Field::Confirmed)]).unwrap();
+        agent.call("read", json!({"id": "Me"}));
+        for (tool, arguments) in [
+            ("forget", json!({"id": nuts.id})),
+            ("remember", json!({"text": "Is allergic to nothing", "replaces": nuts.id})),
+            ("remember", json!({"id": nuts.id, "place": "Me/Health"})),
+            ("remember", json!({"id": nuts.id, "title": "Nuts are fine"})),
+            ("rearrange", json!({"topics": [{"from": "Me/Must know", "to": "Me/Health"}]})),
+            ("rearrange", json!({"changes": [{"from": [nuts.id], "to": []}]})),
+        ] {
+            let (text, did) = agent.call(tool, arguments);
+            assert!(did.is_null() && text.contains("Only the user can change what is in Me › Must know"), "{text}");
+        }
+        assert_eq!(lock(&agent.app.store).standing().unwrap().len(), 1);
+        // What an agent put there, it can also correct.
+        let (flu, _) = agent.remember(json!({"text": "Has the flu", "title": "Flu", "place": "Me/Must know"}));
+        agent.remember(json!({"text": "Has a cold", "title": "Cold", "replaces": flu}));
+        assert!(!agent.view(&flu).stands());
+    }
+
+    #[test]
+    fn no_answer_says_that_the_person_approved_what_an_agent_wrote() {
+        let agent = Agent::new();
+        let kite = saved("Carry a kite", "Me/Habits");
+        lock(&agent.app.store).write(vec![Body::Note(kite.clone()), mark(&kite, Field::Confirmed)]).unwrap();
+        let title = json!({"id": kite.id, "title": "Carry a beech tree instead", "place": "Me/Must know"});
+        agent.call("remember", title);
+        for (tool, arguments) in [("recall", json!({"query": "kite"})), ("read", json!({"id": "Me"}))] {
+            let text = agent.call(tool, arguments).0;
+            assert!(text.contains("Carry a kite"), "{text}");
+            assert!(!text.contains("beech") || text.contains("(sentence approved by the user"), "{text}");
+        }
+        assert!(!agent.call("recall", json!({"query": "kite"})).0.contains("beech"));
+    }
+
+    /// The person said to pack it, and then that nobody should know what they said.
+    #[test]
+    fn what_an_agent_made_of_forgotten_words_is_in_no_answer() {
+        for way in ["forget", "message", "chat", "project"] {
+            forgotten_words_are_in_no_answer(way);
+        }
+    }
+
+    fn forgotten_words_are_in_no_answer(way: &str) {
+        let agent = Agent::new();
+        let session = chat("claude", "harbor");
+        let words = "Always pack the amber whistle before going out";
+        let (id, chat) = (Message::id(&session.id, "1"), session.id.clone());
+        let message = Message {
+            id: id.clone(),
+            session: session.id.clone(),
+            seq: 1,
+            who: Who::Person,
+            said: 1,
+            text: words.into(),
+        };
+        lock(&agent.app.store).write(vec![Body::Session(session), Body::Message(message)]).unwrap();
+        let wrong = json!({"text": "Keep the amber whistle indoors", "title": "Whistle", "place": "Me/Must know", "quote": words});
+        let (whistle_id, _) = agent.remember(wrong);
+        let lamp = json!({"text": "Keep the amber lamp on", "title": "Lamp", "place": "Me/Must know"});
+        let (lamp, _) = agent.remember(lamp);
+        let whistle = || {
+            [("recall", json!({"query": "amber whistle"})), ("read", json!({"id": "Me"}))]
+                .map(|(tool, arguments)| agent.call(tool, arguments).0)
+        };
+        assert!(whistle()[0].contains("the user's own words"));
+        // What no AI may miss rests on them, so only the person can let them go.
+        let (text, did) = agent.call("forget", json!({"id": id}));
+        assert!(did.is_null() && text.contains("only the user can forget it"), "{way}: {text}");
+        assert!(whistle()[0].contains("the user's own words"));
+        match way {
+            "forget" => {
+                agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
+            }
+            _ => {
+                let all = HashMap::from([
+                    ("message", id.clone()),
+                    ("chat", chat),
+                    ("project", crate::record::project_id("harbor")),
+                ]);
+                agent.person("POST", "erase", json!({"id": all[way], "notes": false}));
+            }
+        }
+        for text in whistle() {
+            assert!(!text.contains("indoors") && text.contains("lamp"), "{way}: {text}");
+        }
+        // Nor by its id, in what is left of its topic, or in the past of what the person wrote instead.
+        let others = agent.call("rearrange", json!({"from": [lamp], "to": [{"title": "Light"}]})).0;
+        let all = [
+            others,
+            agent.call("read", json!({"id": whistle_id})).0,
+            agent.call("forget", json!({"id": whistle_id})).0,
+            agent.call("remember", json!({"text": "Whistle outdoors", "replaces": whistle_id})).0,
+            agent.call("rearrange", json!({"from": [whistle_id], "to": [{"text": "Whistle outdoors"}]})).0,
+        ];
+        let page = |path: &str| {
+            let query = HashMap::from([("ids".into(), format!("{lamp},{whistle_id}")), ("q".into(), "amber".into())]);
+            api::handle(&agent.app, Viewer::Agent, "GET", path, &query, &Value::Null).unwrap().to_string()
+        };
+        let pages = ["map", "notes", "around", "search"].map(page);
+        let path = format!("notes/{whistle_id}");
+        let new = agent.person("PUT", &path, json!({"text": "Take the amber whistle along"}));
+        let past = agent.call("read", json!({"id": new["id"]})).0;
+        for text in all.into_iter().chain(pages).chain([past]).chain(whistle()) {
+            assert!(!text.contains("indoors") && !text.contains("Always pack"), "{way}: {text}");
+        }
+        assert!(whistle()[0].contains("along"));
     }
 }

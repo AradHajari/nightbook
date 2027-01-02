@@ -274,7 +274,12 @@ export type JoinHelp = { value?: string; s3?: Pick<Bucket, "key" | "secret">; an
 export type Toll = {
   sessions: number
   messages: number
+  /** So many of the chats are among the forgotten ones. */
+  forgotten: number
+  /** All memories that go in any case. */
   notes: number
+  /** What those say, without the one that was chosen itself. */
+  goes: string[]
   /** They came from it, and go too if the person wants that. */
   taken: string[]
   /** They only have some of the same words, and stay. */
@@ -341,13 +346,74 @@ export type Around = {
   /** Whether the program takes changes from who is looking. In most chats it does not. */
   mayChange: boolean
 }
+/** A memory that one call saved. `changed`: another one took its place since, so nothing takes that call back. */
+export type Shown = { state: "done" | "undone" | "changed"; note: Note }
 /** A memory as it was called when an agent used it. */
 export type Named = { id: string; title: string; place: string[] }
-/** What an agent did with the memory. `move`: another title, place or `about`. */
+/** A memory as a plan or a checkpoint has it. `shown`: the person saw it and said nothing. */
+export type Seen = {
+  id: string
+  title: string
+  place: string[]
+  text: string
+  state: "approved" | "shown" | "waiting"
+  about: string[]
+}
+/** What belongs together in such a change. */
+export type Group = {
+  n: number
+  kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
+  before: Seen[]
+  after: Omit<Seen, "state">[]
+  /**
+   * What else changes with it, such as what it is about when a topic gets another name. Or `goes` with it: an approved
+   * memory that one of these had replaced, for example.
+   */
+  also: (Seen & { goes: boolean })[]
+  /** Only of a topic: where it was, where it goes, and how many memories go with it that no other group is about. */
+  from?: string[]
+  to?: string[]
+  count?: number
+  /** The later ones that are undone with this one: they needed it, or changed the same memories. */
+  with: number[]
+  undone: boolean
+  /** Something in it was changed since, so it stays. */
+  outdated: boolean
+}
+/** What an agent changed with one call. */
+export type Plan = {
+  id: string
+  agent: string
+  at: number
+  /** Why, in the words of the agent. */
+  why: string | null
+  /** `undone`: nothing is left to undo. What was not changed since is as it was before. */
+  state: "applied" | "undone"
+  /** Stands for all that an undo does as things are now, so that it does what the person saw. */
+  mark: string
+  /** How many memories there were of those that it touched, and how many there are. */
+  counts: { before: number; after: number }
+  groups: Group[]
+}
+/** How the whole map was before a larger change, which is `why` it was kept. */
+export type Checkpoint = { id: string; at: number; why: string; memories: number }
+/**
+ * What going back there would do. `goes`: stands now, and not any more. `since`: saved after it. `stays`: what the person
+ * corrected after it.
+ */
+export type WayBack = {
+  back: Seen[]
+  change: { now: Seen; then: Seen }[]
+  goes: Seen[]
+  since: Seen[]
+  stays: Seen[]
+  /** Stands for all of this, as in a plan. */
+  mark: string
+}
+/** What an agent did with the memory. */
 export type Activity = {
   id: string
   at: number
-  tool: "recall" | "remember" | "move" | "forget"
   agent: string
   /** The best first. */
   notes: Named[]
@@ -357,6 +423,10 @@ export type Activity = {
   known?: boolean
   /** The program that the agent started, which says in which app it works. */
   process?: number
+  /** `move`: another title, place or `about`. */
+  tool: "recall" | "remember" | "move" | "forget" | "rearrange"
+  /** What it changed. A new memory, and nothing else with it, has none. */
+  plan?: Plan
 }
 export type SharingPage = { sharing: Sharing; offers: Offer[]; pairing: Pairing }
 

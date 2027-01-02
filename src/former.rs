@@ -402,7 +402,7 @@ mod tests {
         };
         let friday = note("Plays chess on Fridays.", vec![]);
         let sunday = note("Plays chess on Sundays.", vec![friday.id.clone()]);
-        let hide = |note: &Note| Body::Mark { target: note.id.clone(), field: Field::Hidden, on: true, used: None };
+        let hide = |note: &Note| Body::mark(note.id.clone(), Field::Hidden, true);
         let steps =
             [(Body::Note(friday.clone()), 1), (Body::Note(sunday.clone()), 1), (hide(&sunday), 1), (hide(&friday), 0)];
         for (step, left) in steps {

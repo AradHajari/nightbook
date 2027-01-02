@@ -40,6 +40,11 @@ const LIKELY: (f32, usize) = (-7.5, 4);
 /// Each has at most about so many tokens, besides the budget, so that none is left out.
 pub const MUST_KNOW: usize = 12;
 pub const MUST_LONG: usize = 60;
+
+/// Whether only the beginning of a memory comes with every answer.
+pub fn is_cut(place: &[String], text: &str) -> bool {
+    topics::is_must_know(place) && text::tokens(text) > MUST_LONG
+}
 /// How much the first places count when two orders become one.
 const FUSED: f32 = 10.0;
 /// From this budget on, the best few come with the passage before and after them.
@@ -145,7 +150,12 @@ pub fn answer(
     question: &Question,
     asker: impl FnOnce() -> Asker,
 ) -> Result<Answer> {
-    let memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
+    let mut memories = recall(store, models, &Question { chats: false, ..question.clone() })?;
+    for hit in std::mem::take(&mut memories) {
+        if !matches!(&hit.found, Found::Note(view) if is_unsaid(&lock(store), view)?) {
+            memories.push(hit);
+        }
+    }
     let is_needed = question.chats || !memories.iter().any(|hit| hit.enough);
     let in_chats = || Question { chats: true, asker: asker(), ..question.clone() };
     let chats = is_needed.then(|| recall(store, models, &in_chats())).transpose()?;
@@ -295,6 +305,38 @@ pub fn heard(store: &Store, view: &NoteView) -> Result<Option<String>> {
     }))
 }
 
+/// Whether an agent put this where no AI may miss it, and the person let the words go that it is from. What is left is only
+/// what the agent made of them, and that can be the opposite. So no AI reads it: whatever gives an agent the words of a
+/// memory asks this, or [`find`], or [`readable`].
+pub fn is_unsaid(store: &Store, view: &NoteView) -> Result<bool> {
+    let is_theirs = view.confirmed || !topics::is_must_know(&view.spot.place);
+    Ok(!is_theirs && is_quote_gone(store, view)?)
+}
+
+/// What has this id, if an AI may read it.
+pub fn find(store: &Store, id: &str) -> Result<Option<Found>> {
+    Ok(match store.find(id)? {
+        Some(Found::Note(view)) if is_unsaid(store, &view)? => None,
+        found => found,
+    })
+}
+
+/// Those of them that an AI may read.
+pub fn readable(store: &Store, all: Vec<NoteView>) -> Result<Vec<NoteView>> {
+    let mut out = vec![];
+    for view in all {
+        if !is_unsaid(store, &view)? {
+            out.push(view);
+        }
+    }
+    Ok(out)
+}
+
+/// Whether the person let the words go that this quotes.
+pub fn is_quote_gone(store: &Store, view: &NoteView) -> Result<bool> {
+    Ok(view.note.quote.is_some() && store.is_let_go(&view.note.id)?)
+}
+
 /// The piece around `at` that has room among what comes with every answer.
 fn in_short(words: &str, at: usize) -> Range<usize> {
     let fits = |range: &Range<usize>| text::tokens(&words[range.clone()]) <= MUST_LONG;
@@ -395,7 +437,11 @@ pub fn shown(store: &Store, item: i64, among: &Among) -> Result<Option<Found>> {
         return Ok(None);
     }
     let found = store.item(item)?;
-    let Some(Found::Note(NoteView { replaced_by: Some(newest), .. })) = &found else { return Ok(found) };
+    let Some(Found::Note(view)) = &found else { return Ok(found) };
+    let Some(newest) = &view.replaced_by else {
+        // What others were made of can still be found, but not when those were let go.
+        return Ok(found.filter(|found| matches!(found, Found::Note(view) if !view.hidden)));
+    };
     match store.number_of(newest)? {
         Some(newest) if among.has(newest) => store.item(newest),
         _ => Ok(None),
@@ -705,8 +751,9 @@ fn lay_out(chosen: &[(&Hit, Range<usize>)]) -> String {
             Found::Note(view) => {
                 let mut view = view.clone();
                 if hit.must {
-                    // It may come without being asked for, and the rest of the name can be from an agent.
+                    // It may come without being asked for, and the rest of the name and the title can be from an agent.
                     view.spot.place.truncate(topics::MUST_KNOW.len());
+                    view.note.title = None;
                 }
                 *(if hit.far { &mut far } else { &mut out }) += &format!("\n{}", note_part(&view, range, hit.far));
             }
@@ -741,10 +788,36 @@ pub fn note_line(view: &NoteView) -> String {
     note_part(view, &(0..view.note.text.len()), false)
 }
 
-/// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (said by the user, 2026-12-28)`
+/// The same without its place, which stands above all of a topic.
+pub fn line_in_topic(view: &NoteView) -> String {
+    let title = title_of(view);
+    let facts = facts(view, title.is_some(), false);
+    let title = title.map_or(String::new(), |title| format!("{title}: "));
+    format!("[{}] {title}{} ({facts})", view.note.id.short(), text::quoted(&view.note.text))
+}
+
+/// Its title. One that is how the sentence begins says nothing.
+fn title_of(view: &NoteView) -> Option<&str> {
+    let title = view.spot.title.as_str();
+    let is_said = view.note.title.is_none() || text::plain(&view.note.text).starts_with(&text::plain(title));
+    (!is_said).then_some(title)
+}
+
+/// `[k3ts8x2m] Projects › Harbor · Deploys on Fridays: Harbor is deployed on Fridays only. (sentence said by the user,
+/// 2026-12-28)`
 ///
 /// In `short` only what the words alone do not say: `[k3ts8x2m] Me › Home: Has an induction stove. (unconfirmed)`
 fn note_part(view: &NoteView, range: &Range<usize>, short: bool) -> String {
+    let title = title_of(view).filter(|_| !short);
+    let facts = facts(view, title.is_some(), short);
+    let title = title.map_or(String::new(), |title| format!(" · {title}"));
+    let place = topics::write(&view.spot.place);
+    let facts = if facts.is_empty() { facts } else { format!(" ({facts})") };
+    format!("[{}] {place}{title}: {}{facts}", view.note.id.short(), excerpt(&view.note.text, range))
+}
+
+/// Any agent can give it another title, so beside one it says that the sentence is what the person said.
+fn facts(view: &NoteView, titled: bool, short: bool) -> String {
     let note = &view.note;
     let said = match note.agent {
         None => "said by the user",
@@ -753,7 +826,8 @@ fn note_part(view: &NoteView, range: &Range<usize>, short: bool) -> String {
         _ if view.accepted => "shown to the user",
         _ => "unconfirmed",
     };
-    let mut facts = if short { vec![] } else { vec![said.to_string(), day(note.made)] };
+    let of = if titled && (note.agent.is_none() || view.confirmed) { "sentence " } else { "" };
+    let mut facts = if short { vec![] } else { vec![format!("{of}{said}"), day(note.made)] };
     if short && said == "unconfirmed" {
         facts.push(said.into());
     }
@@ -764,12 +838,7 @@ fn note_part(view: &NoteView, range: &Range<usize>, short: bool) -> String {
     if let Some(before) = view.before.as_ref().filter(|_| !short) {
         facts.push(format!("before: {}", text::clip(&text::one_line(before), 20)));
     }
-    // One that is how the sentence begins says nothing.
-    let is_said = note.title.is_none() || text::plain(&note.text).starts_with(&text::plain(&view.spot.title));
-    let title = if is_said || short { String::new() } else { format!(" · {}", view.spot.title) };
-    let place = topics::write(&view.spot.place);
-    let facts = if facts.is_empty() { String::new() } else { format!(" ({})", facts.join(", ")) };
-    format!("[{}] {place}{title}: {}{facts}", note.id.short(), excerpt(&note.text, range))
+    facts.join(", ")
 }
 
 fn session_line(view: &SessionView, when: i64) -> String {

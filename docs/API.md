@@ -2,7 +2,8 @@
 
 The window of Vixi Memory talks to the background process over HTTP on `127.0.0.1`. AI apps do not use this; they use MCP. The
 window in a chat reads the same addresses as MCP resources (`ui://vixi-memory/api/map`). Because an AI can do that too,
-there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was forgotten.
+there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was
+forgotten.
 
 - `vixi-memory open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
   to `POST /api/session` `{ticket}`, gets `{token}`, keeps that in `sessionStorage` and clears the address bar. Every
@@ -57,12 +58,35 @@ type Message = { id: string; session: string; who: "person" | "agent" | "program
 // What an agent did, and with which memories: what it saved, moved or forgot, or what it found, the best first and without
 // those that may be about something else. Each is called as it was after the call, and a forgotten one as it was before.
 // Their sentences come from `around`.
-type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget"; agent: string
+type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget" | "rearrange"; agent: string
                   notes: { id: string; title: string; place: string[] }[]
                   known?: true                              // with "remember": it was there already
+                  plan?: Plan                               // what it changed, as it is now. Only a new memory has none
                   near?: true                               // with "recall": nothing answers directly, and these probably
                                                             // matter. Without it no `notes` means that nothing was found
                   process?: number }                        // the agent's `vixi-memory mcp`, to find its app. Not in the chat's copy
+// What an agent changed with one call. It is done at once.
+type Plan = { id: string; agent: string; at: number; why: string | null
+              state: "applied" | "undone"
+              mark: string                                  // another one as soon as undo would do something else
+              counts: { before: number; after: number        // "12 memories become 7"
+                        merged: number; reworded: number; moved: number; renamed: number; split: number; forgotten: number   // of those before
+                        added: number }                                                                    // of those after
+              groups: Group[] }
+type Group = { n: number                                     // its name in the plan
+               kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
+                                                             // A "move" whose place is the same before and after is a
+                                                             // renaming, and counts as `renamed`
+               before: Seen[]; after: { id: string; title: string; place: string[]; text: string; about: string[] }[]
+               from?: string[]; to?: string[]; count?: number   // only of a topic, which has no `before` and `after`: how many
+                                                             // memories move with it that are in no other group
+               also: (Seen & { goes: boolean })[]            // others that it changed: `goes`, or are about the topic that
+                                                             // has another name
+               with: number[]                                // the later groups that are undone together with this one
+               undone: boolean
+               outdated: boolean }                           // something in it was changed since, so undo leaves it as it is
+type Seen = { id: string; title: string; place: string[]; text: string; state: "approved" | "shown" | "waiting"
+              about: string[] }
 // All numbers are of what a list shows, and `last` too: nothing forgotten, no older version of a note, no session without
 // words. Of a hidden project they are what comes back with it: nothing that was forgotten by itself. A hidden project of
 // which nothing is left is hidden no more. "no project" is the name of all chats outside of a project.
@@ -85,7 +109,10 @@ type Project = { id: string; name: string; sessions: number; messages: number; n
 | `GET /api/search?q&project&typing&chats&near` | `{ hits: Hit[], nothing: boolean, weak: boolean, ms: number }`, memories only, or with `chats=true` passages of past chats only, for the person. `weak`: they may not answer it. With `typing=true`: what has all the words that tell something, the last one perhaps unfinished, in a few milliseconds. With `near=true` also `near: Hit[]`: what AI apps get besides the hits, because it may matter or is in Me › Must know |
 | `GET /api/around?ids&near` | `Around`, below: a small piece of the map for one call. `ids`, with commas, are of notes, whole or as agents see them. What is gone is left out. `near`: how many others at most, 12 if not given, up to 500 |
 | `GET /api/changes` | Server-sent events, read with `fetch` because `EventSource` cannot send the token: `{"what": "memory" \| "activity" \| "sharing" \| "models" \| "agents" \| "settings" \| "all"}`. Fetch again. `"all"`: this window was too slow to hear everything |
-| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out |
+| `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out. A `plan` is as it is now |
+| `GET /api/plans/{id}` | `Plan`. Only for the person |
+| `GET /api/checkpoints` | `{ checkpoints: { id, at, why, memories: number }[] }`, newest first, the last 50: the map as it was before every change on this computer of memories that do not belong together, an undo too. A correction or a merge alone keeps none. Of an agent's, `why` has the `why` of its plan: `Before “…”`. `memories`: how many there were. Only for the person |
+| `GET /api/checkpoints/{id}` | What going back would do: `{ back: Seen[], change: { now: Seen, then: Seen }[], goes: Seen[], since: Seen[], stays: Seen[], mark: string }`. `mark` stands for all of this. `back` stands again, `goes` does not any more, `change` gets its title, place or `about` back. `since` was saved after that and stays, unless it is named in `without`. `stays`: the person corrected it since, so neither its older version nor what belongs to that comes back |
 
 ```ts
 type Hit = { kind: "note" | "message"; id: string; text: string; marks: [number, number][]   // matched parts of text
@@ -129,11 +156,13 @@ type Agent = { id: string; name: string; installed: boolean; connected: boolean;
 |---|---|
 | `POST /api/notes` `{text, title?, place?, about?, project?, replaces?, agent?, made?}` | Saves a memory of at most 1,000 characters as the person, and approved. `place` is a list of names. What it replaces gives it its title, place and `about`, if they are left out. With `agent`, as that agent: not approved, and only in a section that is there. The same note of that agent, project and `made` brought in again is not saved: the answer is the `Note` with `known: true`, or `{ id, erased: true }` if the person erased it. Answers with the `Note` |
 | `PUT /api/notes/{id}` `{text?, title?, place?, about?, changed?}` | Changes a memory as the person, who approves it with that. Another sentence makes a new memory that replaces this one, with a new `id`. An empty `title` or `place` takes it away. `changed` is the version that the person read. If it is another one by now, or another memory has replaced this one, nothing is written and the status is 409. Answers with the `Note` and its `before: Before[]`, which undoes the edit |
-| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. What is about this topic names it as it is called now, unless another one has the same name, also one that only holds what was forgotten or replaced. No memory is approved by that, only the new name. `{ moved: number, left: 0, before: Before[] }`: `moved` is how many the person sees in another place. `before` has all that changed, with what was forgotten or replaced. Of that, what would get too deep stays where it was |
+| `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. What is about this topic names it as it is called now, unless another one has the same name, also one that only holds what was forgotten or replaced. No memory is approved by that, only the new name. `{ moved: number, left: 0, long: number, before: Before[] }`: `moved` is how many the person sees in another place, and `long` how many are in Me › Must know and too long to come whole with every answer. `before` has all that changed, with what was forgotten or replaced. Of that, what would get too deep stays where it was |
 | `POST /api/places` `{notes: {id, place, title?, about?}[], agent?, unplaced?}` | Puts single memories into places, all or none. Answers the same. The same memory twice is an error. No memory is approved by that, only the names of the places. With `agent`, as that agent: no name is approved, and it goes only into a section that is there. With `unplaced: true`, those that somebody has put in a place by now stay there, and `left` says how many |
 | `POST /api/places` `{notes: Before[]}` | Undoes what answered with these, in one step: every memory gets back what was stored and marked. One that was changed since stays as it is, and `left` says how many did |
-| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it. Answers `{ hid: string[], changed: {id, field, on}[] }`, to undo it: all that was hidden that way, and which of these marks were not so before |
-| `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the chats and memories that go or are named, each note in the version that was read |
+| `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it; what had been merged into one of those comes back, unless the confirmed one corrects it. Hiding one also hides its older versions, so that none comes back in its place. Answers `{ hid: string[], changed: {id, field, on}[] }`, to undo it: all that was hidden that way, and which marks were not so before |
+| `POST /api/plans/{id}` `{do: "undo", mark, groups?: number[]}` | Takes back what the plan did, or these groups of it, and nothing else. If that changes memories that do not belong together, it saves a checkpoint before. A group in which something was changed since stays as a whole, and is `outdated`; of a topic, only the memories that were changed stay. If `mark` is another one by now, or nothing can be taken back, nothing is done and the status is 409: the error has the `plan` as it is now. Answers with the `Plan` as `GET` does |
+| `POST /api/checkpoints/{id}` `{mark, without?: string[]}` | Goes back, and hides of what was saved since those in `without`. If `mark` is another one by now, nothing is done and the status is 409: the error has the `checkpoint` as it is now. A plan that was done since is "undone" with that, and one that was done then is "applied" again. `{ checkpoint: string }`: the map as it was until now, to undo it in the same way |
+| `GET /api/erase?id` | `{ sessions, messages, forgotten, notes, goes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, with `forgotten` of the `sessions` under Forgotten, what each of the `notes` says besides the one asked about (`goes`), and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)", and what is under Forgotten, with "(forgotten)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the chats and memories that go or are named, each note in the version that was read |
 | `POST /api/erase` `{id, notes: boolean, state?}` | Erases for good, everywhere, a project with all its sessions and notes; `notes` includes the other notes taken from it. With the `state` of the question it is refused if that would be others by now, or if one of these notes was changed |
 | `POST /api/repair` | Makes a new file from what can still be read in a damaged one, and keeps that beside it. `{ saved: { sessions, messages, notes, incomplete, withoutLogs } \| null }`: null if nothing is wrong. `incomplete`: something could not be read. `withoutLogs`: it does not come back from the agents' logs, because the list of what was erased is not whole |
 | `POST /api/agents/{id}` `{connected}` or `{read}` | Adds or removes Vixi Memory in that agent's settings, or says whether its chats are read |
@@ -207,3 +236,17 @@ type Pairing = { stage: "none" | "waiting" | "compare" | "finishing" | "done" | 
 | `POST /api/sharing/former` `{id, add: boolean}` | Adds what a removed computer left, or deletes it on every way of this computer. Whichever computer has it in `former` can answer, not only the owner |
 | `POST /api/sharing/answer` `{same: boolean}` | The numbers are the same, or not. `false` also gives up before and after that, and the next `Pairing` is `failed`. If the numbers differ, its `error` warns that somebody may have changed the code. Once the new computer is added, `false` is an error |
 | `DELETE /api/sharing/computers/{id}?have=true` | Removes a computer, owner only. `have` must be said: whether the person still has it. If so, what it wrote last is read first. Another computer has to answer, or a way that keeps files, so over Tailscale alone one has to be on. `{ signOut: string[] }`: if the person does not have it, the ways it used, where it should be signed out |
+
+## For the cards in a chat
+
+A card asks the background process itself, because the program of its chat may have ended. That is another address, also
+on `127.0.0.1`, which stays the same after a restart. The result of a call has it in its `_meta`, for the card alone:
+`"vixi-memory/card": { at: "http://127.0.0.1:<port>", key: string }`. Every request needs the header `X-Card: <key>`. It can come
+from any page. Whatever is wrong with the key, the status is 403 and the error says "This is not for you".
+[The design](DESIGN.md#5-processes) says what a key can do and what not.
+
+| Request | |
+|---|---|
+| `GET /card/this` | What the card shows, as it is now: the `Plan`, or for a new memory `{ state: "done" \| "undone" \| "changed", note: Note }`. `"changed"`: the person approved, renamed, moved, edited or brought it back since, so it stays. `null` for a card that only shows memories |
+| `POST /card/undo` `{mark, groups?: number[]}` | Takes that back, or only these groups of a plan, and answers as `this`. Of a plan only if `mark` is still the one that `this` gave. A new memory is forgotten, if it is still as it was saved and nobody brought it back since. Otherwise nothing is done, and the status is 409 |
+| `GET /card/{state, map, notes, search, around}` | What an agent can read at `/api/` |

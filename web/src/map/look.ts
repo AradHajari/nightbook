@@ -10,6 +10,8 @@ export type Look = {
   best: string | null
   /** A memory or a topic that is being moved: the next topic that is pressed gets it, if it is one of these. */
   moving: { id: string; goals: ReadonlySet<string> } | null
+  /** The memories and topics that a plan changes, and whether they go. Everything else steps back. */
+  changes: ReadonlyMap<string, boolean> | null
 }
 
-export const AT_REST: Look = { open: null, chosen: null, lit: null, best: null, moving: null }
+export const AT_REST: Look = { open: null, chosen: null, lit: null, best: null, moving: null, changes: null }

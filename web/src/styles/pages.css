@@ -727,7 +727,7 @@ button.way-pick:hover:enabled {
   }
 
   .page-top h1 {
-    font-size: 2rem;
+    font-size: min(2rem, 12vw);
   }
 
   .section {

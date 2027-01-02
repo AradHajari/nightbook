@@ -10,10 +10,12 @@ export type Route =
   | { page: "way"; known: string | null }
   /** The settings, and which part of them the person came for. */
   | { page: "settings"; at: Part | null }
+  /** What an agent changed, or how the map was before such a change. */
+  | { page: "plan" | "checkpoint"; id: string }
   | { page: Plain }
 
 /** Pages that need nothing more than their name. */
-const PLAIN = ["chats", "forgotten", "add", "join", "recovery", "lost"] as const
+const PLAIN = ["chats", "forgotten", "checkpoints", "add", "join", "recovery", "lost"] as const
 type Plain = (typeof PLAIN)[number]
 const PARTS = ["agents", "search", "computers", "ways", "kept"] as const
 export type Part = (typeof PARTS)[number]
@@ -31,6 +33,7 @@ export function readRoute(hash: string): Route {
   const [page, ...rest] = hash.replace(/^#\/?/, "").split("/").map(decode)
   const id = rest[0]
   if (page === "note" && id) return { page, id }
+  if ((page === "plan" || page === "checkpoint") && id) return { page, id }
   if (page === "topic" && id) return { page, place: rest.filter(Boolean) }
   if (page === "settings") return { page, at: PARTS.find((part) => part === id) ?? null }
   if (page === "way") return { page, known: id ?? null }

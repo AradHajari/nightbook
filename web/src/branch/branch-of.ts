@@ -1,16 +1,16 @@
-import type { Mark, Note } from "../api/types"
+import type { Note } from "../api/types"
 import { needsYou } from "../needs-you"
 import { unmarked } from "../words"
-
-/** Something the person can do right here. */
-export type Act = { label: string; marks: Mark[] }
 
 /** What there is to know about a memory, small, below it. */
 export type Below = {
   text: string
   /** Where it was before. */
   place?: string[]
-  acts?: Act[]
+  /** The section of that place, if it does not begin with it. */
+  section?: string
+  /** What a press on it does, if it does something. */
+  act?: string
   /** It is said at once, and not only when the memory is open. */
   loud?: boolean
 }
@@ -27,6 +27,8 @@ export type Leaf = {
   strength: number
   /** Nobody said yes to it, or it disagrees with another one. */
   waits: boolean
+  /** What it said before. */
+  old?: string | null
   /** Forgotten. */
   gone: boolean
   below: Below | null

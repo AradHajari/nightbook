@@ -5,6 +5,7 @@ pub mod api;
 pub mod app;
 pub mod asker;
 pub mod browser;
+pub mod card;
 pub mod client;
 pub mod cuts;
 pub mod float;
@@ -24,3 +25,6 @@ pub mod sources;
 pub mod store;
 pub mod text;
 pub mod topics;
+
+#[cfg(test)]
+mod random_tests;

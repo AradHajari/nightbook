@@ -1,112 +1,99 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { changed } from "../api/changes"
-import { api, asProblem } from "../api/client"
+import { useRef, useState } from "react"
 import { Branches } from "../branch/branch"
-import type { Act, Branch } from "../branch/branch-of"
-import type { ToolCall } from "../host/host"
-import { beSoHigh, useHost } from "../host/use-host"
-import { backFrom } from "../marks"
+import type { Branch } from "../branch/branch-of"
+import { readAround } from "../branch/read-around"
+import { useHost } from "../host/use-host"
+import { Command, OPEN } from "../parts/parts"
 import type { Route } from "../route"
-import { readCall } from "./call"
+import type { Call } from "./call"
+import { CardFrame } from "./frame"
 import { say, type Saying } from "./say"
-import { useAround } from "./use-around"
+import { useFresh } from "./use-fresh"
 
 /** Until something is known a card is as high as one with one memory. */
 export const CARD_HEIGHT = 142
-const JUST_NOW = 15_000
-const LONG_ENOUGH_TO_READ = 6000
 /** So many are shown at once. The others come with a click. */
 const FEW = 6
 
-type Props = {
-  told: ToolCall
+export type Props = {
+  call: Call
+  /** It has just come. */
+  isNew: boolean
   /** Shows more in the same chat, and says whether that was possible. */
   onOpen: (route: Route) => Promise<boolean>
 }
 
-/** What one call of an agent did with the memory: the memories themselves, where they are on the map. */
-export function CallCard({ told, onOpen }: Props) {
+/** What one call of an agent found in the memory, or is doing there: the memories themselves, where they are on the map. */
+export function CallCard({ call, isNew, onOpen }: Omit<Props, "call"> & { call: Call | null }) {
   const { canGrow } = useHost()
   const card = useRef<HTMLElement>(null)
-  const body = useRef<HTMLDivElement>(null)
-  const call = useMemo(() => readCall(told), [told])
-  const { around, offline, ask, askIfOld } = useAround(call, card)
-  const { undos, problem, complain, act } = useActs(ask)
+  const isDone = call?.state === "done" || call?.state === "failed"
+  const ids = isDone ? call.notes.map(({ id }) => id) : []
+  const { fresh: around, offline, askIfOld } = useFresh(ids.join(), card, () => readAround(ids))
   const [opened, setOpened] = useState<readonly string[]>([])
   const [isWhole, setWhole] = useState(false)
-
-  // That it is new turns out with its result, and stays so while it is shown.
-  const isNew = useRef(false)
-  isNew.current ||= told.live || (call?.at ?? 0) > Date.now() - JUST_NOW
+  const [isStuck, setStuck] = useState(false)
 
   // Between the words an agent is saving and the first answer about them nothing blinks.
   const last = useRef<Saying | null>(null)
-  const now = call && say(call, around, offline, undos)
+  const next = call && say(call, around, offline)
   const isComing = call?.state === "done" && !around && !offline
-  if (now && !(isComing && last.current?.is === "branches")) last.current = now
+  if (next && !(isComing && last.current?.is === "branches")) last.current = next
   const saying = last.current
 
   const all = saying?.is === "branches" ? saying.branches.flatMap(({ leaves }) => leaves) : []
   const isOne = all.length === 1
-  useLayoutEffect(() => {
-    // The room for a sentence is held until it is known.
-    const least = isComing && isOne ? CARD_HEIGHT : 0
-    const tell = () => beSoHigh(Math.max(least, Math.ceil(body.current!.getBoundingClientRect().height)))
-    const grown = new ResizeObserver(tell)
-    grown.observe(body.current!)
-    return () => grown.disconnect()
-  }, [isComing, isOne])
-
   const hidden = isWhole || all.length <= FEW + 1 ? 0 : all.length - FEW
   const toggle = (id: string) =>
     setOpened((was) => (was.includes(id) ? was.filter((one) => one !== id) : [...was, id]))
   const openMap = async () => {
     const at = opened.findLast((id) => all.some((one) => one.id === id)) ?? all[0]?.id
-    // What is only being saved is not on the map yet.
-    if (!(await onOpen(at ? { page: "note", id: at } : { page: "home" })))
-      complain("Run vixi-memory open to see it.")
+    setStuck(!(await onOpen(at ? { page: "note", id: at } : { page: "home" })))
   }
   return (
-    <article className="call" ref={card} data-is={saying?.is} onPointerEnter={askIfOld} onFocus={askIfOld}>
-      <div className="call-body" ref={body}>
-        {saying?.is === "line" && <p className="call-line">{saying.text}</p>}
-        {(saying === null || saying.is === "wait") && (
-          <Bones head={saying?.head} leaves={saying?.leaves ?? 1} />
-        )}
-        {saying?.is === "branches" && (
-          <>
-            <header>
-              <h2>{saying.head}</h2>
-              {canGrow && !offline && (
-                <button className="link" onClick={() => void openMap()}>
-                  Open map
-                </button>
-              )}
-            </header>
-            <Branches
-              of={
-                hidden
-                  ? firstOf(
-                      saying.branches,
-                      all.slice(0, FEW).map(({ id }) => id),
-                    )
-                  : saying.branches
-              }
-              open={new Set(isOne ? [all[0].id] : opened)}
-              onPress={isOne ? undefined : toggle}
-              onAct={(id, what) => void act(id, what)}
-              arrives={isNew.current}
-            />
-            {hidden > 0 && (
-              <button className="link call-more" onClick={() => setWhole(true)}>
-                {hidden} more
+    // The room for a sentence is held until it is known.
+    <CardFrame card={card} is={saying?.is} least={isComing && isOne ? CARD_HEIGHT : 0} onLook={askIfOld}>
+      {saying?.is === "line" && <p className="call-line">{saying.text}</p>}
+      {(saying === null || saying.is === "wait") && (
+        <Bones head={saying?.head} leaves={saying?.leaves ?? 1} />
+      )}
+      {saying?.is === "branches" && (
+        <>
+          <header>
+            <h2>{saying.head}</h2>
+            {canGrow && !offline && (
+              <button className="link" onClick={() => void openMap()}>
+                View map
               </button>
             )}
-            {(problem ?? saying.after) && <p className="call-after">{problem ?? saying.after}</p>}
-          </>
-        )}
-      </div>
-    </article>
+          </header>
+          <Branches
+            of={
+              hidden
+                ? firstOf(
+                    saying.branches,
+                    all.slice(0, FEW).map(({ id }) => id),
+                  )
+                : saying.branches
+            }
+            open={new Set(isOne ? [all[0].id] : opened)}
+            onPress={isOne ? undefined : toggle}
+            arrives={isNew}
+          />
+          {hidden > 0 && (
+            <button className="link call-more" onClick={() => setWhole(true)}>
+              {hidden} more
+            </button>
+          )}
+          {saying.after && <p className="call-after">{saying.after}</p>}
+          {isStuck && (
+            <p className="call-after">
+              To see the map, run <Command>{OPEN}</Command>
+            </p>
+          )}
+        </>
+      )}
+    </CardFrame>
   )
 }
 
@@ -140,43 +127,4 @@ function Bones({ head, leaves }: { head?: string; leaves: number }) {
       </div>
     </div>
   )
-}
-
-/** Approving and forgetting in the card itself, and taking it back. */
-function useActs(ask: () => Promise<unknown>) {
-  const [undos, setUndos] = useState<ReadonlyMap<string, Act>>(new Map())
-  const [problem, setProblem] = useState<string | null>(null)
-  const complain = (text: string) => {
-    setProblem(text)
-    setTimeout(() => setProblem(null), LONG_ENOUGH_TO_READ)
-  }
-  const isBusy = useRef(false)
-  const pressed = useRef<string | null>(null)
-  const act = async (id: string, { label, marks }: Act) => {
-    if (isBusy.current) return
-    isBusy.current = true
-    try {
-      const did = await api.mark(marks)
-      pressed.current = id
-      await ask()
-      changed("memory")
-      setUndos((old) => {
-        const next = new Map(old)
-        if (label === "Undo") next.delete(id)
-        else next.set(id, { label: "Undo", marks: backFrom(did) })
-        return next
-      })
-    } catch (cause) {
-      complain(asProblem(cause).message)
-    } finally {
-      isBusy.current = false
-    }
-  }
-  useEffect(() => {
-    // The button that was pressed is gone.
-    if (!pressed.current) return
-    document.querySelector<HTMLElement>(`[data-id="${pressed.current}"] [data-act]`)?.focus()
-    pressed.current = null
-  }, [undos])
-  return { undos, problem, complain, act }
 }

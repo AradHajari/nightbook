@@ -1,4 +1,4 @@
-import type { Activity, Named } from "../api/types"
+import type { Activity, Named, Plan } from "../api/types"
 import type { ToolCall } from "../host/host"
 
 /** What an agent does with the memory in one call. */
@@ -7,7 +7,7 @@ export type Call = {
   state: "running" | "done" | "failed" | "stopped"
   agent: string | null
   /** What the agent wants to save, in its own words. */
-  asks: { text: string; title: string; place: string[] }
+  asks: { text: string; title: string; place: string[]; corrects: boolean }
   /** The memories it touched, the best first. */
   notes: Named[]
   /** None of them answers it. They only probably matter. */
@@ -16,6 +16,8 @@ export type Call = {
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
   chats: boolean
+  /** What the agent changed. */
+  plan: Plan | null
   /** When it was done, if the program said so. */
   at: number | null
 }
@@ -33,7 +35,9 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
     Did | undefined
   const text = result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
   const given = (name: string) => (typeof asked?.[name] === "string" ? (asked[name] as string).trim() : "")
-  const tool = did?.tool ?? toolOf(asked)
+  const wanted = toolOf(asked)
+  // With an id and another sentence, a memory was corrected and not moved.
+  const tool = did?.tool ?? (wanted === "move" && text.startsWith("Saved as ") ? "remember" : wanted)
   if (!tool) return null
   const answer = did ? namesIn(did) : result?.isError ? { notes: [], chats: false } : read(tool, text)
   const asks = given("id")
@@ -48,12 +52,17 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
         .split("/")
         .map((name) => name.trim())
         .filter(Boolean),
+      corrects: tool === "remember" && Boolean(given("replaces") || asks),
     },
     known:
-      did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
+      did?.known ??
+      ["Already known: ", "It is forgotten already", "That was replaced already"].some((words) =>
+        text.startsWith(words),
+      ),
     // The text does not say which of them it was really about, so nobody can say that they were used.
     near: did ? (did.near ?? false) : tool === "recall" && answer.notes.length > 0,
     at: did?.at ?? null,
+    plan: did?.plan ?? null,
     ...answer,
     // An answer that names nothing is still about the one that was asked for.
     ...(tool === "forget" && asks && !answer.chats && !answer.notes.length && { notes: [only(asks)] }),
@@ -63,6 +72,7 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
 function toolOf(asked: ToolCall["arguments"]): Activity["tool"] | null {
   if (!asked) return null
   if ("query" in asked) return "recall"
+  if (["topics", "changes", "from", "to"].some((name) => name in asked)) return "rearrange"
   if ("text" in asked && !("id" in asked)) return "remember"
   if (!("id" in asked)) return null
   return ["text", "title", "place", "about"].some((name) => name in asked) ? "move" : "forget"
@@ -87,6 +97,8 @@ const OTHERS = /^(No memory is directly about this|Others that may matter here|F
 const OLD_NOTES = /^Notes\n(.*?)(\n\n|$(?![^]))/ms
 
 function read(tool: Activity["tool"], text: string) {
+  // These name only what stays.
+  if (tool === "forget" || tool === "rearrange") return { notes: [], chats: false }
   if (tool !== "recall") return { notes: idsIn(text).slice(0, 1).map(only), chats: false }
   const isOld = OLD.test(text)
   const ids = idsIn(isOld ? (OLD_NOTES.exec(text)?.[1] ?? "") : text.slice(0, OTHERS.exec(text)?.index))

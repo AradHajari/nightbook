@@ -6,40 +6,44 @@ import { ALL } from "../web/mock/notes.ts"
 import { ask, closeWorld, vixi } from "./world.mjs"
 
 const DAY = 86_400_000
-/** The topic of the film. Few memories are in it, so that all of them say what they are called, and it has no topics. */
+/** The topic of the film, as it is in life: two things are there twice, one is over, and one belongs somewhere else. */
 const SHOP = "Fernleaf shop"
-const LEFT_OUT = ["Prices are stored", "Klarna", "Product photos", "Stock", "Orders before two"]
-/** Their names have room on one line beside a terminal. */
-const SHORTER = {
-  "Emails sound like a gardener": "Write like a gardener",
-  "Large plants are never posted": "No post for large plants",
-}
+const IN_SHOP = [
+  ["Care emails after three days", "Customers get a care email three days after delivery."],
+  ["Care email on day three", "Care emails go out on the third day after delivery."],
+  ["No post for large plants", "Large plants are never sent by post."],
+  ["Large plants are not posted", "Fernleaf does not post large plants, they are picked up."],
+  ["Summer sale 2026", "The summer sale runs until 31 August 2026."],
+  ["Allergic to nuts", "Mara is allergic to nuts."],
+]
+/** It is among those of the shop. */
+const LEFT_OUT = ["Allergic to nuts"]
 
 /**
- * All that have a title and a place. Each is approved, so that only the one of the film has a hollow dot. How often they
- * were used is written into the file, because only the calls of agents count.
+ * All that have a title and a place, each of them approved. How often they were used is written into the file, because only
+ * the calls of agents count.
  */
 export async function fill(world) {
   const now = Date.now()
-  const seeds = ALL.filter(({ title, place }) => title && place && !LEFT_OUT.some((words) => title.startsWith(words)))
+  const isOfShop = ({ place, about }) => place[1] === SHOP || about?.includes(SHOP)
+  const seeds = ALL.filter((one) => one.title && one.place && !isOfShop(one) && !LEFT_OUT.includes(one.title))
+  // Those used the most stand first, so that the same things stand together.
+  const shop = IN_SHOP.map(([title, text], i) => {
+    return {
+      title,
+      text,
+      place: ["Projects", SHOP],
+      days: 200 - i,
+      used: IN_SHOP.length - i,
+    }
+  })
   const uses = []
-  for (const {
-    text,
-    title,
-    place: [section, topic, ...rest],
-    about,
-    days,
-    agent,
-    used = 0,
-  } of seeds) {
-    const place = [section, topic, ...(topic === SHOP ? [] : rest)].filter(Boolean)
-    // Nothing is linked to it, so that only what is in it is to be seen.
-    const isLinked = topic !== SHOP && !about?.includes(SHOP)
+  for (const { text, title, place, about = [], days, agent, used = 0 } of [...seeds, ...shop]) {
     const note = {
       text,
-      title: SHORTER[title] ?? title,
+      title,
       place,
-      about: isLinked ? about : [],
+      about,
       agent: agent ?? "claude",
       made: now - days * DAY,
     }

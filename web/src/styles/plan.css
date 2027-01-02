@@ -1,0 +1,208 @@
+/* The map before and after a change, and beside it what makes the difference. */
+
+.compare {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(620px, 46%);
+  grid-template-areas: "map head" "map list" "map foot";
+  background: var(--page);
+  animation: appear 0.18s;
+}
+
+.compare-head {
+  grid-area: head;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+  padding: 24px 28px 18px;
+
+  h1 {
+    font-size: 1.625rem;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  h1[data-long] {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: -0.012em;
+  }
+
+  .icon-button {
+    margin: -2px -8px 0 0;
+  }
+
+  p {
+    grid-column: 1 / -1;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+}
+
+.compare-map {
+  grid-area: map;
+
+  .bar {
+    justify-content: center;
+  }
+
+  .looks {
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding: 3px;
+    margin: 0;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .looks span {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    height: max(2rem, var(--target));
+    background: none;
+    border-radius: 9px;
+  }
+}
+
+.compare-list {
+  grid-area: list;
+  padding: 0 28px 20px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* The buttons are never covered. */
+:root:has(.compare) .toaster {
+  bottom: 92px;
+}
+
+.compare-foot {
+  grid-area: foot;
+  display: grid;
+  gap: 10px;
+  padding: 14px 28px 20px;
+  border-top: 1px solid var(--line);
+
+  .elsewhere {
+    margin: 0;
+  }
+
+  small {
+    margin-left: auto;
+  }
+}
+
+.change {
+  padding-bottom: 1.25rem;
+
+  h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.fold {
+  margin-top: 8px;
+}
+
+/* A memory that goes without being named in the plan is as plain as the others. */
+.goes-too {
+  margin-top: 12px;
+}
+
+.goes-too > .change-top > strong {
+  font-size: 0.875rem;
+  font-weight: 620;
+  color: var(--kind);
+}
+
+.also {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.fold {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: var(--target);
+  text-align: start;
+
+  > .icon {
+    flex: none;
+    margin-left: auto;
+    color: var(--quiet);
+    transition: rotate 0.15s;
+  }
+
+  &[aria-expanded="true"] > .icon {
+    rotate: 90deg;
+  }
+}
+
+.fold-said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+  font-weight: 540;
+}
+
+@media (max-width: 899px) {
+  .compare {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden auto;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  .compare-head,
+  .compare-list {
+    padding-inline: 20px;
+  }
+
+  .compare-map {
+    /* What the list leaves free is for the map. */
+    flex: 1 0 min(300px, 40dvh);
+    height: auto;
+    max-height: 56dvh;
+    border-block: 1px solid var(--line);
+
+    .map canvas {
+      touch-action: pan-y;
+    }
+
+    .map-tools {
+      display: none;
+    }
+  }
+
+  .compare-list {
+    padding-top: 12px;
+    overflow: visible;
+  }
+
+  .compare-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: auto;
+    padding: 12px 20px;
+    background: var(--page);
+  }
+}

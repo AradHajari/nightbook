@@ -103,11 +103,7 @@ function Folders({ projects, act }: { projects: Project[]; act: Do }) {
             <button
               className="button small"
               onClick={() =>
-                act.erase({
-                  id: one.id,
-                  what: "folder",
-                  words: `${title(one.name)}: ${holds(one)}`,
-                })
+                act.erase({ id: one.id, what: "folder", words: `All chats in ${title(one.name)}` })
               }
             >
               Erase for good

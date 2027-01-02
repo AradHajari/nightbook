@@ -33,7 +33,14 @@ export type Tree = {
   leaves: Leaf[]
   byId: Map<string, Node>
   links: Link[]
+  ground?: Ground
 }
+
+/**
+ * What several maps have in common, such as one before and after a change, so that everything keeps its place on all of
+ * them: the tree with all that is on any of them, and which node of that one of these stands for.
+ */
+export type Ground = { tree: Tree; seatOf: (node: Node) => string }
 
 const plain = (name: string) => name.trim().toLowerCase()
 

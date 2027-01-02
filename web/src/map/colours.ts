@@ -11,7 +11,7 @@ const KNOWN: Record<string, Colour> = {
   "How I work": { light: "#005726", dark: "#6bec97" },
   Taste: { light: "#940470", dark: "#df65a7" },
   People: { light: "#7a5bc0", dark: "#b8a8fd" },
-  Work: { light: "#971a12", dark: "#de5d36" },
+  Work: { light: "#971a12", dark: "#e86c45" },
   Projects: { light: "#0046b8", dark: "#3f9cff" },
   "Devices & tools": { light: "#017a87", dark: "#26cbc7" },
 }
@@ -43,7 +43,5 @@ export function colourOf(section: string): Colour {
 }
 
 /** The colour as a style, in the theme of the page. */
-export function inkOf(section: string) {
-  const { light, dark } = colourOf(section)
-  return `light-dark(${light}, ${dark})`
-}
+export const inkOf = (section: string) => asStyle(colourOf(section))
+const asStyle = ({ light, dark }: Colour) => `light-dark(${light}, ${dark})`

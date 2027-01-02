@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { CODES, WORDS } from "../../mock/world"
-import { ask, mustKnow, openMemory, openTopic, panel, search, titled } from "./open"
+import { ask, memories, mustKnow, openMemory, openTopic, panel, search, titled } from "./open"
 
 export async function join(page: Page, code: string) {
   await page.goto("/#/join")
@@ -115,6 +115,28 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("tree")).toBeVisible()
     },
   },
+  "what changed": { ticket: "demo", go: (page) => openPlan(page) },
+  "what changed, as it was": {
+    ticket: "demo",
+    go: async (page) => {
+      await openPlan(page)
+      await page.getByRole("radio", { name: "Before" }).check({ force: true })
+      await page.getByRole("button", { name: /^Wind in knots/ }).click()
+    },
+  },
+  "one memory that changed": { ticket: "demo", go: (page) => openPlan(page, { size: "one" }) },
+  "changes of every kind": { ticket: "demo", go: async (page) => openPlan(page, await everyKind(page)) },
+  "many that changed": { ticket: "demo", go: (page) => openPlan(page, { size: "many" }) },
+  "what was undone": {
+    ticket: "demo",
+    go: async (page) => {
+      await openPlan(page)
+      await page.keyboard.press("ControlOrMeta+z")
+      await expect(page.locator(".compare h1")).toHaveText("Undone")
+    },
+  },
+  checkpoints: { ticket: "demo", go: async (page) => void (await page.goto("/#/checkpoints")) },
+  "a checkpoint": { ticket: "demo", go: openCheckpoint },
   "past chats": {
     ticket: "demo",
     go: async (page) => {
@@ -276,6 +298,56 @@ export const SCREENS: Record<string, Screen> = {
       await expect(page.getByRole("alert")).toBeVisible()
     },
   },
+}
+
+/** Each thing that an agent can do with one call. */
+async function everyKind(page: Page) {
+  const all = await memories(page)
+  const id = (title: string) => all.find((note) => note.title === title)!.id
+  const waiting = all.filter(({ confirmed, conflictsWith }) => !confirmed && !conflictsWith.length)
+  const moves = ["Vegetarian", "Coffee without milk"].map(id).concat(waiting.slice(0, 3).map(({ id }) => id))
+  return {
+    why: "Habits have a place of their own",
+    topics: [{ from: "Projects/Greenhouse", to: "Projects/Glasshouse" }],
+    changes: [
+      ...moves.map((id) => ({ from: [id], to: [{ place: "Me/Habits" }] })),
+      {
+        from: [id("Works fully offline"), id("Works with no signal at all")],
+        to: [{ title: "Works without a connection", text: "Tidemark works without a connection." }],
+      },
+      {
+        from: [id("Uses pnpm in every project")],
+        to: [
+          {
+            title: "pnpm, not npm",
+            text: "Uses pnpm in every project, and never npm.",
+            place: "How I work/Tools",
+          },
+          { title: "Lockfiles are read", text: "A lockfile is read before it goes in.", place: "Work" },
+        ],
+      },
+      { from: [id("Noor reviews the design")], to: [{ about: ["Tidemark", "Anchor alarm"] }] },
+      { from: [id("Config is TOML")], to: [{ title: "TOML for all that is set by hand" }] },
+      { from: [id("Version 3 ships before 1 May")], to: [] },
+      {
+        from: [],
+        to: [{ title: "No calls on Fridays", text: "There are no calls on Fridays.", place: "Work" }],
+      },
+    ],
+  }
+}
+
+/** An agent changes this, and the page of it is opened. */
+export async function openPlan(page: Page, asks: object = { size: "some" }) {
+  const { _meta } = await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: asks })
+  await page.evaluate((id) => (location.hash = `#/plan/${id}`), _meta["vixi-memory/activity"].plan.id)
+  await expect(page.locator(".rows li").first()).toBeVisible()
+}
+
+export async function openCheckpoint(page: Page) {
+  await page.goto("/#/checkpoints")
+  await page.getByRole("button", { name: /Watch app goes into Tidemark/ }).click()
+  await expect(page.locator(".compare")).toBeVisible()
 }
 
 async function giveWords(page: Page) {

@@ -14,6 +14,8 @@ import type {
   KnownWay,
   Lost,
   Note,
+  Plan,
+  WayBack,
   Offer,
   Pairing,
   Project,
@@ -48,6 +50,8 @@ import {
   type StoredSession,
 } from "./memory.ts"
 import { alike } from "./alike.ts"
+import { askedOf } from "./ask.ts"
+import { Plans, type Asked } from "./plans.ts"
 import { fewWays, manyTroubles, restored, STOPPED, twoMemories } from "./apart.ts"
 import { addOdd, THINKPAD } from "./odd.ts"
 
@@ -88,14 +92,26 @@ export class Refusal extends Error {
   readonly status: number
   readonly help: string | null
   readonly needs: Needs | null
+  /** What it was about, as it is by now. */
+  readonly now: { plan?: Plan; checkpoint?: WayBack }
 
-  constructor(message: string, help: string | null = null, status = 400, needs: Needs | null = null) {
+  constructor(
+    message: string,
+    help: string | null = null,
+    status = 400,
+    needs: Needs | null = null,
+    now: Refusal["now"] = {},
+  ) {
     super(message)
     this.help = help
     this.status = status
     this.needs = needs
+    this.now = now
   }
 }
+
+const CHANGED = "Something in it changed since you read it, so nothing was done"
+const changedSince = (now: Refusal["now"], text = CHANGED) => new Refusal(text, null, 409, "reading", now)
 
 type Query = { get: (name: string) => string | null }
 type Body = Record<string, unknown>
@@ -130,6 +146,7 @@ export class World {
   private isBroken: boolean
   readonly computer: typeof PRO
   private memory: Memory
+  private plans: Plans
   private listeners = new Set<(topic: Topic) => void>()
   private revision = 1
   private seen: number
@@ -160,10 +177,21 @@ export class World {
           : memoryOf(number)
     if (scenario === "brought") this.memory.notes.forEach(bringIn)
     if (scenario === "odd") addOdd(this.memory, now())
+    const world = this
+    this.plans = new Plans({
+      live: () => this.live(),
+      get stored() {
+        return world.memory.notes
+      },
+      set stored(notes) {
+        world.memory.notes = notes
+      },
+    })
     const connected = !["fresh", "new", "empty", "alone"].includes(scenario)
     this.seen = scenario === "fresh" ? 0 : this.memory.sessions.length
     this.agents = makeAgents(connected, scenario === "empty")
     if (scenario === "alone") for (const agent of this.agents) agent.installed = false
+    if (scenario === "demo") this.plans.addOld()
     this.models = {
       state: "ready",
       done: MODEL_BYTES,
@@ -252,6 +280,17 @@ export class World {
     if (at === "GET messages") return this.messagePage(query)
     if (at === "GET search") return this.search(query)
     if (at === "GET around") return this.around(query)
+    if (at === "GET plans" && parts[1]) return this.plan(parts[1])
+    if (at === "POST plans") return this.undoPlan(parts[1], body)
+    if (at === "GET checkpoints")
+      return parts[1] ? this.wayBack(parts[1]) : { checkpoints: this.plans.checkpoints }
+    if (at === "POST checkpoints") {
+      const now = this.wayBack(parts[1])
+      if (body.mark !== now.mark) throw changedSince({ checkpoint: now })
+      const checkpoint = this.plans.goBack(parts[1], (body.without ?? []) as string[])
+      this.tell("memory")
+      return { checkpoint }
+    }
     if (at === "POST tool") return this.tool(String(body.name), body.arguments as Body)
     if (at === "POST settings") return this.changeSettings(body)
     if (at === "POST notes") return this.save(body)
@@ -538,6 +577,45 @@ export class World {
     return this.sessions.flatMap((session) => session.talk)
   }
 
+  // Plans
+
+  private plan(id: string) {
+    const plan = this.plans.one(id)
+    if (!plan) throw new Refusal("This plan no longer exists", null, 404)
+    return plan
+  }
+
+  private undoPlan(id: string, { mark, groups }: Body) {
+    const plan = this.plan(id)
+    if (plan.state === "undone" || mark !== plan.mark) throw changedSince({ plan })
+    this.plans.undo(id, groups as number[] | undefined)
+    this.tell("memory", "activity")
+    return this.plan(id)
+  }
+
+  /** What a card shows, and only that, may be taken back with its key: a plan, or a memory that was saved. */
+  card(id: string, method: string, path: string, query: Query, body: Body): unknown {
+    if (path !== "this" && path !== "undo") {
+      if (method !== "GET") throw new Refusal(`There is nothing at ${path}`, null, 404)
+      return this.handle(method, path, { get: (name) => (name === "viewer" ? "agent" : query.get(name)) }, {})
+    }
+    const plan = this.plans.one(id)
+    if (plan) return path === "undo" ? this.undoPlan(id, body) : this.plan(id)
+    const note = this.findNote(id)
+    const isAsSaved = !note.replacedBy && !note.confirmed && note.changed === "0"
+    const state = note.hidden ? "undone" : isAsSaved ? "done" : "changed"
+    if (path === "this" || state === "undone") return { state, note }
+    if (state === "changed") throw changedSince({})
+    this.mark([{ id, field: "hidden", on: true }])
+    return this.card(id, method, "this", query, body)
+  }
+
+  private wayBack(id: string) {
+    const way = this.plans.wayBack(id)
+    if (!way) throw new Refusal(`There is no checkpoint ${id} any more`, null, 404)
+    return way
+  }
+
   /** What the program answers an agent, with what it adds for the card. */
   private tool(name: string, asks: Body) {
     const did: Activity = {
@@ -553,6 +631,17 @@ export class World {
       _meta: { "vixi-memory/activity": { ...did } },
     })
     const said = (note: Note) => `[${note.id.slice(0, 8)}] in ${note.place.join(" › ")}`
+    const changed = (plan: Plan) => {
+      did.plan = plan
+      this.activity.unshift(did)
+      this.tell("memory", "activity")
+      return answer("Done. The user can undo it.")
+    }
+    if (name === "rearrange") {
+      // Mara's own plan is asked for by its size.
+      const { size, ...given } = asks as { size?: "one" | "some" | "many" } & Asked
+      return changed(this.plans.make(size ? askedOf(this.live(), size) : given))
+    }
     if (name === "recall") {
       const { hits } = this.search({ get: (key) => (key === "q" ? String(asks.query) : null) })
       const best = hits.filter((hit) => hit.marks.length > 1).slice(0, 4)
@@ -573,20 +662,13 @@ export class World {
       return answer(lines.length ? lines.join("\n") : "Nothing is saved about this.")
     }
     const place = asks.place ? this.settled(String(asks.place).split("/")) : undefined
-    if (name === "remember" && asks.id) {
-      const note = this.stored(String(asks.id))
-      const was = place && this.findNote(note.id).place
-      Object.assign(note, {
-        was,
-        title: asks.title ?? note.title,
-        place: place ?? note.place,
-        about: asks.about ?? note.about,
-        changed: this.nextVersion(),
-      })
-      did.tool = "move"
-      did.notes = [this.named(note.id)]
-      this.tell("memory")
-      return answer(`Moved: ${said(this.findNote(note.id))}.`)
+    const old = asks.id ?? asks.replaces
+    if (old) {
+      const { text, title, about } = asks as { text?: string; title?: string; about?: string[] }
+      const to = name === "forget" ? [] : [{ text, title, about, place: place?.join("/") }]
+      if (name === "remember" && !text) did.tool = "move"
+      did.notes = [this.named(String(old))]
+      return changed(this.plans.make({ changes: [{ from: [String(old)], to }] }))
     }
     if (name === "remember") {
       const known = this.live().find(({ text }) => text === asks.text)
@@ -599,16 +681,7 @@ export class World {
       did.notes = [this.named(saved.id)]
       return answer(`Saved as ${said(saved)}.`)
     }
-    const id = String(asks.id)
-    const note = this.stored(id)
-    if (note.confirmed) {
-      const text =
-        "The user approved this memory, so only they can forget it. Tell them that it is in Vixi Memory"
-      return { content: [{ type: "text", text }], isError: true }
-    }
-    did.notes = [this.named(id)]
-    this.mark([{ id, field: "hidden", on: true }])
-    return answer("Forgotten. The user can bring it back in Vixi Memory.")
+    throw new Refusal(`There is no tool ${name}`)
   }
 
   private notePage(query: Query) {
@@ -942,7 +1015,8 @@ export class World {
     const changed = marks
       .filter((one) => isSo(one) !== one.on)
       .map(({ id, field, on }) => ({ id, field, on }))
-    const hid = this.forgetRivals(right)
+    const going = marks.filter((one) => one.field === "hidden" && one.on && isNote(one)).map(({ id }) => id)
+    const hid = this.forgetRivals(right, going)
     for (const { id, field, on } of marks) this.markOne(id, field, on)
     this.tell("memory")
     return { hid, changed }
@@ -959,12 +1033,13 @@ export class World {
     if (other) other.hidden = on
   }
 
-  /** Which of the notes that disagree are right was said. The others go, and what they had replaced. */
-  private forgetRivals(right: string[]) {
+  /** Which of the notes that disagree are right was said. The others go, and with each that goes what it had replaced. */
+  private forgetRivals(right: string[], going: string[]) {
     const line = (id: string) => [id, ...this.memory.notes.find((note) => note.id === id)!.replaces]
     const stays = new Set(right.flatMap(line))
     const rivals = right.flatMap((id) => this.findNote(id).conflictsWith)
-    const losing = new Set(rivals.flatMap(line).filter((id) => !stays.has(id) && !this.stored(id).hidden))
+    const all = [...rivals.flatMap(line), ...going.flatMap((id) => line(id).slice(1))]
+    const losing = new Set(all.filter((id) => !stays.has(id) && !this.stored(id).hidden))
     for (const id of losing) this.markOne(id, "hidden", true)
     return [...losing]
   }
@@ -979,10 +1054,13 @@ export class World {
       const isBack = ({ id }: StoredNote) => old.has(id) && !left.some((note) => note.replaces.includes(id))
       return left.filter(isBack).map(({ text }) => text)
     }
+    const say = (note: StoredNote) =>
+      note.text + (old.has(note.id) ? " (replaced since)" : this.isForgotten(note) ? " (forgotten)" : "")
     const toll = {
-      // Older versions go too, and are no notes of their own.
-      notes: notes.filter(({ id }) => !old.has(id)).length,
-      taken: taken.map(({ id, text }) => (old.has(id) ? `${text} (replaced since)` : text)),
+      forgotten: sessions.filter((session) => this.isForgotten(session)).length,
+      notes: notes.length,
+      goes: notes.filter((note) => note.id !== id).map(say),
+      taken: taken.map(say),
       alike: [],
       again: again(notes),
       againWithNotes: again([...notes, ...taken]),

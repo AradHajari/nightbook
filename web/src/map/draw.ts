@@ -178,6 +178,13 @@ function drawDot(paint: Paint, scene: Scene, spot: Spot, pair: ReadonlySet<strin
     paint.strokeStyle = css(isByKeys && spot === pointed ? ink.text : colour)
     paint.stroke()
   }
+  // The same for all: what became of each is said in words beside the map.
+  if (look.changes?.has(id)) {
+    disc(paint, spot, r + min(4, 1.5 + r * 0.45))
+    paint.lineWidth = 1.5
+    paint.strokeStyle = css(mix(ink.ground, ink.text, 0.85))
+    paint.stroke()
+  }
   paint.globalAlpha = 1
 }
 

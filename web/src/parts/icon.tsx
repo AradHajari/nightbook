@@ -7,6 +7,7 @@ const drawings = {
   back: "M12 4.5 6.5 10l5.5 5.5",
   open: "M8 4.5 13.5 10 8 15.5",
   down: "M4.5 7.5 10 13l5.5-5.5",
+  arrow: "M4 10h12M11.5 5.5 16 10l-4.5 4.5",
   plus: "M10 4v12M4 10h12",
   minus: "M4 10h12",
   list: "M4 5.5h12M7 10h9M7 14.5h9",

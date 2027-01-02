@@ -107,6 +107,11 @@ function seating(count: number, most: number) {
   return seats
 }
 
+/** How wide the fan of the memories in a topic is at most, in degrees. */
+const ROUND = 236
+/** Behind this one there is room for the name of the topic, whichever way it grows, and also if it may cover no dot. */
+export const OPEN = 140
+
 /** The memories of a topic, in a fan so wide at most. By themselves they get one round room, beside topics a slice. */
 function fanOf({ leaves }: Topic, most: number, isAlone: boolean): Shape {
   const seats = seating(stepOf(leaves.length), most)
@@ -183,6 +188,8 @@ function reachOf(discs: Disc[], slice?: Slice) {
 
 /** One direction, and what grows there. `far`: as far as its branch goes, or endless until that is known. */
 type Way = { shape: Shape; name: string; side: number; turn: number; far: number }
+/** From where to where there is room for it. */
+type Room = { from: number; to: number }
 /** One way to spread everything out, and how good it is: less is better. */
 type Spread = { ways: Way[]; cost: number }
 
@@ -193,7 +200,7 @@ const fromMiddle = <T>(all: T[]) => [
 ]
 
 /** Who takes a place first, and so comes to stand nearer than the neighbours. */
-const ORDERS: ((ways: Way[]) => Way[])[] = [
+const ORDERS: (<T extends Way>(ways: T[]) => T[])[] = [
   (ways) => [...ways.filter((_, i) => i % 2), ...ways.filter((_, i) => i % 2 === 0)],
   (ways) => [...ways.filter((_, i) => i % 2 === 0), ...ways.filter((_, i) => i % 2)],
   (ways) => [...ways].sort((a, b) => a.side - b.side),
@@ -202,7 +209,7 @@ const ORDERS: ((ways: Way[]) => Way[])[] = [
   (ways) => [...ways].reverse(),
   // From both ends to the middle.
   (ways) => {
-    const aside = (way: Way) => abs(ways.indexOf(way) - (ways.length - 1) / 2)
+    const aside = (way: (typeof ways)[number]) => abs(ways.indexOf(way) - (ways.length - 1) / 2)
     return [...ways].sort((a, b) => aside(b) - aside(a))
   },
 ]
@@ -212,6 +219,8 @@ const ENDLESS = 20_000
 /** What is worth a larger map: that the branches are short. */
 const SHORT = 0.8
 const NEAR = 0.4
+/** A branch may go so far through nothing. If it has to go farther, its section looks for room farther from the person. */
+const EMPTY = 560
 /** Beside topics, the memories of a topic are one of them, and get so much room to the side. */
 const sideOfFan = (count: number) => 16 + 9 * sqrt(stepOf(count))
 const FANS = [24, 44, 64, 84].map(degrees)
@@ -300,19 +309,42 @@ function waysOf(topic: Topic, inner: Shape[], spread: number): Way[] | null {
   })
 }
 
+/** Something has so much room, and with each step so much more. */
+function keep(way: Room, room: number, more: number) {
+  if (more > 1e-9) way.from = max(way.from, -room / more)
+  else if (room <= 0) way.to = 0
+  else if (more < -1e-9) way.to = min(way.to, -room / more)
+}
+
+/** Where the sector has room for it, whatever else stands there. */
+function roomFor(way: Way, scale: number, slice?: Slice) {
+  const room = { ...way, from: BRANCH * scale, to: ENDLESS }
+  if (!slice) return room
+  const { half, trunk } = slice
+  for (const { x, y, r } of turnedBy(way.shape.discs, way.turn))
+    for (const side of [1, -1])
+      keep(room, sin(half) * (x + trunk) - side * cos(half) * y - r - AIR / 2, sin(half - side * way.turn))
+  return room
+}
+
 /**
  * Puts everything at the nearest place in its direction where it touches nothing, and where neither it nor its branch is
  * in the way of another one. It gives up when that is not better than `limit`.
  */
 function placed(
   topic: Topic,
-  all: Way[],
-  order: (ways: Way[]) => Way[],
+  all: (Way & Room)[],
+  order: (typeof ORDERS)[number],
   scale: number,
   limit: number,
   slice?: Slice,
 ) {
   const ways = all.map((way) => ({ ...way }))
+  const open = order(ways.filter(({ far }) => far))
+  const price = (far: number) => (SHORT * far) / open.length
+  /** At least so far go those that have no place yet. */
+  let rest = open.reduce((sum, { from }) => sum + from, 0)
+  if (price(rest) > limit) return null
   const taken = new Taken()
   const discs: Disc[] = [{ ...MIDDLE, r: HUB * scale }]
   const add = (some: Disc[]) => {
@@ -326,31 +358,17 @@ function placed(
     if (slice && !fan.every((disc) => isInside(disc, slice))) return null
     add(fan)
   }
-  const open = order(ways.filter(({ far }) => far))
   const branches = slice ? [{ c: -1, s: 0, far: slice.trunk }] : []
-  const price = (far: number) => (SHORT * far) / open.length
   let cost = reachOf(discs, slice)
   let sum = 0
   for (const way of open) {
     const own = turnedBy(way.shape.discs, way.turn)
-    let [from, to] = [BRANCH * scale, ENDLESS]
-    /** Something has so much room, and with each step so much more. */
-    const keep = (room: number, more: number) => {
-      if (more > 1e-9) from = max(from, -room / more)
-      else if (room <= 0) to = 0
-      else if (more < -1e-9) to = min(to, -room / more)
-    }
+    rest -= way.from
     for (const { turn, far } of open) {
       const aside = way.turn - turn
       if (far < Infinity || !aside || abs(aside) > PI / 2) continue
       const [c, s, side] = [cos(turn), sin(turn), Math.sign(aside)]
-      for (const { x, y, r } of own) keep(side * (y * c - x * s) - r - AIR, side * sin(aside))
-    }
-    if (slice) {
-      const { half, trunk } = slice
-      for (const { x, y, r } of own)
-        for (const side of [1, -1])
-          keep(sin(half) * (x + trunk) - side * cos(half) * y - r - AIR / 2, sin(half - side * way.turn))
+      for (const { x, y, r } of own) keep(way, side * (y * c - x * s) - r - AIR, side * sin(aside))
     }
     let last = 0
     const isHit = ({ x, y, r }: Disc, by: Point) => {
@@ -361,8 +379,9 @@ function placed(
       }
       return taken.at(dx, dy, r + AIR)
     }
-    for (; from < to; from += from < 500 ? 8 : 20) {
-      if (cost + price(sum + from) > limit) return null
+    let { from } = way
+    for (; from < way.to; from += from < 500 ? 8 : 20) {
+      if (cost + price(sum + from + rest) > limit) return null
       const by = ahead(way.turn, from)
       // What was in the way last time is looked at first.
       if (isHit(own[last], by)) continue
@@ -370,14 +389,14 @@ function placed(
       if (hit < 0) break
       last = hit
     }
-    if (from >= to) return null
+    if (from >= way.to) return null
     way.far = from
     sum += from
     const there = turnedBy(way.shape.discs, way.turn, ahead(way.turn, from))
     add(there)
     branches.push({ c: cos(way.turn), s: sin(way.turn), far: from })
     cost = max(cost, reachOf(there, slice))
-    if (cost + price(sum) > limit) return null
+    if (cost + price(sum + rest) > limit) return null
   }
   return { ways, cost: cost + price(sum) + (slice ? NAMED * nameless(topic, ways, slice) : sideOf(discs)) }
 }
@@ -386,7 +405,7 @@ function placed(
 function spreadOut(topic: Topic, inner: Shape[], scale: number, limit = Infinity, slice?: Slice) {
   let best: Spread | null = null
   for (const spread of SPREADS) {
-    const ways = waysOf(topic, inner, spread)
+    const ways = waysOf(topic, inner, spread)?.map((way) => roomFor(way, scale, slice))
     for (const order of ways ? ORDERS : []) {
       const least: number = best?.cost ?? limit
       const one = placed(topic, ways!, order, scale, least, slice)
@@ -414,12 +433,20 @@ const fanWays = (topic: Topic, most: number): Way[] => [
 ]
 
 /** A topic with all that grows from it. */
-function shapeOf(topic: Topic): Shape {
-  if (!topic.topics.length) return shapeWith(topic, fanWays(topic, 236))
-  return shapeWith(topic, spreadOut(topic, topic.topics.map(shapeOf), 1)!.ways)
+function shapeOf(topic: Topic, fan: number): Shape {
+  if (!topic.topics.length) return shapeWith(topic, fanWays(topic, fan))
+  const inner = topic.topics.map((one) => shapeOf(one, fan))
+  return shapeWith(topic, spreadOut(topic, inner, 1)!.ways)
 }
 
-/** A section in its sector, and how far it stands from the person. */
+/** How far the longest branch goes before anything of its topic is there. */
+const emptyIn = (ways: Way[]) =>
+  max(...ways.map(({ shape, far }) => far && far + min(...shape.discs.map(({ x, r }) => x - r))))
+
+/**
+ * A section in its sector, and how far it stands from the person. The farther, the wider is its sector there, so somewhere
+ * there is room for all of it, and no section has to put its topics far outside.
+ */
 function sectionOf(
   section: Topic,
   inner: Shape[],
@@ -427,17 +454,20 @@ function sectionOf(
   scale: number,
   wide: number,
   others: number[],
+  fan: number,
 ) {
   let best: Spread & { trunk: number } = { ways: [], cost: Infinity, trunk: 0 }
   const farthest = (wide < EVEN ? 3.2 : 1.5) * TRUNK * scale
-  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < farthest; trunk *= 1.2) {
+  // Once the way there alone costs as much, nothing can be better.
+  const goesOn = (trunk: number) => emptyIn(best.ways) > EMPTY * scale && trunk < best.cost
+  for (let trunk = TRUNK * scale; best.cost === Infinity || trunk < farthest || goesOn(trunk); trunk *= 1.2) {
     const slice = { ...sector, trunk, wide, others }
     const keep = (one: Spread | null) => {
       if (one && one.cost + trunk * NEAR < best.cost) best = { ...one, cost: one.cost + trunk * NEAR, trunk }
     }
     if (inner.length) keep(spreadOut(section, inner, scale, best.cost - trunk * NEAR, slice))
     else
-      for (const most of [236, 180, 130, 90, 60, 36]) {
+      for (const most of [fan, 180, 130, 90, 60, 36].filter((one) => one <= fan)) {
         const ways = fanWays(section, most)
         const { discs } = ways[0].shape
         if (discs.every((disc) => isInside(disc, slice)))
@@ -488,14 +518,14 @@ export type Layout = { places: Places; sectors: Map<string, Sector>; scale: numb
 
 /**
  * `wide`: more than 1 for a wide window, less for a high one. `before`: how everything stood until now. Whoever looks at
- * the map sees only the section move that got something new.
+ * the map sees only the section move that got something new. `fan`: how wide that of each topic may be.
  */
-export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout): Layout {
+export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout, fan = ROUND): Layout {
   const between = [...BETWEEN]
   const sections = root.topics.map((section) => {
     const { id, name, since, leaves } = section
     const side = SIDES.get(name.toLowerCase()) ?? degrees(between.shift() ?? since % 360)
-    const inner = section.topics.map(shapeOf)
+    const inner = section.topics.map((topic) => shapeOf(topic, fan))
     const areas = inner.map((shape) => (sideOf(shape.discs) + 10) ** 2)
     const area = areas.reduce((a, b) => a + b, 900 + 300 * stepOf(leaves.length))
     // In steps, so that one more in a section hardly ever moves the others.
@@ -510,7 +540,7 @@ export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout): Layout {
   for (const { section, id, inner } of sections) {
     const sector = sectors.get(id)!
     const others = [...sectors].flatMap(([other, { turn }]) => (other === id ? [] : [turn]))
-    const { spots: own, trunk } = sectionOf(section, inner, sector, scale, wide, others)
+    const { spots: own, trunk } = sectionOf(section, inner, sector, scale, wide, others, fan)
     const [c, s] = [cos(sector.turn), sin(sector.turn)]
     for (const [id, { x, y }] of own)
       spots.push([id, { x: (x + trunk) * c - y * s, y: (x + trunk) * s + y * c }])

@@ -1,4 +1,5 @@
 import { changed } from "./changes"
+import { savedPlan } from "../plan/plain"
 import { direct } from "./direct"
 import type { Problem } from "./problem"
 import type { Transport } from "./transport"
@@ -6,6 +7,7 @@ import type {
   Activity,
   Around,
   Before,
+  Checkpoint,
   Edited,
   ForgottenMessage,
   Found,
@@ -18,14 +20,17 @@ import type {
   NoteChange,
   NoteStory,
   Pairing,
+  Plan,
   Project,
   Session,
   Saved,
   Settings,
+  Shown,
   SharingPage,
   State,
   Toll,
   Way,
+  WayBack,
 } from "./types"
 
 export { asProblem, Problem } from "./problem"
@@ -53,6 +58,12 @@ function query(values: Record<string, string | number | boolean | null | undefin
 
 const id = encodeURIComponent
 
+/** Nothing is left of what was erased since. */
+const withoutErased = (plan: Plan): Plan => ({
+  ...plan,
+  groups: plan.groups.filter(({ before, after, to }) => before.length || after.length || to),
+})
+
 export const api = {
   state: () => call<State>("GET", "/api/state"),
   map: () => call<{ notes: Note[] }>("GET", "/api/map"),
@@ -72,6 +83,17 @@ export const api = {
   moveNote: (note: string, place: string[]) =>
     call<Moved>("POST", "/api/places", { notes: [{ id: note, place }] }),
   putBack: (notes: Before) => call<Moved>("POST", "/api/places", { notes }),
+
+  /** What an agent changed with one call. */
+  plan: (plan: string) => call<Plan>("GET", `/api/plans/${id(plan)}`).then(withoutErased),
+  /** Nothing is done if something else would be taken back by now than `plan` says. */
+  undoPlan: ({ id: plan, mark }: Plan, groups?: number[]) =>
+    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "undo", mark, groups }),
+  checkpoints: () => call<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints"),
+  checkpoint: (checkpoint: string) => call<WayBack>("GET", `/api/checkpoints/${id(checkpoint)}`),
+  /** Of what was saved since, `without` is forgotten. `mark`: what the person saw. Answers with the checkpoint that undoes it. */
+  goBackTo: (checkpoint: string, without: string[], mark: string) =>
+    call<{ checkpoint: string }>("POST", `/api/checkpoints/${id(checkpoint)}`, { without, mark }),
 
   /** Where past chats took place, and how many. */
   chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),
@@ -104,6 +126,18 @@ export const api = {
   readAgent: (agent: string, read: boolean) => call<null>("POST", `/api/agents/${id(agent)}`, { read }),
   models: (on: boolean) => call<null>("POST", "/api/models", { on }),
   settings: (change: Partial<Settings>) => call<Settings>("POST", "/api/settings", change),
+
+  /** What this card in a chat shows, as it is now. */
+  card: async () => {
+    const shown = await call<Shown | Plan>("GET", "/api/this")
+    if ("groups" in shown) return withoutErased(shown)
+    const { note, state } = shown
+    const plan = savedPlan(note, note.text, note.agent, note.made)
+    const groups = plan.groups.map((one) => ({ ...one, outdated: state === "changed" }))
+    return { ...plan, groups, state: state === "undone" ? state : plan.state }
+  },
+  /** Takes that back, or only these groups of it. Nothing is done if the card showed something else, as with `undoPlan`. */
+  undoCard: ({ mark }: Plan, groups?: number[]) => call<unknown>("POST", "/api/undo", { mark, groups }),
 
   activity: () => call<{ activity: Activity[] }>("GET", "/api/activity"),
   /** An address that opens this window once, in another browser. */

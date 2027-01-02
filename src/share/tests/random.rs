@@ -2,6 +2,7 @@
 //! person has not erased is missing, and all of them come to rest.
 
 use super::*;
+use crate::store::tests::{as_older, current};
 use proptest::prelude::*;
 
 /// What the three computers do, one after the other. Numbers choose something that is there.
@@ -11,6 +12,8 @@ enum Act {
     Say(usize),
     /// A note that takes the place of an earlier one.
     Correct(usize, usize),
+    /// Two notes become one.
+    Merge(usize, usize, usize),
     /// A note with new text under the id of an earlier one, as an attacker or a later version might write it.
     Change(usize, usize),
     Mark(usize, usize, Field, bool),
@@ -134,6 +137,7 @@ fn act() -> impl Strategy<Value = Act> {
     prop_oneof![
         8 => who.clone().prop_map(Act::Say),
         2 => (who.clone(), what).prop_map(|(who, what)| Act::Correct(who, what)),
+        3 => (who.clone(), what, what).prop_map(|(who, one, other)| Act::Merge(who, one, other)),
         2 => (who.clone(), what).prop_map(|(who, what)| Act::Change(who, what)),
         3 => (who.clone(), what, field, on).prop_map(|(who, what, field, on)| Act::Mark(who, what, field, on)),
         1 => (who.clone(), what, what).prop_map(|(who, note, source)| Act::Link(who, note, source)),
@@ -538,6 +542,13 @@ impl World {
                 self.machines[who].write(Body::Note(new));
                 self.said.push((id, true));
             }
+            Act::Merge(who, one, other) => {
+                let (one, other, id) = (self.note(one)?, self.note(other)?, Id::random());
+                let bodies =
+                    lock(&self.machines[who].store).give_way(&[one, other], std::slice::from_ref(&id)).unwrap();
+                bodies.into_iter().chain([note(&id, &text)]).for_each(|body| self.machines[who].write(body));
+                self.said.push((id, true));
+            }
             Act::Change(who, what) => {
                 let id = self.note(what)?;
                 if self.machines[who].records().contains_key(id.as_str()) {
@@ -546,7 +557,7 @@ impl World {
             }
             Act::Mark(who, what, field, on) => {
                 let target = self.any(what)?;
-                self.machines[who].write(Body::Mark { target, field, on, used: None });
+                self.machines[who].write(Body::mark(target, field, on));
             }
             Act::Link(who, what, source) => {
                 let (Some(note), Some(source)) = (self.note(what), self.any(source)) else { return None };
@@ -1116,6 +1127,24 @@ impl World {
         }
     }
 
+    /// Takes over with the words on paper, on the first of these computers where they open the memory. If the only list that
+    /// they open is lost, because its owner came from a backup and nobody had read it, with those that a window still shows.
+    fn end_with_words(&mut self, all: &[usize]) -> bool {
+        let shown: Vec<_> = self.machines.iter().filter_map(|machine| machine.engine.recovery_words().ok()).collect();
+        if all.iter().any(|who| self.take_over_with(*who, &self.ids()).is_ok()) {
+            return true;
+        }
+        let (vault, paper) = (self.machines[0].vault(), Recovery::from(&self.words).unwrap().public().sign);
+        let is_theirs = |blob: &Vec<u8>| {
+            Signed::read(blob, &vault).is_some_and(|list| list.line.last().is_some_and(|last| last.authority == paper))
+        };
+        let is_lost = !self.all().iter().flat_map(BTreeMap::values).any(is_theirs);
+        shown.into_iter().filter(|_| is_lost).any(|words| {
+            self.words = words;
+            all.iter().any(|who| self.take_over_with(*who, &self.ids()).is_ok())
+        })
+    }
+
     /// Who the owner is, after the person has done what it says where nobody is, or two are. Somebody who took over while the
     /// owner could not hear of it leaves two lists.
     fn one_owner(&mut self) -> usize {
@@ -1133,7 +1162,7 @@ impl World {
             all.sort_by_key(|n| is_likely(&self.machines[*n]));
             // First the words, or at once what the window offers there.
             let begins = anew.filter(|_| self.count.is_multiple_of(2));
-            if begins.is_some() || !all.into_iter().any(|who| self.take_over_with(who, &self.ids()).is_ok()) {
+            if begins.is_some() || !self.end_with_words(&all) {
                 self.start_anew(anew.expect("somebody can go on"));
             }
             self.rest();
@@ -1227,7 +1256,10 @@ impl World {
         let had: Vec<_> = self.machines.iter().flat_map(|machine| lock(&machine.store).records().unwrap()).collect();
         let used: Vec<_> = (0..3).filter(|n| self.mix.iter().any(|mine| mine.contains(n))).collect();
         check(&all, &used.iter().map(|n| &self.places[*n]).collect::<Vec<_>>());
-        assert_eq!(lock(&self.machines[0].store).unknown(&had).unwrap(), Vec::<Record>::new(), "lost");
+        let store = lock(&self.machines[0].store);
+        assert_eq!(store.unknown(&had).unwrap(), Vec::<Record>::new(), "lost");
+        assert_eq!(current(&as_older(&store)), current(&store), "an older version has another map");
+        drop(store);
 
         // Whoever comes now gets the same, by a code or with the words.
         let (code, words) = (machine("Dee"), machine("Eff"));

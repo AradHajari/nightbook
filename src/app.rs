@@ -1,23 +1,25 @@
 //! Everything the background process shares between the window, the agents and its own loops.
 
 use crate::{
+    card::Door,
     float,
     home::{Home, NotWritten},
+    mcp::Chat,
     model::{Models, READER},
     reader::{Progress, Reader},
     recall::lock,
     record::{Id, now},
     share::{Engine, Trouble},
-    store::{NoteView, Saved, Store},
+    store::{NoteView, Saved, Store, plans::Plan},
 };
 use anyhow::{Error, Result};
 use rusqlite::ErrorCode;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     io,
     sync::{
-        Arc, Condvar, Mutex, PoisonError,
+        Arc, Condvar, Mutex, OnceLock, PoisonError,
         atomic::{AtomicBool, Ordering::Relaxed},
         mpsc,
     },
@@ -41,6 +43,8 @@ pub struct App {
     pub changes: broadcast::Sender<&'static str>,
     /// What agents did with the memory since this process started, the newest first.
     pub activity: Mutex<VecDeque<Activity>>,
+    /// What each chat of an agent read and changed since this process started.
+    pub chats: Mutex<HashMap<String, Chat>>,
     /// Says that there may be something for the floating window, or that the person decided about it.
     pub for_float: Notify,
     reader: Mutex<Reader>,
@@ -55,6 +59,8 @@ pub struct App {
     damaged: AtomicBool,
     /// When a chat last fetched the map to show it, or a browser was opened with it.
     pub shown: Mutex<Option<Instant>>,
+    /// How the cards in the chats reach this process. Nobody can where that failed.
+    pub door: OnceLock<Door>,
     /// When somebody last asked for something, or something new was read.
     used: Mutex<Instant>,
     /// When this computer last shared over every way.
@@ -121,7 +127,7 @@ pub struct Settings {
 pub struct Activity {
     pub id: Id,
     pub at: i64,
-    /// `recall`, `remember`, `move` or `forget`.
+    /// `recall`, `remember`, `move`, `forget` or `rearrange`.
     pub tool: &'static str,
     pub agent: String,
     /// What it found (the best first), saved, moved or forgot.
@@ -132,6 +138,9 @@ pub struct Activity {
     /// It wanted to save what was there already.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub known: bool,
+    /// What now waits for the person, also when one single change too many became a plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
     /// The program that the agent started. The floating window stands in the app it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub process: Option<u32>,
@@ -154,7 +163,7 @@ impl From<&NoteView> for Named {
 impl Activity {
     /// Whether the floating window has something to say about it.
     pub fn is_worth_showing(&self) -> bool {
-        self.tool != "forget" && !self.notes.is_empty()
+        self.plan.is_some() || self.tool != "forget" && !self.notes.is_empty()
     }
 }
 
@@ -225,6 +234,7 @@ impl App {
             progress: Progress::default(),
             changes,
             activity: Mutex::default(),
+            chats: Mutex::default(),
             for_float: Notify::new(),
             // A test never reads the chats of the person who runs it.
             reader: Mutex::new(Reader::new(if cfg!(test) { vec![] } else { crate::sources::all() })),
@@ -234,6 +244,7 @@ impl App {
             download: Mutex::default(),
             damaged: AtomicBool::new(false),
             shown: Mutex::default(),
+            door: OnceLock::new(),
             used: Mutex::new(Instant::now()),
             shared: Mutex::default(),
             read_now: Bell::default(),
@@ -509,7 +520,7 @@ fn damage(home: &Home) -> Trouble {
     Trouble { text: "The file with your memory is damaged.".into(), help: Some(help), needs: None }
 }
 
-fn is_damage(error: &Error) -> bool {
+pub fn is_damage(error: &Error) -> bool {
     matches!(sqlite_code(error), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase))
 }
 

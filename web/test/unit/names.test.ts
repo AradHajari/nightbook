@@ -112,11 +112,35 @@ describe("names", () => {
     expect(isOn(90, 105, 105, 90)).toBe(false)
   })
 
+  test("on a map of changes never lie on a dot, not even on one of their own topic", () => {
+    const a = dot("a", 500, 300)
+    const own = range(70).map((i) =>
+      dot(`${i}`, 300 + (i % 10) * 40, 240 + Math.floor(i / 10) * 20, { of: "a" }),
+    )
+    expect(place([wish(a)], { dots: own }).size).toBe(1)
+    expect(place([wish(a, { alone: true })], { dots: own }).size).toBe(0)
+  })
+
   test("that of a section is always there, over the smallest harm", () => {
     const crowd = range(400).map((i) => dot(`${i}`, 400 + (i % 20) * 10, 200 + Math.floor(i / 20) * 10))
     const a = dot("a", 500, 300, { r: 12 })
     expect(place([wish(a)], { dots: crowd }).size).toBe(0)
     expect(place([wish(a, { must: true })], { dots: crowd }).size).toBe(1)
+  })
+
+  test("what has to be seen goes farther away, rather than over what the map is about now or over a topic", () => {
+    const a = dot("a", 500, 300)
+    const around = (r: number, more: Partial<Dot>) =>
+      range(24).map((i) => {
+        const turn = (i / 24) * 2 * Math.PI
+        return dot(`${i}`, 500 + r * Math.cos(turn), 300 + r * Math.sin(turn), more)
+      })
+    for (const dots of [around(22, { of: "a", isMeant: true }), around(22, { isHub: true })]) {
+      expect(place([wish(a)], { dots }).size).toBe(0)
+      const { box } = place([wish(a, { must: true })], { dots }).get("a")!
+      for (const { x, y, r } of dots)
+        expect(touch(box, { x: x - r, y: y - r, w: 2 * r, h: 2 * r })).toBe(false)
+    }
   })
 
   test("stand beside their dot, whatever its size", () => {

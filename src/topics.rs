@@ -110,6 +110,24 @@ impl Topics {
         self.places.get(&folded).map_or(0, |(_, count)| *count)
     }
 
+    /// Every topic with this name, wherever it is.
+    pub fn called(&self, name: &str) -> Vec<Vec<String>> {
+        let name = fold(name);
+        let found = self.places.iter().filter(|(key, (_, count))| key.last() == Some(&name) && *count > 0);
+        let mut found: Vec<_> = found.map(|(key, _)| self.spelled(key)).collect();
+        found.sort();
+        found
+    }
+
+    /// The topic that a folder is called after with all its names: `harbor-pay` is `Harbor › Pay`. None if it could be two.
+    pub fn of_folder(&self, folder: &str) -> Option<Vec<String>> {
+        let letters = |name: &str| fold(name).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+        let folder = letters(folder);
+        let is_it = |place: &[String]| place.len() > 1 && letters(&place[1..].concat()) == folder;
+        let mut found = self.places.iter().filter(|(key, (_, count))| is_it(key) && *count > 0);
+        found.next().filter(|_| found.next().is_none()).map(|(key, _)| self.spelled(key))
+    }
+
     /// The known sections, and those that somebody made.
     pub fn sections(&self) -> Vec<String> {
         let known = SECTIONS.map(String::from);
@@ -154,7 +172,7 @@ pub fn name_id(name: &str) -> Id {
 
 /// Says that the person knows these names, or does not any more.
 pub fn know<'a>(names: impl IntoIterator<Item = &'a String>, on: bool) -> Vec<Body> {
-    let mark = |name: &String| Body::Mark { target: name_id(name), field: Field::Confirmed, on, used: None };
+    let mark = |name: &String| Body::mark(name_id(name), Field::Confirmed, on);
     names.into_iter().map(mark).collect()
 }
 

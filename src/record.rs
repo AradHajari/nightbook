@@ -98,6 +98,10 @@ pub enum Body {
         on: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         used: Option<Used>,
+        /// What took the place of a hidden note that was merged or split. 0.3 does not know it, and only sees that the
+        /// note is hidden. That way no version brings one back beside what was made of it. Itself, if it was taken back.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        into: Vec<Id>,
     },
     Erased {
         target: Id,
@@ -114,6 +118,20 @@ pub enum Identity<'a> {
 }
 
 impl Body {
+    pub fn mark(target: Id, field: Field, on: bool) -> Body {
+        Body::Mark { target, field, on, used: None, into: vec![] }
+    }
+
+    /// Hides what was made of others because the person went back to before it. A computer can hear of that before it
+    /// knows all that became this one: whatever says so and is older does not count any more.
+    pub fn taken_back(target: Id) -> Body {
+        Body::Mark { into: vec![target.clone()], target, field: Field::Hidden, on: true, used: None }
+    }
+
+    pub fn is_taken_back(&self) -> bool {
+        matches!(self, Body::Mark { target, on: true, into, .. } if *into == [target.clone()])
+    }
+
     pub fn identity(&self) -> Identity<'_> {
         match self {
             Body::Session(Session { id, .. }) | Body::Message(Message { id, .. }) | Body::Note(Note { id, .. }) => {
@@ -148,9 +166,9 @@ impl Body {
         }
         if let Body::Note(note) = &mut self {
             note.title.take_if(|title| has_secret(title));
-            for place in [&mut note.place, &mut note.was] {
-                if place.iter().any(|name| has_secret(name)) {
-                    place.clear();
+            for names in [&mut note.place, &mut note.was, &mut note.former] {
+                if names.iter().any(|name| has_secret(name)) {
+                    names.clear();
                 }
             }
         }
@@ -207,32 +225,40 @@ impl Message {
     }
 }
 
-/// What 0.1 does not know. It leaves these out of what it reads, and shares that again under the same stamp. So of two
+/// What an older version does not know. It leaves these out of what it reads, and shares that again under the same stamp. So of two
 /// records of one moment, the one that has them counts.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Added {
     title: Option<String>,
     place: Vec<String>,
     was: Vec<String>,
+    former: Vec<String>,
     used: Option<Used>,
+    into: Vec<Id>,
 }
 
 impl Added {
     /// Takes them out of a record.
     pub fn take(body: &mut Body) -> Added {
         match body {
-            Body::Note(Note { title, place, was, .. }) => {
-                Added { title: title.take(), place: take(place), was: take(was), used: None }
-            }
-            Body::Mark { used, .. } => Added { used: used.take(), ..Added::default() },
+            Body::Note(Note { title, place, was, former, .. }) => Added {
+                title: title.take(),
+                place: take(place),
+                was: take(was),
+                former: take(former),
+                ..Added::default()
+            },
+            Body::Mark { used, into, .. } => Added { used: used.take(), into: take(into), ..Added::default() },
             _ => Added::default(),
         }
     }
 
     pub fn give(self, body: &mut Body) {
         match body {
-            Body::Note(note) => (note.title, note.place, note.was) = (self.title, self.place, self.was),
-            Body::Mark { used, .. } => *used = self.used,
+            Body::Note(note) => {
+                (note.title, note.place, note.was, note.former) = (self.title, self.place, self.was, self.former)
+            }
+            Body::Mark { used, into, .. } => (*used, *into) = (self.used, self.into),
             _ => {}
         }
     }
@@ -251,7 +277,9 @@ impl Added {
             title: both(self.title, other.title, Some(GONE.into())),
             place: both(self.place, other.place, vec![GONE.into()]),
             was: both(self.was, other.was, vec![GONE.into()]),
+            former: both(self.former, other.former, vec![GONE.into()]),
             used: self.used.max(other.used),
+            into: self.into.max(other.into),
         }
     }
 
@@ -260,16 +288,16 @@ impl Added {
         if let Some(title) = self.title.as_mut().filter(|title| has_secret(title)) {
             *title = GONE.into();
         }
-        for place in [&mut self.place, &mut self.was] {
-            if place.iter().any(|name| has_secret(name)) {
-                *place = vec![GONE.into()];
+        for names in [&mut self.place, &mut self.was, &mut self.former] {
+            if names.iter().any(|name| has_secret(name)) {
+                *names = vec![GONE.into()];
             }
         }
         self
     }
 
-    fn is_gone(&self) -> [bool; 3] {
-        [self.title.as_deref() == Some(GONE), self.place == [GONE], self.was == [GONE]]
+    fn is_gone(&self) -> [bool; 4] {
+        [self.title.as_deref() == Some(GONE), self.place == [GONE], self.was == [GONE], self.former == [GONE]]
     }
 }
 
@@ -292,7 +320,7 @@ impl Used {
     /// The one record that `computer` has for this note.
     pub fn record(self, computer: &Id) -> Body {
         let target = Id::of(&["used", self.note.as_str(), computer.as_str()]);
-        Body::Mark { target, field: Field::Accepted, on: false, used: Some(self) }
+        Body::Mark { target, field: Field::Accepted, on: false, used: Some(self), into: vec![] }
     }
 }
 
@@ -330,12 +358,20 @@ pub struct Note {
     /// Where it was before its last change, if that moved it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub was: Vec<String>,
+    /// What it or a topic of it was called before, so that a question with the old name still finds it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former: Vec<String>,
 }
 
 impl Note {
     /// What a correction of this note replaces. The whole line, so that it holds when a part of it is erased.
     pub fn line(&self) -> Vec<Id> {
         std::iter::once(&self.id).chain(&self.replaces).take(LINE).cloned().collect()
+    }
+
+    /// Whether this was made of the words of an older one. A correction that quotes something else is from there.
+    pub fn is_from(&self, old: &Note) -> bool {
+        self.quote == old.quote || !self.replaces.contains(&old.id)
     }
 }
 
@@ -394,12 +430,12 @@ impl Record {
     }
 
     /// What was taken out of it later, because it is a secret.
-    pub fn gone(&self) -> (&Cuts, [bool; 3]) {
+    pub fn gone(&self) -> (&Cuts, [bool; 4]) {
         (&self.cuts, Added::take(&mut self.body.clone()).is_gone())
     }
 
     pub fn is_whole(&self) -> bool {
-        self.gone() == (&Cuts::default(), [false; 3])
+        self.gone() == (&Cuts::default(), [false; 4])
     }
 }
 
@@ -437,6 +473,11 @@ pub fn notes_of(target: &Id) -> Id {
     Id::of(&["notes", target.as_str()])
 }
 
+/// A [`Link`] with this as message and session says that a note was made of another one.
+pub fn origin(note: &Id) -> Id {
+    Id::of(&["origin", note.as_str()])
+}
+
 /// The mark target that stands for a whole project.
 pub fn project_id(name: &str) -> Id {
     Id::of(&["project", name])
@@ -458,7 +499,7 @@ mod tests {
 
     #[test]
     fn a_record_is_one_flat_line() {
-        let mark = Body::Mark { target: Id::of(&["x"]), field: Field::Hidden, on: true, used: None };
+        let mark = Body::mark(Id::of(&["x"]), Field::Hidden, true);
         let record = Record::new(Stamp { at: 5, by: Id::of(&["me"]), tag: 7 }, mark);
         let line = serde_json::to_string(&record).unwrap();
         assert!(line.starts_with(r#"{"at":5,"by":""#) && line.contains(r#""is":"mark""#), "{line}");

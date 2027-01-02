@@ -241,7 +241,9 @@ test("one that nobody approved can be moved and taken back, and is not approved 
   page,
 }) => {
   await open(page, "demo")
-  const one = (await memories(page)).find((note) => needsYou(note) && !note.conflictsWith.length)!
+  const one = (await memories(page)).find(
+    (note) => needsYou(note) && !note.conflictsWith.length && note.place[0] !== "Me",
+  )!
   await openMemory(page, one.title)
   await expect(panel(page)).toContainText("Is this right?")
   await page.keyboard.press("m")

@@ -73,6 +73,7 @@ mod tests {
             notes: vec![Named { id: Id::random(), title: "Uses pnpm".into(), place: vec!["Me".into()] }],
             near: false,
             known: false,
+            plan: None,
             process: None,
         });
     }

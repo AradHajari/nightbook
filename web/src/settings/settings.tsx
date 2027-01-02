@@ -4,14 +4,14 @@ import { api, asProblem, type Problem } from "../api/client"
 import type { State } from "../api/types"
 import { useHost } from "../host/use-host"
 import { useVixiMemory } from "../vixi-memory"
-import { Icon } from "../parts/icon"
 import { Failed, Loading, Progress, Switch } from "../parts/parts"
 import { bringIntoView } from "../parts/scroll"
-import { go, type Part } from "../route"
+import { type Part } from "../route"
 import { setLook, useLook, type Look } from "../theme"
 import { count, size, within } from "../words"
 import { Agents } from "./agents"
 import { Computers } from "./computers"
+import { Goes } from "./goes"
 import { Page, Section } from "./page"
 import { Repair } from "./repair"
 import { Showing } from "./showing"
@@ -51,12 +51,17 @@ export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }
             <Repair damage={now.damage} />
             <ul className="lines">
               <Goes
-                to="forgotten"
+                to={{ page: "checkpoints" }}
+                title="Checkpoints"
+                small="Your map as it was before each larger change, with the way back."
+              />
+              <Goes
+                to={{ page: "forgotten" }}
                 title="Forgotten memories"
                 small="Bring them back, or erase them for good."
               />
               <Goes
-                to="chats"
+                to={{ page: "chats" }}
                 title="Past chats"
                 small={`${count(now.counts.sessions, "chat")} read. Search, forget or erase them.`}
               />
@@ -78,20 +83,6 @@ export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }
         <Loading />
       )}
     </Page>
-  )
-}
-
-function Goes({ to, title, small }: { to: "forgotten" | "chats"; title: string; small: string }) {
-  return (
-    <li className="line opens">
-      <button className="line-open" onClick={() => go({ page: to })}>
-        <span className="line-text">
-          {title}
-          <small>{small}</small>
-        </span>
-        <Icon name="open" size={16} />
-      </button>
-    </li>
   )
 }
 

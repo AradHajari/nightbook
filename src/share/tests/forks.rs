@@ -1,6 +1,7 @@
 //! Two lists of computers that went on beside each other, and the way back to one.
 
 use super::super::file::{Report, checked};
+use super::backup::lose_list;
 use super::*;
 use crate::app::App;
 use crate::home::Home;
@@ -689,6 +690,37 @@ fn nobody_is_asked_about_one_of_two_new_owners() {
         c.note("nobody knows for whom");
         settle(&[&a, &b, &c]);
         assert!(c.says(TWO) && !a.has("nobody knows for whom") && !b.has("nobody knows for whom"));
+    }
+}
+
+/// Bee and Sea took over with the same words. Sea did it once more and then came from a backup, and its last list was lost
+/// before anybody had read it. So the words on paper open nothing anywhere. But Sea still shares as the owner, and its window
+/// shows words that open the memory. With those, or with a code from Sea, Owner goes on.
+#[test]
+fn two_lists_end_with_the_words_in_the_window_when_those_on_paper_open_nothing() {
+    for has_code in [false, true] {
+        let Rivals { places, machines: [a, mut b, c], words: [_, words] } = rivals([&[0], &[1, 2]]);
+        let (backup, second) = (b.back_up(), &places[1]);
+        let paper = recover_with(&b, &words, second, &[c.id()]).unwrap();
+        places.iter().for_each(|place| lose_list(&b, place));
+        b.restore(&backup, true, true);
+        settle(&[&a, &b, &c]);
+        assert_eq!(c.engine.sharing().stopped, Some(Stop::TwoOwners));
+        for machine in [&a, &b, &c] {
+            let error = machine.engine.find(&paper, Where::default()).unwrap_err().to_string();
+            assert_eq!(error, "These words open nothing there.");
+        }
+        assert!(b.engine.sharing().on && b.engine.sharing().has_words && b.words() == words);
+        if has_code {
+            add(&b, &c);
+        } else {
+            recover_with(&c, &words, second, &[b.id()]).unwrap();
+            b.sync();
+            accept(&b);
+        }
+        b.note("after that");
+        settle(&[&b, &c]);
+        assert!(b.engine.sharing().on && c.engine.sharing().on && c.has("after that"), "{has_code}");
     }
 }
 
