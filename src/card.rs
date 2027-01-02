@@ -1,5 +1,5 @@
 //! What a card in a chat may do: read what an agent reads, and take back what it shows. The app ends the program of a chat
-//! that is quiet, so a card asks the background process itself, with a key that came with its call. docs/DESIGN.md, section 4.
+//! that is quiet, so a card asks the background process itself, with a key that came with its call. docs/DESIGN.md, section 5.
 
 use crate::{
     api::{self, Viewer},

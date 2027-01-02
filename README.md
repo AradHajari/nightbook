@@ -19,7 +19,7 @@ topics, and at the tips the memories: each a few words, and the sentence behind 
 - **Shared across your AI providers.** The apps of Anthropic, OpenAI, Google and others use the same memory.
 - **Shared across your devices.** Over GitHub, Tailscale, a cloud folder, S3, or several at once.
 - **You see all of it, and you decide what is true.** Read, edit, move or forget anything. What an AI saved has a hollow dot
-  until you say yes, and it cannot hide or replace what you approved.
+  until you say yes, and whatever an AI changes, one Undo takes it back.
 - **Private.** It is on your own computers, and end-to-end encrypted between them. When an AI app looks something up, it gets
   16 memories or more, and most of them may not matter for it. They go to its provider, like the rest of your chat.
 - **It finds what matters, also if you don't name it.** Ask "What should I cook tonight?", and your AI learns that you are
@@ -99,7 +99,7 @@ lose all the others. Tailscale alone keeps no copy, so there one of your compute
 | `recall` | Finds memories that answer, and the nearest others. Only if none fits, or with `chats: true`, what was said in past chats |
 | `remember` | Saves one sentence with a title and its place on the map, or moves one |
 | `forget` | Hides something. You can bring it back |
-| `rearrange` | Proposes to merge, split, move or rename many at once. Nothing changes before you say yes, and you can go back |
+| `rearrange` | Merges, splits, moves or renames many at once. You see what it did, and one Undo takes it back |
 | `read` | Opens one of them, with your words that it comes from, or a whole topic |
 | `show` | Shows you the map: in the chat where that works, or in your browser |
 
@@ -112,20 +112,19 @@ with every answer, up to 12 memories.
 ## What you see
 
 - **The map**, with `vixi-memory open`. Zoom in and the memories say what they are called. There is a list, too.
-- **In the chat.** Where a chat can show windows, you see a small branch of the map when your AI used or saved a memory. In T3 Code
-  and [Vixi](https://tavix.dev), a desktop app like it, that works with Claude and Codex. Ask "Show me my memory" for the whole map. An
-  app that cannot show it opens it in your browser.
+- **In the chat.** Where a chat can show windows, you see a small branch of the map when your AI used, saved, changed or removed a
+  memory. A change has two buttons: **Undo**, and **View map**, which opens the map right there, before and after. They also work
+  in an old chat. In T3 Code and [Vixi](https://tavix.dev), a desktop app like it, that works with Claude and Codex. Ask "Show me my
+  memory" for the whole map. An app that cannot show it opens it in your browser.
 
   ![A card in a chat: the memories that were used, at their place on the map](docs/pictures/card.png)
 
 - **On your screen** (macOS and Windows). For a few seconds, a small window in the bottom corner of the app your AI works in
-  shows what it saved or used. Approve or forget it there. It never takes the focus, and its menu can keep it out of
+  shows the same, with the same buttons. It never takes the focus, and its menu can keep it out of
   screenshots and shared screens.
-- **Automatic approval.** Say nothing while that window shows a new memory, and it is approved. An AI that hears something
-  newer can still correct such a memory, unlike one you approved yourself.
-- **Plans.** What an AI wants to rearrange waits for you in the window, on a card in the chat, or with `vixi-memory review`. You
-  see the map before and after and every new sentence, leave out what you do not want, and say yes once. Undo takes it back.
-- **Checkpoints.** Before each larger change the map is kept as it was. Go back with **Settings → Checkpoints** or
+- **Automatic approval.** Say nothing while that window shows a new memory, and it is approved.
+- **Checkpoints.** What you undid is not lost: a new memory is under **Settings → Forgotten**, and before each larger change, and
+  before each undo of one, the map is kept as it was. Go back with **Settings → Checkpoints** or
   `vixi-memory checkpoints`.
 
 The small window and automatic approval are off until you turn them on under **Settings**.

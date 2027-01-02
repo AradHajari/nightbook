@@ -29,8 +29,9 @@ newer can still replace it, and it never settles a disagreement between two note
 **When a fact changes**, the new note names the one it replaces, and all that one had replaced, so that nothing older
 comes back when a note in between is erased. The sentence of a note is never edited. Recall returns the newest and
 mentions the one before ("before: Eats fish"). The new one keeps the title and the place of the old one, unless it says
-others. If two computers replace the same note, or an agent disagrees with a confirmed one, both stay and are marked as
-a conflict until the person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
+others. An agent can also correct a confirmed one. The person sees that in the chat and can undo it, and the new
+one is not confirmed by it. If two computers replace the same note, both stay and are marked as a conflict until the
+person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
 both came from the same older one: two that were merged and come back were never one. Session text is never edited, only
 dated.
 
@@ -59,7 +60,7 @@ enough to do harm. The limit is 12, the approved ones first and then the newest,
 and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
 what the person did not approve is there only in the words that they typed themselves, or not at all. That is so for
 one too many as well, when a question finds it. An agent can neither move out what they approved nor push it out with a
-thirteenth. It can only propose that, in a plan. Recognising such sentences by their meaning was tried and is not built: it missed
+thirteenth. Recognising such sentences by their meaning was tried and is not built: it missed
 insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
@@ -82,19 +83,17 @@ computers can write in the same millisecond.
 
 ### Several changes at once
 
-An agent changes one memory at a time at once. What belongs together it proposes as a *plan*, and nothing happens before
-the person says yes, in the window, in a card that has their rights or on the terminal. There is no timer, and no tool
-with which an agent could say yes. After 5 single changes of memories that were there before, within an hour in one chat,
-the next ones wait in a plan too, so that many small steps are no way around the person. New memories are always saved.
+What an agent changes is done at once, one memory or sixty, and nothing waits for a yes: a person who is asked each time
+stops reading. Instead they see what was done, in the chat and in the small window, and one *Undo* takes all of it back.
+Each such change is a *plan* in the database: what was there before, and what is there now.
 
-- **A plan never changes.** The yes names the plan and its groups as they were seen. Each group has the version of every
-  memory in it: its words, its place, its marks and what it disagrees with. Before anything is written they are compared
-  in the same transaction. What was changed meanwhile, also by another computer, is not done, and the person reads it
-  again. A group is done as a whole, and all chosen groups in one step or none.
-- **One plan for the same memories.** A newer one of the same chat takes the place of the older one. One from another chat
-  is refused until the person has decided.
-- **A yes approves the sentences in the plan.** Of a memory that only moves, it approves the place and not the sentence.
-- Plans stay in the database of this computer. What a yes writes are ordinary records.
+- **A plan is done as a whole, and only to what the agent read.** Each group has the version of every memory in it: its
+  words, its place, its marks and what it disagrees with. Before anything is written they are compared in the same
+  transaction. What was changed meanwhile, also by another computer, is refused, and the agent reads it again.
+- **Undo takes back what the person saw.** It names the version of the plan. If something in it was changed since, it does
+  nothing once, and the person sees that first. What was changed since stays.
+- **Nothing is approved by being done.** What an agent writes is unconfirmed until the person says yes to it.
+- Plans stay in the database of this computer. What they write are ordinary records.
 
 **Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because every
 version would read two that replace the same one as a conflict, and one that replaces two as the end of both. Instead the
@@ -109,7 +108,8 @@ conflict.
 memories stand, with title, place, subjects and marks, without their sentences, which never change. It is a few
 kilobytes, only on this computer, and the last 50 stay. There are two ways back:
 
-- *Undo* takes back one plan and nothing else. A group in which something was changed since stays as it is.
+- *Undo* takes back one plan and nothing else. A group in which something was changed since stays as it is. Undo
+  keeps a checkpoint too, so that what it took away is not lost.
 - *Going back* makes the map as it was at a checkpoint. What was saved since is kept, unless the person leaves it out.
   What the person corrected since stays corrected, with all that belongs to it. What would happen is shown before, by
   doing it and taking it back in the same transaction. Going back keeps a checkpoint too, and writes ordinary records, so
@@ -270,20 +270,20 @@ Every word of this list is read in every chat, so it is short. What else is unde
 `recall`, and `scope` of `remember`, which chats that began with 0.1 still send. Nothing fails because such a chat does not know the
 title and the place: the answer asks for them. A section that does not exist is an error that names those that do.
 
-A topic is read whole: every memory in it and under it, those elsewhere that are about it, which others only name it, and a
-plan that waits there. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
+A topic is read whole: every memory in it and under it, those elsewhere that are about it, and which others only name
+it. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
 which version of a memory a chat read last. What it has not read whole, or what changed since, `rearrange` refuses, and answers
 with the memory as it is now. `remember` names what disagrees and up to six older memories that are close in meaning, and says
-which way fits which case. `forget` names what is left in the topic, if that is little, and a plan what it leaves out there.
+which way fits which case. `forget` names what is left in the topic, if that is little, and `rearrange` what it left there.
 
 Not every chat can show a window. T3 Code does it for Claude and Codex and not for its other agents, a terminal never does, and nobody
 says so beforehand, except for a host that announces it when it connects. But whoever shows the map fetches it right after `show`. If
 nobody did after four seconds, it opens in the browser of the computer with the memory. So whoever asks for the map always sees it.
 
 A chat that can show windows also draws a small card where an agent called `recall`, `remember`, `forget` or `rearrange`. The
-result names the memories that were saved, moved or forgotten, or that were enough for an answer, each with its id, title and
-place, in its `_meta`, which the agent does not see, so it costs no tokens. The card of an old chat can ask nobody any more,
-and still shows what was used. An erasure does not reach it, as it does not reach the answer in that chat. What the program
+result names the memories that were saved, or that were enough for an answer, each with its id, title and place, and has the plan
+of what was changed, in its `_meta`, which the agent does not see, so it costs no tokens. So a card shows what was done also where
+nobody answers. An erasure does not reach it, as it does not reach the answer in that chat. What the program
 itself keeps for the floating window goes with an erasure.
 
 Memory is pulled: nothing is added to a prompt. The one exception is the short text a server gives when an agent connects,
@@ -330,6 +330,22 @@ If the person turned the floating window on, the background process starts `vixi
 found something, and there is never more than one. That process has the system's web view, about 100 MB, so it leaves
 three minutes after the last card. It reads its ticket from a pipe and ends when the pipe does. If it breaks, the
 memory does not notice, and the next call starts another one.
+
+**The way for the cards.** An app ends the program of a chat that is quiet, T3 Code after a few minutes, and then it passes
+nothing on. So a card asks the background process itself, at a port of its own, which it keeps in `card.json` so that older
+cards find it again. Only the cards are there. The process stays for a day after it made the last card that can need it, and
+later the card says what to run.
+
+- **A key for one card.** The result of a call has a key for its card, in its `_meta`. It names what the call did, and is signed
+  with a secret that stays in the database of this computer and is in no answer. With it one can read what an agent may read,
+  and take back what that one call did, and nothing else: no yes, no settings, no other memory. Nothing of it runs out, since the
+  card stays in the chat. It is good only at the port it was made for.
+- **Any page may ask**, because a card is a page without an origin in an app that we do not know. Only the key counts. Every wrong
+  one gets the same answer, a third of a second later, and does not keep the process awake.
+- **What it does not stop.** An agent does not see `_meta`, but one that runs commands can read the files of its app, and there the
+  key is. It could undo its own changes with that, and the person could take them from the checkpoints or the forgotten ones.
+  On a Mac or a PC with several users, another one could sit at the port while we are not running, get the key of a card and use
+  it later: on Linux we see who asks. That one could read the memories that an agent reads, and undo what that card shows.
 
 It reads the agents' own session files as they grow, and T3 Code's database to tell what a person typed from what
 another agent sent. No hooks are installed. Some agents delete old sessions (Claude Code after 30 days); what
@@ -412,7 +428,7 @@ plainly.
   When an update knows more kinds of secrets, it cleans what is already there, and the shared copies are written again.
   Known kinds of keys always go. Other passwords are recognised by how they are written, so some will be missed.
 - The window accepts only its own origin and 127.0.0.1. It is opened with a ticket that works once. Agents' tools
-  cannot erase, confirm, share or change settings.
+  cannot erase, confirm, share or change settings. A card in a chat can only take back what it shows (section 5).
 - The folder with the memory can be opened only by the person. `VIXI_MEMORY_HOME` can name another one, but not one that
   holds something else, because its permissions would change.
 - A program running as you can read your files, including this database. That is outside what we protect.
@@ -462,14 +478,20 @@ less than a tenth of a second.
 ### The card in a chat
 
 Where an agent used the memory, the chat shows a small piece of the map: the topic, and at the tips of its branch the
-memories that were found, saved, moved or forgotten. Nothing else is on it: not what was asked, not what was said in past
-chats, and no words the agent sent, except those that it saves.
+memories that were found or changed. Nothing else is on it: not what was asked, not what was said in past chats, and no
+words the agent sent, except those that it saves.
+
+- **What was changed is said in plain words**: "Claude moved a memory", "Was in Writing". Of several each has a row, such as
+  "One memory instead of two", and a press on it shows the words before and now. Of more than five the first three are there,
+  and "58 became 32". The small window and the page beside the map say it with the same words, from `web/src/plan/plain.ts`.
+- **Two buttons.** *Undo* takes back all that this call did, and then the card says "Undone". *View map* opens the map in the same
+  chat, before and after, with the same rows. Where an app shows nothing larger, the card says what to run.
 
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.
-- **It says how things are now** and not how they were: approved, changed or forgotten since, or at odds with another.
-- **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also in an old chat
-  where nobody answers any more. Then only the buttons are missing. One that was forgotten since is struck through.
+- **Of what was used it says how it is now**: changed or removed since, or at odds with another.
+- **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also where
+  nobody answers any more. Then one line says what to run to undo it. One that was removed since is struck through.
 - Nothing found is one line without a frame. Older calls only have ids. For those, bones hold the room until the program has
   answered.
 
@@ -496,11 +518,11 @@ view that is always there.
   in the app it stands in, the card fades, and it is back two seconds after the last key. Its time stands still
   meanwhile. A lookup that is away for a minute does not come back. The program asks the system how long ago a key was
   pressed, never which one. Windows does not tell a key from the mouse, so there the card stays and has to be dragged.
-- **Everything can be reached.** What an agent saved together is on one card, and so is what it forgot, which can be taken
-  back there. Three titles are in view, and the current one has its sentence. Each has its time, then the next one
+- **Everything can be reached.** What an agent saved together is on one card, and what it changed with one call looks as
+  on the card in the chat. All of it can be undone there. Three titles are in view, and the current one has its sentence. Each has its time, then the next one
   comes, and an answer goes on to the next at once. The arrows go back and forth through what the agent touched, and
   through nothing else. They keep their place, so they can be pressed without looking.
-- **It is not a log.** A lookup or a move is shown at most every 30 seconds, never when something new waits, and not at
+- **It is not a log.** A lookup or a single move is shown at most every 30 seconds, never when something new waits, and not at
   all when nothing was found. Of a long one the first five come by themselves.
 - **Seen is what counts.** With automatic approval a memory is accepted six seconds after it came, more if it is long.
   Only time in which the page was visible counts, and pointing at the card stops it. One that did not fit, one
