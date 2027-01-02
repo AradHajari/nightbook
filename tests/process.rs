@@ -184,7 +184,10 @@ fn an_agent_saves_finds_corrects_and_forgets() {
         });
         assert_eq!(now, then, "{part}");
     }
-    let look = json!({"prefersBorder": false, "permissions": {"clipboardWrite": {}}});
+    // It may ask nobody but the background process.
+    let port: u16 = serde_json::from_slice(&std::fs::read(home.path().join("card.json")).unwrap()).unwrap();
+    let csp = json!({"connectDomains": [format!("http://127.0.0.1:{port}")]});
+    let look = json!({"prefersBorder": false, "permissions": {"clipboardWrite": {}}, "csp": csp});
     assert_eq!(card["contents"][0]["_meta"]["ui"], look);
 
     let all = ask(home.path(), "GET", "activity", "").1;
