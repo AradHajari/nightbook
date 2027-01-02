@@ -110,8 +110,10 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
     const name = nameOf(scene, node, row?.lines.length === 1 ? Infinity : undefined)
     if (row) name.lines = row.lines
     const isChanged = changes?.has(id) ?? false
-    // Somebody came near to see what changed there.
-    const isLookedAt = isChanged && aimed.k >= named
+    const isOne = isChanged && changes!.size <= ONE
+    const isInView = at.x > 0 && at.y > 0 && at.x < size.w && at.y < size.h
+    // Somebody came near to see what changed there, or looks at one line.
+    const isLookedAt = isChanged && isInView && (aimed.k >= named || isOne)
     const wish: Asked = {
       rank,
       name,
@@ -123,7 +125,7 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       alone: changes !== null && node.kind === "leaf" && !isLookedAt,
       worth: node.kind === "topic" ? sqrt(node.count) : 1,
       clear: node.kind === "leaf" && !lit && !isChanged && scene.tree.leaves.length > FEW,
-      found: lit !== null || (isChanged && changes!.size <= ONE),
+      found: lit !== null || isOne,
     }
     if (row) Object.assign(wish, { side: row.side > 0 ? "right" : "left", gap: ROW_GAP * scene.grown })
     else if (rows && node === open) wish.side = "below"
