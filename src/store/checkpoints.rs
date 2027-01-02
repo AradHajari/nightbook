@@ -240,19 +240,19 @@ impl Store {
             }
         }
 
-        let mut bodies = vec![];
+        // Also those of which only the marks came until now.
+        let mut bodies: Vec<Body> = goes.iter().cloned().map(Body::taken_back).collect();
         for view in now.values() {
             let id = &view.note.id;
             let Some(old) = old.get(id) else {
                 let into = self.ids("SELECT new FROM instead WHERE old=?", id)?;
-                if goes.contains(id) {
-                    bodies.extend(self.is_shown(id)?.then(|| Body::mark(id.clone(), Field::Hidden, true)));
-                } else if !into.is_empty()
-                    && into.iter().all(|id| goes.contains(id))
+                if !goes.contains(id) && !into.is_empty() && into.iter().all(|id| goes.contains(id)) {
                     // What it corrects was split, merged or forgotten then, and is so again.
-                    && !self.past(id)?.keys().any(|id| old.get(id).is_some_and(|note| note.hidden))
-                {
-                    bodies.extend(self.marks(&[(id.clone(), Field::Hidden, false)])?);
+                    let was_over = self.past(id)?.keys().any(|id| old.get(id).is_some_and(|note| note.hidden));
+                    bodies.extend(match was_over {
+                        true => vec![Body::taken_back(id.clone())],
+                        false => self.marks(&[(id.clone(), Field::Hidden, false)])?,
+                    });
                 }
                 continue;
             };
@@ -261,7 +261,9 @@ impl Store {
             bodies.push(Body::Note(Note { title, place, about, was, former, ..view.note.clone() }));
             if !settled.contains(id) {
                 let is_hidden = self.has_mark(id, Field::Hidden)?;
-                if old.hidden {
+                // Of what it became then, perhaps only this mark had come.
+                let is_back = !old.into.is_empty() && old.into.iter().all(|id| goes.contains(id));
+                if old.hidden && !is_back {
                     let (target, into) = (id.clone(), old.into.clone());
                     bodies.push(Body::Mark { target, field: Field::Hidden, on: true, used: None, into });
                 } else if is_hidden {
@@ -306,16 +308,19 @@ impl Store {
         Ok(way)
     }
 
-    /// All that came from a note, however long after.
+    /// All that came from a note, however long after, also what has not arrived here yet.
     fn later(&self, id: &Id) -> Result<Vec<Id>> {
-        let mut line = self.newer(id)?;
-        let mut at = 0;
+        let (mut line, mut at) = (vec![id.clone()], 0);
         while let Some(id) = line.get(at).cloned() {
             at += 1;
-            let newer = self.newer(&id)?;
-            line.extend(newer.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
+            let made_of = self.ids("SELECT new FROM instead WHERE old=?", &id)?;
+            for new in self.newer(&id)?.into_iter().chain(made_of) {
+                if !line.contains(&new) {
+                    line.push(new);
+                }
+            }
         }
-        Ok(line)
+        Ok(line.split_off(1))
     }
 
     /// All that is connected to a note by what replaced what, or was made of it, now or then.

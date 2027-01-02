@@ -4,6 +4,7 @@
 use super::*;
 use crate::store::tests::{mark, note};
 use proptest::prelude::*;
+use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,8 +21,8 @@ enum Act {
     Move(usize, usize),
     Undo(usize),
     GoBack(usize),
-    /// All that another computer has, or the first changes of it.
-    Hear(usize, Option<usize>),
+    /// All that another computer has, or some of it. Large changes come in several files, and those in any order.
+    Hear(usize, Option<u64>),
 }
 
 fn act() -> impl Strategy<Value = Act> {
@@ -36,7 +37,7 @@ fn act() -> impl Strategy<Value = Act> {
         2 => (n(), n()).prop_map(|(at, to)| Act::Move(at, to)),
         3 => n().prop_map(Act::Undo),
         2 => n().prop_map(Act::GoBack),
-        5 => (n(), prop::option::of(0..60usize)).prop_map(|(from, some)| Act::Hear(from, some)),
+        5 => (n(), prop::option::of(any::<u64>())).prop_map(|(from, some)| Act::Hear(from, some)),
     ]
 }
 
@@ -179,13 +180,12 @@ impl Told {
     }
 }
 
-fn hear(stores: &mut [Store], me: usize, from: usize, some: Option<usize>) {
+fn hear(stores: &mut [Store], me: usize, from: usize, some: Option<u64>) {
     let mut records = stores[from].records().unwrap();
-    records.sort_by(|one, other| one.stamp.cmp(&other.stamp));
-    // What one change wrote comes together.
-    if let Some(next) = some.and_then(|some| records.get(some)).map(|next| (next.stamp.at, next.stamp.by.clone())) {
-        let whole = records.iter().take_while(|one| (one.stamp.at, &one.stamp.by) < (next.0, &next.1)).count();
-        records.truncate(whole);
+    if let Some(seed) = some {
+        let mut chance = StdRng::seed_from_u64(seed);
+        records.shuffle(&mut chance);
+        records.truncate(chance.random_range(0..=records.len()));
     }
     stores[me].apply(&records).unwrap();
 }
@@ -231,5 +231,49 @@ proptest! {
         prop_assert_eq!(&seen[0], &seen[1]);
         prop_assert_eq!(&seen[0], &seen[2]);
         told.check(&stores[0])?;
+    }
+}
+
+/// A merge and a split come to another computer in two halves, and between them it goes back to before them.
+#[test]
+fn half_of_a_change_and_a_way_back_leave_each_fact_once() {
+    let changes: [fn(&[Note]) -> Value; 2] = [
+        |notes| json!({"from": [notes[0].id, notes[1].id], "to": [{"text": "f1 f2 f3 f4 merged"}]}),
+        |notes| json!({"from": [notes[0].id], "to": [{"text": "f1 alone"}, {"text": "f2 alone"}]}),
+    ];
+    let empty = || Store::in_memory().unwrap();
+    for change in changes {
+        let (mut one, notes) = (empty(), ["f1 f2 noted", "f3 f4 noted"].map(|text| note(text, &[])));
+        one.write(notes.iter().cloned().map(Body::Note).collect()).unwrap();
+        let before = one.records().unwrap();
+        Told::default().plan(&mut one, change(&notes));
+        let news: Vec<Record> = one.records().unwrap().into_iter().filter(|new| !before.contains(new)).collect();
+        for half in 0..1 << news.len() {
+            let (mut first, mut rest): (Vec<_>, Vec<_>) = (vec![], vec![]);
+            for (n, new) in news.iter().enumerate() {
+                if half >> n & 1 == 1 { first.push(new.clone()) } else { rest.push(new.clone()) }
+            }
+            for is_turned in [false, true] {
+                let mut other = empty();
+                other.apply(&before).unwrap();
+                let then = other.keep("", None, &other.map().unwrap()).unwrap();
+                other.apply(&first).unwrap();
+                other.go_back(then.as_str(), &[]).unwrap();
+                let between = other.records().unwrap();
+                rest.reverse();
+                other.apply(&rest).unwrap();
+                let (mut all, [mut third, mut fourth]) = ([&between[..], &news[..]].concat(), [empty(), empty()]);
+                third.apply(&all).unwrap();
+                all.reverse();
+                fourth.apply(&all).unwrap();
+                // Each has all there is, in an order of its own.
+                let seen = [&other, &third, &fourth]
+                    .map(|store| standing(store).into_iter().map(|view| view.note.text).collect::<Vec<_>>());
+                let mut found: Vec<&str> = seen[0].iter().flat_map(|text| facts(text)).collect();
+                found.sort();
+                assert_eq!(found, ["f1", "f2", "f3", "f4"], "{half:b} {is_turned} {seen:?}");
+                assert!(seen[0] == seen[1] && seen[0] == seen[2], "{half:b} {is_turned} {seen:?}");
+            }
+        }
     }
 }

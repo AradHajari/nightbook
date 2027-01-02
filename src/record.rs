@@ -99,7 +99,7 @@ pub enum Body {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         used: Option<Used>,
         /// What took the place of a hidden note that was merged or split. 0.3 does not know it, and only sees that the
-        /// note is hidden. That way no version brings one back beside what was made of it.
+        /// note is hidden. That way no version brings one back beside what was made of it. Itself, if it was taken back.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         into: Vec<Id>,
     },
@@ -120,6 +120,16 @@ pub enum Identity<'a> {
 impl Body {
     pub fn mark(target: Id, field: Field, on: bool) -> Body {
         Body::Mark { target, field, on, used: None, into: vec![] }
+    }
+
+    /// Hides what was made of others because the person went back to before it. A computer can hear of that before it
+    /// knows all that became this one: whatever says so and is older does not count any more.
+    pub fn taken_back(target: Id) -> Body {
+        Body::Mark { into: vec![target.clone()], target, field: Field::Hidden, on: true, used: None }
+    }
+
+    pub fn is_taken_back(&self) -> bool {
+        matches!(self, Body::Mark { target, on: true, into, .. } if *into == [target.clone()])
     }
 
     pub fn identity(&self) -> Identity<'_> {

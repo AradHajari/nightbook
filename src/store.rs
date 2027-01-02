@@ -95,7 +95,8 @@ const NEW_PASSAGE: &str =
 
 /// Made at every start, also for a memory from before they were there. The first lists the notes that quote something, so
 /// that those without a link are found quickly. The next two say of some marks what [`Used`] they hold, and what the
-/// hidden note was merged or split into; `instead` has the latter as long as it is hidden. The last holds the parts of one
+/// hidden note was merged or split into; `instead` has the latter as long as it is hidden. One that became itself was
+/// taken back, see [`Body::taken_back`]. The last holds the parts of one
 /// text while the best of them is chosen, and is never written to disk.
 const HELPERS: &str = "
 CREATE INDEX IF NOT EXISTS item_quoting ON item(id) WHERE json_extract(note,'$.quote') IS NOT NULL;
@@ -107,7 +108,8 @@ PRAGMA temp_store=MEMORY;
 CREATE VIRTUAL TABLE temp.part USING fts5(text, tokenize='porter unicode61 remove_diacritics 2');
 ";
 const INSTEAD: &str =
-    "CREATE TEMP VIEW instead AS SELECT old, new FROM became JOIN mark ON target=old AND field='hidden' AND is_on;";
+    "CREATE TEMP VIEW instead AS SELECT old, new FROM became JOIN mark ON target=old AND field='hidden' AND is_on
+     WHERE new<>old;";
 
 /// What merging records did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -452,6 +454,13 @@ impl Store {
         let last: HashMap<_, usize> = bodies.iter().enumerate().map(|(n, body)| (body.identity(), n)).collect();
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
+            let time = match &body {
+                // Later than the merge or split, also if the clock of the computer that made it is ahead.
+                Body::Mark { target, .. } if body.is_taken_back() => {
+                    time.max(self.time_made(target)?.saturating_add(1))
+                }
+                _ => time,
+            };
             let at = match self.stored(&body)? {
                 // Who says yes once more means it now, so nobody who takes back the first yes takes this one back.
                 Some(old) if old.body == body && !is_yes(&body) => continue,
@@ -598,10 +607,10 @@ impl Store {
         let mut new = record.clone();
         if let Body::Mark { on: on @ true, into, .. } = &mut new.body
             && !into.is_empty()
-            && self.are_erased(into)?
+            && (self.are_erased(into)? || self.are_taken_back(into, new.stamp.at)?)
         {
             // Nothing is left that says what it said. Every computer writes the same, and nothing fits between the two, so it
-            // does not matter when it hears of the erasure.
+            // does not matter when it hears of that.
             *on = false;
             new.stamp.tag = new.stamp.tag.saturating_add(1);
         }
@@ -688,6 +697,9 @@ impl Store {
                     }
                     self.refresh("id=?1 OR session=?1", target)?;
                     self.refresh_project(target)?;
+                    if body.is_taken_back() {
+                        self.look_again(target, applied)?;
+                    }
                 }
             }
             Body::Erased { target } => {
@@ -720,6 +732,21 @@ impl Store {
         ids.iter().try_fold(true, |all, id| Ok(all && self.is_erased(id)?))
     }
 
+    /// Whether all of these were taken back after this time.
+    fn are_taken_back(&self, ids: &[Id], at: i64) -> Result<bool> {
+        let sql = "SELECT 1 FROM became JOIN mark ON target=old AND field='hidden' AND is_on
+                   WHERE old=?1 AND new=?1 AND at>?2";
+        let mut query = self.db.prepare_cached(sql)?;
+        ids.iter().try_fold(true, |all, id| Ok(all && query.exists(params![id.as_str(), at])?))
+    }
+
+    /// When something was last made of others, as far as this computer knows.
+    fn time_made(&self, id: &Id) -> Result<i64> {
+        let sql = "SELECT coalesce(max(at), 0) FROM (SELECT at FROM item WHERE id=?1 UNION ALL
+                   SELECT at FROM instead JOIN mark ON target=old AND field='hidden' WHERE new=?1)";
+        Ok(self.db.prepare_cached(sql)?.query_row([id.as_str()], |row| row.get(0))?)
+    }
+
     /// Notes that a message, a note, or a session with everything in it is erased, and deletes it.
     fn erase(&mut self, target: &Id, at: i64, by: &str, applied: &mut Applied) -> Result<()> {
         let id = target.as_str();
@@ -740,7 +767,12 @@ impl Store {
         }
         // Notes that replaced this one stay each other's rivals.
         self.forget_past(target)?;
-        for old in self.ids("SELECT old FROM instead WHERE new=?", target)? {
+        self.look_again(target, applied)
+    }
+
+    /// What became this note may have nothing left in its place now.
+    fn look_again(&mut self, new: &Id, applied: &mut Applied) -> Result<()> {
+        for old in self.ids("SELECT old FROM instead WHERE new=?", new)? {
             if let Some(mark) = self.stored(&Body::mark(old, Field::Hidden, true))? {
                 self.apply_one(&mark, applied)?;
             }
