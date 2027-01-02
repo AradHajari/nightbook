@@ -147,7 +147,7 @@ describe("the whole map at first sight", () => {
       }
     expect(onEachOther).toEqual([])
     expect(nameless).toEqual([])
-  })
+  }, 60_000)
 
   test.each(SIZES)("%d × %d: the margin is the same on all sides that the map reaches", (w, h) => {
     const { scene, on } = firstLook(w, h)

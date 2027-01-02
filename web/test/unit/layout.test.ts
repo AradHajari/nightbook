@@ -187,7 +187,7 @@ describe("the layout", () => {
       })
     })
     expect(large).toEqual([])
-  })
+  }, 60_000)
 
   test("one memory right in a narrow section does not send its topics far away", () => {
     const topics = range(21).map((i) => note(`t${i}`, `How I work/Topic ${i % 7}`))

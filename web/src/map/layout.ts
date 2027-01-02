@@ -183,6 +183,8 @@ function reachOf(discs: Disc[], slice?: Slice) {
 
 /** One direction, and what grows there. `far`: as far as its branch goes, or endless until that is known. */
 type Way = { shape: Shape; name: string; side: number; turn: number; far: number }
+/** From where to where there is room for it. */
+type Room = { from: number; to: number }
 /** One way to spread everything out, and how good it is: less is better. */
 type Spread = { ways: Way[]; cost: number }
 
@@ -193,7 +195,7 @@ const fromMiddle = <T>(all: T[]) => [
 ]
 
 /** Who takes a place first, and so comes to stand nearer than the neighbours. */
-const ORDERS: ((ways: Way[]) => Way[])[] = [
+const ORDERS: (<T extends Way>(ways: T[]) => T[])[] = [
   (ways) => [...ways.filter((_, i) => i % 2), ...ways.filter((_, i) => i % 2 === 0)],
   (ways) => [...ways.filter((_, i) => i % 2 === 0), ...ways.filter((_, i) => i % 2)],
   (ways) => [...ways].sort((a, b) => a.side - b.side),
@@ -202,7 +204,7 @@ const ORDERS: ((ways: Way[]) => Way[])[] = [
   (ways) => [...ways].reverse(),
   // From both ends to the middle.
   (ways) => {
-    const aside = (way: Way) => abs(ways.indexOf(way) - (ways.length - 1) / 2)
+    const aside = (way: (typeof ways)[number]) => abs(ways.indexOf(way) - (ways.length - 1) / 2)
     return [...ways].sort((a, b) => aside(b) - aside(a))
   },
 ]
@@ -302,19 +304,42 @@ function waysOf(topic: Topic, inner: Shape[], spread: number): Way[] | null {
   })
 }
 
+/** Something has so much room, and with each step so much more. */
+function keep(way: Room, room: number, more: number) {
+  if (more > 1e-9) way.from = max(way.from, -room / more)
+  else if (room <= 0) way.to = 0
+  else if (more < -1e-9) way.to = min(way.to, -room / more)
+}
+
+/** Where the sector has room for it, whatever else stands there. */
+function roomFor(way: Way, scale: number, slice?: Slice) {
+  const room = { ...way, from: BRANCH * scale, to: ENDLESS }
+  if (!slice) return room
+  const { half, trunk } = slice
+  for (const { x, y, r } of turnedBy(way.shape.discs, way.turn))
+    for (const side of [1, -1])
+      keep(room, sin(half) * (x + trunk) - side * cos(half) * y - r - AIR / 2, sin(half - side * way.turn))
+  return room
+}
+
 /**
  * Puts everything at the nearest place in its direction where it touches nothing, and where neither it nor its branch is
  * in the way of another one. It gives up when that is not better than `limit`.
  */
 function placed(
   topic: Topic,
-  all: Way[],
-  order: (ways: Way[]) => Way[],
+  all: (Way & Room)[],
+  order: (typeof ORDERS)[number],
   scale: number,
   limit: number,
   slice?: Slice,
 ) {
   const ways = all.map((way) => ({ ...way }))
+  const open = order(ways.filter(({ far }) => far))
+  const price = (far: number) => (SHORT * far) / open.length
+  /** At least so far go those that have no place yet. */
+  let rest = open.reduce((sum, { from }) => sum + from, 0)
+  if (price(rest) > limit) return null
   const taken = new Taken()
   const discs: Disc[] = [{ ...MIDDLE, r: HUB * scale }]
   const add = (some: Disc[]) => {
@@ -328,31 +353,17 @@ function placed(
     if (slice && !fan.every((disc) => isInside(disc, slice))) return null
     add(fan)
   }
-  const open = order(ways.filter(({ far }) => far))
   const branches = slice ? [{ c: -1, s: 0, far: slice.trunk }] : []
-  const price = (far: number) => (SHORT * far) / open.length
   let cost = reachOf(discs, slice)
   let sum = 0
   for (const way of open) {
     const own = turnedBy(way.shape.discs, way.turn)
-    let [from, to] = [BRANCH * scale, ENDLESS]
-    /** Something has so much room, and with each step so much more. */
-    const keep = (room: number, more: number) => {
-      if (more > 1e-9) from = max(from, -room / more)
-      else if (room <= 0) to = 0
-      else if (more < -1e-9) to = min(to, -room / more)
-    }
+    rest -= way.from
     for (const { turn, far } of open) {
       const aside = way.turn - turn
       if (far < Infinity || !aside || abs(aside) > PI / 2) continue
       const [c, s, side] = [cos(turn), sin(turn), Math.sign(aside)]
-      for (const { x, y, r } of own) keep(side * (y * c - x * s) - r - AIR, side * sin(aside))
-    }
-    if (slice) {
-      const { half, trunk } = slice
-      for (const { x, y, r } of own)
-        for (const side of [1, -1])
-          keep(sin(half) * (x + trunk) - side * cos(half) * y - r - AIR / 2, sin(half - side * way.turn))
+      for (const { x, y, r } of own) keep(way, side * (y * c - x * s) - r - AIR, side * sin(aside))
     }
     let last = 0
     const isHit = ({ x, y, r }: Disc, by: Point) => {
@@ -363,8 +374,9 @@ function placed(
       }
       return taken.at(dx, dy, r + AIR)
     }
-    for (; from < to; from += from < 500 ? 8 : 20) {
-      if (cost + price(sum + from) > limit) return null
+    let { from } = way
+    for (; from < way.to; from += from < 500 ? 8 : 20) {
+      if (cost + price(sum + from + rest) > limit) return null
       const by = ahead(way.turn, from)
       // What was in the way last time is looked at first.
       if (isHit(own[last], by)) continue
@@ -372,14 +384,14 @@ function placed(
       if (hit < 0) break
       last = hit
     }
-    if (from >= to) return null
+    if (from >= way.to) return null
     way.far = from
     sum += from
     const there = turnedBy(way.shape.discs, way.turn, ahead(way.turn, from))
     add(there)
     branches.push({ c: cos(way.turn), s: sin(way.turn), far: from })
     cost = max(cost, reachOf(there, slice))
-    if (cost + price(sum) > limit) return null
+    if (cost + price(sum + rest) > limit) return null
   }
   return { ways, cost: cost + price(sum) + (slice ? NAMED * nameless(topic, ways, slice) : sideOf(discs)) }
 }
@@ -388,7 +400,7 @@ function placed(
 function spreadOut(topic: Topic, inner: Shape[], scale: number, limit = Infinity, slice?: Slice) {
   let best: Spread | null = null
   for (const spread of SPREADS) {
-    const ways = waysOf(topic, inner, spread)
+    const ways = waysOf(topic, inner, spread)?.map((way) => roomFor(way, scale, slice))
     for (const order of ways ? ORDERS : []) {
       const least: number = best?.cost ?? limit
       const one = placed(topic, ways!, order, scale, least, slice)
