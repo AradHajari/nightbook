@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest"
 import type { Group, Plan, Seen } from "../../src/api/types"
 import { EVEN, layoutOf } from "../../src/map/layout"
-import { countsWith, inOrder, leaning, needed, possible, sidesOf, sumOf, titleOf } from "../../src/plan/plan"
-import { differing } from "../../src/plan/words"
+import { aboutSaid, inOrder, leaning, needed, nowOf, sumOf } from "../../src/plan/now"
+import { lookOf, namesWith, sidesOf } from "../../src/plan/plan"
+import { differing, woven } from "../../src/plan/words"
 import { note } from "./make"
 
 const seen = (id: string, place: string, more: Partial<Seen> = {}): Seen => ({
@@ -10,20 +11,22 @@ const seen = (id: string, place: string, more: Partial<Seen> = {}): Seen => ({
   ...{ state: "shown", about: [], ...more },
 })
 const group = (n: number, kind: Group["kind"], more: Partial<Group> = {}): Group => ({
-  ...{ n, kind, before: [], after: [], with: [], outdated: false },
+  ...{ n, kind, before: [], after: [], also: [], with: [], outdated: false },
   ...more,
 })
-const NONE = {
-  before: 0,
-  after: 0,
-  merged: 0,
-  reworded: 0,
-  moved: 0,
-  renamed: 0,
-  split: 0,
-  forgotten: 0,
-  added: 0,
-}
+/** What a plan of these does, without those that the person turned off. */
+const now = (groups: Group[], out: number[] = [], more: Partial<Plan & { rest: string[][] }> = {}) =>
+  nowOf(
+    {
+      ...{ id: "p", agent: "claude", at: 0, why: null, state: "waiting", next: null, mark: "m", groups },
+      // Of these nothing is read: they would not know what the person turned off.
+      counts: {} as Plan["counts"],
+      ...more,
+    },
+    new Set(out),
+  )
+/** The same in the words of the line below the title. */
+const sum = (...asked: Parameters<typeof now>) => sumOf(now(...asked)).map(({ text }) => text)
 
 /** Harbour is called Port from now on. Two memories of it become one, and one goes to Charts. */
 const notes = [
@@ -46,38 +49,133 @@ const move = group(2, "move", {
   with: [0],
 })
 const groups = [rename, merge, move]
-const counts = { ...NONE, before: 5, after: 4, merged: 2, moved: 3 }
+
+/** Some of one kind, in topics of their own. */
+const some = (kind: Group["kind"], count: number, before = 1, after = 1, first = 10) =>
+  Array.from({ length: count }, (_, i) =>
+    group(first + i, kind, {
+      before: Array.from({ length: before }, (_, k) => seen(`${first + i} ${k}`, "Me")),
+      after: Array.from({ length: after }, (_, k) => seen(`${first + i} ${k} next`, "Work")),
+    }),
+  )
 
 describe("what a plan does, in words", () => {
   test("is how many become how many, and what is not zero", () => {
-    const words = (more: Partial<Plan["counts"]>) => sumOf({ ...NONE, ...more }).map(({ text }) => text)
-    expect(words({ before: 12, after: 7, merged: 3, forgotten: 2 })).toEqual([
-      "12 memories become 7",
+    expect(sum([...some("merge", 1, 3), ...some("forget", 2, 1, 0, 20)])).toEqual([
+      "5 memories become 1",
       "3 merged",
       "2 go",
     ])
-    expect(words({ before: 1, after: 0, forgotten: 1 })).toEqual(["1 memory goes"])
-    expect(words({ before: 0, after: 2, added: 2 })).toEqual(["2 new memories"])
-    expect(words({ before: 1, after: 3, split: 1 })).toEqual(["1 memory becomes 3", "1 split"])
-    expect(words({ before: 1, after: 1, reworded: 1 })).toEqual(["1 memory reworded"])
-    expect(words({ before: 1200, after: 1200, moved: 1200 })).toEqual(["1,200 memories moved"])
-    expect(words({ before: 20, after: 20 })).toEqual(["Only names change"])
+    expect(sum(some("forget", 1, 1, 0))).toEqual(["1 memory goes"])
+    expect(sum(some("add", 2, 0))).toEqual(["2 new memories"])
+    expect(sum(some("split", 1, 1, 3))).toEqual(["1 memory becomes 3", "1 split"])
+    expect(sum(some("reword", 1))).toEqual(["1 memory reworded"])
+    expect(sum(some("move", 1200))).toEqual(["1,200 memories moved"])
+    expect(sum([{ ...rename, count: 0 }])).toEqual(["Only names change"])
   })
 
   test("has the name of what is in it, if the agent said nothing", () => {
-    expect(titleOf({ why: "Port, not Harbour", groups })).toBe("Port, not Harbour")
-    expect(titleOf({ why: null, groups })).toBe("Port and 2 more")
-    expect(titleOf({ why: null, groups: [merge] })).toBe("Both")
-    expect(titleOf({ why: null, groups: [] })).toBe("All of this was erased")
+    expect(now(groups, [], { why: "Port, not Harbour" }).title).toBe("Port, not Harbour")
+    expect(now(groups).title).toBe("Port and 2 more")
+    expect(now([merge]).title).toBe("Both")
+    expect(now([]).title).toBe("All of this was erased")
+    // What cannot be done any more is not what it is about.
+    expect(now([rename, { ...merge, outdated: true }]).title).toBe("Port")
   })
 
   test("do not count what the person leaves out", () => {
-    expect(countsWith(groups, groups)).toEqual(counts)
-    expect(countsWith(groups, [move])).toEqual({ ...NONE, before: 1, after: 1, moved: 1 })
+    expect(sum(groups)).toEqual(["5 memories become 4", "2 merged", "3 moved"])
+    expect(sum([move])).toEqual(["1 memory moved"])
     const named = group(3, "move", { before: [seen("f", "Taste")], after: [seen("g", "Taste")] })
-    expect(countsWith([named], [named])).toEqual({ ...NONE, before: 1, after: 1, renamed: 1 })
+    expect(sum([named])).toEqual(["1 memory renamed"])
+    expect(sum(groups, [0, 1, 2])).toEqual(["Nothing changes"])
+  })
+
+  test("count what is left out with its topic, and say so beside the topic too", () => {
     // Both are still in the topic that gets its other name.
-    expect(countsWith(groups, [rename, move])).toEqual({ ...NONE, before: 5, after: 5, moved: 5 })
+    expect(sum(groups, [1])).toEqual(["5 memories moved"])
+    const { groups: shown, left } = now(groups, [1])
+    expect(shown[0].count).toBe(4)
+    expect(left).toBe(1)
+    // A topic in it that keeps its name goes along too.
+    const charts = group(4, "topic", {
+      ...{ from: ["Projects", "Harbour", "Charts"], to: ["Projects", "Port", "Maps"], count: 3 },
+    })
+    expect(now([rename, charts], [4]).groups[0].count).toBe(5)
+  })
+
+  test("never count what cannot be done any more, and nobody has left that out", () => {
+    const old = { ...merge, outdated: true }
+    // One of both is gone, and the other one goes along with its topic.
+    const { groups: shown, left, counts } = now([rename, old, move], [], { rest: [["Projects", "Harbour"]] })
+    expect(shown[0].count).toBe(3)
+    expect(counts).toMatchObject({ before: 4, after: 4, merge: 0, move: 4 })
+    expect(left).toBe(0)
+  })
+
+  test("count what goes with something else like all that goes, and each memory once", () => {
+    const also = [
+      { ...seen("x", "Taste", { state: "approved" }), goes: true },
+      { ...seen("y", "Taste"), goes: false },
+    ]
+    expect(sum([{ ...merge, also }])).toEqual(["4 memories become 2", "2 merged", "1 goes"])
+    const again = { ...some("forget", 1, 1, 0)[0], also }
+    expect(sum([{ ...merge, also }, again])).toEqual(["5 memories become 2", "2 merged", "2 go"])
+    expect(sum([{ ...rename, also: [{ ...seen("y", "Taste"), goes: false }] }])).toEqual(["2 memories moved"])
+  })
+
+  test("call it by its name when a memory is only about something else too", () => {
+    const old = seen("f", "Taste", { about: ["Harbour"] })
+    const about = group(3, "move", { before: [old], after: [{ ...old, about: ["Harbour", "Rules"] }] })
+    expect(lookOf(about)).toBe("about")
+    expect(sum([about])).toEqual(["1 memory with other topics"])
+  })
+})
+
+describe("what a memory is also about", () => {
+  const said = (kind: Group["kind"], before: string[], after: string[], chosen: Group[] = []) => {
+    const [old, next] = [seen("f", "Taste", { about: before }), { ...seen("f", "Taste"), about: after }]
+    return aboutSaid(group(3, kind, { before: [old], after: [next] }), namesWith(chosen))
+  }
+
+  test("is said where it is another one", () => {
+    expect(said("move", [], ["Rules"])).toBe("Also about Rules")
+    expect(said("move", ["Rules"], [])).toBe("No longer about Rules")
+    expect(said("move", ["Rules"], ["Port"])).toBe("Also about Port, no longer about Rules")
+    expect(said("move", ["Rules"], ["rules"])).toBeNull()
+  })
+
+  test("is not said where only its topic has another name", () => {
+    expect(said("move", ["Harbour"], ["Port"], [rename])).toBeNull()
+  })
+
+  test("is not lost in a merge of two that are about other things", () => {
+    expect(said("merge", ["Rules"], [])).toBeNull()
+  })
+})
+
+describe("a card has room", () => {
+  const said = (text: string) =>
+    group(1, "reword", { before: [seen("a", "Me")], after: [{ ...seen("a", "Me"), text }] })
+  const fits = (groups: Group[], out: number[] = []) => now(groups, out).isSmall
+
+  test("for a few changes, and for all that is new in them", () => {
+    expect(fits(groups)).toBe(true)
+    expect(fits(some("move", 4))).toBe(true)
+    expect(fits(some("move", 5))).toBe(false)
+    expect(fits([said("The wind is in knots.")])).toBe(true)
+    expect(fits([said("The wind is in knots. ".repeat(30))])).toBe(false)
+  })
+
+  test("only for what would be done now", () => {
+    const all = some("move", 5)
+    expect(fits(all, [all[0].n])).toBe(true)
+    expect(fits([{ ...all[0], outdated: true }, ...all.slice(1)])).toBe(true)
+  })
+
+  test("not for many that change with it", () => {
+    const also = Array.from({ length: 9 }, (_, i) => ({ ...seen(`${i}`, "Me"), goes: false }))
+    expect(fits([{ ...rename, also }])).toBe(false)
   })
 })
 
@@ -89,8 +187,16 @@ describe("groups", () => {
   })
 
   test("that were changed since cannot be done, nor what needs them", () => {
-    expect([...possible([rename, { ...merge, outdated: true }, move])]).toEqual([0, 2])
-    expect([...possible([{ ...rename, outdated: true }, merge, move])]).toEqual([])
+    expect([...now([rename, { ...merge, outdated: true }, move]).can]).toEqual([0, 2])
+    expect([...now([{ ...rename, outdated: true }, merge, move]).can]).toEqual([])
+  })
+
+  test("are only done where they were", () => {
+    const old = [rename, { ...merge, outdated: true }, move]
+    const done = (state: Plan["state"]) => now(old, [], { state }).chosen.map(({ n }) => n)
+    expect(done("undone")).toEqual([0, 2])
+    expect(done("outdated")).toEqual([])
+    expect(done("applied")).toEqual([0, 1, 2])
   })
 
   test("stand with new names first, then what the person approved, then what is lost or said anew", () => {
@@ -124,7 +230,7 @@ describe("the two maps", () => {
       "Title of d": "Projects/Port/Charts",
       "Title of e": "Projects/Port/Tides",
     })
-    expect([...after.changes]).toEqual([
+    expect([...after.changes!]).toEqual([
       ["/projects/port", "topic"],
       ["plan 1 0", "merge"],
       ["c", "move"],
@@ -135,7 +241,16 @@ describe("the two maps", () => {
     const back = group(3, "add", { after: [seen("z", "Projects/Port")] })
     const all = [...groups, back]
     for (const { tree, changes } of sidesOf({ state: "waiting", groups: all }, notes)(all))
-      for (const id of changes.keys()) expect(tree.byId.has(id), id).toBe(true)
+      for (const id of changes!.keys()) expect(tree.byId.has(id), id).toBe(true)
+  })
+
+  test("show what goes with something else, and that it goes", () => {
+    const also = [{ ...seen("f", "Taste", { state: "approved" }), goes: true }]
+    const all = [rename, { ...merge, also }]
+    const [before, after] = sidesOf({ state: "waiting", groups: all }, notes)(all)
+    expect(before.changes!.get("f")).toBe("forget")
+    expect(before.tree.byId.has("f")).toBe(true)
+    expect(after.tree.byId.has("f")).toBe(false)
   })
 
   test("leave everything where it is that does not change", () => {
@@ -174,7 +289,7 @@ describe("the two maps", () => {
 
 describe("words that changed", () => {
   const marked = (old: string, next: string) =>
-    differing(old, next).map((pieces) => pieces.flatMap(([text, isOther]) => (isOther ? [text] : [])))
+    differing(old, next).map((pieces) => pieces.flatMap(([text, mark]) => (mark ? [text] : [])))
 
   test("are marked where they are few", () => {
     const old = "Noor looks at each new screen of Tidemark."
@@ -183,6 +298,23 @@ describe("words that changed", () => {
     const [before, after] = differing(old, next)
     expect(before.map(([text]) => text).join("")).toBe(old)
     expect(after.map(([text]) => text).join("")).toBe(next)
+  })
+
+  test("stand beside each other where there is room for one sentence only", () => {
+    const pieces = woven(
+      "Do not deploy the shop or the app on Fridays.",
+      "Do deploy the shop or the app on Mondays.",
+    )
+    expect(pieces).toEqual([
+      ["Do ", null],
+      ["not", "old"],
+      [" deploy the shop or the app on ", null],
+      ["Fridays", "old"],
+      [" ", null],
+      ["Mondays", "new"],
+      [".", null],
+    ])
+    expect(woven("The wind is in metres per second.", "Knots, or as you like.")).toBeNull()
   })
 
   test("are not where most of the sentence is another one", () => {

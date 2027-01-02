@@ -37,7 +37,8 @@ export function madeUpProgram(): Plugin {
     if (!request.url?.startsWith("/api/")) return next()
     respond(worlds, request, response).catch((error: unknown) => {
       const refusal = error instanceof Refusal ? error : new Refusal(String(error), null, 500)
-      send(response, refusal.status, { error: refusal.message, help: refusal.help, needs: refusal.needs })
+      const { message, help, needs, status, now } = refusal
+      send(response, status, { error: message, help, needs, ...now })
     })
   }
   const tell = (address: string | undefined) => {

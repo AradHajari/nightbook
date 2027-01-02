@@ -189,6 +189,12 @@
     font-weight: 600;
     line-height: 1.35;
     text-wrap: pretty;
+
+    > .icon {
+      margin: 0 2px;
+      vertical-align: -2px;
+      color: var(--quiet);
+    }
   }
 
   p {
@@ -209,19 +215,6 @@
   text-decoration: line-through;
 }
 
-.approved {
-  display: inline-block;
-  height: 14px;
-  margin-left: 5px;
-  line-height: 0;
-  vertical-align: -2px;
-  color: light-dark(#1c6b36, #7fdc9b);
-
-  .icon {
-    stroke-width: 2.2;
-  }
-}
-
 .from-to {
   display: flex;
   flex-wrap: wrap;
@@ -234,10 +227,35 @@
   }
 }
 
-/* A topic that gets another name is the largest thing in the list. */
-.change-body > .from-to:first-child {
-  font-size: 1rem;
-  line-height: 1.5;
+.change-body small {
+  display: block;
+  margin-top: 4px;
+
+  .place {
+    display: inline;
+  }
+}
+
+.goal + .goal,
+.goal + .fold {
+  margin-top: 8px;
+}
+
+/* A memory that goes without being named in the plan is as plain as the others. */
+.goes-too {
+  margin-top: 12px;
+}
+
+.goes-too > .change-top > strong {
+  font-size: 0.875rem;
+  font-weight: 620;
+  color: var(--kind);
+}
+
+.also {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
 }
 
 .fold {
@@ -277,6 +295,7 @@
   gap: 16px;
   align-items: center;
   justify-content: space-between;
+  min-height: var(--target);
   padding: 9px 0;
 
   .switch {
@@ -284,8 +303,9 @@
   }
 }
 
-.change-more {
-  margin-top: 6px;
+.sides .change-more {
+  justify-self: start;
+  margin-top: -6px;
   font-size: 0.875rem;
 }
 
@@ -347,6 +367,16 @@
 }
 
 @media (max-width: 519px) {
+  .change-top,
+  .inner {
+    flex-wrap: wrap;
+  }
+
+  .since {
+    flex-basis: 100%;
+    text-align: start;
+  }
+
   .sides {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;

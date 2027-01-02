@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { flushSync } from "react-dom"
 import type { Problem } from "../api/client"
-import type { Group, Plan } from "../api/types"
+import type { Group } from "../api/types"
 import { pressButton, useKeys } from "../keys"
 import { kindInk } from "../map/colours"
 import { AT_REST, type Look } from "../map/look"
@@ -8,13 +9,16 @@ import { MapView } from "../map/map-view"
 import { useFocusStays } from "../parts/focus-stays"
 import { Failed, IconButton, Loading } from "../parts/parts"
 import { reveal } from "../parts/scroll"
-import { marksOf, sumOf, type Side } from "./plan"
+import { sumOf, type Now } from "./now"
+import { marksOf, type Side } from "./plan"
+
+/** A map, what it is called, and how many memories it has. */
+export type Named = Side & { name: string; count: number }
 
 type Props = {
   title: string
-  /** What the two maps are called, and how many memories each of them has. */
-  names: [name: string, count: number][]
-  sides: [Side, Side]
+  /** The map as it is and as it would be, or only as it is where nothing would change. */
+  maps: [Named] | [Named, Named]
   /** What the list is about. */
   groups: Group[]
   /** Only these are marked on the map, while somebody looks at one line. */
@@ -31,11 +35,13 @@ type Props = {
 const LONG = 70
 
 /** The map as it is and as it would be, and beside it what makes the difference. */
-export function Compare({ title, names, sides, groups, near, lead, foot, onClose, children }: Props) {
+export function Compare({ title, maps, groups, near, lead, foot, onClose, children }: Props) {
   const page = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const [at, setAt] = useState(1)
-  const changes = useMemo(() => (near ? marksOf(near)[at] : sides[at].changes), [near, sides, at])
+  const [side, setSide] = useState(1)
+  const at = Math.min(side, maps.length - 1)
+  const { tree, changes: all } = maps[at]
+  const changes = useMemo(() => (near ? marksOf(near)[at] : all), [near, all, at])
   const look = useMemo((): Look => ({ ...AT_REST, changes }), [changes])
   useFocusStays(page)
   useKeys(true, ({ key, isCommand }) => {
@@ -48,7 +54,10 @@ export function Compare({ title, names, sides, groups, near, lead, foot, onClose
   /** Pressed on the map it is shown in the list. */
   const pick = (id: string) => {
     const group = groups.find((one) => marksOf([one])[at].has(id))
-    const line = page.current!.querySelector(`[data-n~="${group?.n}"]`)
+    const find = () => page.current!.querySelector<HTMLElement>(`[data-n~="${group?.n}"]`)
+    const fold = find()
+    if (fold?.ariaExpanded === "false") flushSync(() => fold.click())
+    const line = find()
     const box = line?.closest(".compare-list")
     if (!line || !box) return
     // On a phone the whole page moves, not only the list.
@@ -66,39 +75,39 @@ export function Compare({ title, names, sides, groups, near, lead, foot, onClose
       </header>
       <section
         className="frame compare-map"
-        aria-label={`The map, ${names.map(([name]) => name).join(" and ")}`}
+        aria-label={maps.length > 1 ? `The map, ${maps.map(({ name }) => name).join(" and ")}` : "The map"}
       >
-        <div className="bar">
-          <fieldset className="looks" data-over>
-            <legend className="unseen">Map</legend>
-            {names.map(([name, n], i) => (
-              <label key={name}>
-                <input type="radio" name="side" checked={at === i} onChange={() => setAt(i)} />
-                <span>
-                  {name} <b>{n.toLocaleString("en")}</b>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-        <MapView
-          tree={sides[at].tree}
-          look={look}
-          onPick={(node) => node && pick(node.id)}
-          onLeave={() => {}}
-        />
+        {maps.length > 1 && (
+          <div className="bar">
+            <fieldset className="looks" data-over>
+              <legend className="unseen">Map</legend>
+              {maps.map(({ name, count }, i) => (
+                <label key={name}>
+                  <input type="radio" name="side" checked={at === i} onChange={() => setSide(i)} />
+                  <span>
+                    {name} <b>{count.toLocaleString("en")}</b>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        )}
+        <MapView tree={tree} look={look} onPick={(node) => node && pick(node.id)} onLeave={() => {}} />
       </section>
-      <ul className="compare-list">{children}</ul>
+      {/* It scrolls with the keys too, also where there is nothing to press in it. */}
+      <ul className="compare-list" tabIndex={0} aria-label="What changes">
+        {children}
+      </ul>
       <footer className="compare-foot">{foot}</footer>
     </main>
   )
 }
 
 /** In one line: "22 memories become 19", and what makes that. */
-export const Sum = ({ counts }: { counts: Plan["counts"] }) => (
+export const Sum = ({ of }: { of: Now }) => (
   <p className="sum">
-    {sumOf(counts).map(({ kind, text }) => (
-      <span key={kind} style={{ color: kind ? kindInk(kind) : undefined }}>
+    {sumOf(of).map(({ kind, text }, i) => (
+      <span key={i} style={{ color: kind ? kindInk(kind) : undefined }}>
         {text}
       </span>
     ))}

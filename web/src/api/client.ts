@@ -80,25 +80,35 @@ export const api = {
   /** Those that wait first, and then the last ones. */
   plans: () => call<{ plans: Plan[] }>("GET", "/api/plans"),
   plan: async (plan: string): Promise<AskedPlan> => {
-    const { groups, ...asked } = await call<AskedPlan>("GET", `/api/plans/${id(plan)}`)
-    // Nothing is left of what was erased since.
-    return { ...asked, groups: groups.filter(({ before, after, to }) => before.length || after.length || to) }
+    const { groups, ...asked } = await call<Omit<AskedPlan, "rest">>("GET", `/api/plans/${id(plan)}`)
+    const stand = groups.flatMap(({ outdated, before, also }) =>
+      outdated ? [...before, ...also.filter(({ goes }) => goes)] : [],
+    )
+    const old = [...new Set(stand.map(({ id }) => id))]
+    const isAsked = old.length && asked.state === "waiting" && groups.some(({ from }) => from)
+    const { notes } = isAsked ? await api.around(old) : { notes: [] }
+    return {
+      ...asked,
+      // Nothing is left of what was erased since.
+      groups: groups.filter(({ before, after, to }) => before.length || after.length || to),
+      rest: notes.flatMap(({ note, newer }) => (newer || note.hidden ? [] : [note.place])),
+    }
   },
   /** The plan with this id, or the one that took its place. */
   latestPlan: async (id: string): Promise<AskedPlan> => {
     const plan = await api.plan(id)
     return plan.state === "withdrawn" && plan.next ? api.latestPlan(plan.next) : plan
   },
-  /** Does these groups of it, and no others. */
-  applyPlan: (plan: string, groups: number[]) =>
-    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "apply", groups }),
-  endPlan: (plan: string, how: "refuse" | "undo") =>
-    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: how }),
+  /** Does these groups of it, and no others, and nothing if it does something else by now than `plan` says. */
+  applyPlan: ({ id: plan, mark }: Plan, groups: number[]) =>
+    call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "apply", groups, mark }),
+  refusePlan: (plan: Plan) => call<Plan>("POST", `/api/plans/${id(plan.id)}`, { do: "refuse" }),
+  undoPlan: ({ id: plan, mark }: Plan) => call<Plan>("POST", `/api/plans/${id(plan)}`, { do: "undo", mark }),
   checkpoints: () => call<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints"),
   checkpoint: (checkpoint: string) => call<WayBack>("GET", `/api/checkpoints/${id(checkpoint)}`),
-  /** Of what was saved since, `without` is forgotten. Answers with the checkpoint that undoes it. */
-  goBackTo: (checkpoint: string, without: string[]) =>
-    call<{ checkpoint: string }>("POST", `/api/checkpoints/${id(checkpoint)}`, { without }),
+  /** Of what was saved since, `without` is forgotten. `mark`: what the person saw. Answers with the checkpoint that undoes it. */
+  goBackTo: (checkpoint: string, without: string[], mark: string) =>
+    call<{ checkpoint: string }>("POST", `/api/checkpoints/${id(checkpoint)}`, { without, mark }),
 
   /** Where past chats took place, and how many. */
   chats: () => call<{ projects: Project[] }>("GET", "/api/chats"),

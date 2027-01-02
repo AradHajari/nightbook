@@ -518,7 +518,7 @@ test("a plan is shown, and is never approved here", async ({ page }) => {
   await rearrange(page)
   await expect(page.getByRole("heading").first()).toHaveText("Claude has a plan")
   await expect(page.locator(".plan-card")).toContainText("Tidemark is now called Seamark")
-  await expect(page.locator(".plan-card")).toContainText("23 memories become 20")
+  await expect(page.locator(".plan-card")).toContainText("24 memories become 21")
   await expect(page.locator(".time")).toHaveCount(0)
   await expect(page.locator(".actions button")).toHaveText(["Review", "Later"])
   const { height } = (await page.locator(".float").boundingBox())!
@@ -531,6 +531,18 @@ test("a plan is shown, and is never approved here", async ({ page }) => {
   await page.clock.runFor(21_000)
   await expect(page.locator(".card")).toHaveCount(0)
   expect((await plans(page))[0].state).toBe("waiting")
+})
+
+test("a plan counts only what can still be done", async ({ page }) => {
+  await rearrange(page)
+  await expect(page.locator(".plan-card .sum")).toContainText("4 merged")
+  const { notes } = await call<{ notes: Note[] }>(page, "GET", "map")
+  const { id } = notes.find(({ title }) => title === "Works with no signal at all")!
+  await call(page, "POST", "marks", { marks: [{ id, field: "hidden", on: true }] })
+  await page.clock.runFor(1500)
+  await expect(page.locator(".plan-card .sum")).toHaveText(
+    "23 memories become 212 merged2 reworded17 moved1 goes",
+  )
 })
 
 test("review opens the plan in the big window", async ({ page }) => {

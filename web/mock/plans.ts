@@ -54,12 +54,10 @@ export class Plans {
 
   make({ why, topics = [], changes = [] }: Asked, agent = "claude"): Plan {
     const live = this.ground.live()
-    const named = new Set(changes.flatMap(({ from = [] }) => from))
     const moved = topics.map(({ from, to }, i): Group => {
-      const count = live.filter(({ id, place }) => !named.has(id) && isUnder(place, placeOf(from))).length
       return {
-        ...{ n: i + 1, kind: "topic", before: [], after: [], with: [], outdated: false },
-        ...{ from: placeOf(from), to: placeOf(to), count },
+        ...{ n: i + 1, kind: "topic", before: [], after: [], also: [], with: [], outdated: false },
+        ...{ from: placeOf(from), to: placeOf(to), count: 0 },
       }
     })
     const others = changes.map(({ from = [], to = [] }, i): Group => {
@@ -68,7 +66,8 @@ export class Plans {
         const [first] = before
         const own = one.place ? placeOf(one.place) : first.place
         const text = one.text ?? first.text
-        return { title: one.title ?? first?.title ?? text, place: own, text, about: one.about ?? [] }
+        const about = one.about ?? first?.about ?? []
+        return { title: one.title ?? first?.title ?? text, place: own, text, about }
       })
       // What goes into a topic with a new name goes only with that name.
       const needs = moved.filter(({ to }) => after.some(({ place }) => isUnder(place, to!)))
@@ -78,6 +77,7 @@ export class Plans {
         kind: kindOf(before, to),
         before,
         after,
+        also: [],
         with: needs.map((topic) => topic.n),
         outdated: false,
       }
@@ -85,7 +85,7 @@ export class Plans {
     const groups = [...moved, ...others]
     const plan: Plan = {
       ...{ id: idOf(`plan ${this.plans.length} ${why}`), agent, at: now(), why: why ?? null },
-      ...{ state: "waiting", next: null, counts: countsOf(groups), groups },
+      ...{ state: "waiting", next: null, mark: "", counts: countsOf(groups), groups },
     }
     const ids = new Set(groups.flatMap(({ before }) => before.map(({ id }) => id)))
     for (const old of this.plans) {
@@ -93,7 +93,7 @@ export class Plans {
       if (isWaiting(old) && isSame) Object.assign(old, { state: "withdrawn", next: plan.id })
     }
     this.plans.unshift(plan)
-    return plan
+    return this.now(plan)
   }
 
   /** One change too many of a chat waits with those before it. */
@@ -123,14 +123,16 @@ export class Plans {
     for (const { from, to } of groups)
       for (const note of stored) {
         const place = note.place ?? places.get(note.id)
-        if (from && to && place && isUnder(place, from)) note.place = [...to, ...place.slice(from.length)]
+        if (!from || !to) continue
+        if (place && isUnder(place, from)) note.place = [...to, ...place.slice(from.length)]
+        note.about = renamed(note.about, from, to)
       }
     for (const { kind, before, after } of groups) {
       if (kind === "topic") continue
       const old = before.map(({ id }) => stored.find((note) => note.id === id)!)
       if (kind === "move") {
-        const { title, place } = after[0]
-        Object.assign(old[0], { title, place, changed: String(now()) })
+        const { title, place, about } = after[0]
+        Object.assign(old[0], { title, place, about, changed: String(now()) })
         continue
       }
       after.forEach((one) => {
@@ -151,25 +153,31 @@ export class Plans {
     return true
   }
 
-  refuse = (id: string) => this.end(id, { state: "refused" })
+  refuse = (id: string) => this.end(id, { state: "refused", groups: this.one(id)!.groups })
 
-  /** What was changed since stays. */
-  undo(id: string) {
+  /** What would be taken back of a plan that was done, and what was changed since and stays. */
+  private left(id: string, groups: Group[]) {
     const [before, after, now] = [...Object.values(this.found.get(id)!), this.ground.stored].map(
       (notes) => new Map(notes.map((note) => [note.id, note])),
     )
     const isSame = (id: string) => JSON.stringify(now.get(id)) === JSON.stringify(after.get(id))
-    const groups = this.one(id)!.groups.map((group) => {
+    const all = groups.map((group) => {
       const made = group.after.map(({ text }) => idOf(`${id} ${text}`))
       const ids = [...group.before.map(({ id }) => id), ...made.filter((id) => after.has(id))]
-      return { ...group, outdated: !ids.every(isSame), ids }
+      return { group: { ...group, outdated: !ids.every(isSame) }, ids }
     })
-    const stays = new Set(groups.flatMap(({ outdated, ids }) => (outdated ? ids : [])))
+    return { before, after, now, isSame, groups: all }
+  }
+
+  /** What was changed since stays. */
+  undo(id: string) {
+    const { before, after, now, isSame, groups } = this.left(id, this.one(id)!.groups)
+    const stays = new Set(groups.flatMap(({ group, ids }) => (group.outdated ? ids : [])))
     this.ground.stored = [...now.values()].flatMap((note) => {
       if (stays.has(note.id) || !after.has(note.id) || !isSame(note.id)) return [note]
       return before.get(note.id) ?? []
     })
-    this.end(id, { state: "undone", groups: groups.map(({ ids: _, ...group }) => group) })
+    this.end(id, { state: "undone", groups: groups.map(({ group }) => group) })
   }
 
   private end(id: string, how: Partial<Plan>) {
@@ -179,17 +187,43 @@ export class Plans {
     )
   }
 
-  /** What was changed since is outdated, with all that only goes with it. */
+  /** As things are: what was changed since is outdated, and what came into a topic since goes with it. */
   private now(plan: Plan): Plan {
-    if (!isWaiting(plan)) return plan
-    const live = new Map(this.ground.live().map((note) => [note.id, JSON.stringify(seen(note))]))
-    const old = new Set(
-      plan.groups.flatMap(({ n, before }) =>
-        before.some((one) => live.get(one.id) !== JSON.stringify(one)) ? [n] : [],
-      ),
-    )
-    const groups = plan.groups.map((one) => ({ ...one, outdated: old.has(one.n) }))
-    return { ...plan, groups, state: groups.every(({ outdated }) => outdated) ? "outdated" : "waiting" }
+    const { id, state } = plan
+    if (state === "applied") {
+      const isLeft = this.left(id, plan.groups).groups.map(({ group }) => group.outdated)
+      return { ...plan, mark: markOf([id, isLeft]) }
+    }
+    if (state !== "waiting") return { ...plan, mark: markOf([id, state]) }
+    const live = this.ground.live()
+    const known = new Map(live.map((note) => [note.id, JSON.stringify(seen(note))]))
+    const named = new Set(plan.groups.flatMap(({ before }) => before.map(({ id }) => id)))
+    const isOld = ({ before }: Group) => before.some((one) => known.get(one.id) !== JSON.stringify(one))
+    const groups = plan.groups.map((one): Group => {
+      if (one.from) {
+        const others = live.filter(({ id }) => !named.has(id))
+        const count = others.filter(({ place }) => isUnder(place, one.from!)).length
+        const also = others.filter((note) => isNamed(note, one))
+        return { ...one, count, also: also.map((note) => ({ ...seen(note), goes: false })) }
+      }
+      const behind = one.kind === "move" ? [] : this.behind(one)
+      const also = live.filter(({ id }) => behind.includes(id) && !named.has(id))
+      return { ...one, outdated: isOld(one), also: also.map((note) => ({ ...seen(note), goes: true })) }
+    })
+    const isOver = groups.every(({ outdated }) => outdated)
+    const goes = groups.flatMap(({ from }) => live.filter(({ place }) => from && isUnder(place, from)))
+    return {
+      ...{ ...plan, groups, counts: countsOf(groups), state: isOver ? "outdated" : "waiting" },
+      mark: markOf([id, groups, goes.map(({ id }) => id)]),
+    }
+  }
+
+  /** What these had replaced. Of that an approved one can still stand, until something approved takes its place. */
+  private behind({ before }: Group) {
+    const oldOf = (id: string) => this.ground.stored.find((note) => note.id === id)?.replaces ?? []
+    const line = before.flatMap(({ id }) => oldOf(id))
+    for (const id of line) line.push(...oldOf(id).filter((old) => !line.includes(old)))
+    return line
   }
 
   // Checkpoints
@@ -235,7 +269,7 @@ export class Plans {
         const title = note.title ?? now?.title ?? note.text
         return { ...(note as unknown as Note), title, place: note.place ?? now?.place ?? ["Unsorted"] }
       })
-    const found: WayBack = { back: [], change: [], goes: [], since: [], stays: [] }
+    const found: WayBack = { back: [], change: [], goes: [], since: [], stays: [], mark: "" }
     const known = new Set(was.map(({ id }) => id))
     for (const note of was) {
       const now = places.get(note.id)
@@ -245,10 +279,10 @@ export class Plans {
       found[isOwn ? "stays" : "goes"].push(...newer.map(seen))
       if (isOwn) continue
       if (!now) found.back.push(seen(note))
-      else if (now.title !== note.title || topicId(now.place) !== topicId(note.place))
-        found.change.push({ now: seen(now), then: seen(note) })
+      else if (differs(seen(now), seen(note))) found.change.push({ now: seen(now), then: seen(note) })
     }
     found.since = live.filter(({ id }) => !known.has(id)).map(seen)
+    found.mark = markOf(found)
     return found
   }
 
@@ -269,6 +303,19 @@ export class Plans {
   }
 }
 
+/** Another one as soon as anything in it is something else. */
+const markOf = (what: unknown) => idOf(JSON.stringify(what)).slice(0, 12)
+const differs = (a: Seen, b: Seen) =>
+  a.title !== b.title || topicId(a.place) !== topicId(b.place) || String(a.about) !== String(b.about)
+
+const isName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+/** What is about a topic names it as it is called then. */
+const renamed = (about: string[], from: string[], to: string[]) =>
+  about.map((name) => (isName(name, from.at(-1)!) ? to.at(-1)! : name))
+/** Whether a memory from elsewhere gets another name in what it is about. */
+const isNamed = ({ about, place }: Note, { from, to }: Group) =>
+  !isUnder(place, from!) && String(renamed(about, from!, to!)) !== String(about)
+
 const isWaiting = ({ state }: Plan) => state === "waiting"
 
 function kindOf(before: Seen[], to: After[]): Group["kind"] {
@@ -284,19 +331,21 @@ function countsOf(groups: Group[]): Plan["counts"] {
     groups.filter(({ kind }) => kinds.includes(kind)).reduce((sum, group) => sum + of(group), 0)
   const before = ({ before, count = 0 }: Group) => before.length + count
   const after = ({ after, count = 0 }: Group) => after.length + count
+  const also = groups.flatMap(({ also }) => also)
+  const goes = also.filter(({ goes }) => goes).length
   const all = groups.map(({ kind }) => kind)
   const places = groups
     .filter(({ kind }) => kind === "move")
     .map(({ before: [old], after: [next] }) => topicId(old.place) === topicId(next.place))
   return {
-    before: sum(all, before),
-    after: sum(all, after),
+    before: sum(all, before) + also.length,
+    after: sum(all, after) + also.length - goes,
     merged: sum(["merge"], before),
     reworded: sum(["reword"], before),
     moved: sum(["topic"], before) + places.filter((isSame) => !isSame).length,
     renamed: places.filter((isSame) => isSame).length,
     split: sum(["split"], before),
-    forgotten: sum(["forget"], before),
+    forgotten: sum(["forget"], before) + goes,
     added: sum(["add"], after),
   }
 }

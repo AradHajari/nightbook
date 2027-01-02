@@ -360,6 +360,11 @@ export type Group = {
   kind: "topic" | "merge" | "reword" | "move" | "split" | "forget" | "add"
   before: Seen[]
   after: Omit<Seen, "id" | "state">[]
+  /**
+   * What else changes with it, such as what it is about when a topic gets another name. Or `goes` with it: an approved
+   * memory that one of these had replaced, for example.
+   */
+  also: (Seen & { goes: boolean })[]
   /** Only of a topic: where it was, where it goes, and how many memories go with it that no other group is about. */
   from?: string[]
   to?: string[]
@@ -378,6 +383,8 @@ export type Plan = {
   state: "waiting" | "applied" | "refused" | "withdrawn" | "outdated" | "undone"
   /** The one that took its place. */
   next: string | null
+  /** Stands for all that it does as things are now. A yes or an undo says which one the person saw. */
+  mark: string
   counts: {
     before: number
     after: number
@@ -391,8 +398,11 @@ export type Plan = {
   }
   groups: Group[]
 }
-/** `mayChange`: whether who asks may decide about it. */
-export type AskedPlan = Plan & { mayChange: boolean }
+/**
+ * `mayChange`: whether who asks may decide about it. `rest`: the places of memories that still stand, but whose group is
+ * outdated, as far as a topic could take them along.
+ */
+export type AskedPlan = Plan & { mayChange: boolean; rest: string[][] }
 /** How the whole map was before a larger change, which is `why` it was kept. */
 export type Checkpoint = { id: string; at: number; why: string; memories: number }
 /**
@@ -405,6 +415,8 @@ export type WayBack = {
   goes: Seen[]
   since: Seen[]
   stays: Seen[]
+  /** Stands for all of this, as in a plan. */
+  mark: string
 }
 /** What an agent did with the memory. */
 export type Activity = {

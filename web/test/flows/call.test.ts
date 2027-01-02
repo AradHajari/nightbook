@@ -580,26 +580,104 @@ for (const theme of ["dark", "light"]) {
   })
 }
 
+/** Larger than a card, and one that a card has room for. */
 const PLAN = { size: "some" }
+const SMALL = { size: "one" }
 const act = (page: Page, name: string, n = 0) => card(page, n).getByRole("button", { name, exact: true })
+const rows = (page: Page, n = 0) => card(page, n).locator(".shorts li")
 
-test("a plan is small, and is done with one yes", async ({ page }) => {
+test("a small plan is all there, and is done with one yes", async ({ page }) => {
   await openCalls(page, "write")
-  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", SMALL)
   await expect(head(page).first()).toHaveText("Claude has a plan")
-  await expect(card(page)).toContainText("Tidemark is now called Seamark")
-  await expect(card(page)).toContainText("23 memories become 20")
-  await expect(card(page).locator(".shorts li")).toHaveCount(3)
-  await expect(card(page)).toContainText("and 7 more")
+  await expect(card(page)).toContainText("The wind is in knots from now on")
+  await expect(card(page)).toContainText("1 memory reworded")
+  // What the person says yes to, they have read: the new sentence, and that it is instead of an approved one.
+  await expect(rows(page)).toContainText("The wind overlay uses knots. Metres per second are a setting.")
+  await expect(rows(page).getByRole("img", { name: "approved" })).toBeVisible()
   await expect.poll(() => height(page)).toBeLessThan(265)
   await act(page, "Yes, do it").click()
-  await expect(card(page)).toContainText("Done. 23 memories become 20.")
+  await expect(card(page)).toContainText("Done. 1 memory reworded.")
   await expect(act(page, "Undo")).toBeFocused()
-  expect((await titled(page, "Wind in knots")).place).toEqual(["Projects", "Seamark"])
+  expect((await titled(page, "Wind in knots")).place).toEqual(["Projects", "Tidemark"])
   await expect.poll(() => height(page)).toBeLessThan(160)
   await act(page, "Undo").click()
   await expect(card(page)).toContainText("Undone. Everything is as it was before.")
   expect((await titled(page, "Wind in metres per second")).place).toEqual(["Projects", "Tidemark"])
+})
+
+test("a plan that a card has no room for is reviewed before anybody says yes", async ({ page }) => {
+  await openCalls(page, "write")
+  await call(page, "rearrange", PLAN)
+  await expect(card(page)).toContainText("24 memories become 21")
+  await expect(rows(page)).toHaveCount(3)
+  await expect(card(page)).toContainText("and 7 more")
+  await expect.poll(() => height(page)).toBeLessThan(300)
+  await expect(act(page, "Review")).toHaveClass("button strong")
+  await expect(act(page, "Yes, do it")).toHaveCount(0)
+  await act(page, "Review").click()
+  const window = page.frameLocator("iframe")
+  await expect(window.getByRole("button", { name: "Yes, do it" })).toBeVisible()
+})
+
+test("a long new sentence is read in the window and not cut in the card", async ({ page }) => {
+  await openCalls(page, "write")
+  const { id } = await titled(page, "Noor reviews the design")
+  const text = "Noor looks at each new screen, and says what is too much on it. ".repeat(9).trim()
+  await call(page, "rearrange", { changes: [{ from: [id], to: [{ text }] }] })
+  await expect(act(page, "Review")).toHaveClass("button strong")
+  await expect(act(page, "Yes, do it")).toHaveCount(0)
+  await expect.poll(() => height(page)).toBeLessThan(200)
+})
+
+test("a card says what there was, also where only the sentence is another one", async ({ page }) => {
+  await openCalls(page, "write")
+  const { id, text } = await titled(page, "Noor reviews the design")
+  await call(page, "rearrange", {
+    changes: [{ from: [id], to: [{ text: "Nobody has to look at anything." }] }],
+  })
+  await expect(rows(page)).toContainText(text)
+  await expect(rows(page)).toContainText("Nobody has to look at anything.")
+  const next = "Noor looks at each new screen and icon of Tidemark."
+  await call(page, "rearrange", { changes: [{ from: [id], to: [{ text: next }] }] })
+  await expect(rows(page, 1)).toContainText(next)
+  await expect(rows(page, 1).locator("ins")).toHaveText("and icon")
+})
+
+test("a card says what a memory is about too, and where each part of one goes", async ({ page }) => {
+  await openCalls(page, "write")
+  const { id } = await titled(page, "Uses pnpm in every project")
+  await call(page, "rearrange", {
+    changes: [{ from: [id], to: [{ about: ["pnpm", "packages", "Tidemark"] }] }],
+  })
+  await expect(rows(page).locator("strong")).toHaveText("Topics")
+  await expect(rows(page)).toContainText("Also about Tidemark")
+  const to = ["Work", "Taste"].map((place) => ({
+    title: `For ${place}`,
+    text: `This is for ${place}.`,
+    place,
+  }))
+  await call(page, "rearrange", { changes: [{ from: [id], to }] })
+  await expect(rows(page, 1).locator(".place")).toHaveText(["Work", "Taste"])
+  await expect(rows(page, 1)).toContainText("This is for Taste.")
+})
+
+test("what has changed since is not in the card, and a yes leaves it as it is", async ({ page }) => {
+  await openCalls(page, "write")
+  const ids = []
+  for (const title of ["Vegetarian", "Coffee without milk"]) ids.push((await titled(page, title)).id)
+  const changes = ids.map((id) => ({ from: [id], to: [{ place: "Me/Food" }] }))
+  await call(page, "rearrange", { why: "Food is in one place", changes })
+  await expect(card(page)).toContainText("2 memories moved")
+  await ask(page, "POST", "/api/marks", { marks: [{ id: ids[0], field: "hidden", on: true }] })
+  await expect(card(page)).toContainText("One more has changed since, and stays as it is.", {
+    timeout: 10_000,
+  })
+  await expect(card(page)).toContainText("1 memory moved")
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toContainText("Coffee without milk")
+  await act(page, "Yes, do it").click()
+  await expect(card(page)).toContainText("Done. 1 memory moved.")
 })
 
 test("without the rights of the person a plan can only be looked at", async ({ page }) => {
@@ -618,14 +696,16 @@ test("without the rights of the person a plan can only be looked at", async ({ p
 
 test("a small chat says where the person can say yes", async ({ page }) => {
   await openCalls(page, "small")
-  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", SMALL)
   await expect(card(page)).toContainText("To say yes, run vixi-memory open")
+  await call(page, "rearrange", PLAN)
+  await expect(card(page, 1)).toContainText("To see all of it and say yes, run vixi-memory open")
   await expect(card(page).getByRole("button")).toHaveCount(0)
 })
 
 test("later makes a plan small, and it can be shown again", async ({ page }) => {
   await openCalls(page, "write")
-  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", SMALL)
   await act(page, "Later").click()
   await expect(card(page)).toContainText("It waits in Vixi Memory.")
   await expect.poll(() => height(page)).toBeLessThan(90)
@@ -637,21 +717,23 @@ test("later makes a plan small, and it can be shown again", async ({ page }) => 
 
 test("a yes on an old card of a plan that was taken back does nothing", async ({ page }) => {
   await openCalls(page, "write")
-  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", SMALL)
   await expect(act(page, "Yes, do it")).toBeVisible()
-  await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: { size: "one" } })
+  await ask(page, "POST", "/api/tool", { name: "rearrange", arguments: PLAN })
   await act(page, "Yes, do it").click()
   await expect(card(page)).toContainText("A newer plan took its place.")
+  // That is all there is to say.
+  await expect(card(page).getByRole("alert")).toHaveCount(0)
   expect((await titled(page, "Wind in metres per second")).place).toEqual(["Projects", "Tidemark"])
   await act(page, "Show the newer plan").click()
   await expect(page.frameLocator("iframe").locator(".compare h1")).toHaveText(
-    "The wind is in knots from now on",
+    "Tidemark is now called Seamark",
   )
 })
 
 test("a card says what became of its plan somewhere else", async ({ page }) => {
   await openCalls(page, "write")
-  await call(page, "rearrange", PLAN)
+  await call(page, "rearrange", SMALL)
   await expect(act(page, "Yes, do it")).toBeVisible()
   const [{ id }] = (await ask(page, "GET", "/api/plans")).plans
   await ask(page, "POST", `/api/plans/${id}`, { do: "refuse" })
@@ -659,11 +741,26 @@ test("a card says what became of its plan somewhere else", async ({ page }) => {
   await expect(act(page, "Yes, do it")).toHaveCount(0)
 })
 
+test("a yes to what is something else by now does nothing, and the card shows what it is now", async ({
+  page,
+}) => {
+  await openCalls(page, "write")
+  const ids: string[] = []
+  for (const title of ["Vegetarian", "Coffee without milk"]) ids.push((await titled(page, title)).id)
+  await call(page, "rearrange", { changes: ids.map((id) => ({ from: [id], to: [{ place: "Me/Food" }] })) })
+  await expect(act(page, "Yes, do it")).toBeVisible()
+  await ask(page, "POST", "/api/marks", { marks: [{ id: ids[0], field: "hidden", on: true }] })
+  await act(page, "Yes, do it").click()
+  await expect(card(page).getByRole("alert")).toContainText("Something in it changed since you read it")
+  await expect(card(page)).toContainText("1 memory moved")
+  expect((await titled(page, "Coffee without milk")).place).toEqual(["Taste", "Cooking"])
+})
+
 test("in an old chat where nobody answers a plan can still be read", async ({ page }) => {
   await openCalls(page, "write")
   await page.evaluate(() => (window.mute = true))
   await call(page, "rearrange", PLAN, { old: true })
-  await expect(card(page)).toContainText("23 memories become 20")
+  await expect(card(page)).toContainText("24 memories become 21")
   await page.waitForTimeout(3500)
   await expect(card(page).getByRole("button")).toHaveCount(0)
 })
@@ -692,12 +789,14 @@ test("a plan that does not come to be is one line", async ({ page }) => {
 
 test("axe finds nothing in a plan", async ({ page }) => {
   await openCalls(page, "write")
-  await call(page, "rearrange", PLAN)
-  await call(page, "rearrange", { size: "many" })
-  await expect(act(page, "Yes, do it", 1)).toBeVisible()
-  const { violations } = await new AxeBuilder({ page })
-    .include("iframe")
-    .disableRules(["region", "landmark-one-main", "page-has-heading-one"])
-    .analyze()
-  expect(violations).toEqual([])
+  // Each takes the place of the one before.
+  for (const [n, asks] of [SMALL, PLAN, { size: "many" }].entries()) {
+    await call(page, "rearrange", asks)
+    await expect(act(page, "Review", n)).toBeVisible()
+    const { violations } = await new AxeBuilder({ page })
+      .include("iframe")
+      .disableRules(["region", "landmark-one-main", "page-has-heading-one"])
+      .analyze()
+    expect(violations).toEqual([])
+  }
 })
