@@ -401,7 +401,7 @@ impl World {
                 self.gone.extend(facts(&old.text));
                 let toll: Value = pc.get(&format!("erase?id={id}"), "");
                 let with_notes = chance.random_bool(0.5);
-                self.erase(pc, &id, with_notes, &toll)?;
+                self.erase(pc, id, with_notes, &toll)?;
                 let now = pc.map();
                 for (gone, _) in map.iter().filter(|(id, _)| !now.contains_key(id)) {
                     // Or a correction of it came back, which had been merged.
@@ -518,11 +518,12 @@ impl World {
             }
         }
         // Of a memory that arrived alone, without what it was made of, nobody knows yet that it goes.
-        if self.heard_all[me] { self.is_unsaid(pc) } else { Ok(()) }
+        // Nor, if only the message goes here, what somebody decided elsewhere.
+        if self.heard_all[me] && with_notes { self.is_unsaid(pc, &words(&message.text, 't')) } else { Ok(()) }
     }
 
     /// What was erased is in no copy.
-    fn is_unsaid(&self, pc: &Computer) -> Checked {
+    fn is_unsaid(&self, pc: &Computer, which: &BTreeSet<String>) -> Checked {
         let ids: Vec<Id> =
             pc.get::<Vec<Checkpoint>>("checkpoints", "checkpoints").into_iter().map(|one| one.id).collect();
         let store = lock(&pc.app.store);
@@ -530,7 +531,7 @@ impl World {
         all.extend(ids.iter().map(|id| json!(store.checkpoint_map(id).notes()).to_string()));
         let left = words(&all, 't')
             .into_iter()
-            .find(|said| self.unsaid.get(said).is_some_and(|id| store.is_erased(id).unwrap()));
+            .find(|said| which.contains(said) && self.unsaid.get(said).is_some_and(|id| store.is_erased(id).unwrap()));
         must!(left.is_none(), "{left:?} was erased, and is still there");
         Ok(())
     }
@@ -709,10 +710,14 @@ impl World {
         must!(now == *map, "It was undone, and {map:#?} is {now:#?}");
         let added = first.groups.iter().filter(|one| one.kind == Kind::Add).flat_map(|one| &one.after);
         self.gone.extend(added.flat_map(|after| facts(&after.text)));
-        // Who brings back what was forgotten wants it.
+        // Who brings back what was forgotten wants it, also if it was for another one that disagrees with it.
         let is_back =
             first.groups.iter().any(|one| one.kind == Kind::Forget && one.before.iter().any(|old| old.id == **id));
-        must!(is_back || state != "done" || card() == state, "It is as it was, and its card says {}", card());
+        must!(
+            is_back || !map[*id].rivals.is_empty() || state != "done" || card() == state,
+            "It is as it was, and its card says {}",
+            card()
+        );
         Ok(())
     }
 
@@ -766,7 +771,13 @@ impl World {
         }
         let topics = || plan.groups.iter().filter_map(|one| one.to.as_ref());
         for id in map.keys().chain(now.keys()) {
-            let (was, is) = (map.get(id), now.get(id));
+            // One that disagrees with what went or came disagrees with something else.
+            let beside = |one: &Shown| {
+                let rivals = one.rivals.iter().filter(|id| map.contains_key(id) && now.contains_key(id));
+                Shown { rivals: rivals.cloned().collect(), ..one.clone() }
+            };
+            let (was, is) = (map.get(id).map(beside), now.get(id).map(beside));
+            let (was, is) = (was.as_ref(), is.as_ref());
             let is_in = |one: &Shown| topics().any(|topic| crate::topics::is_in(&one.place, topic));
             let text = was.or(is).map(|one| one.text.as_str()).unwrap_or_default();
             let is_new = plan.groups.iter().any(|one| one.after.iter().any(|after| after.text == text));
@@ -903,13 +914,14 @@ impl World {
         let less: Vec<_> = map_now.iter().filter(|one| !old.contains_key(one.0)).collect();
         must!(old == map_now, "An older version has another map, with {more:?}, without {less:?}");
         for pc in all {
-            self.is_unsaid(pc)?;
+            self.is_unsaid(pc, &self.unsaid.keys().cloned().collect())?;
             // Of what the person wrote, only what they saw go.
             let there: BTreeSet<String> =
                 lock(&pc.app.store).every_note().unwrap().iter().flat_map(|view| words(&view.note.text, 's')).collect();
-            let lost = self.own.iter().find(|said| !there.contains(*said) && !self.erased.contains_key(*said));
+            let is_lost = |said: &&String| !there.contains(*said) && !self.erased.contains_key(*said);
+            let lost = self.own.iter().find(is_lost);
             must!(lost.is_none(), "The person wrote {lost:?}, and nobody asked them whether it goes");
-            let lost = self.stays.iter().find(|said| self.erasures == 1 && !there.contains(*said));
+            let lost = self.stays.iter().filter(|_| self.erasures == 1).find(is_lost);
             must!(lost.is_none(), "{lost:?} went, and the person was told that it stays");
         }
         (self.stays, self.erasures) = Default::default();

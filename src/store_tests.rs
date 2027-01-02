@@ -1718,23 +1718,36 @@ fn a_note_is_found_by_what_it_was_called_before() {
     }
 }
 
-/// Another computer split a memory before it knew what that is from.
+/// Another computer changed a memory before it knew what that is from, or that it knew has not arrived yet.
 #[test]
 fn what_was_made_of_a_note_is_let_go_with_what_that_is_from() {
-    let mut store = Store::in_memory().unwrap();
-    let words = "never the orange flag on the river";
-    let old = quoting(words);
-    let new = Note { quote: old.quote.clone(), ..by_agent("No orange flag") };
-    store.write(vec![Body::Note(old.clone())]).unwrap();
-    let made = store.links_on(&old, std::slice::from_ref(&new)).unwrap();
-    let give = store.give_way(std::slice::from_ref(&old.id), std::slice::from_ref(&new.id)).unwrap();
-    store.write(made.into_iter().chain(give).chain([Body::Note(new.clone())]).collect()).unwrap();
-    let mut far = Store::in_memory().unwrap();
-    let said = typed(&mut far, words);
-    let link = Link { note: old.id, source: said.clone(), session: session("typed", "app").id };
-    far.write(vec![Body::Link(link)]).unwrap();
-    store.apply(&far.records().unwrap()).unwrap();
-    assert!(!store.is_let_go(&new.id).unwrap());
-    store.write(vec![erase(&said)]).unwrap();
-    assert!(store.is_let_go(&new.id).unwrap());
+    for (is_split, is_linked) in [(true, true), (false, false)] {
+        let mut store = Store::in_memory().unwrap();
+        let words = "never the orange flag on the river";
+        let old = quoting(words);
+        let replaces = if is_split { vec![] } else { vec![old.id.clone()] };
+        let new = Note { quote: old.quote.clone(), replaces, ..by_agent("No orange flag") };
+        store.write(vec![Body::Note(old.clone())]).unwrap();
+        if is_linked {
+            store.write(store.links_on(&old, std::slice::from_ref(&new)).unwrap()).unwrap();
+        }
+        if is_split {
+            let give = store.give_way(std::slice::from_ref(&old.id), std::slice::from_ref(&new.id)).unwrap();
+            store.write(give).unwrap();
+        }
+        store.write(vec![Body::Note(new.clone())]).unwrap();
+        let mut far = Store::in_memory().unwrap();
+        let said = typed(&mut far, words);
+        let link = Link { note: old.id.clone(), source: said.clone(), session: session("typed", "app").id };
+        far.write(vec![Body::Link(link)]).unwrap();
+        store.apply(&far.records().unwrap()).unwrap();
+        assert!(!store.is_let_go(&new.id).unwrap());
+        store.write(vec![erase(&said)]).unwrap();
+        assert!(store.is_let_go(&new.id).unwrap());
+        // The older one became something else on another computer.
+        if is_split {
+            store.write(store.give_way(std::slice::from_ref(&old.id), &[Id::random()]).unwrap()).unwrap();
+            assert!(store.past(&new.id).unwrap().len() == 1 && store.is_let_go(&new.id).unwrap());
+        }
+    }
 }

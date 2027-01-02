@@ -99,6 +99,9 @@ impl Told {
                 let Some(view) = pick(at) else { return };
                 let id = view.note.id.clone();
                 store.keeping("", |store| store.mark(&[(id, Field::Confirmed, true)])).unwrap();
+                // Who approves one of two that disagree lets go of the other, with all that it says.
+                let went = all.iter().filter(|view| !store.stands(&view.note.id).unwrap());
+                self.gone.extend(went.flat_map(|view| facts(&view.note.text)).map(String::from));
             }
             Act::Forget(at) => {
                 let Some(view) = pick(at) else { return };

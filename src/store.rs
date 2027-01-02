@@ -1353,11 +1353,26 @@ impl Store {
     /// anywhere else.
     pub fn is_let_go(&self, note: &Id) -> Result<bool> {
         let (mut is_gone, mut all) = (false, self.all_links(note)?);
-        // Where it was made, perhaps nobody knew yet what the older one is from.
-        if all.iter().any(|link| link.source == link.session) {
-            for old in self.past(note)?.keys() {
-                if all.iter().any(|link| link.source == origin(old)) {
-                    all.extend(self.links_of(old)?);
+        // Perhaps only of an older one it is known here what its words are from.
+        let quote = self.note(note)?.and_then(|note| note.quote);
+        let mut origins: HashSet<Id> =
+            all.iter().filter(|link| link.source == link.session).map(|link| link.source.clone()).collect();
+        for old in self.past(note)?.keys() {
+            let has_its_words = quote.is_some() && self.note(old)?.is_some_and(|old| old.quote == quote);
+            if origins.remove(&origin(old)) || has_its_words {
+                all.extend(self.links_of(old)?);
+            }
+        }
+        // Another computer can have said since that the older one became something else.
+        if !origins.is_empty() {
+            let mut query = self
+                .db
+                .prepare_cached("SELECT note FROM link WHERE source<>session UNION SELECT target FROM erased")?;
+            for old in query.query_map([], |row| read_id(row, 0))? {
+                let old = old?;
+                if origins.contains(&origin(&old)) {
+                    is_gone |= self.is_erased(&old)?;
+                    all.extend(self.links_of(&old)?);
                 }
             }
         }
