@@ -9,7 +9,7 @@ use crate::{
     record::Id,
     store::Store,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 use data_encoding::BASE64URL_NOPAD;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
@@ -117,19 +117,12 @@ pub fn listen(home: &Home) -> Result<TcpListener> {
 }
 
 /// Answers a card that had the right key.
-pub fn handle(
-    app: &App,
-    did: &Did,
-    method: &str,
-    path: &str,
-    query: &HashMap<String, String>,
-    body: &Value,
-) -> Result<Value> {
+pub fn handle(app: &App, did: &Did, method: &str, path: &str, query: &HashMap<String, String>) -> Result<Value> {
     match (method, path) {
         ("GET", "this") => this(app, did),
-        ("POST", "this") => turn(app, did, body),
+        ("POST", "undo") => undo(app, did),
         // It cannot change anything.
-        _ => api::handle(app, Viewer::Agent, method, path, query, body),
+        _ => api::handle(app, Viewer::Agent, method, path, query, &Value::Null),
     }
 }
 
@@ -152,29 +145,19 @@ fn this(app: &App, did: &Did) -> Result<Value> {
     }
 }
 
-/// Takes it back, or does it again. What is so already stays so, and so does what somebody has changed since.
-fn turn(app: &App, did: &Did, body: &Value) -> Result<Value> {
-    let (is_undo, needed) = match body["do"].as_str() {
-        Some("undo") => (true, "done"),
-        Some("redo") => (false, "undone"),
-        _ => bail!("do is undo or redo"),
-    };
+/// Takes it back, and gives what is left of it. What somebody has changed since stays.
+fn undo(app: &App, did: &Did) -> Result<Value> {
     let now = this(app, did)?;
     match did {
-        Did::Nothing => bail!("There is nothing to take back"),
-        Did::Plan(id) => {
-            if now["state"] == (if is_undo { "undone" } else { "applied" }) {
-                return Ok(now);
-            }
-            person(app, "POST", &format!("plans/{id}"), &json!({"do": body["do"], "mark": now["mark"]}))
+        Did::Plan(id) if now["state"] == "applied" => {
+            person(app, "POST", &format!("plans/{id}"), &json!({"do": "undo", "mark": now["mark"]}))
         }
-        Did::Saved(id) => {
-            if now["state"] == needed {
-                let hide = json!({"id": id, "field": "hidden", "on": is_undo});
-                person(app, "POST", "marks", &json!({"marks": [hide]}))?;
-            }
+        Did::Saved(id) if now["state"] == "done" => {
+            let hide = json!({"id": id, "field": "hidden", "on": true});
+            person(app, "POST", "marks", &json!({"marks": [hide]}))?;
             this(app, did)
         }
+        _ => Ok(now),
     }
 }
 

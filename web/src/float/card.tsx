@@ -23,7 +23,7 @@ const FOUND = 5
 const ROOM = 3
 /** A longer sentence is cut after so many lines, and read in the big window. */
 const LINES = 6
-const READ = { label: "Read all of it", marks: [] }
+const READ = "Read all of it"
 const TOOL = { saved: "remember", forgotten: "forget", found: "recall", moved: "move" } as const
 
 export function Float() {
@@ -121,7 +121,7 @@ function Card({ content, float, runs, over }: CardProps) {
     .filter((leaf) => inView.includes(leaf.id))
     .map((leaf) => {
       const below = belowOf(leaf)
-      return cut === leaf.id ? { ...leaf, below: { text: "", ...below, acts: [READ] } } : { ...leaf, below }
+      return cut === leaf.id ? { ...leaf, below: { text: "", ...below, act: READ } } : { ...leaf, below }
     })
   const who = did.get(id)!
   const together = order.filter((one) => headOf(did.get(one)!, 1) === headOf(who, 1)).length
@@ -131,7 +131,7 @@ function Card({ content, float, runs, over }: CardProps) {
   return (
     <article ref={box} className="card">
       <header>
-        <h1>{headOf(who, together, was !== null)}</h1>
+        <h1>{headOf(who, together, was ? "moved" : undefined)}</h1>
         <button className="link" onClick={() => open(id)}>
           Open map
         </button>

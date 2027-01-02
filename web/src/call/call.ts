@@ -7,7 +7,7 @@ export type Call = {
   state: "running" | "done" | "failed" | "stopped"
   agent: string | null
   /** What the agent wants to save, in its own words. */
-  asks: { text: string; title: string; place: string[] }
+  asks: { text: string; title: string; place: string[]; corrects: boolean }
   /** The memories it touched, the best first. */
   notes: Named[]
   /** None of them answers it. They only probably matter. */
@@ -52,6 +52,7 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
         .split("/")
         .map((name) => name.trim())
         .filter(Boolean),
+      corrects: tool === "remember" && Boolean(given("replaces") || asks),
     },
     known:
       did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),

@@ -343,6 +343,8 @@ export type Around = {
   /** Whether the program takes changes from who is looking. In most chats it does not. */
   mayChange: boolean
 }
+/** A memory that one call saved. `changed`: another one took its place since, so nothing takes that call back. */
+export type Shown = { state: "done" | "undone" | "changed"; note: Note }
 /** A memory as it was called when an agent used it. */
 export type Named = { id: string; title: string; place: string[] }
 /** A memory as a plan or a checkpoint has it. `shown`: the person saw it and said nothing. */

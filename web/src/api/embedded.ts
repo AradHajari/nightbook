@@ -1,16 +1,29 @@
 import type { Host } from "../host/host"
 import { Problem } from "./problem"
+import { straight, wayOf } from "./straight"
 import type { Transport } from "./transport"
 import type { State, Topic } from "./types"
 
 const LOOK = 5000
 const PATIENCE = 30_000
 
-/** The window inside another app: that app passes everything on, and there is no stream of changes. */
+/**
+ * The window inside another app: that app passes everything on, except where a card can ask the program itself. There is no
+ * stream of changes.
+ */
 export function embedded(host: Host): Transport {
   let tell: Parameters<Transport["changes"]>[0] = () => {}
 
   const read = async (path: string) => {
+    const way = wayOf(host)
+    if (way) {
+      try {
+        return await straight(way, "GET", path)
+      } catch (cause) {
+        // Nobody there knows this card. The app may still reach the program in its own way.
+        if (!(cause instanceof Problem && cause.offline)) throw cause
+      }
+    }
     const uri = `ui://vixi-memory${path}`
     const answer = await host.ask("resources/read", { uri }, PATIENCE)
     const { contents } = answer as { contents?: { text?: string }[] }
@@ -19,6 +32,8 @@ export function embedded(host: Host): Transport {
 
   // The app may ask the person first, so a change waits as long as it takes.
   const write = async (method: string, path: string, body: unknown) => {
+    const way = wayOf(host)
+    if (way && path === UNDO) return straight(way, method, path, body)
     const answer = (await host.ask("tools/call", {
       name: "window",
       arguments: { method, path, body: body ?? null },
@@ -74,6 +89,8 @@ export function embedded(host: Host): Transport {
   }
 }
 
+/** Nothing else can be changed by a card. What it takes back, its key says. */
+const UNDO = "/api/undo"
 const NO_ANSWER = "Vixi Memory does not answer."
 
 /** Without a stream, two looks at the state tell what has to be read again. */

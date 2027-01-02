@@ -25,6 +25,7 @@ import type {
   Session,
   Saved,
   Settings,
+  Shown,
   SharingPage,
   State,
   Toll,
@@ -141,6 +142,11 @@ export const api = {
   readAgent: (agent: string, read: boolean) => call<null>("POST", `/api/agents/${id(agent)}`, { read }),
   models: (on: boolean) => call<null>("POST", "/api/models", { on }),
   settings: (change: Partial<Settings>) => call<Settings>("POST", "/api/settings", change),
+
+  /** What this card in a chat shows, as it is now. */
+  card: () => call<Shown | AskedPlan>("GET", "/api/this"),
+  /** Takes that back. */
+  undoCard: () => call<Shown | AskedPlan>("POST", "/api/undo"),
 
   activity: () => call<{ activity: Activity[] }>("GET", "/api/activity"),
   /** An address that opens this window once, in another browser. */

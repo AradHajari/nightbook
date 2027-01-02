@@ -1,14 +1,15 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { inkOf } from "../map/colours"
+import { isInMustKnow } from "../panel/place"
 import { Icon } from "../parts/icon"
-import type { Act, Below, Branch, Leaf } from "./branch-of"
+import type { Below, Branch, Leaf } from "./branch-of"
 import { taper, type Spot } from "./taper"
 
 type Shown = {
   /** Those whose sentence is shown. */
   open: ReadonlySet<string>
   onPress?: (id: string) => void
-  onAct?: (id: string, act: Act) => void
+  onAct?: (id: string) => void
   /** A longer sentence is cut after so many lines. */
   lines?: number
   onCut?: (isCut: boolean) => void
@@ -45,10 +46,10 @@ function Topic({ branch, ...shown }: Shown & { branch: Branch }) {
   )
 }
 
-/** "Projects › Harbour", in the colour of its section. */
-export function Place({ of }: { of: string[] }) {
+/** "Projects › Harbour", in the colour of its section. That is the first name, unless a part of the place is said. */
+export function Place({ of, section = of[0] }: { of: string[]; section?: string }) {
   return (
-    <span className="place" style={{ "--ink": inkOf(of[0]) } as CSSProperties}>
+    <span className="place" style={{ "--ink": inkOf(section) } as CSSProperties}>
       {of.map((name, i) => (
         <Fragment key={i}>
           {i > 0 && " › "}
@@ -60,7 +61,8 @@ export function Place({ of }: { of: string[] }) {
 }
 
 function Memory({ leaf, open, onPress, onAct, lines, onCut, oneByOne }: Shown & { leaf: Leaf }) {
-  const { id, title, text, isStart, below } = leaf
+  const { id, title, text, isStart, below, old } = leaf
+  const [isBefore, setBefore] = useState(isInMustKnow(leaf.place))
   const isOpen = open.has(id)
   const say = (words: string) =>
     lines && isOpen ? <Cut text={words} lines={lines} onCut={onCut} /> : <span dir="auto">{words}</span>
@@ -83,13 +85,21 @@ function Memory({ leaf, open, onPress, onAct, lines, onCut, oneByOne }: Shown & 
           name
         )}
       </p>
-      {isOpen && text && !isStart && <p className="memory-text">{say(text)}</p>}
+      {isOpen && text && !isStart && !old && <p className="memory-text">{say(text)}</p>}
+      {old && (
+        <div className="memory-text">
+          <button aria-expanded={isBefore} onClick={() => setBefore(!isBefore)}>
+            {say(text ?? title)}
+          </button>
+          {isBefore && (
+            <p className="memory-old" dir="auto">
+              Before: {old}
+            </p>
+          )}
+        </div>
+      )}
       {below && (isOpen || below.loud) && (
-        <Small
-          below={below}
-          role={oneByOne && isOpen ? "status" : undefined}
-          onAct={(act) => onAct?.(id, act)}
-        />
+        <Small below={below} role={oneByOne && isOpen ? "status" : undefined} onAct={() => onAct?.(id)} />
       )}
     </li>
   )
@@ -115,18 +125,14 @@ function Cut({ text, lines, onCut }: CutProps) {
   )
 }
 
-type SmallProps = { below: Below; role?: "status"; onAct: (act: Act) => void }
+type SmallProps = { below: Below; role?: "status"; onAct: () => void }
 
-function Small({ below: { text, place, acts = [], loud }, role, onAct }: SmallProps) {
+function Small({ below: { text, place = [], section, act, loud }, role, onAct }: SmallProps) {
   return (
     <div className="memory-below" role={role} data-loud={loud || undefined}>
       {text && <span dir="auto">{text}</span>}
-      {place && <Place of={place} />}
-      {acts.map((act) => (
-        <button key={act.label} data-act={act.label} onClick={() => onAct(act)}>
-          {act.label}
-        </button>
-      ))}
+      {place.length > 0 && <Place of={place} section={section} />}
+      {act && <button onClick={onAct}>{act}</button>}
     </div>
   )
 }

@@ -86,6 +86,22 @@
   text-wrap: pretty;
 }
 
+.memory-text button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border-radius: 4px;
+}
+
+.memory-text button:hover {
+  color: var(--text);
+}
+
+.memory-old {
+  margin-top: 0.25rem;
+  color: var(--quiet);
+}
+
 .memory-below {
   display: flex;
   flex-wrap: wrap;
