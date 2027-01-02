@@ -1033,7 +1033,7 @@ const PLAIN: [
     1,
   ],
   [
-    "Me/Health",
+    "Me/Must know",
     "Allergic to nuts",
     "Mara is allergic to nuts; recipes need another idea.",
     "Cooking",
@@ -1105,7 +1105,7 @@ const PLAIN: [
     "codex",
     1,
   ],
-  ["Taste/Cooking", "Rye bread every Saturday", "Mara bakes rye bread on Saturdays.", "", 53, "claude", 2],
+  ["Taste/Cooking", "Vegetarian", "Mara is vegetarian and cooks at home.", "", 53, "claude", 7],
   ["Taste/Cooking", "Coffee without milk", "Mara drinks filter coffee without milk.", "", 52, null, 1],
   ["Taste/Books", "Reads sea stories", "Mara likes true stories about the sea.", "", 48, "opencode", 1],
   [

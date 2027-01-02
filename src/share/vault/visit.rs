@@ -81,7 +81,7 @@ pub struct Bad {
     tag: String,
     pub since: i64,
     tried: i64,
-    /// A newer Nightbook wrote it.
+    /// A newer version of Vixi Memory wrote it.
     pub is_newer: bool,
 }
 

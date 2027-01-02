@@ -1,10 +1,11 @@
-//! The folder where everything lives, readable only by the person: `~/.nightbook`, or `NIGHTBOOK_HOME`. And the folders
-//! where the agents keep their files.
+//! The folder where everything lives, readable only by the person: `~/.vixi/memory`, or `VIXI_MEMORY_HOME`. And the
+//! folders where the agents keep their files.
 
 use crate::share::Trouble;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
+    ffi::OsString,
     fs,
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
@@ -12,32 +13,35 @@ use std::{
 use tempfile::NamedTempFile;
 
 /// What this program puts in its folder. The database is there from the first start on.
-const DATABASE: &str = "memory.db";
-/// How the name of a file that is still being written begins. One stays behind if the program is killed then.
-const UNFINISHED: &str = ".nightbook-";
-const FILES: [&str; 8] =
-    ["lock", "log.txt", "models", "process.json", "settings.json", "share", "token.json", ".DS_Store"];
+pub const DATABASE: &str = "memory.db";
+/// What the person chose, also which chats not to read.
+pub const SETTINGS: &str = "settings.json";
+/// How the name of a file that is still being written begins. One stays behind if the program is killed then. Version
+/// 0.2 had the other one.
+const UNFINISHED: [&str; 2] = [".vixi-memory-", ".nightbook-"];
+const FILES: [&str; 8] = ["lock", "log.txt", "models", "process.json", SETTINGS, "share", "token.json", ".DS_Store"];
 
 #[derive(Clone, Debug)]
 pub struct Home(PathBuf);
 
 impl Home {
     pub fn open() -> Result<Home> {
-        match std::env::var_os("NIGHTBOOK_HOME").filter(|folder| !folder.is_empty()) {
-            Some(folder) => Home::at(folder.into()),
-            None => Home::at(user_home()?.join(".nightbook")),
+        match chosen() {
+            Some(folder) => Home::at(folder),
+            None => Home::at(crate::former::settle(&user_home()?)?),
         }
     }
 
     /// The path is made absolute here, once: the background process starts in another folder than its caller.
     pub fn at(folder: PathBuf) -> Result<Home> {
-        let folder = std::path::absolute(folder).context("NIGHTBOOK_HOME does not name a folder")?;
+        let folder = std::path::absolute(folder).context("VIXI_MEMORY_HOME does not name a folder")?;
+        leads_somewhere(&folder.join(DATABASE), "Connect the disk with your memory.")?;
         let is_new = !folder.join(DATABASE).exists();
         if is_new && folder.exists() {
             for entry in fs::read_dir(&folder)? {
                 ensure!(
                     is_ours(&entry?.file_name().to_string_lossy()),
-                    "{} holds something else. Choose an empty folder for NIGHTBOOK_HOME.",
+                    "{} holds something else. Choose an empty folder for VIXI_MEMORY_HOME.",
                     folder.display()
                 );
             }
@@ -65,6 +69,7 @@ impl Home {
     /// What the person chose. `None` only when the file is missing: one that is damaged may have said no to something.
     pub fn read_chosen<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>> {
         let path = self.path(name);
+        leads_somewhere(&path, "Bring that file back, or delete the link to start with the usual settings.")?;
         let bytes = match fs::read(&path) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             bytes => bytes.with_context(|| format!("Cannot read {}", path.display()))?,
@@ -82,6 +87,24 @@ impl Home {
     }
 }
 
+/// What a path leads to is not there, or cannot be there because a file has the name of a folder on the way.
+pub fn is_missing(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+}
+
+/// A link may lead to a disk that is not connected now. What it leads to is not missing then, and nobody wants an empty one
+/// instead. A link to itself is none of the person's, see [`crate::former`].
+pub fn leads_somewhere(link: &Path, help: &str) -> Result<()> {
+    if let Ok(target) = fs::read_link(link)
+        && target != link
+        && matches!(fs::metadata(link), Err(error) if is_missing(&error))
+    {
+        let text = format!("{} leads to {}, which is not there.", link.display(), target.display());
+        bail!(Trouble { text, help: Some(help.into()), needs: None });
+    }
+    Ok(())
+}
+
 /// Our own folder does not take what we write.
 #[derive(Debug)]
 pub struct NotWritten(PathBuf);
@@ -95,17 +118,40 @@ impl NotWritten {
 
 impl std::fmt::Display for NotWritten {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "Nightbook cannot write in {}", self.0.display())
+        write!(f, "Vixi Memory cannot write in {}", self.0.display())
     }
 }
 
 /// The database counts too, with the files that SQLite keeps beside it: another process may be making them right now.
-fn is_ours(name: &str) -> bool {
-    FILES.contains(&name) || name.starts_with(DATABASE) || name.starts_with(UNFINISHED)
+pub fn is_ours(name: &str) -> bool {
+    FILES.contains(&name) || name.starts_with(DATABASE) || is_unfinished(name)
+}
+
+pub fn is_unfinished(name: &str) -> bool {
+    UNFINISHED.iter().any(|start| name.starts_with(start))
+}
+
+/// This program, as the AI apps and the login should start it. A chat or settings from before 0.3 may have started it by
+/// the link that carries its former name.
+pub fn program() -> std::io::Result<PathBuf> {
+    let program = std::env::current_exe()?;
+    let named = program.with_file_name(format!("vixi-memory{}", std::env::consts::EXE_SUFFIX));
+    Ok(if named.exists() { named } else { program })
+}
+
+/// What the person set in the environment, such as `VIXI_MEMORY_HOME` for `HOME`. The name from before 0.3 counts too:
+/// scripts use it to stay away from the person's own memory.
+pub fn setting(name: &str) -> Option<OsString> {
+    ["VIXI_MEMORY", "NIGHTBOOK"].iter().find_map(|start| std::env::var_os(format!("{start}_{name}")))
+}
+
+/// The folder that the person chose for the memory, if it is not the usual one.
+pub fn chosen() -> Option<PathBuf> {
+    setting("HOME").filter(|folder| !folder.is_empty()).map(PathBuf::from)
 }
 
 pub fn user_home() -> Result<PathBuf> {
-    std::env::home_dir().context("This computer does not say where your home folder is. Set NIGHTBOOK_HOME")
+    std::env::home_dir().context("This computer does not say where your home folder is. Set VIXI_MEMORY_HOME")
 }
 
 pub fn user_folder(path: &str) -> PathBuf {
@@ -129,12 +175,28 @@ pub fn agent_folder(agent: &str) -> PathBuf {
         "codex" => moved("CODEX_HOME", ".codex"),
         "gemini" => moved("GEMINI_CLI_HOME", "").join(".gemini"),
         "antigravity" => moved("GEMINI_HOME", ".gemini"),
+        "claude-desktop" => claude_desktop(),
         "pi" => moved("PI_CODING_AGENT_DIR", ".pi/agent"),
         "opencode" => {
             variable("OPENCODE_CONFIG_DIR").unwrap_or_else(|| moved("XDG_CONFIG_HOME", ".config").join("opencode"))
         }
         other => user_folder(&format!(".{other}")),
     }
+}
+
+/// As on https://modelcontextprotocol.io/docs/develop/connect-local-servers, and for the package from Microsoft's store the
+/// folder that Windows gives it in place of the usual one.
+fn claude_desktop() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        return user_folder("Library/Application Support/Claude");
+    }
+    if !cfg!(windows) {
+        return variable("XDG_CONFIG_HOME").unwrap_or_else(|| user_folder(".config")).join("Claude");
+    }
+    let local = variable("LOCALAPPDATA").unwrap_or_else(|| user_folder(r"AppData\Local"));
+    let packaged = local.join(r"Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude");
+    let usual = || variable("APPDATA").unwrap_or_else(|| user_folder(r"AppData\Roaming")).join("Claude");
+    if packaged.exists() { packaged } else { usual() }
 }
 
 /// Makes a folder that only the person can open. Files in it are private with it.
@@ -209,7 +271,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
 pub fn new_beside(path: &Path, bytes: &[u8]) -> Result<NamedTempFile> {
     let folder = path.parent().context("no folder")?;
     let mut file = tempfile::Builder::new()
-        .prefix(UNFINISHED)
+        .prefix(UNFINISHED[0])
         .tempfile_in(folder)
         .with_context(|| format!("Cannot write in {}", folder.display()))?;
     file.write_all(bytes)?;
@@ -271,6 +333,22 @@ mod tests {
             let rights = String::from_utf8_lossy(&output.stdout).into_owned();
             assert_eq!(rights.matches(":(").count(), 1, "only the owner: {rights}");
         }
+    }
+
+    /// What it says may be a no to something, such as reading the chats of an app.
+    #[cfg(unix)]
+    #[test]
+    fn settings_behind_a_link_are_not_missing_because_they_cannot_be_found() {
+        use std::os::unix::fs::symlink;
+        let place = tempfile::tempdir().unwrap();
+        let home = Home::at(place.path().join("memory")).unwrap();
+        symlink("../choices.json", home.path("settings.json")).unwrap();
+        let read = || home.read_chosen::<serde_json::Value>("settings.json");
+        assert!(read().unwrap_err().to_string().contains("leads to ../choices.json, which is not there."));
+        fs::write(place.path().join("choices.json"), "{}").unwrap();
+        assert!(read().unwrap().is_some());
+        symlink("/not/connected/memory.db", home.path(DATABASE)).unwrap();
+        assert!(Home::at(home.folder().into()).is_err());
     }
 
     #[cfg(unix)]

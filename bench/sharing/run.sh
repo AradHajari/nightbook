@@ -1,21 +1,21 @@
 #!/bin/bash
 # Real places for examples/sharing.rs, one at a time: bench/sharing/run.sh github | icloud | s3
-# Makes what it needs, named nightbook-test-…, and deletes it again. It touches nothing else.
+# Makes what it needs, named vixi-memory-test-…, and deletes it again. It touches nothing else.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 cargo build --release --quiet --example sharing
 run=target/release/examples/sharing
 # TEST names an earlier one to use again, for a token that may not delete repositories.
-name=${TEST:-nightbook-test-$(openssl rand -hex 4)}
-[[ $name == nightbook-test-* ]] || exit 1
+name=${TEST:-vixi-memory-test-$(openssl rand -hex 4)}
+[[ $name == vixi-memory-test-* ]] || exit 1
 
 case ${1:-} in
 github)
   repository=$(gh api user --jq .login)/$name
   gh repo view "$repository" >/dev/null 2>&1 ||
-    gh repo create "$repository" --private --description "A test of Nightbook with made-up text. Can be deleted."
+    gh repo create "$repository" --private --description "A test of Vixi Memory with made-up text. Can be deleted."
   url=https://github.com/$repository.git
-  # At the end, everything of Nightbook's there goes. So nothing may be there now.
+  # At the end, everything of Vixi Memory's there goes. So nothing may be there now.
   if [[ -n $(git ls-remote --heads "$url" 'refs/heads/nightbook/*') ]]; then
     echo "Another test uses $repository. Wait for it, or take another one."
     exit 1

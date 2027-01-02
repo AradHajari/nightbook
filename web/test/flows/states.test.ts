@@ -8,7 +8,7 @@ import { ask, memories, open, openTopic, panel, titled } from "./open"
 test("without a ticket the window says how to open it", async ({ page }) => {
   await page.goto("/")
   await expect(page.getByRole("heading", { name: "Open it from your terminal" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "nightbook open" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "vixi-memory open" })).toBeVisible()
 })
 
 test("the command is copied also where another app forbids it", async ({ page }) => {
@@ -17,15 +17,15 @@ test("the command is copied also where another app forbids it", async ({ page })
     addEventListener("copy", (event) => (document.title = event.clipboardData!.getData("text/plain")))
   })
   await open(page, "wrong")
-  await page.getByRole("button", { name: "nightbook open" }).click()
+  await page.getByRole("button", { name: "vixi-memory open" }).click()
   await expect(page.getByRole("status")).toHaveText("Copied")
-  await expect(page).toHaveTitle("nightbook open")
+  await expect(page).toHaveTitle("vixi-memory open")
 })
 
 test("a program that stops is noticed, and so is its return", async ({ page, context }) => {
   await page.route(/api\/(?!session)/, (route) => route.abort())
   await page.goto("/#ticket=demo")
-  await expect(page.getByRole("heading", { name: "Nightbook is not running" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Vixi Memory is not running" })).toBeVisible()
   await page.unrouteAll()
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.locator(".map")).toBeVisible()
@@ -33,7 +33,7 @@ test("a program that stops is noticed, and so is its return", async ({ page, con
   const { id } = await titled(page, "Coffee without milk")
   await context.setOffline(true)
   await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
-  await expect(page.getByRole("alert").first()).toContainText("Nightbook is not running.")
+  await expect(page.getByRole("alert").first()).toContainText("Vixi Memory is not running.")
   await context.setOffline(false)
 })
 
@@ -42,10 +42,10 @@ test("while the program starts the window says that it connects, and then what t
   await page.route(/api\/(?!session)/, () => {})
   const asked = page.waitForRequest("**/api/changes")
   await page.goto("/#ticket=demo")
-  await expect(page.getByRole("status")).toHaveText("NightbookConnecting")
+  await expect(page.getByRole("status")).toHaveText("Vixi MemoryConnecting")
   await asked
   await page.clock.runFor(9000)
-  await expect(page.getByRole("heading", { name: "Nightbook does not answer" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Vixi Memory does not answer" })).toBeVisible()
   await page.unrouteAll()
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.locator(".map")).toBeVisible()
@@ -58,10 +58,10 @@ test("when the program stops, what was read stays, with the time it is from", as
   await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
   const strip = page.locator(".news")
   await expect(strip).toHaveText(
-    /^Nightbook is not running\. You see how things were at \d\d:\d\d\. To start it again, run nightbook open$/,
+    /^Vixi Memory is not running\. You see how things were at \d\d:\d\d\. To start it again, run vixi-memory open$/,
   )
   // It is said once, the note that is known stays, and nothing can be pressed that would not work.
-  await expect(page.getByText("Nightbook is not running")).toHaveCount(1)
+  await expect(page.getByText("Vixi Memory is not running")).toHaveCount(1)
   await expect(panel(page).getByRole("heading", { name: "Coffee without milk" })).toBeVisible()
   await expect(panel(page).locator(".actions")).toHaveJSProperty("inert", true)
   // It takes a place of its own and lies over nothing.
@@ -86,7 +86,7 @@ for (const late of ["state", "changes"]) {
     const answered = page.waitForResponse(`**/api/${late}`)
     const again = page.waitForRequest("**/api/map")
     await page.evaluate((id) => (location.hash = `#/note/${id}`), id)
-    await expect(page.getByRole("alert").first()).toContainText("Nightbook is not running.")
+    await expect(page.getByRole("alert").first()).toContainText("Vixi Memory is not running.")
     letGo()
     await answered
     await again
@@ -177,20 +177,20 @@ test("search models that did not arrive say why, and when the next try is", asyn
 })
 
 test("a memory that cannot be read at all says so", async ({ page }) => {
-  const said = { error: "The file with your memory is damaged.", help: "Run `nightbook stop`." }
+  const said = { error: "The file with your memory is damaged.", help: "Run `vixi-memory stop`." }
   await page.route("**/api/map", (route) => route.fulfill({ status: 500, json: said }))
   await page.goto("/#ticket=demo")
   await expect(page.getByRole("alert")).toContainText("The file with your memory is damaged.")
-  await expect(page.getByRole("alert")).toContainText("Run nightbook stop")
+  await expect(page.getByRole("alert")).toContainText("Run vixi-memory stop")
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
 })
 
 test("an empty memory says what to do, and shows the first one as soon as it is saved", async ({ page }) => {
   await open(page, "0", { started: true })
   await expect(
-    page.getByRole("heading", { name: "Tell any of your agents something it should remember." }),
+    page.getByRole("heading", { name: "Tell any of your AI apps something it should remember." }),
   ).toBeVisible()
-  await expect(page.getByText("Remember that I like short answers.")).toBeVisible()
+  await expect(page.getByText("I'm vegetarian. Remember that.")).toBeVisible()
   await expect(page.getByRole("button", { name: "Show as a list" })).toHaveCount(0)
   await ask(page, "POST", "/api/pretend", { text: "Likes short answers.", place: ["How I work"] })
   await expect(page.getByRole("combobox", { name: "Search your memories" })).toBeVisible()
@@ -211,13 +211,22 @@ test("the first memory goes where the person presses on the empty map", async ({
 
 test("where no agent is connected, that comes first", async ({ page }) => {
   await open(page, "fresh", { started: true })
-  await page.getByRole("button", { name: "Connect an agent" }).click()
-  await expect(page.getByRole("heading", { name: "Agents" })).toBeFocused()
+  await page.getByRole("button", { name: "Connect an AI app" }).click()
+  await expect(page.getByRole("heading", { name: "AI apps" })).toBeFocused()
+})
+
+test("where no app is that it knows, it says which there could be", async ({ page }) => {
+  await open(page, "alone")
+  const text = page.getByText("Vixi Memory found none of the AI apps it works with on this computer:")
+  await expect(text).toContainText("Claude Code, Claude Desktop, Codex (also in the ChatGPT desktop app),")
+  await expect(text).toContainText(", and T3 Code through the apps it runs.")
+  await expect(text).toContainText("Another app that can start an MCP server can use it too")
+  await expect(text).toContainText("vixi-memory mcp")
 })
 
 test("the first steps are two, and they do not come again", async ({ page }) => {
   await open(page, "fresh")
-  await expect(page.getByRole("heading", { name: "Connect your agents" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Connect your AI apps" })).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
   await page
     .getByRole("button", { name: /Open the map|Done|Skip|Not now/ })

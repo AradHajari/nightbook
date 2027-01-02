@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import type { Note } from "../../src/api/types"
 import { find, names, pressOn } from "./drawn"
-import { ask, field, memories, open, openMemory, openTopic, panel, titled } from "./open"
+import { ask, field, memories, mustKnow, open, openMemory, openTopic, panel, titled } from "./open"
 import { test } from "./test"
 
 const needsYou = (note: Note) => !(note.confirmed || note.accepted) || note.conflictsWith.length > 0
@@ -140,7 +140,7 @@ test("an edit is not taken back once somebody has changed the memory again", asy
   await panel(page).getByRole("textbox", { name: "Title" }).fill("Keeps secrets in 1Password")
   await panel(page).getByRole("button", { name: "Save" }).click()
   await expect(page.getByText("Saved", { exact: true })).toBeVisible()
-  await ask(page, "POST", "/api/places", { agent: "nightbook", notes: [{ id, place: ["Work"] }] })
+  await ask(page, "POST", "/api/places", { agent: "vixi-memory", notes: [{ id, place: ["Work"] }] })
   await undo(page)
   await expect(page.getByText("1 memory changed since then, and stayed")).toBeVisible()
   await expect(panel(page).getByRole("heading", { name: "Keeps secrets in 1Password" })).toBeVisible()
@@ -245,9 +245,9 @@ test("one that nobody approved can be moved and taken back, and is not approved 
   await openMemory(page, one.title)
   await expect(panel(page)).toContainText("Is this right?")
   await page.keyboard.press("m")
-  await pressOn(page, "Health")
+  await pressOn(page, "Home")
   const now = async () => (await memories(page)).find(({ id }) => id === one.id)!
-  await expect.poll(async () => (await now()).place).toEqual(["Me", "Health"])
+  await expect.poll(async () => (await now()).place).toEqual(["Me", "Home"])
   expect((await now()).confirmed).toBe(false)
   await undo(page)
   await expect.poll(async () => (await now()).place).toEqual(one.place)
@@ -259,10 +259,10 @@ test("it is moved by pressing a topic on the map", async ({ page }) => {
   await openMemory(page, "Coffee without milk")
   await panel(page).getByRole("button", { name: "Move" }).click()
   await expect(panel(page).getByRole("combobox", { name: "Move to" })).toBeFocused()
-  await pressOn(page, "Health")
-  await expect(page.getByText("Moved to Me › Health")).toBeVisible()
-  await expect(panel(page).locator(".way")).toHaveText("Me › Health")
-  await expect.poll(async () => (await titled(page, "Coffee without milk")).place).toEqual(["Me", "Health"])
+  await pressOn(page, "Home")
+  await expect(page.getByText("Moved to Me › Home")).toBeVisible()
+  await expect(panel(page).locator(".way")).toHaveText("Me › Home")
+  await expect.poll(async () => (await titled(page, "Coffee without milk")).place).toEqual(["Me", "Home"])
   await undo(page)
   await expect(panel(page).locator(".way")).toHaveText("Taste › Cooking")
   await expect
@@ -507,6 +507,40 @@ test("a section that every agent knows keeps its name", async ({ page }) => {
   await openTopic(page, "Projects")
   await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
   await expect(panel(page).getByRole("button", { name: "Rename" })).toHaveCount(0)
+})
+
+test("what every answer brings says so, and keeps its name and place", async ({ page }) => {
+  await open(page, "demo")
+  await mustKnow(page, 12)
+  const isKept = async () => {
+    await expect(panel(page)).toContainText(
+      "Your AI apps get these with every answer. What an AI wrote comes only after you approve it, or in your own words. Only 12 come: the approved ones first, then the newest.",
+    )
+    await expect(panel(page).getByRole("button", { name: "Add" })).toBeVisible()
+    for (const name of ["Rename", "Move"])
+      await expect(panel(page).getByRole("button", { name })).toHaveCount(0)
+  }
+  await isKept()
+  await openMemory(page, "Coffee without milk")
+  await panel(page).getByRole("button", { name: "Move" }).click()
+  await page.keyboard.type("must know")
+  await expect(page.getByRole("option")).toHaveText(["Me › Must know"])
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect
+    .poll(async () => (await titled(page, "Coffee without milk")).place)
+    .toEqual(["Me", "Must know"])
+  // What is in a topic in it comes too.
+  await panel(page).getByRole("button", { name: "Move" }).click()
+  await page.keyboard.type("must know / Health")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect
+    .poll(async () => (await titled(page, "Coffee without milk")).place)
+    .toEqual(["Me", "Must know", "Health"])
+  await openTopic(page, "Me", "Must know", "Health")
+  await expect(panel(page).getByRole("heading", { name: "Health" })).toBeVisible()
+  await isKept()
 })
 
 test("two topics become one, and are two again", async ({ page }) => {

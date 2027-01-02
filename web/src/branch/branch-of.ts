@@ -35,7 +35,7 @@ export type Leaf = {
 /** A topic, and what of it was used or saved. */
 export type Branch = { place: string[]; leaves: Leaf[] }
 
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .trim()
     .replace(/[.。…]+$/, "")

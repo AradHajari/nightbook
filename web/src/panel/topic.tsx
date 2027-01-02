@@ -3,12 +3,12 @@ import { asProblem, type Problem } from "../api/client"
 import { useHost } from "../host/use-host"
 import { SECTIONS, UNSORTED } from "../map/colours"
 import { topicId, type Topic } from "../map/tree"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { MemoryButtons } from "../parts/memory-buttons"
 import { Failed, Words } from "../parts/parts"
 import { go } from "../route"
 import { count } from "../words"
-import { LONGEST_NAME } from "./place"
+import { isInMustKnow, LONGEST_NAME, MOST_KNOWN } from "./place"
 
 const ASK = "Sort my unsorted memories"
 
@@ -23,8 +23,9 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
   const { canChange } = useHost()
   const [isNaming, setNaming] = useState(false)
   const isUnsorted = topic.id === topicId([UNSORTED])
-  // All agents know these seven by their names.
-  const isKnown = SECTIONS.some((name) => topic.id === topicId([name]))
+  const isMustKnow = isInMustKnow(topic.place)
+  // All AI apps know these by their names.
+  const isKnown = isMustKnow || SECTIONS.some((name) => topic.id === topicId([name]))
   const inner = topic.topics.length
   if (isNaming) return <Rename topic={topic} onDone={() => setNaming(false)} />
   return (
@@ -34,9 +35,15 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
         {count(topic.count, "memory", "memories")}
         {inner > 0 && `, ${count(inner, "topic")}`}
       </p>
+      {isMustKnow && (
+        <p>
+          Your AI apps get these with every answer. What an AI wrote comes only after you approve it, or in
+          your own words. Only {MOST_KNOWN} come: the approved ones first, then the newest.
+        </p>
+      )}
       {isUnsorted ? (
         <div className="ask-agent">
-          <p>Any of your agents can give them a place. Ask it:</p>
+          <p>Any of your AI apps can give them a place. Ask it:</p>
           <Words>{ASK}</Words>
         </div>
       ) : (
@@ -50,7 +57,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
                 Rename
               </button>
             )}
-            {topic.depth > 1 && (
+            {topic.depth > 1 && !isMustKnow && (
               <button className="button" data-key="m" onClick={onMove}>
                 Move
               </button>
@@ -63,7 +70,7 @@ export function TopicPanel({ topic, onWrite, onMove }: Props) {
 }
 
 function Rename({ topic, onDone }: { topic: Topic; onDone: () => void }) {
-  const { actions } = useNightbook()
+  const { actions } = useVixiMemory()
   const [name, setName] = useState(topic.name)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [isSaving, setSaving] = useState(false)

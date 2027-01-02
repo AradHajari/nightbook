@@ -11,7 +11,7 @@ export function embedded(host: Host): Transport {
   let tell: Parameters<Transport["changes"]>[0] = () => {}
 
   const read = async (path: string) => {
-    const uri = `ui://nightbook${path}`
+    const uri = `ui://vixi-memory${path}`
     const answer = await host.ask("resources/read", { uri }, PATIENCE)
     const { contents } = answer as { contents?: { text?: string }[] }
     return JSON.parse(contents?.[0]?.text ?? "null") as unknown
@@ -24,7 +24,7 @@ export function embedded(host: Host): Transport {
       arguments: { method, path, body: body ?? null },
     })) as { structuredContent?: unknown; isError?: boolean; content?: { text?: string }[] }
     if (answer.isError) {
-      throw Problem.from({ error: answer.content?.[0]?.text }, "Nightbook could not do that.", 400)
+      throw Problem.from({ error: answer.content?.[0]?.text }, "Vixi Memory could not do that.", 400)
     }
     tell("all")
     return answer.structuredContent ?? null
@@ -74,7 +74,7 @@ export function embedded(host: Host): Transport {
   }
 }
 
-const NO_ANSWER = "Nightbook does not answer."
+const NO_ANSWER = "Vixi Memory does not answer."
 
 /** Without a stream, two looks at the state tell what has to be read again. */
 export function whatChanged(before: State, now: State): Topic[] {

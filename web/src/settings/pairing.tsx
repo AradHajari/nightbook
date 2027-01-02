@@ -4,7 +4,7 @@ import { api, asProblem, type Problem } from "../api/client"
 import type { JoinHelp, Pairing, Way } from "../api/types"
 import { useLive } from "../api/use-live"
 import { keep } from "../kept"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Command, CopyButton, Failed, Field, Loading, OPEN, Said, useFilled } from "../parts/parts"
 import { Stage } from "../parts/stage"
 import { go, goBack } from "../route"
@@ -52,7 +52,7 @@ const refuse = async () => (await api.answer(false), null)
 /** On the first computer: pick a way, give the code, compare the numbers. */
 export function AddComputer({ onClose }: { onClose: () => void }) {
   const { pairing, problem, again, busy, run } = usePairing()
-  const { state } = useNightbook()
+  const { state } = useVixiMemory()
   const [choosing, setChoosing] = useState(false)
   /** Where the files are that this computer shared before it began anew. */
   const [left, setLeft] = useState<string[]>([])
@@ -130,7 +130,7 @@ export function AddComputer({ onClose }: { onClose: () => void }) {
 
 /** One more way for the same computers. What another one uses already is known, except for its key. */
 export function AddWay({ known }: { known: string | null }) {
-  const { state } = useNightbook()
+  const { state } = useVixiMemory()
   const theirs = state.value?.sharing.known.find(({ label }) => label === known)
   const add = async (way: Way) => {
     await api.addRoute(way)
@@ -231,7 +231,7 @@ export function JoinComputer({ onClose }: { onClose: () => void }) {
   // A whole code takes the place of what was there, and needs no click.
   const paste = (event: ClipboardEvent) => {
     const text = event.clipboardData.getData("text").trim()
-    if (!text.startsWith("nightbook")) return
+    if (!/^(vixi-memory|nightbook)1-/.test(text)) return
     event.preventDefault()
     change(text)
     void join(text)
@@ -352,8 +352,8 @@ function PairingStage(props: PairingProps) {
             <CopyButton className="button strong big" text={pairing.code ?? ""} label="Copy the code" />
           </div>
           <p className="lead small">
-            There, run <Command>{OPEN}</Command> and choose “I have a code”. If Nightbook is set up there
-            already, you find that in its Settings, under Computers.
+            There, run <Command>{OPEN}</Command> and choose “I have a code”. If Vixi Memory is set up there
+            already, you find that in its Settings, under Computers. It has to be version 0.3 or newer.
           </p>
           <Loading>
             {`Waiting for the other computer${pairing.expires ? ` until ${clock(pairing.expires)}` : ""}. Keep this open.`}

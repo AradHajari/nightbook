@@ -12,7 +12,7 @@ import { MapView } from "./map/map-view"
 import { topicId, type Node, type Topic, type Tree } from "./map/tree"
 import { media } from "./media"
 import { News } from "./news"
-import { useNightbook } from "./nightbook"
+import { useVixiMemory } from "./vixi-memory"
 import { besides, useCheck } from "./panel/check"
 import { MemoryPanel, MemoryWay } from "./panel/memory"
 import { leaveOut, NEW, setDraft, useDraft } from "./panel/drafts"
@@ -41,7 +41,7 @@ const STAGES = ["add", "way", "join", "recovery", "lost"]
 const PAGES = ["settings", "chats", "forgotten"]
 
 export function Window({ offline }: { offline: Problem | null }) {
-  const { state, notes, tree } = useNightbook()
+  const { state, notes, tree } = useVixiMemory()
   const { embedded, card, canChange, canGrow } = useHost()
   const route = useRoute()
   const [help, setHelp] = useState(false)
@@ -120,7 +120,7 @@ type MemoryProps = {
 
 /** The map or the list, what is open on it, and the search over it. */
 function Memory({ tree, route, isAway, isGrowing, onHelp }: MemoryProps) {
-  const { state, notes, actions, tell, fail, toast } = useNightbook()
+  const { state, notes, actions, tell, fail, toast } = useVixiMemory()
   const { card, canChange, query } = useHost()
   const field = useRef<HTMLInputElement>(null)
   const search = useSearch(notes.value, query)

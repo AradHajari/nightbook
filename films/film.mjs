@@ -25,7 +25,7 @@ const out = (kind) => join(folder, `one-map.${kind}`)
 
 /** The stage as a page, on a port of its own. */
 async function serve() {
-  const outDir = join(tmpdir(), "nightbook-stage")
+  const outDir = join(tmpdir(), "vixi-memory-stage")
   const root = join(here, "stage")
   const input = ["index.html", "window.html"].map((page) => join(root, page))
   const options = { root, configFile: false, logLevel: "warn" }
@@ -79,13 +79,14 @@ async function draw(page, film) {
 
 /** For the README, which cannot play a film by itself. First its colours, then the pictures, so that it needs little memory. */
 function makeGif() {
-  const colours = join(tmpdir(), "nightbook-stage-colours.png")
+  const colours = join(tmpdir(), "vixi-memory-stage-colours.png")
   const film = ["-y", "-v", "error", "-i", out("mp4")]
   // As smooth and with as many colours as fit into a file that a page shows at once.
   for (const [rate, width, count, grain] of [
     [12, 900, 128, 4],
     [10, 900, 128, 4],
     [8, 800, 128, 5],
+    [8, 800, 96, 5],
     [6, 720, 96, 5],
   ]) {
     const small = `fps=${rate},scale=${width}:-1:flags=lanczos+accurate_rnd+full_chroma_int`

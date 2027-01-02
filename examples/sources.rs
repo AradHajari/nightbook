@@ -1,10 +1,10 @@
 //! Reads the sessions of every agent on this computer and prints counts, never text, except for how prompts that look
 //! like something a program wrote begin. `cargo run --release --example sources`
 
-use nightbook::record::Who;
-use nightbook::{project, sources};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
+use vixi_memory::record::Who;
+use vixi_memory::{project, sources};
 
 fn main() -> anyhow::Result<()> {
     println!("agent        places sessions projects titles | person  agent program |      chars | repeated seconds");

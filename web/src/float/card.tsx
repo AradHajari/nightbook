@@ -126,7 +126,7 @@ function Card({ content, float, runs, over }: CardProps) {
     const answer = answers.get(one)
     if (answer && answer !== "waits") return { text: SAID[answer] }
     if (kind === "forgotten") return { text: gone ? "Forgotten" : "You brought it back" }
-    if (one === id && approvesItself) return { text: over ? "Paused" : "Approves by itself" }
+    if (one === id && approvesItself) return { text: over ? "Paused" : "Will be approved automatically" }
     return below
   }
   const first = firstInView(at, order.length, ROOM)
@@ -198,7 +198,7 @@ function Card({ content, float, runs, over }: CardProps) {
 const SAID: Record<Exclude<Answer, "waits">, string> = {
   approved: "Approved",
   forgotten: "Forgotten",
-  failed: "That did not work. It waits in Nightbook.",
+  failed: "That did not work. It waits in Vixi Memory.",
 }
 
 /** The second click of a double one would answer for the next memory. */
@@ -230,7 +230,7 @@ function Menu({ float, inPictures, onDone }: MenuProps) {
       <button onClick={change}>{inPictures ? "Hide from screenshots" : "Show in screenshots"}</button>
       <button onClick={float.hideForAnHour}>Hide for an hour</button>
       <button onClick={float.turnOff}>Turn off</button>
-      <button onClick={() => float.open({ page: "home" })}>Open Nightbook</button>
+      <button onClick={() => float.open({ page: "home" })}>Open Vixi Memory</button>
     </div>
   )
 }

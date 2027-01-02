@@ -26,7 +26,7 @@ const pointer = (page: Page, ...at: number[]) =>
 
 async function call<T>(page: Page, method: string, path: string, body?: object): Promise<T> {
   const headers = {
-    Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("nightbook.token"))}`,
+    Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("vixi-memory.token"))}`,
   }
   return (await page.request.fetch(`/api/${path}`, { method, headers, data: body })).json()
 }
@@ -178,7 +178,7 @@ test("undo brings back what an approval had hidden", async ({ page }) => {
 test("it approves by itself only what was seen whole", async ({ page }) => {
   await call(page, "POST", "settings", { autoApprove: true })
   const id = await saved(page)
-  await expect(page.getByText("Approves by itself")).toBeVisible()
+  await expect(page.getByText("Will be approved automatically")).toBeVisible()
   await page.clock.runFor(3000)
   await pointer(page, 100, 100)
   await expect(page.getByText("Paused")).toBeVisible()
@@ -322,7 +322,7 @@ test("while the person types it steps aside, and its time stands still", async (
   await aside(page, false)
   await expect(card).toHaveAttribute("data-visible")
   await page.clock.runFor(1500)
-  await expect(page.getByRole("status")).toHaveText("Approves by itself")
+  await expect(page.getByRole("status")).toHaveText("Will be approved automatically")
   await page.clock.runFor(1000)
   await expect(page.getByRole("status")).toHaveText("Approved")
 })

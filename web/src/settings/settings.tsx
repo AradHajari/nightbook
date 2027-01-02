@@ -3,7 +3,7 @@ import { changedHere } from "../api/changes"
 import { api, asProblem, type Problem } from "../api/client"
 import type { State } from "../api/types"
 import { useHost } from "../host/use-host"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Icon } from "../parts/icon"
 import { Failed, Loading, Progress, Switch } from "../parts/parts"
 import { bringIntoView } from "../parts/scroll"
@@ -18,7 +18,7 @@ import { Showing } from "./showing"
 
 /** `at` is the part the person came for. */
 export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }) {
-  const { state } = useNightbook()
+  const { state } = useVixiMemory()
   const { embedded } = useHost()
   const now = state.value
   const isThere = now !== null
@@ -32,10 +32,10 @@ export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }
     <Page title="Settings">
       {now ? (
         <>
-          <Section id="agents" title="Agents" lead="They save memories here, and look things up.">
+          <Section id="agents" title="AI apps" lead="They save memories here, and look things up.">
             <Agents agents={now.agents} canStop />
           </Section>
-          <Section title="When an agent uses the memory">
+          <Section title="When your AI uses the memory">
             <Showing settings={now.settings} />
           </Section>
           <Computers sharing={now.sharing} />
@@ -43,7 +43,7 @@ export function Settings({ at, onHelp }: { at: Part | null; onHelp: () => void }
             <Models models={now.models} />
           </Section>
           {!embedded && (
-            <Section title="Look">
+            <Section title="Appearance">
               <Looks />
             </Section>
           )}
@@ -138,10 +138,10 @@ function Models({ models }: { models: State["models"] }) {
 
 function Looks() {
   const look = useLook()
-  const names: Record<Look, string> = { auto: "Like the computer", light: "Light", dark: "Dark" }
+  const names: Record<Look, string> = { auto: "System", light: "Light", dark: "Dark" }
   return (
     <fieldset className="looks">
-      <legend className="unseen">Look</legend>
+      <legend className="unseen">Appearance</legend>
       {(Object.keys(names) as Look[]).map((name) => (
         <label key={name}>
           <input type="radio" name="look" checked={look === name} onChange={() => setLook(name)} />

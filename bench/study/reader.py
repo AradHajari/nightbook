@@ -9,7 +9,7 @@ import hashlib, importlib, json, os, re, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).parent
-STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/nightbook-study"))
+STUDY = Path(os.environ.get("STUDY", Path.home() / "dev/vixi-memory-study"))
 QWEN = "mlx-community--Qwen4-35B-A3B-4bit-text/snapshots/a273992c21ffb7ce7fdfd67c360a6497d5bb364f"
 INKLING = "lmstudio-community--Inkling-2-Mini-MLX-4bit/snapshots/af9152e595415dd13dce300f88fcadbc845fb659"
 SPECIAL = re.compile(r"<\|[^|>]*\|>")

@@ -314,7 +314,7 @@ fn a_place_is_not_used_under_two_names() {
     let error = also("git", &url.replace("/a-for", "/./a-for")).unwrap_err();
     assert!(error.starts_with("This is the same place as "), "{error}");
     assert_eq!(a.engine.sharing().routes.len(), 2);
-    assert!(Folder::new(&real, Path::new("Nightbook").join(a.vault().as_str())).list().unwrap().len() < 4);
+    assert!(Folder::new(&real, Path::new("Vixi Memory").join(a.vault().as_str())).list().unwrap().len() < 4);
 }
 
 /// Over Tailscale each computer only reads the others. Our own files there are no answer of anybody, and there is nothing
@@ -545,7 +545,7 @@ fn whoever_leaves_hears_what_can_be_missing() {
     let [a, b, _] = trio(&third);
     let list = format!("{}/{ROSTER}.{}", a.folder(&third), new_number());
     plant(&third, &a.vault(), [(list, b"nightbook/2\nlater".to_vec())]);
-    assert!(question(&b, &third).contains("A newer Nightbook shares there too."));
+    assert!(question(&b, &third).contains("A newer version of Vixi Memory shares there too."));
 }
 
 /// Over Tailscale a computer that is off is no error, but nobody else has what it wrote last.

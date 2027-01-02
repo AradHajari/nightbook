@@ -7,7 +7,7 @@ use crate::{
     app::{self, App, Named, Settings},
     cuts::GONE,
     project::NONE,
-    recall::{Question, is_weak, lock, recall, same, shown, telling, words_of},
+    recall::{Hit, Question, heard, is_weak, lock, recall, same, shown, telling, words_of},
     record::{Body, Field, Id, Link, Message, Note, Stamp, Who, now, project_id},
     share::{Needs, Trouble},
     store::{Change, Found, NoteView, Page, ProjectView, SessionView, Store},
@@ -51,8 +51,8 @@ fn stale() -> Error {
     Trouble { text, help: None, needs: Some(Needs::Reading) }.into()
 }
 
-/// The status that says whose fault an error is: nothing is there, something else is there by now, Nightbook could not
-/// read or write, or the question was wrong.
+/// The status that says whose fault an error is: nothing is there, something else is there by now, Vixi Memory could
+/// not read or write, or the question was wrong.
 pub fn status(error: &Error) -> u16 {
     if error.is::<Missing>() {
         404
@@ -182,7 +182,7 @@ pub fn handle(
                 app.change_settings(|settings| settings.read(agent.id, read))?;
                 app.look_now();
             } else {
-                let program = std::env::current_exe()?;
+                let program = crate::home::program()?;
                 agent.connect(yes_or_no(body, "connected")?.then_some(program.as_path()))?;
             }
             app.tell("agents");
@@ -268,7 +268,7 @@ fn state(app: &App) -> Result<Value> {
         .iter()
         .map(|agent| {
             let is_off = agent.is_off();
-            let note = if is_off { Some("Its own settings switch Nightbook off.") } else { agent.note };
+            let note = if is_off { Some("Its own settings switch Vixi Memory off.") } else { agent.note };
             json!({"id": agent.id, "name": agent.name, "installed": agent.is_installed(), "connected": agent.is_connected(),
                    "sessions": by_agent.get(agent.id).unwrap_or(&0), "note": note, "off": is_off,
                    "read": agent.is_readable().then(|| !unread.contains(agent.id))})
@@ -355,7 +355,7 @@ fn note(store: &Store, viewer: Viewer, view: &NoteView) -> Result<Value> {
         "changed": view.changed.word(),
         "strength": strength(store, view)?, "text": note.text, "about": note.about, "project": note.project, "quote": note.quote, "source": view.source,
         "agent": note.agent, "computer": view.computer, "made": note.made, "confirmed": view.confirmed, "accepted": view.accepted,
-        "hidden": view.hidden, "used": used,
+        "hidden": view.hidden, "used": used, "heard": heard(store, view)?,
         "replaces": replaces, "replacedBy": view.replaced_by, "conflictsWith": view.conflicts_with,
     }))
 }
@@ -534,7 +534,7 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
     let telling = telling(&terms);
     let question = Question { text: words.into(), project, chats, ..Question::default() };
     let mut hits = vec![];
-    let mut weak = false;
+    let (mut weak, mut near) = (false, None);
     // While the person types, only words count: all that tell something, and the last one may be unfinished.
     if is_on("typing") {
         let store = lock(&app.store);
@@ -554,14 +554,25 @@ fn search(app: &App, viewer: Viewer, query: &HashMap<String, String>, project: O
             }
         }
     } else {
+        // The person knows what they look for. What only perhaps matters to it is for the apps.
         let answer = recall(&app.store, app.models(), &question)?;
+        let (far, answer): (Vec<_>, Vec<_>) = answer.into_iter().partition(|hit| hit.far);
         weak = is_weak(&answer);
         let store = lock(&app.store);
-        for one in &answer {
-            hits.push(hit(&store, viewer, &one.found, one.session.as_ref(), one.range.clone(), &telling, false)?);
-        }
+        let all = |some: &[Hit]| -> Result<Vec<Value>> {
+            let shown =
+                |one: &Hit| hit(&store, viewer, &one.found, one.session.as_ref(), one.range.clone(), &telling, false);
+            some.iter().map(shown).collect()
+        };
+        hits = all(&answer)?;
+        near = is_on("near").then(|| all(&far)).transpose()?;
     }
-    Ok(json!({"nothing": hits.is_empty(), "weak": weak, "hits": hits, "ms": start.elapsed().as_millis() as u64}))
+    let mut out =
+        json!({"nothing": hits.is_empty(), "weak": weak, "hits": hits, "ms": start.elapsed().as_millis() as u64});
+    if let Some(near) = near {
+        out["near"] = near.into();
+    }
+    Ok(out)
 }
 
 /// Where words of the question are in a text, in bytes, in any of their forms. With `typing`, the last word may be
@@ -1240,7 +1251,7 @@ mod tests {
         let (_home, app) = open();
         let [one, two] = two_that_disagree(&app);
         let to = |place: [&str; 2]| json!([{"id": one.id, "place": place}]);
-        ask(&app, "POST", "places", json!({"notes": to(["Me", "Calendar"]), "agent": "nightbook"})).unwrap();
+        ask(&app, "POST", "places", json!({"notes": to(["Me", "Calendar"]), "agent": "vixi-memory"})).unwrap();
         assert!(!knows(&app, "Calendar"), "It came from a file");
         let answer = ask(&app, "POST", "places", json!({"notes": to(["Work", "Plans"])})).unwrap();
         assert!(knows(&app, "Plans") && !view(&app, &one).confirmed);

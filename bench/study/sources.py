@@ -5,7 +5,7 @@ The decisions are ours and by hand; the rest comes from the Hub's lists saved in
 import json, os
 from pathlib import Path
 
-HUB = Path(os.environ.get("STUDY", Path.home() / "dev/nightbook-study")) / "hub"
+HUB = Path(os.environ.get("STUDY", Path.home() / "dev/vixi-memory-study")) / "hub"
 # "project" names the project where the logs give only a place such as Downloads and the dataset is about one project.
 # "publisher" joins two exports of one person's work.
 USED = {

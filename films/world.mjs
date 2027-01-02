@@ -1,4 +1,4 @@
-// The made-up world of Mara, who writes small software: her own home folder, her own Nightbook and her own settings for
+// The made-up world of Mara, who writes small software: her own home folder, her own Vixi Memory and her own settings for
 // every agent. Nothing in it touches the memory or the settings of the person who runs this.
 
 import { execFile, spawn, spawnSync } from "node:child_process"
@@ -19,7 +19,7 @@ import { basename, join, resolve } from "node:path"
 import { promisify } from "node:util"
 
 const root = resolve(import.meta.dirname, "..")
-export const program = join(root, "target/release/nightbook")
+export const program = join(root, "target/release/vixi-memory")
 
 /** What the agents are told about their work. */
 export const BRIEF =
@@ -34,7 +34,7 @@ export function openWorld(name, home = join(PLACE, name)) {
   return {
     home,
     work: join(home, "fernleaf-shop"),
-    nightbook: join(home, ".nightbook"),
+    memory: join(home, ".vixi/memory"),
     claude: join(home, ".claude"),
     codex: join(home, ".codex"),
     tools: join(home, ".tools"),
@@ -47,9 +47,9 @@ export function makeWorld(name, place, build = program) {
   const { home } = world
   closeWorld(world)
   rmSync(home, { recursive: true, force: true })
-  for (const folder of [world.work, world.nightbook, world.claude, world.codex, world.tools, MODELS])
+  for (const folder of [world.work, world.memory, world.claude, world.codex, world.tools, MODELS])
     mkdirSync(folder, { recursive: true })
-  symlinkSync(MODELS, join(world.nightbook, "models"))
+  symlinkSync(MODELS, join(world.memory, "models"))
   return world
 }
 
@@ -67,16 +67,16 @@ export function worldEnv(world) {
     LANG: "en_US.UTF-8",
     TERM: "xterm-256color",
     COLORTERM: "truecolor",
-    NIGHTBOOK_HOME: world.nightbook,
+    VIXI_MEMORY_HOME: world.memory,
     CLAUDE_CONFIG_DIR: world.claude,
     CODEX_HOME: world.codex,
     // Nothing may open in the browser of the person who runs this.
-    NIGHTBOOK_NO_BROWSER: "1",
+    VIXI_MEMORY_NO_BROWSER: "1",
     ...world.env,
   }
 }
 
-export function nightbook(world, ...args) {
+export function vixi(world, ...args) {
   const run = spawnSync(world.program, args, { env: worldEnv(world), cwd: world.work, encoding: "utf8" })
   if (run.status !== 0) throw new Error(run.stderr || run.stdout)
   return run.stdout.trim()
@@ -84,7 +84,7 @@ export function nightbook(world, ...args) {
 
 /** Everything the program knows, over the same local API its window uses. */
 export async function ask(world, path, body) {
-  const { port, token } = JSON.parse(readFileSync(join(world.nightbook, "process.json"), "utf8"))
+  const { port, token } = JSON.parse(readFileSync(join(world.memory, "process.json"), "utf8"))
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
   const answer = await fetch(`http://127.0.0.1:${port}${path}`, {
     method: body ? "POST" : "GET",
@@ -95,15 +95,15 @@ export async function ask(world, path, body) {
   return answer.json()
 }
 
-/** Stops everything if Nightbook knows other chats than those of Mara, before anybody or any model gets to see them. */
+/** Stops everything if Vixi Memory knows other chats than those of Mara, before anybody or any model gets to see them. */
 export async function onlyMara(world) {
   const { projects } = await ask(world, "/api/chats")
   const strange = projects.filter(({ name }) => name !== basename(world.work))
-  if (strange.length) throw new Error(`Nightbook knows ${strange.length} projects that are not Mara's`)
+  if (strange.length) throw new Error(`Vixi Memory knows ${strange.length} projects that are not Mara's`)
 }
 
 export function closeWorld(world) {
-  if (existsSync(join(world.nightbook, "process.json"))) spawnSync(world.program, ["stop"], { env: worldEnv(world) })
+  if (existsSync(join(world.memory, "process.json"))) spawnSync(world.program, ["stop"], { env: worldEnv(world) })
   // The sign-in is only borrowed.
   rmSync(join(world.codex, "auth.json"), { force: true })
 }
@@ -128,17 +128,17 @@ function lines(command, args, options, take) {
 
 export const which = (name) => spawnSync("which", [name], { encoding: "utf8" }).stdout.trim()
 
-/** Claude Code gets Nightbook and no other tool, so it cannot see anything outside. */
+/** Claude Code gets Vixi Memory and no other tool, so it cannot see anything outside. */
 export function claudeTools(world) {
   const servers = join(world.home, "servers.json")
-  // Claude Code itself has the home folder of the person. Nightbook would read their past conversations there.
+  // Claude Code itself has the home folder of the person. Vixi Memory would read their past conversations there.
   const server = { command: world.program, args: ["mcp"], env: worldEnv(world) }
-  writeFileSync(servers, JSON.stringify({ mcpServers: { nightbook: server } }))
+  writeFileSync(servers, JSON.stringify({ mcpServers: { "vixi-memory": server } }))
   return [
     "--tools",
     "",
     "--allowedTools",
-    "mcp__nightbook",
+    "mcp__vixi-memory",
     "--strict-mcp-config",
     "--mcp-config",
     servers,
@@ -164,7 +164,7 @@ export const claudeEnv = (world) => ({
 })
 
 /**
- * A new session of Claude Code in a terminal, as a person has it. Only then Nightbook takes the words for those of a
+ * A new session of Claude Code in a terminal, as a person has it. Only then Vixi Memory takes the words for those of a
  * person, and a note leads back to them. Gives everything it said and did.
  */
 export async function claude(world, prompt, model) {
@@ -186,7 +186,7 @@ export async function claude(world, prompt, model) {
     return parts.flatMap((part) => {
       if (part.type === "text") return [{ kind: type === "user" ? "person" : "agent", at, text: part.text }]
       if (part.type === "tool_use")
-        return [{ kind: "call", at, tool: part.name.replace("mcp__nightbook__", ""), input: part.input }]
+        return [{ kind: "call", at, tool: part.name.replace("mcp__vixi-memory__", ""), input: part.input }]
       if (part.type !== "tool_result") return []
       const text = [part.content].flat().map((one) => one.text ?? one)
       return [{ kind: "result", at, text: text.join("\n") }]
@@ -226,8 +226,8 @@ export async function codex(world, prompt, model, goesOn = false) {
   symlinkSync(join(homedir(), ".codex/auth.json"), auth)
   writeFileSync(
     join(world.codex, "config.toml"),
-    `model = "${model}"\n\n[mcp_servers.nightbook]\ncommand = "${program}"\nargs = ["mcp"]\n` +
-      `env = { NIGHTBOOK_HOME = "${world.nightbook}" }\ndefault_tools_approval_mode = "approve"\n`,
+    `model = "${model}"\n\n[mcp_servers.vixi-memory]\ncommand = "${program}"\nargs = ["mcp"]\n` +
+      `env = { VIXI_MEMORY_HOME = "${world.memory}" }\ndefault_tools_approval_mode = "approve"\n`,
   )
   const events = [{ kind: "person", at: 0, text: prompt }]
   const env = worldEnv(world)

@@ -1189,7 +1189,7 @@ impl World {
                 let looks =
                     list.member(&writer).is_some() || is_former && (!name.has_records() || machine.id() == owner.id());
                 assert!(
-                    !looks || machine.says("A newer Nightbook shares here too."),
+                    !looks || machine.says("A newer version of Vixi Memory shares here too."),
                     "{} {}/{}",
                     machine.name,
                     name.folder,

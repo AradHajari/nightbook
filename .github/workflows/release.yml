@@ -53,23 +53,23 @@ jobs:
           mkdir out
           cp LICENSE THIRD-PARTY.txt out/
           if [ "$RUNNER_OS" = Windows ]; then
-            cp target/release/nightbook.exe out/
+            cp target/release/vixi-memory.exe out/
             # A fresh Windows has no C++ runtime from Microsoft, and others may have one that is too old.
             studio="$(cygpath "$PROGRAMFILES")/Microsoft Visual Studio"
             newest=$(cd "$studio" && ls -d */*/VC/Redist/MSVC/*/"${RUNNER_ARCH,,}"/Microsoft.VC*.CRT | sort -t / -k 6V | tail -1)
             cd "$studio/$newest"
             cp msvcp140.dll msvcp140_1.dll vcruntime140.dll vcruntime140_1.dll "$GITHUB_WORKSPACE/out/"
             cd "$GITHUB_WORKSPACE"
-            powershell -NoProfile -Command "Compress-Archive out/* nightbook-$TARGET.zip"
+            powershell -NoProfile -Command "Compress-Archive out/* vixi-memory-$TARGET.zip"
           else
-            cp target/release/nightbook out/
-            tar -czf "nightbook-$TARGET.tar.gz" -C out .
+            cp target/release/vixi-memory out/
+            tar -czf "vixi-memory-$TARGET.tar.gz" -C out .
           fi
       - name: Install
         if: runner.os != 'Windows'
         run: |
-          shasum -a 256 nightbook-* > SHA256SUMS
-          NIGHTBOOK_RELEASES="file://$PWD" sh install.sh
+          shasum -a 256 vixi-memory-* > SHA256SUMS
+          VIXI_MEMORY_RELEASES="file://$PWD" sh install.sh
       - name: Install without the C++ runtime of this Windows
         if: runner.os == 'Windows'
         shell: powershell
@@ -78,16 +78,16 @@ jobs:
             $file = "$env:SystemRoot\System32\$name.dll"
             if (Test-Path $file) { Rename-Item $file "$name.away" }
           }
-          $zip = Get-Item nightbook-*.zip
+          $zip = Get-Item vixi-memory-*.zip
           Set-Content SHA256SUMS "$((Get-FileHash $zip).Hash)  $($zip.Name)"
-          $env:NIGHTBOOK_RELEASES = $PWD
+          $env:VIXI_MEMORY_RELEASES = $PWD
           ./install.ps1
-          & "$env:LOCALAPPDATA\Programs\Nightbook\nightbook.exe" status
+          & "$env:LOCALAPPDATA\Programs\vixi-memory\vixi-memory.exe" status
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
-          path: nightbook-*
+          path: vixi-memory-*
           if-no-files-found: error
   draft:
     needs: build
@@ -101,11 +101,11 @@ jobs:
         with:
           pattern: "*-*"
           merge-multiple: true
-      - run: sha256sum nightbook-* > SHA256SUMS
+      - run: sha256sum vixi-memory-* > SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: nightbook-*
+          subject-path: vixi-memory-*
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Nightbook ${TAG#v}" --generate-notes nightbook-* SHA256SUMS
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Vixi Memory ${TAG#v}" --generate-notes vixi-memory-* SHA256SUMS

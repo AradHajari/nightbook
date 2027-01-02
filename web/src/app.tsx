@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { asProblem, followChanges, type Problem } from "./api/client"
-import { NightbookProvider } from "./nightbook"
+import { VixiMemoryProvider } from "./vixi-memory"
 import { Connecting, Door } from "./start/door"
 import { Window } from "./window"
 
@@ -38,8 +38,8 @@ export function App({ enter, again }: { enter: () => Promise<boolean>; again: ()
     return <Door problem={problem} again={again} />
   }
   return (
-    <NightbookProvider isOffline={problem?.offline ?? false}>
+    <VixiMemoryProvider isOffline={problem?.offline ?? false}>
       {reached ? <Window offline={problem?.offline ? problem : null} /> : <Connecting />}
-    </NightbookProvider>
+    </VixiMemoryProvider>
   )
 }

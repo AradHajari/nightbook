@@ -13,13 +13,15 @@ pub struct Node {
 
 enum Kind {
     Object(Vec<Member>),
-    Array(Vec<Node>),
+    /// With where the comma after each ends, as in [`Member`].
+    Array(Vec<Node>, Vec<Option<usize>>),
     Plain,
 }
 
 struct Member {
     key: String,
-    start: usize,
+    /// Where that name is, with its quotes.
+    name: Range<usize>,
     value: Node,
     /// Where the comma after it ends, if it has one.
     comma: Option<usize>,
@@ -44,11 +46,40 @@ impl Node {
     }
 
     pub fn elements(&self) -> &[Node] {
-        if let Kind::Array(elements) = &self.kind { elements } else { &[] }
+        if let Kind::Array(elements, _) = &self.kind { elements } else { &[] }
     }
 
     fn members(&self) -> &[Member] {
         if let Kind::Object(members) = &self.kind { members } else { &[] }
+    }
+
+    /// Where each member or element is, and where the comma after it ends.
+    fn parts(&self) -> Vec<(Range<usize>, Option<usize>)> {
+        match &self.kind {
+            Kind::Object(members) => {
+                members.iter().map(|one| (one.name.start..one.value.span.end, one.comma)).collect()
+            }
+            Kind::Array(elements, commas) => {
+                elements.iter().zip(commas).map(|(one, comma)| (one.span.clone(), *comma)).collect()
+            }
+            Kind::Plain => vec![],
+        }
+    }
+
+    /// What the members of an object are called, and where those names are.
+    pub fn names(&self) -> impl Iterator<Item = (&str, Range<usize>)> {
+        self.members().iter().map(|member| (member.key.as_str(), member.name.clone()))
+    }
+
+    /// Every value in it that has a name, with that name.
+    pub fn named(&self) -> Vec<(&str, &Node)> {
+        let mut found = vec![];
+        for Member { key, value, .. } in self.members() {
+            found.push((key.as_str(), value));
+            found.extend(value.named());
+        }
+        found.extend(self.elements().iter().flat_map(Node::named));
+        found
     }
 
     fn position(&self, key: &str) -> Result<Option<usize>> {
@@ -80,7 +111,7 @@ pub fn insert(text: &str, object: &Node, key: &str, value: &serde_json::Value) -
         let outside = indent(text, open);
         // One step to the right, as wide as the first one in the file.
         let step = text.lines().skip(1).map(|line| indent(line, 0)).find(|step| !step.is_empty()).unwrap_or("  ");
-        let inside = last.map_or_else(|| format!("{outside}{step}"), |last| indent(text, last.start).to_string());
+        let inside = last.map_or_else(|| format!("{outside}{step}"), |last| indent(text, last.name.start).to_string());
         let mut pretty = Vec::new();
         let format = serde_json::ser::PrettyFormatter::with_indent(step.as_bytes());
         serde::Serialize::serialize(value, &mut serde_json::Serializer::with_formatter(&mut pretty, format))?;
@@ -96,32 +127,43 @@ pub fn insert(text: &str, object: &Node, key: &str, value: &serde_json::Value) -
     Ok(new + &text[place..])
 }
 
+/// Gives a member another name.
+pub fn rename(text: &str, object: &Node, key: &str, new: &str) -> Result<String> {
+    let Some(n) = object.position(key)? else { return Ok(text.into()) };
+    let Range { start, end } = object.members()[n].name;
+    Ok(format!("{}{}{}", &text[..start], serde_json::to_string(new)?, &text[end..]))
+}
+
 /// Takes a member out, with its line.
 pub fn remove(text: &str, object: &Node, key: &str) -> Result<String> {
-    let members = object.members();
-    let Some(n) = object.position(key)? else { return Ok(text.into()) };
-    let Member { start, value, comma, .. } = &members[n];
-    let before = n.checked_sub(1).map(|n| &members[n]);
-    let gap = before.and_then(|before| before.comma).unwrap_or(object.span.start + 1);
-    let end = comma.unwrap_or(value.span.end);
+    Ok(object.position(key)?.map_or_else(|| text.into(), |n| remove_at(text, object, n)))
+}
+
+/// Takes out one member or element, by its number.
+pub fn remove_at(text: &str, list: &Node, n: usize) -> String {
+    let parts = list.parts();
+    let (Range { start, end }, comma) = parts[n].clone();
+    let comma_before = n.checked_sub(1).and_then(|n| parts[n].1);
+    let gap = comma_before.unwrap_or(list.span.start + 1);
+    let end = comma.unwrap_or(end);
     let rest = &text[end..];
     let blank = rest.len() - rest.trim_start_matches([' ', '\t']).len();
     let ends_line = rest[blank..].starts_with(['\n', '\r']);
     // A comment before it that runs to the end of its line must not swallow what follows.
-    let (start, end) = if ends_line || comma.is_none() && !text[gap..*start].contains("//") {
-        (gap + text[gap..*start].trim_end().len(), end)
+    let (start, end) = if ends_line || comma.is_none() && !text[gap..start].contains("//") {
+        (gap + text[gap..start].trim_end().len(), end)
     } else {
-        (*start, end + blank)
+        (start, end + blank)
     };
     let mut head = text[..start].to_string();
-    if let (Some(comma_before), None) = (before.and_then(|before| before.comma), comma) {
+    if let (Some(comma_before), None) = (comma_before, comma) {
         head.remove(comma_before - 1);
     }
     let mut rest = &text[end..];
-    if members.len() == 1 && start == object.span.start + 1 {
+    if parts.len() == 1 && start == list.span.start + 1 {
         rest = rest.trim_start();
     }
-    Ok(head + rest)
+    head + rest
 }
 
 /// The white space at the start of the line that holds `at`.
@@ -171,16 +213,18 @@ impl Scan<'_> {
                 let members = self.list(b'}', |scan| {
                     let start = scan.at;
                     let key = serde_json::from_str(scan.plain()).context("It is not valid JSON")?;
+                    let name = start..scan.at;
                     scan.space()?;
                     ensure!(scan.next() == Some(b':'), "It is not valid JSON");
                     scan.at += 1;
-                    Ok(Member { key, start, value: scan.value(depth + 1)?, comma: None })
+                    Ok(Member { key, name, value: scan.value(depth + 1)?, comma: None })
                 })?;
                 Kind::Object(members.into_iter().map(|(member, comma)| Member { comma, ..member }).collect())
             }
             Some(b'[') => {
                 let elements = self.list(b']', |scan| scan.value(depth + 1))?;
-                Kind::Array(elements.into_iter().map(|(element, _)| element).collect())
+                let (elements, commas) = elements.into_iter().unzip();
+                Kind::Array(elements, commas)
             }
             _ => {
                 serde_json::from_str::<IgnoredAny>(self.plain()).context("It is not valid JSON")?;
@@ -266,6 +310,21 @@ mod tests {
             let removed = remove(old, &parse(old).unwrap(), "x").unwrap();
             assert_eq!(removed, new);
             parse(&removed).unwrap();
+        }
+    }
+
+    #[test]
+    fn an_element_goes_from_anywhere() {
+        for (old, new) in [
+            ("[\"x\", 1]", "[1]"),
+            ("[1, \"x\"]", "[1]"),
+            ("[\"x\"]", "[]"),
+            ("[\n  1, // one\n  \"x\", // x\n  2,\n]", "[\n  1, // one\n  // x\n  2,\n]"),
+            ("[\n  1,\n  \"x\"\n]", "[\n  1\n]"),
+        ] {
+            let list = parse(old).unwrap();
+            let n = list.elements().iter().position(|one| old[one.span.clone()] == *"\"x\"").unwrap();
+            assert_eq!(remove_at(old, &list, n), new);
         }
     }
 

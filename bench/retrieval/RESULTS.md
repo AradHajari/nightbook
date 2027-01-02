@@ -60,7 +60,7 @@ over questions. *hit@8* and *MRR* count messages, as recall-eval does. *250 … 
 message in the context at that many o200k tokens; every excerpt pays 20 tokens for its label. `+Q` means the question is
 read before the answer. `whole` is BM25 over whole messages, `dense` is cosine over passages.
 
-Our words equal those of SQLite in more than 99.7% of cases (`words.log`). To run it again, set `NIGHTBOOK_LAB` to a folder
+Our words equal those of SQLite in more than 99.7% of cases (`words.log`). To run it again, set `VIXI_MEMORY_LAB` to a folder
 with `data/recall-eval` and `data/longmemeval`, install `PyStemmer` next to the
 other packages, then run `prep.py`, `prep2.py`, `prep_longmemeval.py`, `q1` … `q8`, and `program.py` for the program itself. `asked.py`, `q9_misses.py` and
 `q10_notes.py` also need the queries in `results/`.
@@ -670,8 +670,8 @@ most 3 below the best. Past chats are searched too unless one is clearly about i
 | other memories shown, in all | 2 | 2 | 24 |
 | past chats searched too | 14 | 17 | 88 |
 
-All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. A memory that is not about the
-question is worse than none, so the bar for them is higher than for past chats. The agents' queries are the 32
+All down to -6 would find 22 and 30, with one that is about something else for 7 and 21 of them. One that is about something
+else must not pass for an answer, so the bar is higher than for past chats. What is below it may still matter: see section 10. The agents' queries are the 32
 different ones of `asked_short.jsonl` about the rules, and the 96 others in it ask for what no rule says.
 
 **What to know before trusting it**
@@ -707,3 +707,60 @@ right answer got lost by that.
 
 The card in a chat shows the same memories. Only those that answer clearly would leave it empty for 27 of the 50 questions whose answer
 had the right memory, now for 5. The price: for the 96 about something else, 15 wrong memories are on a card, and not 2.
+
+## 10. What matters without being asked for
+
+Asked: does an app get the memories that matter to an everyday request which does not name them? "Is vegetarian" does not answer "What
+should I cook tonight?". Until 0.2 a memory came back only if the reranker found that it answers the query, so the dinner had chicken in it.
+
+Two made-up people, *a* with 100 memories and *b* with 130, and 133 requests to an assistant that say nothing of the memory. To 105 of
+them one or two memories matter, and to the other 28 none does. *a* was written by the one who built the rule, *b* by another model that did not know it. Each
+request is looked up in four ways: with the person's words, with key words as an app would write them, with a question, and with the words
+and the key words together. Those words are in the sets. And as two models ask, Claude Haiku and Claude Sonnet, who were told only what
+`recall` says of itself and wrote a query for each request. The program itself,
+`cargo run --release --example everyday -- MODELS` (`everyday_a.log`, `everyday_b.log`, `everyday_ab.log`):
+
+| of what matters, in the answer | *a*: before | *a*: **now** | *b*: before | *b*: **now** |
+|---|---|---|---|---|
+| models: the person's words | 2% | **77%** | 9% | **83%** |
+| models: key words | 6% | **92%** | 47% | **95%** |
+| models: a question | 44% | **86%** | 53% | **80%** |
+| models: words and key words | 3% | **91%** | 38% | **97%** |
+| models: as Haiku asks | 5% | **92%** | 27% | **93%** |
+| models: as Sonnet asks | 8% | **97%** | 30% | **89%** |
+| words alone: the person's words | 6% | **45%** | 6% | **41%** |
+| words alone: key words | 64% | **67%** | 74% | **84%** |
+| words alone: a question | 38% | **77%** | 43% | **69%** |
+| words alone: words and key words | 9% | **72%** | 21% | **84%** |
+
+**Built: an app gets the nearest memories until there are 16, also if none of them answers.** Their order is made of two, the nearest in
+meaning and the best for the reranker. That one reads the 24 nearest in meaning and the best 8 others. Taking the first 32 of both
+searches together lost a fifth of what the person's own words find, because "What should I do tonight?" shares its words with many
+memories. Reading 100 found no more and took three times as long, and with 12 in the answer it was 71 to 94%. The description of `recall`
+asks for the words and the key words together.
+
+*Before* is version 0.2.1 itself on the same files, and for the two models the old rule in this version. The logs count all of it by that
+rule, which gives one pair more. **As Claude asks, 292 of 316 pairs are found, 92%, before 19%.**
+
+**What it costs**: an answer has 430 to 460 tokens in the mean, where "Nothing about this" was one line. Every request pays for it, and gets 16
+memories, also each of the 28 to which none matters. With the words and the key words 149 of the 158 pairs were found, and everything for 96 of the
+105 requests, and 7% of all that was shown mattered. So they stand under "Others that may matter here", after those that answer. A bar for them
+was tried: one that leaves out a third where nothing matters loses 1 point of what does, and was not worth another number that depends on
+the language.
+
+**What a person sees.** The card in a chat names what answers. If nothing does, it names those of the first four others that reach a score of -7.5, as
+what may matter. As Claude asks, one that matters is on the card for 118 of 210 requests, and for 17 of the 56 to which nothing matters there is one all
+the same. A lower bar, -8, would name one for more of both: it was tried on the recorded scores.
+
+**One that must not be missing.** In a chat about Thai food an app did not hear of the allergy to shellfish, with 12 memories in the answer. More
+memories make that rarer and never impossible. So there is one topic, `Me › Must know`, that comes with every answer, besides the 16, and first in the
+text that each chat begins with. It holds what the person approved, or the words they typed themselves. Recognising such a sentence by its meaning was tried: insulin and epilepsy came out below harmless ones.
+
+**What to know before trusting it**
+
+- What matters was decided by whoever wrote the set, and a cook may see it differently. 64 and 94 pairs of a request and a memory are few.
+- The more memories, the more is missed: with those of both people in one memory of 230 it is 82 and 84% as the two models ask, 89% for
+  the words and key words, 87, 78 and 67% for the other three. More than that was not measured.
+- Topics were tried: a memory counts more if others of its topic are near. It moved one or two pairs in either direction, so it is not built.
+- Whether an app looks at all is up to its model. In 84 chats, every fifth request to Claude Haiku, Claude Sonnet, Gemini Helium and GPT Luna in
+  their own apps, 82 looked before they answered, and 77 had everything that mattered.

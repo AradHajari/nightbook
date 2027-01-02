@@ -3,7 +3,7 @@ import { api, asProblem, type Problem } from "../api/client"
 import type { Note, NoteChange } from "../api/types"
 import { inkOf } from "../map/colours"
 import { topicId, type Tree } from "../map/tree"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Choice } from "../parts/choice"
 import { Icon } from "../parts/icon"
 import { Failed } from "../parts/parts"
@@ -22,7 +22,7 @@ const NEAR = 60
 
 /** Another sentence makes another memory, and the old one stays readable as what it replaced. */
 export function EditMemory({ draft, tree }: { draft: Draft; tree: Tree }) {
-  const { actions, tell } = useNightbook()
+  const { actions, tell } = useVixiMemory()
   const note = draft.from
   const id = note?.id ?? NEW
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -131,7 +131,7 @@ export function EditMemory({ draft, tree }: { draft: Draft; tree: Tree }) {
       </label>
       {left <= NEAR && (
         <p className={left < 0 ? "too-long" : "quiet"} role="status">
-          {left < 0 ? `${count(-left, "letter")} too many` : `${count(left, "letter")} left`}
+          {left < 0 ? `${count(-left, "character")} too many` : `${count(left, "character")} left`}
         </p>
       )}
       <Choice

@@ -10,7 +10,7 @@
     plain            the app does not tell its colours
     width=380        a narrower chat
     ticket=empty     another made-up memory
-    calls            the agent used the memory six times, with a card at each
+    calls            the agent used the memory seven times, with a card at each
     calls=none       the same without calls: `makeCall` in the console adds one
 -->
 <html lang="en">
@@ -116,7 +116,7 @@
       }).then((response) => response.json())
 
       window.ask = async (method, path, body) => {
-        if (window.asleep) throw new Error("Nightbook is stopped.")
+        if (window.asleep) throw new Error("Vixi Memory is stopped.")
         const response = await fetch(path, {
           method,
           headers: { Authorization: `Bearer ${token}` },
@@ -139,8 +139,8 @@
       /** Puts one window into the chat, as the app does for a tool call. `input` and `result` reach it once each. */
       function embed(address, to = chat) {
         const place = document.createElement("div")
-        place.innerHTML = `<div class="bar">Nightbook <button>Leave</button></div>
-          <iframe title="Nightbook" sandbox="allow-scripts allow-forms"></iframe>`
+        place.innerHTML = `<div class="bar">Vixi Memory <button>Leave</button></div>
+          <iframe title="Vixi Memory" sandbox="allow-scripts allow-forms"></iframe>`
         to.append(place)
         const frame = place.querySelector("iframe")
         const told = []
@@ -172,11 +172,11 @@
             protocolVersion: "2026-01-26",
             hostInfo: { name: "A chat", version: "1" },
             hostCapabilities: { openLinks: {}, serverResources: {}, serverTools: {} },
-            hostContext: { ...look(), ...(canWrite && { nightbook: { write: true } }) },
+            hostContext: { ...look(), ...(canWrite && { "vixi-memory": { write: true } }) },
           }),
           "resources/read": async ({ uri }) => {
             if (window.mute) await new Promise(() => {})
-            const path = uri.replace("ui://nightbook/api/", "")
+            const path = uri.replace("ui://vixi-memory/api/", "")
             const hidden = path.includes("hidden=true")
             if (!canWrite && (hidden || !READABLE.test(path)))
               throw new Error("There is nothing at this address.")
@@ -232,13 +232,13 @@
         const box = document.createElement("div")
         box.className = "call"
         chat.append(box)
-        add("tool", `nightbook · ${name}`, box)
+        add("tool", `vixi-memory · ${name}`, box)
         const { tell } = embed("/host/window?call", box)
         tell("ui/notifications/tool-input", { arguments: asks })
         const finish = (given) => tell("ui/notifications/tool-result", given)
         if (result === null) return { finish: (given) => finish(given) }
         const given = result ?? (await answer())
-        const did = given._meta?.["nightbook/activity"]
+        const did = given._meta?.["vixi-memory/activity"]
         if (did && old) did.at -= 86_400_000
         finish(given)
         return did
@@ -264,7 +264,7 @@
             place: "Projects/Tidemark",
           },
         })
-        const [{ id }] = _meta["nightbook/activity"].notes
+        const [{ id }] = _meta["vixi-memory/activity"].notes
         await makeCall("remember", { id, place: "Projects/Tidemark/Charts" })
         add("", "Saved both.")
         add("asked", "Did we ever talk about radar? And forget the tile server, I turned it off.")
@@ -272,6 +272,9 @@
         const { hits } = await window.ask("GET", "/api/search?q=map+tiles")
         await makeCall("forget", { id: hits[0].id })
         add("", "Nothing about radar, and the tile server is forgotten.")
+        add("asked", "Recommend music for the long drive on Saturday.")
+        await makeCall("recall", { query: "Recommend music for a long drive" })
+        add("", "Something ambient then, without words.")
       }
 
       if (asked.has("width")) chat.style.maxWidth = `${asked.get("width")}px`
@@ -280,7 +283,7 @@
         if (asked.get("calls") !== "none") await talk()
       } else {
         add("asked", "What did we decide about the charts?")
-        add("tool", "Used Nightbook")
+        add("tool", "Used Vixi Memory")
         const { tell, change } = embed("/host/window")
         const query = asked.get("query")
         tell("ui/notifications/tool-input", { arguments: query ? { query } : {} })

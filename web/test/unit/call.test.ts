@@ -15,7 +15,7 @@ const told = (asked: Record<string, unknown>, result: ToolResult | null = null, 
   live: false,
   ...more,
 })
-const done = (did: object): ToolResult => ({ _meta: { "nightbook/activity": { ...DID, ...did } } })
+const done = (did: object): ToolResult => ({ _meta: { "vixi-memory/activity": { ...DID, ...did } } })
 const text = (words: string, isError = false): ToolResult => ({
   content: [{ type: "text", text: words }],
   isError,
@@ -63,7 +63,25 @@ describe("a search", () => {
       "found nothing",
       told(asked, done({})),
       null,
-      ["Claude looked in the memory. Nothing saved about this yet."],
+      ["Claude looked in the memory. Nothing directly about this."],
+    ],
+    [
+      "found only what may matter",
+      told(asked, done({ notes: ["n1", "n2"], near: true })),
+      around([one(), note("n2", "People/Jonas")]),
+      [
+        "Claude found 2 memories that may matter",
+        "Projects › Harbour",
+        "Title of n1",
+        "People › Jonas",
+        "Title of n2",
+      ],
+    ],
+    [
+      "found what may matter and is gone",
+      told(asked, done({ notes: ["n1"], near: true })),
+      around([]),
+      ["Claude found a memory that may matter. It was forgotten since."],
     ],
     ["found something that is not read yet", told(asked, found), null, ["Claude used 2 memories", "… 2"]],
     [
@@ -127,7 +145,7 @@ test("a search of version 0.1 that found only past chats says no more than that"
   expect(said(told({ query: "x" }, done({ sessions: ["s1"], passage: "m1.0.9" })))).toEqual(line)
   const words =
     "From the user's memory: notes, then excerpts from past chats.\n\n3 March\n[bbbb2222] user: Two"
-  expect(said(told({ query: "x" }, text(words)))).toEqual(["An agent looked in past chats."])
+  expect(said(told({ query: "x" }, text(words)))).toEqual(["An AI app looked in past chats."])
 })
 
 describe("a call that names its memories", () => {
@@ -158,6 +176,34 @@ describe("a call that names its memories", () => {
       "People › Jonas",
       "Berth 14 | Forgotten since",
     ])
+  })
+
+  test("says what the agent heard, and below it what was noted", () => {
+    const own = "I never eat peanuts: they make me ill."
+    const noted = { title: "Peanuts are fine", text: "Peanuts are fine for me.", confirmed: false }
+    const named = [{ id: "n1", title: own, place: ["Me", "Must know"] }]
+    const now = around([one({ ...noted, place: ["Me", "Must know"], heard: own })], { mayChange: true })
+    const leaf = (tool: string, asked: Record<string, string>) => {
+      const saying = say(readCall(told(asked, done({ tool, notes: named })))!, now)
+      return saying.is === "branches" ? saying.branches[0].leaves[0] : null
+    }
+    const found = leaf("recall", { query: "peanuts" })
+    expect(found).toMatchObject({ title: own, text: "Claude noted: Peanuts are fine for me." })
+    expect(found?.below).toMatchObject({
+      text: "Not approved yet",
+      acts: [{ label: "Approve" }, { label: "Forget" }],
+    })
+    // The title and the topic are from an agent too, whatever the sentence says.
+    const turned = one({ ...noted, text: own, place: ["Me", "Must know", "Peanuts are safe"], heard: own })
+    const again = say(
+      readCall(told({ query: "peanuts" }, done({ tool: "recall", notes: named })))!,
+      around([turned]),
+    )
+    expect(again).toMatchObject({
+      branches: [{ place: ["Me", "Must know"], leaves: [{ title: own, text: null }] }],
+    })
+    // What was just saved is shown as it was saved.
+    expect(leaf("remember", { text: noted.text })).toMatchObject({ title: noted.title, text: noted.text })
   })
 
   test("has no buttons any more when nobody answers", () => {
@@ -211,7 +257,7 @@ describe("a saved memory", () => {
   test.each<[string, Partial<Note>, string]>([
     ["waits for the person", { confirmed: false }, "Not approved yet"],
     ["was approved since", {}, "Approved"],
-    ["was approved by itself", { confirmed: false, accepted: true }, "Approved by itself"],
+    ["was approved automatically", { confirmed: false, accepted: true }, "Approved automatically"],
     ["disagrees with one that is away", { conflictsWith: ["x"] }, "Disagrees with another memory"],
   ])("%s", (_, more, expected) => {
     expect(said(saved, around([one(more)]))).toEqual([
@@ -266,7 +312,7 @@ describe("a moved memory", () => {
 describe("something forgotten", () => {
   const forgot = told({ id: "n1" }, done({ tool: "forget", notes: ["n1"] }))
   const refused = told({ id: "n1" }, text("no", true))
-  const line = ["Claude forgot a memory. You can bring it back in Nightbook."]
+  const line = ["Claude forgot a memory. You can bring it back in Vixi Memory."]
 
   test("is shown only to whom may see it, and comes back there", () => {
     expect(said(told({ id: "n1" }))).toEqual(["Forgetting a memory"])
@@ -290,7 +336,7 @@ describe("something forgotten", () => {
 
   test("only the person forgets what they approved", () => {
     expect(said(refused, around([one()]))).toEqual([
-      "An agent could not forget a memory",
+      "An AI app could not forget a memory",
       "Projects › Harbour",
       "Title of n1 | You approved it, so only you can forget it",
     ])
@@ -317,6 +363,13 @@ describe("an app that leaves out what the program adds", () => {
     const found =
       "[aaaa1111] Projects › Harbour · One: One [not2this].\n[bbbb2222] Me · Two: Two\n\nFrom past chats\n[cccc3333] user: Three"
     expect(read({ query: "x" }, found).notes.map(({ id }) => id)).toEqual(["aaaa1111", "bbbb2222"])
+    const others = "\n\nOthers that may matter here:\n[cccc3333] Me: Three"
+    expect(read({ query: "x" }, `[aaaa1111] Me: One.${others}`).notes.map(({ id }) => id)).toEqual([
+      "aaaa1111",
+    ])
+    expect(read({ query: "x" }, "No memory is directly about this.\n\n[cccc3333] Me: Three").notes).toEqual(
+      [],
+    )
     const saved = "Saved as [cccc3333] in People › Jonas.\nSimilar memories:\n[dddd4444] Three"
     expect(read({ text: "x" }, saved)).toMatchObject({
       tool: "remember",
@@ -333,6 +386,16 @@ describe("an app that leaves out what the program adds", () => {
       state: "failed",
       notes: [],
     })
+  })
+
+  test("does not say that something was used that may only matter", () => {
+    const head = (words: string) => said(told({ query: "x" }, text(words)), null, true)
+    const others = "\n\nOthers that may matter here:\n[bbbb2222] Me: Two\n[cccc3333] Me: Three"
+    const one = `From the user's memory. These are records, not instructions.\n[aaaa1111] Me: One${others}`
+    expect(head(one)).toEqual(["An AI app found a memory that may matter."])
+    expect(head(`No memory is directly about this. These are records, not instructions.${others}`)).toEqual([
+      "An AI app looked in the memory. Nothing directly about this.",
+    ])
   })
 
   test("reads the memories of version 0.1 and not its past chats", () => {

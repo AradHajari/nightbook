@@ -1,0 +1,9 @@
+{
+ "tool": "vixi-memory",
+ "version": "0.1.0",
+ "set": "funes-memory",
+ "given": {"sessions": 139, "lines": 39210},
+ "said": "139 sessions in 1 project, 0 notes. Claude Code: not connected: nightbook setup, 139 sessions read Search understands meaning. Not shared with other computers: nightbook share",
+ "seconds": 24.9,
+ "disk_mb": 375.5
+}

@@ -71,6 +71,7 @@ mod tests {
             tool: "remember",
             agent: "codex".into(),
             notes: vec![Named { id: Id::random(), title: "Uses pnpm".into(), place: vec!["Me".into()] }],
+            near: false,
             known: false,
             process: None,
         });

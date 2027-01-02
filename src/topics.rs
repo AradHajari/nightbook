@@ -13,6 +13,9 @@ pub const SECTIONS: [&str; 7] = ["Me", "How I work", "Taste", "People", "Work", 
 /// What nobody has put anywhere yet.
 pub const UNSORTED: &str = "Unsorted";
 const PROJECTS: &str = "Projects";
+/// What is in this topic comes with every answer, whatever that is about: no search finds an allergy for "Where shall we
+/// eat?" every time.
+pub const MUST_KNOW: [&str; 2] = ["Me", "Must know"];
 
 const TITLE: usize = 60;
 const NAME: usize = 40;
@@ -135,6 +138,10 @@ pub fn is_in(place: &[String], other: &[String]) -> bool {
     place.len() >= other.len() && place.iter().zip(other).all(|(one, other)| is_same(one, other))
 }
 
+pub fn is_must_know(place: &[String]) -> bool {
+    is_in(place, &MUST_KNOW.map(String::from))
+}
+
 fn fold(name: &str) -> String {
     text::one_line(name).to_lowercase()
 }
@@ -169,7 +176,12 @@ pub fn names(about: Vec<String>) -> Vec<String> {
 
 /// The names without spaces around them. Empty if it says that the memory is not sorted.
 pub fn checked(place: &[String]) -> Result<Vec<String>> {
-    let place: Vec<String> = place.iter().map(|name| text::one_line(name)).filter(|name| !name.is_empty()).collect();
+    let mut place: Vec<String> =
+        place.iter().map(|name| text::one_line(name)).filter(|name| !name.is_empty()).collect();
+    // Somebody who names only the topic means this one.
+    if place.first().is_some_and(|name| is_same(name, MUST_KNOW[1])) {
+        place.splice(..1, MUST_KNOW.map(String::from));
+    }
     if place.len() > DEEP {
         bail!("A place has at most {DEEP} names, such as Projects/Harbor/Payments");
     }

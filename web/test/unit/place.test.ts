@@ -45,6 +45,14 @@ describe("where something can go", () => {
     expect(ids("Projects/Harbour")).toEqual(["Projects › Harbour", "Projects › Harbour › Tides"])
   })
 
+  test("what every answer brings is always offered, and its name alone means it", () => {
+    for (const text of ["", "must", "Must know", "me / must know"])
+      expect(ids(text)[0], text).toBe("Me › Must know")
+    for (const text of ["must KNOW", "me / must know"]) expect(ids(text)).toEqual(["Me › Must know"])
+    expect(asWritten(["must know"], tree)).toEqual(["Me", "Must know"])
+    expect(ids("must know", ["Me", "Must know"])).toEqual([])
+  })
+
   test("a topic with topics in it does not go too deep", () => {
     expect(heightOf(at("Projects", "Harbour"))).toBe(2)
     expect(ids("", ["Projects"], 1).every((name) => !name.includes("›"))).toBe(true)

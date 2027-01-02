@@ -22,6 +22,6 @@ export default defineConfig({
     command: "npm run build && npm run demo -- --host 127.0.0.1 --strictPort",
     url: address,
     reuseExistingServer: !process.env.CI,
-    env: { NIGHTBOOK_CLOCK: "2026-06-17T15:00" },
+    env: { VIXI_MEMORY_CLOCK: "2026-06-17T15:00" },
   },
 })

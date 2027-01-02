@@ -2,7 +2,7 @@ import { useState } from "react"
 import { api, asProblem, type Problem } from "../api/client"
 import type { Toll } from "../api/types"
 import { useLive } from "../api/use-live"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Dialog, Failed, Loading } from "../parts/parts"
 import { Written } from "../parts/written"
 import { count, join } from "../words"
@@ -13,11 +13,14 @@ export type Erased = { id: string; what: "memory" | "message" | "chat" | "folder
 const memories = (n: number) => count(n, "memory", "memories")
 
 export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: () => void }) {
-  const { actions, names } = useNightbook()
+  const { actions, names } = useVixiMemory()
   const { value: toll, problem: unknown, again } = useLive(`toll:${id}`, ["memory"], () => api.toll(id))
   const [withNotes, setWithNotes] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
+  // What was not erased is read once more, so that the second yes is to what goes now.
+  const [refused, setRefused] = useState<Toll | null>(null)
+  const isOld = toll === refused && !unknown
 
   const erase = async () => {
     setBusy(true)
@@ -28,6 +31,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
     } catch (cause) {
       setProblem(asProblem(cause))
       setBusy(false)
+      setRefused(toll)
       again()
     }
   }
@@ -42,7 +46,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
   return (
     <Dialog title={title} onClose={onClose}>
       {problem && <Failed problem={problem} />}
-      <blockquote className="erased-words" dir="auto">
+      <blockquote className="erased-words" dir="auto" tabIndex={0}>
         <Written text={words} />
       </blockquote>
       {toll ? (
@@ -88,7 +92,7 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
         <Loading />
       )}
       <div className="actions">
-        <button className="button danger" disabled={busy || !toll} onClick={erase}>
+        <button className="button danger" disabled={busy || !toll || isOld} onClick={erase}>
           Erase for good
         </button>
         <button className="button" onClick={onClose} data-safe>
@@ -99,9 +103,10 @@ export function EraseDialog({ id, what, words, onClose }: Erased & { onClose: ()
   )
 }
 
+/** What is long scrolls, also with the keys. */
 function Texts({ name, texts }: { name: string; texts: string[] }) {
   return (
-    <ul className="erased-words" aria-label={name}>
+    <ul className="erased-words" aria-label={name} tabIndex={0}>
       {texts.map((text, nth) => (
         <li key={nth} dir="auto">
           <Written text={text} />

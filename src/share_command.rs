@@ -1,14 +1,14 @@
-//! `nightbook share`, `join` and `recover`: the same steps as in the window, for a terminal.
+//! `vixi-memory share`, `join` and `recover`: the same steps as in the window, for a terminal.
 
 use anyhow::{Context, Result, bail};
-use nightbook::{
+use serde_json::{Value, json};
+use std::{io::Write, path::Path, time::Duration};
+use vixi_memory::{
     client::Client,
     recall::day,
     record::now,
     share::{Needs, Trouble},
 };
-use serde_json::{Value, json};
-use std::{io::Write, path::Path, time::Duration};
 
 /// A place to share through, as the person names it.
 #[derive(clap::Args)]
@@ -40,7 +40,10 @@ pub fn share(client: &Client, way: Way) -> Result<()> {
         return Ok(());
     }
     let pairing = client.ask("POST", "/api/sharing/invite", None)?;
-    println!("\nOn the other computer, run:\n\n  nightbook join {}\n", text(&pairing["code"]));
+    println!(
+        "\nOn the other computer, with Vixi Memory 0.3 or newer, run:\n\n  vixi-memory join {}\n",
+        text(&pairing["code"])
+    );
     pair(client)?;
     if client.ask("GET", "/api/sharing", None)?["sharing"]["recoverySaved"] == true {
         return Ok(());
@@ -94,7 +97,8 @@ pub fn recover(client: &Client, way: Way) -> Result<()> {
     let answer = client.ask("POST", "/api/sharing/recover", Some(&body))?;
     let found = answer["found"].as_array().map(Vec::as_slice).unwrap_or_default();
     for (n, one) in found.iter().enumerate() {
-        println!("  {}. {} conversations and {} notes", n + 1, one["sessions"], one["notes"]);
+        let of = |name: &str| one[name].as_i64().unwrap_or_default();
+        println!("  {}. {} and {}", n + 1, crate::count(of("sessions"), "past chat"), crate::memories(of("notes")));
         one["missing"].as_array().into_iter().flatten().for_each(|missing| println!("     {}", text(missing)));
     }
     let one = if let [one] = found { one } else { number(found)? };
@@ -112,11 +116,11 @@ pub fn recover(client: &Client, way: Way) -> Result<()> {
     let answer = ask(client, "/api/sharing/recover", &mut body)?;
     left_behind(&answer);
     write_down(client, "Your memory is here. From now on only these 24 words open it. Write them down on paper:")?;
-    println!("To add another computer: nightbook share");
+    println!("To add another computer: vixi-memory share");
     Ok(())
 }
 
-/// What `nightbook status` says about it.
+/// What `vixi-memory status` says about it.
 pub fn status(sharing: &Value) {
     said_about(sharing, now()).iter().for_each(|line| println!("{line}"));
 }
@@ -132,7 +136,7 @@ fn said_about(sharing: &Value, now: i64) -> Vec<String> {
             said.push(format!("{name} has not been heard from since {day}."));
         }
     } else if sharing["stopped"].is_null() {
-        said.push("Not shared with other computers: nightbook share".into());
+        said.push("Not shared with other computers: vixi-memory share".into());
     }
     for route in list("routes").filter(|route| !route["error"].is_null()) {
         let error = &route["error"];
@@ -140,19 +144,19 @@ fn said_about(sharing: &Value, now: i64) -> Vec<String> {
     }
     said.extend(list("problems").map(|problem| text(problem).to_owned()));
     if sharing["stopped"] == "restored" {
-        let words = "With the recovery words: nightbook recover";
+        let words = "With the recovery words: vixi-memory recover";
         let ways = if sharing["owner"] == true {
-            [words, "To start sharing anew: nightbook share"]
+            [words, "To start sharing anew: vixi-memory share"]
         } else {
-            ["With a code from the owner's computer: nightbook join <code>", words]
+            ["With a code from the owner's computer: vixi-memory join <code>", words]
         };
         said.extend(ways.map(Into::into));
     }
     if sharing["wordsWait"] == true {
-        said.push("Nothing is shared before you have written down the new recovery words: nightbook share".into());
+        said.push("Nothing is shared before you have written down the new recovery words: vixi-memory share".into());
     }
     if !sharing["newOwner"].is_null() || list("former").next().is_some() {
-        said.push("There is a question for you about your computers: nightbook open".into());
+        said.push("There is a question for you about your computers: vixi-memory open".into());
     }
     said
 }
@@ -174,7 +178,7 @@ fn choose(offers: &Value, way: Way) -> Result<(String, Option<String>)> {
                 let detail = if offer["ready"] == true { &offer["detail"] } else { &offer["help"] };
                 println!("  {}. {}: {}", n + 1, text(&offer["label"]), text(detail));
             }
-            println!("  For a storage bucket: nightbook open");
+            println!("  For a storage bucket: vixi-memory open");
             let offer = number(&offers)?;
             // Any repository will do, also without an account at GitHub.
             if offer["kind"] == "git" && offer["ready"] == false {
@@ -231,7 +235,9 @@ fn pair(client: &Client) -> Result<()> {
                 return Ok(());
             }
             "failed" => bail!("{}", text(&now["error"])),
-            "none" => bail!("Nightbook was started again meanwhile. Look at the list of computers: nightbook status"),
+            "none" => {
+                bail!("Vixi Memory was started again meanwhile. Look at the list of computers: vixi-memory status")
+            }
             _ => {}
         }
         std::thread::sleep(Duration::from_secs(1));
@@ -309,13 +315,13 @@ mod tests {
                 "routes": [{"label": "GitHub", "error": error}], "newOwner": {"name": "Sea", "known": true},
             })
         };
-        let last = "There is a question for you about your computers: nightbook open";
+        let last = "There is a question for you about your computers: vixi-memory open";
         let expected = ["GitHub: GitHub cannot be reached. Check the connection.", "Sharing stopped.", last];
         assert_eq!(said_about(&sharing("twoOwners"), 0), expected);
         // Whoever is not the owner is not told to begin anew.
         let ways = said_about(&sharing("restored"), 0);
-        assert!(ways.iter().any(|line| line.ends_with("nightbook join <code>")));
-        assert!(ways.iter().any(|line| line.ends_with("nightbook recover")));
-        assert!(ways.iter().all(|line| !line.ends_with("nightbook share")));
+        assert!(ways.iter().any(|line| line.ends_with("vixi-memory join <code>")));
+        assert!(ways.iter().any(|line| line.ends_with("vixi-memory recover")));
+        assert!(ways.iter().all(|line| !line.ends_with("vixi-memory share")));
     }
 }

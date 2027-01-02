@@ -4,15 +4,15 @@
 //! of each set is kept in `stores/`, so a second run is quick. A question with a `haystack` gets a memory of its own, of
 //! those sessions. Prints one JSON line a set and writes one line a question to `answers/<set>.jsonl`.
 
-use nightbook::{
+use serde_json::{Value, json};
+use std::{collections::HashMap, fmt::Write, fs, path::Path, sync::Mutex, time::Instant};
+use vixi_memory::{
     model::Models,
     recall::{Answer, Hit, Question, is_weak, recall, render, words_of},
     record::{Body, Id, Message, Session, Who},
     store::{Found, Store},
     text,
 };
-use serde_json::{Value, json};
-use std::{collections::HashMap, fmt::Write, fs, path::Path, sync::Mutex, time::Instant};
 
 const BUDGETS: [usize; 5] = [250, 500, 1000, 2000, 4000];
 
@@ -44,7 +44,7 @@ fn sessions(set: &Path) -> HashMap<String, Vec<Body>> {
             _ => continue,
         };
         let seq = line["m"].as_i64().unwrap();
-        let text = nightbook::redact::redact(line["say"].as_str().unwrap().trim()).into_owned();
+        let text = vixi_memory::redact::redact(line["say"].as_str().unwrap().trim()).into_owned();
         if !text.is_empty() {
             bodies.push(Body::Message(Message { id: message(native, seq), session: id, seq, who, said: 1, text }));
         }
@@ -127,7 +127,7 @@ fn main() -> anyhow::Result<()> {
                 [1, 5, 8].iter().zip(&mut first).for_each(|(most, count)| *count += (rank < *most) as usize);
                 reciprocal += 1.0 / (rank + 1) as f64;
             }
-            let answer = Answer { memories: vec![], chats: Some(hits.clone()) };
+            let answer = Answer { chats: Some(hits.clone()), ..Answer::default() };
             let mut read = vec![];
             for (at, budget) in BUDGETS.into_iter().enumerate() {
                 let text = render(&answer, budget, "").0;

@@ -18,7 +18,16 @@ export const STRANGER = { id: "computer-stranger", name: "Mac", waits: false, ol
 export type StoredSession = Session & { talk: Message[] }
 export type StoredNote = Omit<
   Note,
-  "replacedBy" | "conflictsWith" | "replaces" | "title" | "place" | "placed" | "strength" | "was" | "changed"
+  | "replacedBy"
+  | "conflictsWith"
+  | "replaces"
+  | "heard"
+  | "title"
+  | "place"
+  | "placed"
+  | "strength"
+  | "was"
+  | "changed"
 > & { title: string | null; place: string[] | null; was?: string[]; changed?: string; replaces: string[] }
 export type Memory = { sessions: StoredSession[]; notes: StoredNote[] }
 
@@ -32,7 +41,7 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
 
 /** 500 sessions and some 100 memories, the same every time apart from the dates, which end today. */
 export function madeUpMemory(now = clock()): Memory {
-  const random = seeded("nightbook demo")
+  const random = seeded("vixi-memory demo")
   const seeds = [...ALL, ...CONFLICT.sides]
   const sessions = PROJECTS.flatMap(([project, number, topics], order) => {
     const waiting = seeds

@@ -1,20 +1,21 @@
 # The local API
 
-The window talks to the background process over HTTP on `127.0.0.1`. Agents do not use this; they use MCP. The
-window in a chat reads the same addresses as MCP resources (`ui://nightbook/api/map`). Because an agent can do that too,
+The window of Vixi Memory talks to the background process over HTTP on `127.0.0.1`. AI apps do not use this; they use MCP. The
+window in a chat reads the same addresses as MCP resources (`ui://vixi-memory/api/map`). Because an AI can do that too,
 there is only `state`, `map`, `notes`, `search` and `around`, all without past chats and without anything that was forgotten.
 
-- `nightbook open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
+- `vixi-memory open` opens `http://127.0.0.1:<port>/#ticket=…`. A ticket works once, within a minute. The window sends it
   to `POST /api/session` `{ticket}`, gets `{token}`, keeps that in `sessionStorage` and clears the address bar. Every
-  other request needs `Authorization: Bearer <token>`. On a 401 the window says: run `nightbook open`. The token is new
+  other request needs `Authorization: Bearer <token>`. On a 401 the window says: run `vixi-memory open`. The token is new
   each time the process starts, and so is the port: nothing else can be kept in the browser. While a window
   listens to `/api/changes`, the process stays.
-- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `nightbook <token> <nonce>`, in hexadecimal. With
-  it, a program that has read the token from `process.json` makes sure that it talks to Nightbook before it sends it.
+- `GET /api/hello?nonce=…` needs no token. `{proof}` is the SHA-256 of `nightbook <token> <nonce>`, in hexadecimal. That
+  word is from before 0.3, and it stays, so that an old program and a new one know each other. With it, a program that
+  has read the token from `process.json` makes sure that it talks to Vixi Memory before it sends it.
 - Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>`, or whose `Origin` is anything else, get 403.
 - Bodies are JSON. Times are milliseconds since 1970. An error is `{"error": "One plain sentence.", "help": "What to do,
   or null"}` with a status: 404 where there is no such thing, or no longer, 409 where it was changed since it was read,
-  500 where Nightbook could not read or write its own files, and otherwise 400. True and false must be said: a missing
+  500 where Vixi Memory could not read or write its own files, and otherwise 400. True and false must be said: a missing
   `on` is an error, not a guess. `needs` is null, or says what is missing. With the 409 it is `"reading"`, for apps that
   pass on the error and not its status. In sharing it is `"folder"`, `"key"` or `"words"` when the person has to add or
   correct that.
@@ -36,7 +37,7 @@ type Note = {                                                         // one mem
   quote: string | null; source: string | null                         // the message the quote is in
   agent: string | null                                                // who saved it; null: the person
   computer: string; made: number
-  confirmed: boolean; accepted: boolean                               // approved by the person; by itself
+  confirmed: boolean; accepted: boolean                               // approved by the person; automatically
   hidden: boolean
   used: { times: number; at: number } | null                          // how often agents used it or what it corrects, on all
                                                                       // computers, and when last
@@ -59,7 +60,9 @@ type Message = { id: string; session: string; who: "person" | "agent" | "program
 type Activity = { id: string; at: number; tool: "recall" | "remember" | "move" | "forget"; agent: string
                   notes: { id: string; title: string; place: string[] }[]
                   known?: true                              // with "remember": it was there already
-                  process?: number }                        // the agent's `nightbook mcp`, to find its app. Not in the chat's copy
+                  near?: true                               // with "recall": nothing answers directly, and these probably
+                                                            // matter. Without it no `notes` means that nothing was found
+                  process?: number }                        // the agent's `vixi-memory mcp`, to find its app. Not in the chat's copy
 // All numbers are of what a list shows, and `last` too: nothing forgotten, no older version of a note, no session without
 // words. Of a hidden project they are what comes back with it: nothing that was forgotten by itself. A hidden project of
 // which nothing is left is hidden no more. "no project" is the name of all chats outside of a project.
@@ -79,7 +82,7 @@ type Project = { id: string; name: string; sessions: number; messages: number; n
 | `GET /api/messages?hidden=true&project&before&limit` | `{ messages: { message: Message, session: Session }[], more: boolean }`, in the same way: the messages that were forgotten by themselves. All others are read with their session. Only for the person |
 | `GET /api/sessions/{id}?around&limit` | `{ session: Session, messages: Message[], before: boolean, after: boolean }` |
 | `GET /api/notes/{id}` | `{ note: Note, newer: Note \| null, history: { note: Note, until: number }[], message: { text: string, said: number } \| null }`. `message`: the whole sentences that the person typed and that it quotes, and when. Only for the person. `history`: what it replaced, newest first, and until when each held: an approved note until an approved one came. An approved note that still stands is not in it but in `conflictsWith` |
-| `GET /api/search?q&project&typing&chats` | `{ hits: Hit[], nothing: boolean, weak: boolean, ms: number }`, memories only, or with `chats=true` passages of past chats only, for the person. `weak`: they may not answer it. With `typing=true`: what has all the words that tell something, the last one perhaps unfinished, in a few milliseconds |
+| `GET /api/search?q&project&typing&chats&near` | `{ hits: Hit[], nothing: boolean, weak: boolean, ms: number }`, memories only, or with `chats=true` passages of past chats only, for the person. `weak`: they may not answer it. With `typing=true`: what has all the words that tell something, the last one perhaps unfinished, in a few milliseconds. With `near=true` also `near: Hit[]`: what AI apps get besides the hits, because it may matter or is in Me › Must know |
 | `GET /api/around?ids&near` | `Around`, below: a small piece of the map for one call. `ids`, with commas, are of notes, whole or as agents see them. What is gone is left out. `near`: how many others at most, 12 if not given, up to 500 |
 | `GET /api/changes` | Server-sent events, read with `fetch` because `EventSource` cannot send the token: `{"what": "memory" \| "activity" \| "sharing" \| "models" \| "agents" \| "settings" \| "all"}`. Fetch again. `"all"`: this window was too slow to hear everything |
 | `GET /api/activity` | `{ activity: Activity[] }`: the last 50 calls of agents since the program started, newest first. The memories are called as they are now, and erased ones are left out |
@@ -116,25 +119,26 @@ type State = {
 type Settings = { cards: boolean; floating: boolean | null; floatingAfter: number
                   floatingInPictures: boolean; autoApprove: boolean; window: object }
 type Agent = { id: string; name: string; installed: boolean; connected: boolean; sessions: number; note: string | null
-  read: boolean | null }                                                  // are its conversations read? null: it cannot be
+  off: boolean                                                            // connected, but switched off in its own settings
+  read: boolean | null }                                                  // are its chats read? null: they cannot be
 ```
 
 ## Changing
 
 | Request | Does |
 |---|---|
-| `POST /api/notes` `{text, title?, place?, about?, project?, replaces?, agent?, made?}` | Saves a memory of at most 1,000 characters as the person: confirmed. `place` is a list of names. What it replaces gives it its title, place and `about`, if they are left out. With `agent`, as that agent: not confirmed, and only in a section that is there. The same note of that agent, project and `made` brought in again is not saved: the answer is the `Note` with `known: true`, or `{ id, erased: true }` if the person erased it. Answers with the `Note` |
+| `POST /api/notes` `{text, title?, place?, about?, project?, replaces?, agent?, made?}` | Saves a memory of at most 1,000 characters as the person, and approved. `place` is a list of names. What it replaces gives it its title, place and `about`, if they are left out. With `agent`, as that agent: not approved, and only in a section that is there. The same note of that agent, project and `made` brought in again is not saved: the answer is the `Note` with `known: true`, or `{ id, erased: true }` if the person erased it. Answers with the `Note` |
 | `PUT /api/notes/{id}` `{text?, title?, place?, about?, changed?}` | Changes a memory as the person, who approves it with that. Another sentence makes a new memory that replaces this one, with a new `id`. An empty `title` or `place` takes it away. `changed` is the version that the person read. If it is another one by now, or another memory has replaced this one, nothing is written and the status is 409. Answers with the `Note` and its `before: Before[]`, which undoes the edit |
 | `POST /api/places` `{from: string[], to: string[]}` | Renames or moves a topic or section with everything in it, in one step. If `to` is there already they become one. What is about this topic names it as it is called now, unless another one has the same name, also one that only holds what was forgotten or replaced. No memory is approved by that, only the new name. `{ moved: number, left: 0, before: Before[] }`: `moved` is how many the person sees in another place. `before` has all that changed, with what was forgotten or replaced. Of that, what would get too deep stays where it was |
 | `POST /api/places` `{notes: {id, place, title?, about?}[], agent?, unplaced?}` | Puts single memories into places, all or none. Answers the same. The same memory twice is an error. No memory is approved by that, only the names of the places. With `agent`, as that agent: no name is approved, and it goes only into a section that is there. With `unplaced: true`, those that somebody has put in a place by now stay there, and `left` says how many |
 | `POST /api/places` `{notes: Before[]}` | Undoes what answered with these, in one step: every memory gets back what was stored and marked. One that was changed since stays as it is, and `left` says how many did |
 | `POST /api/marks` `{marks: {id, field: "hidden" \| "confirmed" \| "accepted", on, changed?}[]}` | Marks notes, sessions, messages or projects: all of them, or none if one cannot be marked. `accepted`: the person was shown a note and said nothing. It has no effect on a note that disagrees with another. Who confirms one also approves the names of its place, but only with `changed`, the version they read, and if it is still that one. Confirming one that disagrees with others hides those and what they had replaced, but none that is confirmed with it. Answers `{ hid: string[], changed: {id, field, on}[] }`, to undo it: all that was hidden that way, and which of these marks were not so before |
-| `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the conversations and notes that go or are named, each note in the version that was read |
+| `GET /api/erase?id` | `{ sessions, messages, notes, taken, alike, again, againWithNotes, state }`: how many an erasure would take, and what every other note says in which it can still be read, because a sentence of the one stands in the other, or the title of what goes if it has more than three words. `taken` came from it; `alike` is not known to be from there, and stays. Older versions are among them, with "(replaced since)". `again`: older notes that count again, because what replaced them goes, and `againWithNotes`, if `taken` goes too. `state` stands for the chats and memories that go or are named, each note in the version that was read |
 | `POST /api/erase` `{id, notes: boolean, state?}` | Erases for good, everywhere, a project with all its sessions and notes; `notes` includes the other notes taken from it. With the `state` of the question it is refused if that would be others by now, or if one of these notes was changed |
 | `POST /api/repair` | Makes a new file from what can still be read in a damaged one, and keeps that beside it. `{ saved: { sessions, messages, notes, incomplete, withoutLogs } \| null }`: null if nothing is wrong. `incomplete`: something could not be read. `withoutLogs`: it does not come back from the agents' logs, because the list of what was erased is not whole |
-| `POST /api/agents/{id}` `{connected}` or `{read}` | Adds or removes Nightbook in that agent's settings, or says whether its conversations are read |
+| `POST /api/agents/{id}` `{connected}` or `{read}` | Adds or removes Vixi Memory in that agent's settings, or says whether its chats are read |
 | `POST /api/models` `{on}` | Downloads the search models, or turns them off |
-| `POST /api/settings` `{cards?, floating?, floatingAfter?, floatingInPictures?, autoApprove?, window?}` | Whether a chat that can show windows gets a card where an agent used the memory, whether a small window floats for some seconds when that happens, and whether a new note is approved when it was shown there and the person said nothing. The small window stays away until `floatingAfter`. Turning the last one on turns the small window on, and turning that off turns the last one off. Answers with the `Settings` |
+| `POST /api/settings` `{cards?, floating?, floatingAfter?, floatingInPictures?, autoApprove?, window?}` | Whether a chat that can show windows gets a card where an agent used the memory, whether a small window floats for some seconds when that happens, and whether a new memory is approved automatically when it was shown there and the person said nothing. The small window stays away until `floatingAfter`. Turning the last one on turns the small window on, and turning that off turns the last one off. Answers with the `Settings` |
 
 ## Sharing
 

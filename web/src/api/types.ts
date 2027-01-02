@@ -22,6 +22,8 @@ export type Note = {
   about: string[]
   project: string | null
   quote: string | null
+  /** No AI may miss it and it waits for a yes, so until then they hear this: the person's own words. */
+  heard: string | null
   source: string | null
   agent: string | null
   computer: string
@@ -89,9 +91,11 @@ export type Agent = {
   name: string
   installed: boolean
   connected: boolean
+  /** Its entry is there, but the app's own settings switch it off. */
+  off?: boolean
   sessions: number
   note: string | null
-  /** Whether its conversations are read. `null`: Nightbook cannot read them. */
+  /** Whether its conversations are read. `null`: Vixi Memory cannot read them. */
   read: boolean | null
 }
 
@@ -347,6 +351,8 @@ export type Activity = {
   agent: string
   /** The best first. */
   notes: Named[]
+  /** Nothing in the memory answers it. These only probably matter. */
+  near?: boolean
   /** It was asked to save what was there already. */
   known?: boolean
   /** The program that the agent started, which says in which app it works. */

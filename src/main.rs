@@ -1,25 +1,26 @@
 mod share_command;
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use clap::{Parser, Subcommand};
-use nightbook::{
-    agents::{AGENTS, Agent},
-    app::Settings,
-    browser,
-    client::Client,
-    home::Home,
-    share::Trouble,
-    store::Saved,
-    text::one_line,
-    topics,
-};
 use serde_json::{Map, Value, json};
 use std::{
     io::{IsTerminal, Write},
     path::Path,
 };
+use vixi_memory::{
+    agents::{self, AGENTS, Agent},
+    app::Settings,
+    browser,
+    client::Client,
+    former,
+    home::{self, Home},
+    share::Trouble,
+    store::Saved,
+    text::one_line,
+    topics,
+};
 
-/// One memory for all your coding agents, on all your computers.
+/// Open-source memory, shared across your AI providers and devices.
 #[derive(Parser)]
 #[command(version, arg_required_else_help = true)]
 struct Line {
@@ -29,9 +30,9 @@ struct Line {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Connect your agents and open the window
+    /// Connect your AI apps and open the window
     Setup {
-        /// Connect every agent found, without asking
+        /// Connect every AI app found, without asking
         #[arg(long)]
         yes: bool,
     },
@@ -57,8 +58,8 @@ enum Command {
         #[arg(requires = "id")]
         place: Option<String>,
         title: Option<String>,
-        /// Do that for each line of a file, as `nightbook place` lists them: id | place | title. A | in a name is written
-        /// \|. Those that have a place by now stay there
+        /// Do that for each line of a file, as `vixi-memory place` lists them: id | place | title. A | in a name is
+        /// written \|. Those that have a place by now stay there
         #[arg(long, conflicts_with = "id")]
         file: Option<std::path::PathBuf>,
     },
@@ -79,7 +80,7 @@ enum Command {
         #[command(flatten)]
         way: share_command::Way,
     },
-    /// On the other computer: join with the code that `nightbook share` shows
+    /// On the other computer: join with the code that `vixi-memory share` shows
     Join {
         code: String,
         /// Where the shared folder is on this computer, if it is not found by itself
@@ -95,11 +96,11 @@ enum Command {
     Status,
     /// Make a new file from what can still be read in a damaged one
     Repair,
-    /// Take Nightbook out of your agents' settings and stop it. Your memory stays
+    /// Take Vixi Memory out of the settings of your AI apps and stop it. Your memory stays
     Uninstall,
     /// Stop the background process
     Stop,
-    /// For agents: the tools, over standard input and output
+    /// For AI apps: the tools, over standard input and output
     #[command(hide = true)]
     Mcp,
     #[command(hide = true)]
@@ -111,7 +112,7 @@ enum Command {
 
 fn main() {
     let command = Line::parse().command;
-    // `nightbook status | head` ends without a word when `head` has enough.
+    // `vixi-memory status | head` ends without a word when `head` has enough.
     #[cfg(unix)]
     if matches!(command, Command::Recall { .. } | Command::Place { .. } | Command::Status) {
         unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
@@ -127,22 +128,24 @@ fn run(command: Command) -> Result<()> {
     let home = Home::open()?;
     let client = Client::new(home.clone());
     match command {
-        Command::Daemon => nightbook::server::run(home),
-        Command::Float => nightbook::float::run(home),
-        Command::Mcp => nightbook::client::pipe(home),
+        Command::Daemon => vixi_memory::server::run(home),
+        Command::Float => vixi_memory::float::run(home),
+        Command::Mcp => vixi_memory::client::pipe(home),
         Command::Setup { yes } => setup(&client, &home, yes),
         Command::Open { print } => open(&client, print),
         Command::Recall { question } => {
-            let answer = client.ask("GET", &format!("/api/search?q={}", encode(&question.join(" "))), None)?;
-            let hits = answer["hits"].as_array().cloned().unwrap_or_default();
-            if hits.is_empty() {
+            let path = format!("/api/search?near=true&q={}", encode(&question.join(" ")));
+            let answer = client.ask("GET", &path, None)?;
+            let [hits, near] = ["hits", "near"].map(|name| answer[name].as_array().cloned().unwrap_or_default());
+            if hits.is_empty() && near.is_empty() {
                 println!("Nothing about this in the memory.");
             } else if answer["weak"] == true {
                 println!("Weak matches: they may not answer this.\n");
             }
-            for hit in hits {
-                let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
-                let day = nightbook::recall::day(hit["at"].as_i64().unwrap_or_default());
+            let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+            let named = |note: &Value| format!("{} · {}", place_of(note).join(" › "), text(&note["title"]));
+            for hit in &hits {
+                let day = vixi_memory::recall::day(hit["at"].as_i64().unwrap_or_default());
                 let note = &hit["note"];
                 let mut facts = vec![day, note["agent"].as_str().unwrap_or("you").to_string()];
                 if note["confirmed"] == false && note["accepted"] == false {
@@ -151,19 +154,27 @@ fn run(command: Command) -> Result<()> {
                 if note["conflictsWith"].as_array().is_some_and(|others| !others.is_empty()) {
                     facts.push("another memory says something else".into());
                 }
-                let named = format!("{} · {}", place_of(note).join(" › "), text(&note["title"]));
-                println!("{} {named}\n{}\n({})\n", short(&hit["id"]), text(&hit["text"]), facts.join(", "));
+                println!("{} {}\n{}\n({})\n", short(&hit["id"]), named(note), text(&hit["text"]), facts.join(", "));
+            }
+            if !near.is_empty() {
+                if hits.is_empty() {
+                    println!("No memory is directly about this.\n");
+                }
+                println!("Others that your AI apps get too:");
+            }
+            for hit in near {
+                println!("{} {}: {}", short(&hit["id"]), named(&hit["note"]), one_line(&text(&hit["text"])));
             }
             Ok(())
         }
         Command::Remember { text, here } => {
-            let project = if here { Some(nightbook::project::name(&std::env::current_dir()?)) } else { None };
+            let project = if here { Some(vixi_memory::project::name(&std::env::current_dir()?)) } else { None };
             let note = client.ask("POST", "/api/notes", Some(&json!({"text": text.join(" "), "project": project})))?;
             println!("Saved as {}.", short(&note["id"]));
             Ok(())
         }
         Command::Place { id: Some(id), place, title, .. } => {
-            let Some(place) = place else { bail!("Say where it belongs: nightbook place {id} \"Section/Topic\"") };
+            let Some(place) = place else { bail!("Say where it belongs: vixi-memory place {id} \"Section/Topic\"") };
             sort(&client, vec![sorted(&id, &place, title.unwrap_or_default())?], false)
         }
         Command::Place { file: Some(file), .. } => {
@@ -207,14 +218,14 @@ fn run(command: Command) -> Result<()> {
                 println!();
             }
             if !again.is_empty() {
-                println!("These older notes count again:");
+                println!("These older memories count again:");
                 again.iter().for_each(|note| println!("- {note}"));
                 println!();
             }
             let also = match notes.len() {
                 0 => "",
-                1 => ", with the note that came from it",
-                _ => ", with the notes that came from it",
+                1 => ", with the memory that came from it",
+                _ => ", with the memories that came from it",
             };
             if !agree(&format!("This cannot be undone. Erase it{also}?"), false)? {
                 bail!("Nothing was erased.");
@@ -228,15 +239,32 @@ fn run(command: Command) -> Result<()> {
         Command::Recover { way } => share_command::recover(&client, way),
         Command::Status => status(&client),
         Command::Uninstall => {
+            let mut left = vec![];
             for agent in AGENTS.iter().filter(|agent| agent.is_connected()) {
-                agent.connect(None)?;
-                println!("Removed from {}.", agent.name);
+                match agent.connect(None) {
+                    Ok(()) => println!("Removed from {}.", agent.name),
+                    Err(error) => left.push(format!("{} still starts Vixi Memory. {error:#}", agent.name)),
+                }
             }
             stop(&client)?;
-            nightbook::login::set(false)?;
+            vixi_memory::login::set(false)?;
+            let program = vixi_memory::home::program()?;
+            // What an update from version 0.2 left for chats that were open.
+            if home::chosen().is_none() {
+                former::forget(&home::user_home()?)?;
+            }
+            let link = program.with_file_name("nightbook");
+            if link.is_symlink() && link.canonicalize().is_ok_and(|to| program.canonicalize().is_ok_and(|it| it == to))
+            {
+                std::fs::remove_file(link)?;
+            }
             println!("Your memory is still in {}. Delete that folder to erase it.", home.folder().display());
             let more = if cfg!(windows) { ", with four .dll files beside it" } else { "" };
-            println!("The program is {}{more}. Delete it too if you want.", std::env::current_exe()?.display());
+            println!("The program is {}{more}. Delete it too if you want.", program.display());
+            if let Some(folder) = former::program_folder() {
+                println!("It is also in {} under its former name. Delete that folder too.", folder.display());
+            }
+            ensure!(left.is_empty(), "\n{}\nTake it out of these settings yourself.", left.join("\n"));
             Ok(())
         }
         Command::Stop => stop(&client),
@@ -249,7 +277,7 @@ fn repair(client: &Client, home: &Home) -> Result<()> {
     let saved = if client.running().is_some() {
         serde_json::from_value(client.ask("POST", "/api/repair", None)?["saved"].take())?
     } else {
-        nightbook::server::repair(home)?
+        vixi_memory::server::repair(home)?
     };
     let Some(Saved { sessions, messages, notes, incomplete, without_logs }) = saved else {
         println!("Nothing is damaged.");
@@ -259,9 +287,11 @@ fn repair(client: &Client, home: &Home) -> Result<()> {
     println!("Saved {messages} from {sessions}, and {}.", memories(notes as i64));
     if incomplete && without_logs {
         println!("The rest comes back if it is on another computer you share with.");
-        println!("It is not read from your agents' logs again, because something you erased could come back.");
+        println!("It is not read from the logs of your AI apps again, because something you erased could come back.");
     } else if incomplete {
-        println!("The rest comes back if it is still in your agents' logs or on another computer you share with.");
+        println!(
+            "The rest comes back if it is still in the logs of your AI apps or on another computer you share with."
+        );
     }
     println!("The damaged file is still in {}. Its name begins with memory.db-damaged.", home.folder().display());
     Ok(())
@@ -324,7 +354,7 @@ fn unescaped(piece: &str) -> String {
 /// Puts memories where they belong, or only those that are `unplaced`. A list can come from an agent, so this approves
 /// nothing.
 fn sort(client: &Client, notes: Vec<Value>, unplaced: bool) -> Result<()> {
-    let body = json!({"notes": notes, "agent": "nightbook", "unplaced": unplaced});
+    let body = json!({"notes": notes, "agent": "vixi-memory", "unplaced": unplaced});
     let answer = client.ask("POST", "/api/places", Some(&body))?;
     let [moved, left] = ["moved", "left"].map(|name| answer[name].as_i64().unwrap_or_default());
     println!("{} {} place now.", memories(moved), if moved == 1 { "has its" } else { "have their" });
@@ -371,12 +401,12 @@ fn import(client: &Client, file: &Path) -> Result<()> {
         _ => println!("{erased} were erased here before, and stay away."),
     }
     if new > 0 {
-        println!("Approve what is right: nightbook open");
+        println!("Approve what is right: vixi-memory open");
     }
     Ok(())
 }
 
-/// Whether the conversations of an agent are read. Without the process this goes into its settings, so that it does not
+/// Whether the chats of an agent are read. Without the process this goes into its settings, so that it does not
 /// begin with what it should leave alone.
 fn read_agent(client: &Client, home: &Home, agent: &Agent, read: bool) -> Result<()> {
     if client.running().is_some() {
@@ -388,25 +418,24 @@ fn read_agent(client: &Client, home: &Home, agent: &Agent, read: bool) -> Result
 }
 
 fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
-    let program = std::env::current_exe()?;
+    let program = vixi_memory::home::program()?;
     let can_ask = !yes && std::io::stdin().is_terminal();
     let agents: Vec<_> = AGENTS.iter().filter(|agent| agent.is_installed()).collect();
     if agents.is_empty() {
-        let names: Vec<_> = AGENTS.iter().map(|agent| agent.name).collect();
-        println!("None of the agents that Nightbook knows is here: {}.", names.join(", "));
-        println!("Run this again when you have one: nightbook setup");
+        println!("Vixi Memory found none of the AI apps it works with on this computer: {}.", agents::known());
+        println!("Run this again when you have one: vixi-memory setup");
     }
-    if can_ask && agents.iter().any(|agent| !agent.is_connected()) {
-        println!(
-            "An agent that you connect can use the memory. Its past conversations are read into it and stay here."
-        );
+    if can_ask && agents.iter().any(|agent| !agent.is_connected() && agent.is_readable()) {
+        println!("An AI app that you connect can use the memory. Its past chats are read into it and stay here.");
     }
-    let mut is_new = false;
+    let (is_update, mut is_new) = (agents.iter().any(|agent| agent.is_connected()), false);
+    let mut renamed = vec![];
     for agent in agents {
-        let is_connected = agent.is_connected();
+        let (is_connected, had_former_name) = (agent.is_connected(), agent.has_former_name());
+        let note = agent.note.map(|note| format!(" {note}")).unwrap_or_default();
         if !is_connected && !yes && !can_ask {
-            println!("{} is not connected. To connect every agent: nightbook setup --yes", agent.name);
-        } else if is_connected || yes || agree(&format!("Connect {}?", agent.name), true)? {
+            println!("{} is not connected. To connect every AI app: vixi-memory setup --yes", agent.name);
+        } else if is_connected || yes || agree(&format!("Connect {}?{note}", agent.name), true)? {
             // An agent that is connected may still start this program from the place it was in before. And one agent's
             // broken settings must not keep the others from working.
             match agent.connect(Some(&program)) {
@@ -421,18 +450,28 @@ fn setup(client: &Client, home: &Home, yes: bool) -> Result<()> {
                 Err(error) => println!("{} was not connected. {error:#}", agent.name),
             }
         } else if agent.is_readable() {
-            let read = agree(&format!("Read the past conversations of {} all the same?", agent.name), false)?;
+            let read = agree(&format!("Read the past chats of {} all the same?", agent.name), false)?;
             read_agent(client, home, agent, read)?;
+        }
+        if had_former_name && !agent.has_former_name() {
+            renamed.push(agent.name);
+        }
+    }
+    if !renamed.is_empty() {
+        println!("Nightbook is now Vixi Memory. Restart these apps: {}.", renamed.join(", "));
+        if home::chosen().is_none() && former::is_moved(&home::user_home()?) {
+            println!("Your memory is now in ~/.vixi/memory.");
         }
     }
     let is_terminal = std::io::stdout().is_terminal();
     let state = client.ask("GET", "/api/state", None)?;
-    // After an update there is nothing new to decide, and the settings have this too.
+    // Who updates has decided it already, and the settings have this too.
     if can_ask
         && is_terminal
         && is_new
+        && !is_update
         && state["settings"]["floating"] == false
-        && agree("Show what agents remember in a small window for a few seconds?", false)?
+        && agree("Show what your AI remembers in a small window for a few seconds?", false)?
     {
         client.ask("POST", "/api/settings", Some(&json!({"floating": true})))?;
     }
@@ -458,26 +497,35 @@ fn status(client: &Client) -> Result<()> {
     println!("{chats} in {projects}, {}.", memories(of("memories")));
     match of("review") {
         0 => {}
-        1 => println!("1 memory waits for you: nightbook open"),
-        review => println!("{review} memories wait for you: nightbook open"),
+        1 => println!("1 memory waits for you: vixi-memory open"),
+        review => println!("{review} memories wait for you: vixi-memory open"),
     }
     if of("unsorted") > 0 {
-        println!("{} not sorted: ask any agent to sort your unsorted memories", memories(of("unsorted")));
+        println!("{} not sorted: ask any of your AI apps to sort your unsorted memories", memories(of("unsorted")));
     }
     for agent in state["agents"].as_array().into_iter().flatten().filter(|agent| agent["installed"] == true) {
         let connected = match (agent["connected"] == true, agent["off"] == true) {
             (true, false) => "connected",
             (true, true) => "connected, but switched off in its own settings",
-            _ => "not connected: nightbook setup",
+            _ => "not connected: vixi-memory setup",
         };
         let name = agent["name"].as_str().unwrap_or_default();
-        let read = count(agent["sessions"].as_i64().unwrap_or_default(), "chat");
-        println!("{name}: {connected}, {read} read{}", if agent["read"] == false { ", new ones are not" } else { "" });
+        let chats = count(agent["sessions"].as_i64().unwrap_or_default(), "chat");
+        let read = match agent["read"].as_bool() {
+            Some(true) => format!(", {chats} read"),
+            Some(false) => format!(", {chats} read, new ones are not"),
+            None => String::new(),
+        };
+        // One that is switched off has that as its note.
+        let note = agent["note"].as_str().filter(|_| agent["off"] == false);
+        println!("{name}: {connected}{read}{}", note.map(|note| format!(". {note}")).unwrap_or_default());
     }
     let models = &state["models"];
     match models["state"].as_str().unwrap_or_default() {
         "ready" if models["waiting"] == 0 => println!("Search understands meaning."),
-        "ready" => println!("Search is learning {} more passages.", models["waiting"]),
+        "ready" => {
+            println!("Search is learning {}.", count(models["waiting"].as_i64().unwrap_or_default(), "more passage"))
+        }
         "downloading" => println!(
             "Downloading the search models: {} of {} MB.",
             megabytes(&models["done"]),

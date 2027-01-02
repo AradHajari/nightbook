@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-echo "Nightbook contains the software below, each part under its own licence."
+echo "Vixi Memory contains the software below, each part under its own licence."
 
 part() {
   printf '\n%s\n%s\n%s\n\n' "$rule" "$1" "$rule"

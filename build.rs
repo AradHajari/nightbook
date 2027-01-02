@@ -5,7 +5,7 @@ fn main() {
         std::fs::create_dir_all("web/dist").unwrap();
         std::fs::write(
             page,
-            "<p>This Nightbook was built without its window: npm --prefix web ci, then npm --prefix web run build",
+            "<p>This program was built without its window: npm --prefix web ci, then npm --prefix web run build",
         )
         .unwrap();
     }

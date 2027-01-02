@@ -1,4 +1,4 @@
-//! Nightbook: one memory for all your coding agents, on all your computers. Start with docs/DESIGN.md.
+//! Vixi Memory: one memory, shared across your AI providers and devices. Start with docs/DESIGN.md.
 
 pub mod agents;
 pub mod api;
@@ -8,6 +8,7 @@ pub mod browser;
 pub mod client;
 pub mod cuts;
 pub mod float;
+pub mod former;
 pub mod home;
 pub mod login;
 pub mod mcp;

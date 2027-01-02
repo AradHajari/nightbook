@@ -80,13 +80,13 @@ pub fn run(start: impl FnOnce(Rc<Window>) -> Result<()>) -> Result<()> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(answer),
             hInstance: program,
-            lpszClassName: w!("Nightbook"),
+            lpszClassName: w!("Vixi Memory"),
             ..Default::default()
         };
         RegisterClassW(&class);
         let window = |more: WINDOW_EX_STYLE| {
             let style = WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | more;
-            let name = w!("Nightbook");
+            let name = w!("Vixi Memory");
             CreateWindowExW(style, name, name, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, None, None, Some(program), None)
         };
         let shadow = window(WS_EX_LAYERED | WS_EX_TRANSPARENT).context("The shadow has no window")?;

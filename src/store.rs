@@ -273,20 +273,11 @@ impl Store {
             0 => db.execute_batch(&format!("BEGIN; {SCHEMA} {} PRAGMA user_version=1; COMMIT;", shared::SCHEMA))?,
             1 => {}
             newer => bail!(
-                "This memory was written by a newer Nightbook (format {newer}). Update Nightbook on this computer."
+                "This memory was written by a newer version of Vixi Memory (format {newer}). Update Vixi Memory on this computer."
             ),
         }
         db.execute_batch(HELPERS)?;
-        let mut store = Store {
-            db,
-            me: Id::default(),
-            vectors: None,
-            heard: true,
-            news: false,
-            revision: now(),
-            topics: Default::default(),
-            uncounted: vec![],
-        };
+        let mut store = Store::of(db);
         store.me = match store.meta("computer")?.and_then(|id| Id::parse(&id)) {
             Some(id) => id,
             None => store.set_me(Id::random())?,
@@ -302,6 +293,24 @@ impl Store {
         }
         store.try_to_tidy();
         Ok(store)
+    }
+
+    fn of(db: Connection) -> Store {
+        Store {
+            db,
+            me: Id::default(),
+            vectors: None,
+            heard: true,
+            news: false,
+            revision: now(),
+            topics: Default::default(),
+            uncounted: vec![],
+        }
+    }
+
+    /// How many memories a database has that is only looked at: nothing in it is caught up or tidied.
+    pub fn count_in(db: Connection) -> Result<usize> {
+        Ok(Store::of(db).standing()?.len())
     }
 
     /// Once, for a memory from before 0.2: a note is found by the name of its project too, and the others hear how often
@@ -1002,6 +1011,21 @@ impl Store {
         Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Whether no app may miss this note, see [`topics::MUST_KNOW`]. A hidden one is none of these.
+    pub fn is_must_know(&self, item: i64) -> Result<bool> {
+        let sql = "SELECT 1 FROM item WHERE n=?1 AND EXISTS(SELECT 1 FROM passage WHERE item=?1)
+                   AND lower(json_extract(note, '$.place[0]'))=lower(?2) AND lower(json_extract(note, '$.place[1]'))=lower(?3)";
+        let [section, topic] = topics::MUST_KNOW;
+        Ok(self.db.prepare_cached(sql)?.exists(params![item, section, topic])?)
+    }
+
+    /// Also those that are hidden or were replaced.
+    pub fn newest_notes(&self) -> Result<Vec<i64>> {
+        let mut query =
+            self.db.prepare_cached("SELECT n FROM item WHERE note IS NOT NULL ORDER BY said DESC, n DESC")?;
+        Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The messages of a session.
     pub fn items_in(&self, session: &Id) -> Result<HashSet<i64>> {
         Ok(self.items("session=?", session.as_str())?.into_iter().collect())
@@ -1292,7 +1316,8 @@ impl Store {
         let mut hid = vec![];
         for rival in right.iter().flat_map(|view| &view.conflicts_with) {
             let Some(Found::Note(rival)) = self.find(rival.as_str())? else { continue };
-            for id in rival.note.line() {
+            // All that it names, which is one more than its line has room for.
+            for id in std::iter::once(rival.note.id).chain(rival.note.replaces) {
                 if !stays.contains(&id) && !hid.contains(&id) && self.is_shown(&id)? {
                     hid.push(id);
                 }

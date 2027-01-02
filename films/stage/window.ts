@@ -1,4 +1,4 @@
-// The real window of Nightbook, as a part of the stage. The film gives it the time and what the program answers, which
+// The real window of Vixi Memory, as a part of the stage. The film gives it the time and what the program answers, which
 // is what the real program answered when the film was played.
 
 import { isStill, run, settle } from "./clock"
@@ -173,5 +173,5 @@ Object.assign(window, {
 })
 // So near as the film looks at it, its lines are still sharp.
 Object.defineProperty(window, "devicePixelRatio", { value: devicePixelRatio * 2.6 })
-sessionStorage.setItem("nightbook.token", "film")
+sessionStorage.setItem("vixi-memory.token", "film")
 void settle().then(() => import("../../web/src/main"))

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { api, type Problem } from "../api/client"
 import type { Computer, Sharing, SharingRoute } from "../api/types"
-import { useNightbook } from "../nightbook"
+import { useVixiMemory } from "../vixi-memory"
 import { Dialog, Failed, Loading, Said } from "../parts/parts"
 import { join } from "../words"
 import { useAct } from "./use-act"
@@ -70,7 +70,7 @@ type StopProps = { route: SharingRoute; isLast: boolean; onClose: () => void }
 /** Stops using a way. The other computers may still need what is there, so it stays. */
 export function StopRoute({ route, isLast, onClose }: StopProps) {
   const { act, problem, busy } = useAct()
-  const { state } = useNightbook()
+  const { state } = useVixiMemory()
   const [stays, setStays] = useState<string | null>(null)
   const { id, label, only } = route
   const others = (state.value?.sharing.computers.length ?? 1) - 1

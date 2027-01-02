@@ -10,6 +10,8 @@ export type Call = {
   asks: { text: string; title: string; place: string[] }
   /** The memories it touched, the best first. */
   notes: Named[]
+  /** None of them answers it. They only probably matter. */
+  near: boolean
   /** It was saved already, or forgotten. */
   known: boolean
   /** Version 0.1 looked in past chats, and found nothing else there. */
@@ -26,7 +28,9 @@ type Did = Omit<Activity, "notes"> & { notes: (string | Partial<Named>)[]; sessi
  * only the ids are taken: another server could have written it, and its words would look like the memory's.
  */
 export function readCall({ arguments: asked, result, stopped }: ToolCall): Call | null {
-  const did = result?._meta?.["nightbook/activity"] as Did | undefined
+  // Under the former name in chats from before 0.3.
+  const did = (result?._meta?.["vixi-memory/activity"] ?? result?._meta?.["nightbook/activity"]) as
+    Did | undefined
   const text = result?.content?.map((part) => part.text ?? "").join("\n") ?? ""
   const given = (name: string) => (typeof asked?.[name] === "string" ? (asked[name] as string).trim() : "")
   const tool = did?.tool ?? toolOf(asked)
@@ -47,6 +51,8 @@ export function readCall({ arguments: asked, result, stopped }: ToolCall): Call 
     },
     known:
       did?.known ?? ["Already known: ", "It is forgotten already"].some((words) => text.startsWith(words)),
+    // The text does not say which of them it was really about, so nobody can say that they were used.
+    near: did ? (did.near ?? false) : tool === "recall" && answer.notes.length > 0,
     at: did?.at ?? null,
     ...answer,
     // An answer that names nothing is still about the one that was asked for.
@@ -75,14 +81,15 @@ function namesIn({ notes, sessions = [] }: Did) {
 }
 
 const OLD = /^From the user's memory: notes, then excerpts/
-const CHATS = /^From past chats/m
+/** After the memories about it come others for the app alone, and past chats. */
+const OTHERS = /^(No memory is directly about this|Others that may matter here|From past chats)/m
 /** Its memories stood in a part of their own. */
 const OLD_NOTES = /^Notes\n(.*?)(\n\n|$(?![^]))/ms
 
 function read(tool: Activity["tool"], text: string) {
   if (tool !== "recall") return { notes: idsIn(text).slice(0, 1).map(only), chats: false }
   const isOld = OLD.test(text)
-  const ids = idsIn(isOld ? (OLD_NOTES.exec(text)?.[1] ?? "") : text.split(CHATS)[0])
+  const ids = idsIn(isOld ? (OLD_NOTES.exec(text)?.[1] ?? "") : text.slice(0, OTHERS.exec(text)?.index))
   return { notes: ids.map(only), chats: isOld && !ids.length }
 }
 

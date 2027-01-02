@@ -2,7 +2,7 @@
 
 use crate::{
     asker,
-    home::Home,
+    home::{Home, chosen, program},
     mcp,
     server::{self, Address, MOST_BYTES},
     share::Trouble,
@@ -38,13 +38,23 @@ impl Client {
             .timeout_connect(Some(Duration::from_secs(2)))
             .proxy(None)
             .max_redirects(0);
-        Client { home, http: settings.build().new_agent(), program: std::env::current_exe().unwrap_or_default() }
+        Client { home, http: settings.build().new_agent(), program: program().unwrap_or_default() }
+    }
+
+    /// What the process wrote that started last. It may be gone.
+    pub fn last(&self) -> Option<Address> {
+        self.home.read("process.json")
+    }
+
+    /// Asks a process to end. Whether it does shows by its lock.
+    pub fn stop(&self, address: &Address) {
+        let _ = self.send(address, "POST", "/api/stop", &[], vec![]);
     }
 
     /// The running process, or `None`. When one crashed, its file stays and another program can get its port. So it has to
     /// show that it knows the key before it is sent anything.
     pub fn running(&self) -> Option<Address> {
-        let address: Address = self.home.read("process.json")?;
+        let address = self.last()?;
         let nonce = server::secret();
         let hello = self.http.get(format!("http://127.0.0.1:{}/api/hello?nonce={nonce}", address.port));
         let mut answer = hello.config().timeout_global(Some(Duration::from_secs(5))).build().call().ok()?;
@@ -52,15 +62,15 @@ impl Client {
         (answer["proof"].as_str()? == server::proof(&address.token, &nonce)).then_some(address)
     }
 
-    /// The running process, started now if there is none. One from an older Nightbook is replaced; a newer one is
-    /// used as it is, or two agents started before and after an update would keep stopping each other's.
+    /// The running process, started now if there is none. One from an older version of Vixi Memory is replaced; a newer
+    /// one is used as it is, or two agents started before and after an update would keep stopping each other's.
     pub fn address(&self) -> Result<Address> {
         let is_new = |address: &Address| !is_older(&address.version);
         if let Some(address) = self.running() {
             if is_new(&address) {
                 return Ok(address);
             }
-            let _ = self.send(&address, "POST", "/api/stop", &[], vec![]);
+            self.stop(&address);
         }
         let start = Instant::now();
         let log = self.home.path("log.txt");
@@ -90,7 +100,7 @@ impl Client {
         file.read_to_end(&mut words)?;
         let words = String::from_utf8_lossy(&words).split_whitespace().collect::<Vec<_>>().join(" ");
         bail!(Trouble {
-            text: format!("Nightbook's background process did not start. {words}").trim_end().into(),
+            text: format!("Vixi Memory's background process did not start. {words}").trim_end().into(),
             help: Some(format!("The whole log is in {}", log.display())),
             needs: None,
         })
@@ -98,7 +108,7 @@ impl Client {
 
     fn start(&self) -> Result<Running> {
         let log = File::options().append(true).create(true).open(self.home.path("log.txt"))?;
-        spawn_daemon(&self.program, &self.home, log).context("Nightbook could not start its background process")
+        spawn_daemon(&self.program, &self.home, log).context("Vixi Memory could not start its background process")
     }
 
     /// Asks the local API, starting the process if needed.
@@ -151,13 +161,14 @@ pub fn is_older(version: &str) -> bool {
     numbers(version) < numbers(env!("CARGO_PKG_VERSION"))
 }
 
-/// `nightbook mcp`: one JSON message a line, in and out. Calls run side by side, as agents make them.
+/// `vixi-memory mcp`: one JSON message a line, in and out. Calls run side by side, as agents make them.
 pub fn pipe(home: Home) -> Result<()> {
     let client = Client::new(home);
     let folder = std::env::current_dir().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
     let chat = asker::NAMES.map(|(header, name)| (header, std::env::var(name).unwrap_or_default()));
     let agent = Arc::new(Mutex::new(String::new()));
     let recalled = Arc::new(AtomicBool::new(false));
+    let can_show = AtomicBool::new(false);
     let encode = |text: &str| data_encoding::BASE64.encode(text.as_bytes());
     // As many calls at once as an agent could sensibly make. The next one waits until one of them is done.
     let (begin, end) = sync_channel::<()>(16);
@@ -180,6 +191,8 @@ pub fn pipe(home: Home) -> Result<()> {
                 continue;
             };
             if call["method"] == "initialize" {
+                let shows = &call["params"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"];
+                can_show.store(!shows.is_null(), Relaxed);
                 *agent.lock().unwrap() = name_of(call["params"]["clientInfo"]["name"].as_str().unwrap_or("an agent"));
             }
             let mut headers = vec![
@@ -188,7 +201,12 @@ pub fn pipe(home: Home) -> Result<()> {
                 ("x-process", std::process::id().to_string()),
             ];
             headers.extend(chat.iter().map(|(header, name)| (*header, encode(name))));
-            if call["params"]["name"] == "recall" && !recalled.swap(true, Relaxed) {
+            if can_show.load(Relaxed) {
+                headers.push(("x-shows", "1".into()));
+            }
+            // One without a word is asked again at once.
+            let is_asked = call["params"]["arguments"]["query"].as_str().is_some_and(|query| !query.trim().is_empty());
+            if call["params"]["name"] == "recall" && is_asked && !recalled.swap(true, Relaxed) {
                 headers.push(("x-first", "1".into()));
             }
             let (client, end) = (client.clone(), &end);
@@ -260,6 +278,9 @@ fn say(answer: &Value) {
 /// Agents introduce themselves by program names. We store the short name their sessions carry.
 fn name_of(client: &str) -> String {
     let client = client.to_lowercase();
+    if client == "claude-ai" {
+        return "claude-desktop".into();
+    }
     crate::agents::AGENTS.iter().find(|agent| client.contains(agent.id)).map_or(client, |agent| agent.id.into())
 }
 
@@ -280,8 +301,8 @@ fn spawn_daemon(program: &std::path::Path, home: &Home, log: std::fs::File) -> R
     let mut command = Command::new(program);
     command.arg("daemon").stdin(Stdio::null()).stdout(Stdio::null()).stderr(log).current_dir(home.folder());
     // It starts in another folder than this program, where a relative path would mean something else.
-    if std::env::var_os("NIGHTBOOK_HOME").is_some() {
-        command.env("NIGHTBOOK_HOME", home.folder());
+    if chosen().is_some() {
+        command.env("VIXI_MEMORY_HOME", home.folder());
     }
     // It must outlive the agent that started it.
     #[cfg(unix)]
@@ -472,14 +493,11 @@ fn spawn_daemon(program: &std::path::Path, home: &Home, log: std::fs::File) -> R
 #[cfg(windows)]
 fn windows_env(home: &Home) -> Option<Vec<u16>> {
     use std::os::windows::ffi::OsStrExt;
-    let current = std::env::var_os("NIGHTBOOK_HOME")?;
-    let folder = std::path::absolute(home.folder()).unwrap_or_else(|_| home.folder().to_path_buf());
-    if current == folder.as_os_str() {
-        return None;
-    }
+    chosen()?;
+    let folder = home.folder().as_os_str().to_owned();
     let mut pairs: Vec<_> = std::env::vars_os()
-        .filter(|(name, _)| !name.eq_ignore_ascii_case("NIGHTBOOK_HOME"))
-        .chain(Some(("NIGHTBOOK_HOME".into(), folder.into_os_string())))
+        .filter(|(name, _)| !name.eq_ignore_ascii_case("VIXI_MEMORY_HOME"))
+        .chain([("VIXI_MEMORY_HOME".into(), folder)])
         .collect();
     pairs.sort_by_key(|(a, _)| a.to_string_lossy().to_uppercase());
     let mut block = Vec::new();
@@ -496,6 +514,15 @@ fn windows_env(home: &Home) -> Option<Vec<u16>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_is_known_by_what_it_calls_itself() {
+        let known = [("claude-code", "claude"), ("claude-ai", "claude-desktop"), ("codex-mcp-client", "codex")];
+        for (name, id) in known {
+            assert_eq!(name_of(name), id);
+        }
+        assert_eq!(name_of("Another app"), "another app");
+    }
 
     #[test]
     fn a_message_at_the_limit_goes_through_and_a_longer_one_is_named() {

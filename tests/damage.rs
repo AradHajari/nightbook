@@ -1,15 +1,5 @@
 //! What happens when something breaks: a wrong clock, a full disk, a damaged file.
 
-use nightbook::{
-    app::App,
-    home::Home,
-    model::Models,
-    reader::{Progress, Reader},
-    recall::{Question, lock, recall},
-    record::{Body, Field, Id, Message, Note, Record, Session, Stamp, Who, now},
-    sources::{About, Batch, Source},
-    store::{Among, DIMENSIONS, Found, Store},
-};
 use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
@@ -20,6 +10,16 @@ use std::{
     },
 };
 use tempfile::{TempDir, tempdir};
+use vixi_memory::{
+    app::App,
+    home::Home,
+    model::Models,
+    reader::{Progress, Reader},
+    recall::{Question, lock, recall},
+    record::{Body, Field, Id, Message, Note, Record, Session, Stamp, Who, now},
+    sources::{About, Batch, Source},
+    store::{Among, DIMENSIONS, Found, Store},
+};
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
 

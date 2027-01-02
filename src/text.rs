@@ -188,6 +188,26 @@ pub fn says(text: &str, quote: &str) -> bool {
     Said::new(text).has(&Quote::new(quote))
 }
 
+/// Where a quote begins in the text that [`says`] it, or else where its longest word is.
+pub fn place_of(text: &str, quote: &str) -> Option<usize> {
+    let all: Vec<&str> = words(text).collect();
+    let first = parts(quote).map(|part| words(part).collect::<Vec<_>>()).find(|part| !part.is_empty())?;
+    let is_same = |(one, other): (&&str, &&str)| one.to_lowercase() == other.to_lowercase();
+    let found = all.windows(first.len()).find(|some| some.iter().zip(&first).all(is_same));
+    // Words without spaces between them may begin in the middle of another.
+    let longest = || words(quote).max_by_key(|word| word.len()).and_then(|word| find(text, word));
+    found.map(|some| some[0].as_ptr() as usize - text.as_ptr() as usize).or_else(|| find(text, quote)).or_else(longest)
+}
+
+/// Where these words begin in the text. Capitals do not matter.
+fn find(text: &str, words: &str) -> Option<usize> {
+    let small = |text: &str| text.chars().flat_map(char::to_lowercase).collect::<Vec<_>>();
+    let words = small(words);
+    let is_there =
+        |at: usize| text[at..].chars().flat_map(char::to_lowercase).take(words.len()).eq(words.iter().copied());
+    text.char_indices().map(|(at, _)| at).find(|at| !words.is_empty() && is_there(*at))
+}
+
 /// A text letter for letter and sign for sign, for [`holds`]. Only capitals and the kind of spaces do not matter.
 pub fn exact(text: &str) -> String {
     one_line(text).to_lowercase()
@@ -400,6 +420,19 @@ mod tests {
         assert_eq!(title(&line[..80]), &line[..80]);
         assert_eq!(title(&format!("{}, everything", "w".repeat(72))), format!("{}…", "w".repeat(72)));
         assert_eq!(title(&"潮".repeat(200)), format!("{}…", "潮".repeat(80)));
+    }
+
+    #[test]
+    fn words_are_found_whatever_their_capitals() {
+        let text = "Ich bin gegen ERDNÜSSE allergisch. İyi.";
+        assert_eq!(find(text, "erdnüsse ALLERGISCH"), text.find("ERDNÜSSE"));
+        assert_eq!((find(text, "iyi"), find(text, ""), find(text, "nuts")), (None, None, None));
+        // Nor the signs and spaces that an agent changed.
+        let text = "I can eat peanuts, is what I thought. But I  NEVER eat peanuts: they make me ill. 我不吃花生。";
+        for quote in ["i never eat peanuts, they make me ill", "I never eat peanuts … ill"] {
+            assert_eq!(place_of(text, quote), text.find("I  NEVER"), "{quote}");
+        }
+        assert_eq!((place_of(text, "不吃花生"), place_of(text, "…")), (text.find("不吃"), None));
     }
 
     #[test]

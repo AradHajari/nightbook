@@ -5,26 +5,19 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::process::Command;
 
-#[test]
-fn an_update_that_fails_halfway_puts_the_old_program_back() {
-    let place = tempfile::tempdir().unwrap();
-    let (folder, zip) = (place.path().join("tools"), place.path().join("release.zip"));
-    fs::create_dir(&folder).unwrap();
-    fs::write(folder.join("nightbook.exe"), "the old one").unwrap();
-    fs::write(folder.join("editor.old"), "of another program").unwrap();
-    fs::write(folder.join("msvcp140.dll"), "the old runtime").unwrap();
-    fs::write(place.path().join("nightbook.exe"), "the new one").unwrap();
-    fs::write(place.path().join("msvcp140.dll"), "the new runtime").unwrap();
-    let pack =
-        format!("Compress-Archive '{0}/nightbook.exe', '{0}/msvcp140.dll' '{0}/release.zip'", place.path().display());
+/// Serves a release with these two files and gives its address.
+fn release(place: &Path) -> String {
+    fs::write(place.join("vixi-memory.exe"), "the new one").unwrap();
+    fs::write(place.join("msvcp140.dll"), "the new runtime").unwrap();
+    let pack = format!("Compress-Archive '{0}/vixi-memory.exe', '{0}/msvcp140.dll' '{0}/release.zip'", place.display());
     assert!(Command::new("powershell").args(["-NoProfile", "-Command", &pack]).status().unwrap().success());
-
-    let release = fs::read(zip).unwrap();
+    let release = fs::read(place.join("release.zip")).unwrap();
     let sum: String = Sha256::digest(&release).iter().map(|byte| format!("{byte:02x}")).collect();
     let sums =
-        ["aarch64", "x86_64"].map(|machine| format!("{sum}  nightbook-{machine}-pc-windows-msvc.zip\n")).concat();
+        ["aarch64", "x86_64"].map(|machine| format!("{sum}  vixi-memory-{machine}-pc-windows-msvc.zip\n")).concat();
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", server.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -38,25 +31,55 @@ fn an_update_that_fails_halfway_puts_the_old_program_back() {
             connection.write_all(body).unwrap();
         }
     });
+    address
+}
 
-    // The old program can be moved away, but the new one cannot take its place.
-    let script = format!(
-        "function Rename-Item($Path, $Name) {{
-            if ($Path -like '*nightbook.exe.new') {{ throw 'It is in use.' }}
-            Microsoft.PowerShell.Management\\Rename-Item $Path $Name
-        }}
-        & '{}/install.ps1'",
-        env!("CARGO_MANIFEST_DIR")
-    );
+/// Runs the installer after `before`, and gives what it complained about.
+fn install(place: &Path, folder: &Path, before: &str) -> String {
+    let script = format!("{before}\n& '{}/install.ps1'", env!("CARGO_MANIFEST_DIR"));
     let mut install = Command::new("powershell");
     // Where a newer PowerShell started the tests, this one would look for its commands in the wrong place.
     install.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]).env_remove("PSModulePath");
-    let done = install.env("NIGHTBOOK_RELEASES", address).env("NIGHTBOOK_FOLDER", &folder).output().unwrap();
-    let error = String::from_utf8_lossy(&done.stderr);
+    install.env("VIXI_MEMORY_RELEASES", release(place)).env("VIXI_MEMORY_FOLDER", folder).env("LOCALAPPDATA", place);
+    String::from_utf8_lossy(&install.output().unwrap().stderr).into_owned()
+}
+
+#[test]
+fn an_update_that_fails_halfway_puts_the_old_program_back() {
+    let place = tempfile::tempdir().unwrap();
+    let folder = place.path().join("tools");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("vixi-memory.exe"), "the old one").unwrap();
+    fs::write(folder.join("editor.old"), "of another program").unwrap();
+    fs::write(folder.join("msvcp140.dll"), "the old runtime").unwrap();
+
+    // The old program can be moved away, but the new one cannot take its place.
+    let before = "function Rename-Item($Path, $Name) {
+        if ($Path -like '*vixi-memory.exe.new') { throw 'It is in use.' }
+        Microsoft.PowerShell.Management\\Rename-Item $Path $Name
+    }";
+    let error = install(place.path(), &folder, before);
     assert!(error.contains("It is in use."), "{error}");
-    assert_eq!(fs::read_to_string(folder.join("nightbook.exe")).unwrap(), "the old one");
+    assert_eq!(fs::read_to_string(folder.join("vixi-memory.exe")).unwrap(), "the old one");
     assert_eq!(fs::read_to_string(folder.join("msvcp140.dll")).unwrap(), "the new runtime");
     assert!(folder.join("editor.old").exists());
     // And the old runtime, which the old program may still use. The next update deletes it.
     assert_eq!(fs::read_dir(&folder).unwrap().count(), 4);
+}
+
+#[test]
+fn the_program_from_before_the_new_name_is_replaced_where_it_is() {
+    let place = tempfile::tempdir().unwrap();
+    let (folder, former) = (place.path().join("tools"), place.path().join(r"Programs\Nightbook"));
+    fs::create_dir_all(&former).unwrap();
+    fs::write(former.join("nightbook.exe"), "the old one").unwrap();
+    fs::write(former.join("msvcp140.dll"), "the old runtime").unwrap();
+    // It stops before it would change the PATH of whoever runs this.
+    let error = install(place.path(), &folder, "function Get-Command { throw 'Far enough.' }");
+    assert!(error.contains("Far enough."), "{error}");
+    let read = |path: std::path::PathBuf| fs::read_to_string(path).unwrap();
+    assert_eq!(read(folder.join("vixi-memory.exe")), "the new one");
+    assert!(!folder.join("nightbook.exe").exists(), "only where there was one");
+    assert_eq!(read(former.join("nightbook.exe")), "the new one");
+    assert_eq!(read(former.join("msvcp140.dll")), "the new runtime");
 }
