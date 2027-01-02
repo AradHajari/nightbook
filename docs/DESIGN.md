@@ -499,7 +499,7 @@ memories, one dot each. A section has its colour everywhere: on the map, in the 
   them on purpose.
 
 The map draws on a canvas, and only when something changed: 1,000 memories move at 60 frames a second, and are laid out in
-less than a tenth of a second.
+about a tenth of a second.
 
 ### The card in a chat
 
