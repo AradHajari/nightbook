@@ -1,4 +1,4 @@
-//! Reading a whole topic, and proposing several changes that belong together. docs/DESIGN.md, section 4.
+//! Reading a whole topic, and several changes at once. docs/DESIGN.md, section 4.
 
 use super::{Client, close_line, is_whole};
 use crate::{
@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 const PART: usize = 4000;
 /// So many others that only name a topic are listed.
 const NAMED: usize = 20;
-/// So many that a plan leaves out are named to the agent.
+/// So many that a change leaves out are named to the agent.
 const MOST_LEFT: usize = 12;
 pub const HOUR: i64 = 60 * 60 * 1000;
 /// So many chats are known at a time.
@@ -66,7 +66,7 @@ pub fn change(store: &mut Store, agent: &str, from: Vec<String>, to: Vec<Part>) 
     store.rearrange(agent, None, steps)
 }
 
-/// What the agent proposes waits for the person. Gives the answer and the plan.
+/// Several changes at once. Gives the answer and the plan.
 pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> Result<(String, Plan)> {
     // A single change is often sent without the list around it.
     let is_one =
@@ -114,12 +114,10 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
     let steps = store.draft(&wish, &client.agent)?;
     let plan = store.rearrange(&client.agent, wish.why.as_deref(), steps)?;
     // What this chat wrote, it has read.
-    let new = plan.groups.iter().flat_map(|group| &group.after).map(|after| after.text.as_str());
-    let new: HashSet<&str> = new.collect();
-    has_read(app, chat, store.standing()?.iter().filter(|view| new.contains(view.note.text.as_str())));
+    let new: HashSet<&Id> = plan.groups.iter().flat_map(|group| &group.after).map(|after| &after.id).collect();
+    has_read(app, chat, store.standing()?.iter().filter(|view| new.contains(&view.note.id)));
     let mut text = format!("Done: {}. The user can undo it in Vixi Memory.", in_short(&plan.counts));
-    let mut left = left_out(&store, &plan)?;
-    left.retain(|view| !new.contains(view.note.text.as_str()));
+    let left = left_out(&store, &plan)?;
     if !left.is_empty() {
         text += &format!(" {} other {} in the same topics stay as they are.", left.len(), memories(left.len()));
     }
@@ -181,7 +179,8 @@ pub fn memories(many: usize) -> &'static str {
 /// The memories of the topics that a plan touches which are not in it.
 fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
     let before = || plan.groups.iter().flat_map(|group| &group.before);
-    let named: HashSet<&Id> = before().map(|seen| &seen.id).collect();
+    let after = plan.groups.iter().flat_map(|group| &group.after).map(|after| &after.id);
+    let named: HashSet<&Id> = before().map(|seen| &seen.id).chain(after).collect();
     let moved: Vec<&Vec<String>> = plan.groups.iter().filter_map(|group| group.from.as_ref()).collect();
     let places: Vec<&[String]> = before()
         .filter(|seen| seen.place.len() > 1)
@@ -203,14 +202,14 @@ fn left_out(store: &Store, plan: &Plan) -> Result<Vec<NoteView>> {
 
 /// The map, or a topic by its place or by its name, or nothing if there is none. `:2` after it asks for the second part.
 pub fn read(app: &App, chat: &str, what: &str) -> Result<Option<String>> {
-    let mut store = lock(&app.store);
+    let store = lock(&app.store);
     let numbered = what.rsplit_once(':').and_then(|(name, part)| Some((name.trim(), part.parse().ok()?)));
     let (name, part): (&str, usize) = numbered.unwrap_or((what, 1));
     let (head, lines) = if is_same(name, "map") {
         map(&store)?
     } else {
         let Some(place) = place_called(&store, name)? else { return Ok(None) };
-        topic(&mut store, &place)?
+        topic(&store, &place)?
     };
     // Whole lines, and every part says that there is another one.
     let (mut parts, mut left) = (vec![vec![]], PART);
@@ -259,7 +258,7 @@ fn place_called(store: &Store, name: &str) -> Result<Option<Vec<String>>> {
 }
 
 /// Every memory in a topic, those elsewhere that are about it, and which others name it.
-fn topic(store: &mut Store, place: &[String]) -> Result<(String, Lines)> {
+fn topic(store: &Store, place: &[String]) -> Result<(String, Lines)> {
     let mut all = store.standing()?;
     all.sort_by_key(|view| (view.note.made, view.note.id.clone()));
     let (here, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|view| is_in(&view.spot.place, place));
@@ -295,18 +294,6 @@ fn topic(store: &mut Store, place: &[String]) -> Result<(String, Lines)> {
         let more = if more > 0 { format!(", and {more} more: recall the name") } else { String::new() };
         let list = named.iter().take(NAMED).map(|view| format!("[{}] {}", view.note.id.short(), view.spot.title));
         lines.push((format!("\nElsewhere, naming it: {}{more}", list.collect::<Vec<_>>().join(", ")), None));
-    }
-    for plan in store.waiting_plans()? {
-        let is_here = plan.groups.iter().any(|group| {
-            group.before.iter().any(|seen| is_in(&seen.place, place))
-                || group.from.as_ref().is_some_and(|from| is_in(from, place) || is_in(place, from))
-        });
-        if is_here {
-            let why = plan.why.map(|why| format!(" \"{why}\"")).unwrap_or_default();
-            let line =
-                format!("\nA plan{why} from {} waits for the user here: {}.", plan.agent, in_short(&plan.counts));
-            lines.push((line, None));
-        }
     }
     Ok((head, lines))
 }

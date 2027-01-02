@@ -178,10 +178,9 @@ pub fn handle(
             app.changed();
             Ok(json!({"hid": hid, "changed": changed}))
         }
-        ("GET", ["plans"]) if viewer == Viewer::Person => Ok(json!({"plans": lock(&app.store).plans()?})),
         ("GET", ["plans", id]) if viewer == Viewer::Agent => plan_json(viewer, lock(&app.store).plan_for_agent(id)?),
         ("GET", ["plans", id]) => plan_json(viewer, lock(&app.store).plan(id)?),
-        ("POST", ["plans", id]) => decide(app, id, body),
+        ("POST", ["plans", id]) => undo(app, id, body),
         ("GET", ["checkpoints"]) => Ok(json!({"checkpoints": lock(&app.store).checkpoints()?})),
         ("GET", ["checkpoints", id]) => {
             let way = lock(&app.store).look_back(id)?;
@@ -286,19 +285,13 @@ fn plan_json(viewer: Viewer, plan: Option<Plan>) -> Result<Value> {
     Ok(json)
 }
 
-fn decide(app: &App, id: &str, body: &Value) -> Result<Value> {
-    let mut store = lock(&app.store);
-    let decided = match body["do"].as_str() {
-        Some("apply") => {
-            let groups: Vec<usize> = serde_json::from_value(body["groups"].clone()).context("Which groups?")?;
-            store.apply_plan(id, &groups, mark_in(body)?)
-        }
-        Some("refuse") => store.refuse_plan(id),
-        Some("undo") => store.undo_plan(id, mark_in(body)?),
-        _ => bail!("do is apply, refuse or undo"),
-    };
-    drop(store);
-    let plan = plan_json(Viewer::Person, decided?)?;
+fn undo(app: &App, id: &str, body: &Value) -> Result<Value> {
+    if body["do"] != "undo" {
+        bail!("do is undo");
+    }
+    let groups: Option<Vec<usize>> = serde_json::from_value(body["groups"].clone()).context("Which groups?")?;
+    let plan = lock(&app.store).undo_plan(id, groups.as_deref(), mark_in(body)?);
+    let plan = plan_json(Viewer::Person, plan?)?;
     app.changed();
     app.tell("activity");
     Ok(plan)
@@ -314,19 +307,18 @@ fn yes_or_no(body: &Value, name: &str) -> Result<bool> {
 }
 
 fn state(app: &App) -> Result<Value> {
-    let mut store = lock(&app.store);
+    let store = lock(&app.store);
     let (sessions, messages, _) = app.as_far_as_possible(store.counts())?;
     let all = app.as_far_as_possible(store.standing())?;
     let review =
         all.iter().filter(|view| !(view.confirmed || view.accepted) || !view.conflicts_with.is_empty()).count();
     let unsorted = all.iter().filter(|view| view.spot.place[0] == UNSORTED).count();
-    let plans = app.as_far_as_possible(store.waiting_plans())?.len();
     let mut projects = app.as_far_as_possible(store.names())?;
     projects.retain(|name| name != NONE && store.is_project_hidden(name).is_ok_and(|hidden| !hidden));
     let forgotten = app.as_far_as_possible(store.forgotten())?;
     let by_agent = app.as_far_as_possible(store.sessions_by_agent())?;
     let counts = json!({"projects": projects.len(), "sessions": sessions, "messages": messages, "notes": all.len(), "memories": all.len(),
-                        "review": review, "unsorted": unsorted, "plans": plans});
+                        "review": review, "unsorted": unsorted});
     let computer = json!({"id": store.me(), "name": app.name});
     let revision = store.revision;
     let waiting = app.as_far_as_possible(store.waiting(0))?.1;
@@ -1209,51 +1201,48 @@ mod tests {
     }
 
     #[test]
-    fn only_the_person_decides_about_a_plan_and_hears_what_became_of_it() {
+    fn only_the_person_undoes_what_an_agent_did() {
         let (_home, app) = open();
         let [one, two] = ["Docks at pier 1", "Docks at pier 1 on Mondays"].map(|text| in_place(text, "Projects/Boat"));
         lock(&app.store).write(vec![Body::Note(one.clone()), Body::Note(two.clone())]).unwrap();
         let wish =
             json!({"changes": [{"from": [one.id], "to": []}, {"from": [two.id], "to": [{"text": "Docks at pier 2"}]}]});
-        let propose = || {
+        let id = {
             let mut store = lock(&app.store);
-            let steps = store.draft(&serde_json::from_value(wish.clone()).unwrap(), "codex").unwrap();
-            store.propose("chat", "codex", Some("It moved"), steps, false).unwrap().0.id
+            let steps = store.draft(&serde_json::from_value(wish).unwrap(), "codex").unwrap();
+            store.rearrange("codex", Some("It moved"), steps).unwrap().id
         };
-        let (old, id) = (propose(), propose());
         let path = format!("plans/{id}");
         let ask_as =
             |viewer, method: &str, path: &str, body: Value| handle(&app, viewer, method, path, &HashMap::new(), &body);
         let seen = ask_as(Viewer::Agent, "GET", &path, Value::Null).unwrap();
-        assert_eq!((&seen["mayChange"], &seen["state"]), (&json!(false), &json!("waiting")));
-        assert_eq!(seen["counts"]["before"], 2);
-        for (method, path) in [("POST", path.as_str()), ("GET", "plans"), ("GET", "checkpoints")] {
-            let error = ask_as(Viewer::Agent, method, path, json!({"do": "apply", "groups": [1, 2]})).unwrap_err();
+        assert_eq!((&seen["mayChange"], &seen["state"]), (&json!(false), &json!("applied")));
+        for (method, path) in [("POST", path.as_str()), ("GET", "checkpoints")] {
+            let error = ask_as(Viewer::Agent, method, path, json!({"do": "undo", "mark": seen["mark"]})).unwrap_err();
             assert_eq!(status(&error), 404);
         }
-        assert_eq!(ask(&app, "GET", "state", Value::Null).unwrap()["counts"]["plans"], 1);
-
-        assert_eq!(status(&ask(&app, "POST", &path, json!({"do": "apply", "groups": [2]})).unwrap_err()), 400);
-        let yes = json!({"do": "apply", "groups": [2], "mark": seen["mark"]});
-        let error = ask(&app, "POST", &format!("plans/{old}"), yes.clone()).unwrap_err();
-        assert_eq!(status(&error), 409);
-        assert_eq!(error.downcast::<Otherwise>().unwrap().0.next, Some(id));
-        let done = ask(&app, "POST", &path, yes).unwrap();
-        assert_eq!((&done["state"], &done["mayChange"]), (&json!("applied"), &json!(true)));
+        let seen = ask(&app, "GET", &path, Value::Null).unwrap();
         assert_eq!(
-            done["counts"],
-            json!({"before": 1, "after": 1, "merged": 0, "reworded": 1, "moved": 0, "renamed": 0, "split": 0,
-                                          "forgotten": 0, "added": 0})
+            seen["counts"],
+            json!({"before": 2, "after": 1, "merged": 0, "reworded": 1, "moved": 0, "renamed": 0, "split": 0,
+                   "forgotten": 1, "added": 0})
         );
-        assert!(view(&app, &one).stands() && !view(&app, &two).stands());
+
+        assert_eq!(status(&ask(&app, "POST", &path, json!({"do": "undo"})).unwrap_err()), 400);
+        let yes = json!({"do": "undo", "groups": [2], "mark": seen["mark"]});
+        let now = ask(&app, "POST", &path, yes.clone()).unwrap();
+        assert_eq!((&now["state"], &now["mayChange"]), (&json!("applied"), &json!(true)));
+        assert!(now["groups"][1]["undone"] == true && !view(&app, &one).stands() && view(&app, &two).stands());
+        let error = ask(&app, "POST", &path, yes).unwrap_err();
+        assert!(status(&error) == 409 && error.is::<Otherwise>());
 
         let all = ask(&app, "GET", "checkpoints", Value::Null).unwrap();
-        let point = format!("checkpoints/{}", all["checkpoints"][0]["id"].as_str().unwrap());
+        let point = format!("checkpoints/{}", all["checkpoints"][1]["id"].as_str().unwrap());
         let way = ask(&app, "GET", &point, Value::Null).unwrap();
-        assert_eq!((&way["back"][0]["text"], &way["goes"][0]["text"]), (&json!(two.text), &json!("Docks at pier 2")));
+        assert_eq!((way["back"].as_array().unwrap().len(), &way["back"][0]["text"]), (1, &json!(one.text)));
         let back = ask(&app, "POST", &point, json!({"mark": way["mark"]})).unwrap();
-        assert!(back["checkpoint"].is_string() && view(&app, &two).stands());
-        assert_eq!(ask(&app, "GET", "plans", Value::Null).unwrap()["plans"].as_array().unwrap().len(), 2);
+        assert!(back["checkpoint"].is_string() && view(&app, &one).stands());
+        assert_eq!(ask(&app, "GET", &path, Value::Null).unwrap()["state"], "undone");
     }
 
     #[test]

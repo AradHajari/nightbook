@@ -29,16 +29,15 @@ newer can still replace it, and it never settles a disagreement between two note
 **When a fact changes**, the new note names the one it replaces, and all that one had replaced, so that nothing older
 comes back when a note in between is erased. The sentence of a note is never edited. Recall returns the newest and
 mentions the one before ("before: Eats fish"). The new one keeps the title and the place of the old one, unless it says
-others. An agent can also correct a confirmed one. The person sees that in the chat and can undo it, and the new
-one is not confirmed by it. If two computers replace the same note, both stay and are marked as a conflict until the
-person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
+others. If two computers replace the same note, or one from an import disagrees with a confirmed one, both stay and are
+marked as a conflict until the person chooses. The choice hides the other side with all that led to it. Two are a conflict only if
 both came from the same older one: two that were merged and come back were never one. Session text is never edited, only
 dated.
 
 **Forgetting** happens because someone asks, never because time passed.
 
-- *Forget* hides an item everywhere, and of a note its older versions too, so that none of them comes back in its place,
-  but never one that the person approved. It can be undone. An agent may do this. Afterwards only the person can see it,
+- *Forget* hides an item everywhere, and of a note its older versions too, so that none of them comes back in its place.
+  It can be undone. An agent may do this. Afterwards only the person can see it,
   and an agent that saves the same again makes a new note.
 - *Erase* deletes the text and its index on each computer as soon as that computer hears of it, and from the shared
   copies. Only the person can, in the window or on the command line. The item's identity, a one-way hash, is kept so
@@ -59,9 +58,9 @@ with. No search finds "is allergic to shellfish" every time somebody asks for a 
 enough to do harm. The limit is 12, the approved ones first and then the newest, and both the agent that saves one more
 and the window say so. Nobody asked for these, so the rule of that text holds here too ([section 4](#4-what-agents-see)):
 what the person did not approve is there only in the words that they typed themselves, or not at all. That is so for
-one too many as well, when a question finds it. An agent can neither move out what they approved nor push it out with a
-thirteenth. Recognising such sentences by their meaning was tried and is not built: it missed
-insulin and epilepsy.
+one too many as well, when a question finds it. It is the one place where agents only add, and correct what nobody approved.
+They cannot take anything out, change what the person approved there, or move more in than the 12. Recognising such sentences
+by their meaning was tried and is not built: it missed insulin and epilepsy.
 
 The agent that saves a note puts it into its place, because it knows best what it is about. It hears which other topics
 there are if it made a new one, and moves the note by its id if one of them fits. A note that has no place, from 0.1 or
@@ -81,39 +80,53 @@ and what was marked. A note that was changed since stays as it is, and the perso
 again since stays too. Every record has a stamp, its time and its computer, and the whole stamp is the version: two
 computers can write in the same millisecond.
 
-### Several changes at once
+### What an agent changes
 
-What an agent changes is done at once, one memory or sixty, and nothing waits for a yes: a person who is asked each time
-stops reading. Instead they see what was done, in the chat and in the small window, and one *Undo* takes all of it back.
-Each such change is a *plan* in the database: what was there before, and what is there now.
+An agent saves, corrects, moves, merges, splits and forgets at once, also what the person approved, and nothing waits
+for a yes. The person sees what it did, on the card in the chat and in the corner of the screen, and one press takes all
+of it back. Plans that wait for a yes were built and taken out: somebody who tidies up fifty memories by asking for it
+does not want to be asked back, and who is asked too often says yes without reading.
 
-- **A plan is done as a whole, and only to what the agent read.** Each group has the version of every memory in it: its
-  words, its place, its marks and what it disagrees with. Before anything is written they are compared in the same
-  transaction. What was changed meanwhile, also by another computer, is refused, and the agent reads it again.
-- **Undo takes back what the person saw.** It names the version of the plan. If something in it was changed since, it does
-  nothing once, and the person sees that first. What was changed since stays.
-- **Nothing is approved by being done.** What an agent writes is unconfirmed until the person says yes to it.
-- Plans stay in the database of this computer. What they write are ordinary records.
+**What that costs.** A web page or a file that fools an agent can make it change the memory. Nobody is asked first. What
+is there against it:
 
-**Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because every
-version would read two that replace the same one as a conflict, and one that replaces two as the end of both. Instead the
-old ones are hidden, and that mark says what took their place. Version 0.2 does not know this field, and simply shows what
-was made and not what it was made of. With the mark gone, the old ones are there as before. If one of them was corrected
-on another computer meanwhile, that correction and the merged one are a conflict. If the person takes the correction, the
-other memories that had been merged come back. If two computers rearrange the same memory at the same time, both
-results stand and nothing is lost, but only the later one is known to come from it, so that is not always shown as a
-conflict.
+- The person sees it, and undoes it. If they see it late, a checkpoint has the map from before.
+- Nothing that an agent writes counts as approved by that. So it does not get into the text that every chat gets at its
+  start, and says "unconfirmed" in answers. What only moves keeps its approval.
+- An agent cannot change what the person approved in *Me › Must know*. It cannot erase, and cannot reach the settings
+  and the shared folders.
+- `rearrange` changes only what this chat has read as it is now.
 
-**Checkpoints.** Before every plan, and before everything else that changes more than one memory, the map is kept: which
-memories stand, with title, place, subjects and marks, without their sentences, which never change. It is a few
-kilobytes, only on this computer, and the last 50 stay. There are two ways back:
+How it works:
 
-- *Undo* takes back one plan and nothing else. A group in which something was changed since stays as it is. Undo
-  keeps a checkpoint too, so that what it took away is not lost.
-- *Going back* makes the map as it was at a checkpoint. What was saved since is kept, unless the person leaves it out.
-  What the person corrected since stays corrected, with all that belongs to it. What would happen is shown before, by
-  doing it and taking it back in the same transaction. Going back keeps a checkpoint too, and writes ordinary records, so
-  the other computers follow.
+- **One call is one step.** All of it is done in one transaction, or nothing. What it did is kept as a *plan*, in
+  groups: a merge is one, a topic with another name is one. Plans stay in the database of this computer, the last 200.
+  What they write are ordinary records.
+- **What it did is measured and not worked out.** Before a record is written, the program notes how everything was that
+  hangs together with it, and afterwards it compares. That difference is what the person sees, what the numbers count,
+  and what an undo takes back. An erasure and the way back to a checkpoint say beforehand what they will do, and for
+  that they are done in the same way and taken back in the same transaction.
+- **Undo takes back one plan, or one group of it**, and nothing else. Later groups of the same plan that needed it or
+  changed the same memories go with it, and the window says which. A group in which something was changed since stays as
+  it is, and the person is told. Who undoes it says which state of it they saw. If it is another one by now, nothing is
+  done, and they see that one.
+
+**Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because
+every version would read two that replace the same one as a conflict, and one that replaces two as the end of both.
+Instead the old ones are hidden, and that mark says what took their place. Version 0.2 does not know this field, and
+simply shows what was made and not what it was made of. With the mark gone, the old ones are there as before. If one of
+them was corrected on another computer meanwhile, that correction and the merged one are a conflict. If the person takes
+the correction, the other memories that had been merged come back. If everything that was made of them is erased, they
+come back too, in whatever order the records arrive: then the mark is still there, and a list of this computer says that
+it does not count. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
+as something that the person forgot. If two computers rearrange the same memory at the same time, both results stand and
+nothing is lost, but only the later one is known to come from it, so that is not always shown as a conflict.
+
+**Checkpoints.** Before everything that changes more than one memory, the map is kept: which memories stand, with title,
+place, subjects and marks, without their sentences, which never change. It is a few kilobytes, only on this computer,
+and the last 50 stay. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
+it out. What the person corrected since stays corrected, with all that belongs to it. Going back keeps a checkpoint too,
+and writes ordinary records, so the other computers follow.
 
 What is erased goes from plans and checkpoints as well, with the reason that the agent gave for the plan.
 
@@ -263,18 +276,18 @@ question was open, nothing is erased and the person is asked again.
 | `remember` | `text`, `title`, `place`, `about?`, `quote?`, `replaces?` | Saves a memory |
 | `remember` | `id`, `place`, `title?`, `about?` | Moves or renames one |
 | `forget` | `id` | Hides a memory, or a passage of a past chat |
-| `rearrange` | `changes?`, `topics?`, `why?` | Proposes changes that belong together: merge, split, reword, move, forget, add, and another name for a topic |
+| `rearrange` | `changes?`, `topics?`, `why?` | Makes several changes at once: merge, split, reword, move, forget, add, and another name for a topic |
 | `show` | `query?` | Opens the map inside a host that can display MCP Apps |
 
 Every word of this list is read in every chat, so it is short. What else is understood is not in it: `project` and `budget` of
 `recall`, and `scope` of `remember`, which chats that began with 0.1 still send. Nothing fails because such a chat does not know the
 title and the place: the answer asks for them. A section that does not exist is an error that names those that do.
 
-A topic is read whole: every memory in it and under it, those elsewhere that are about it, and which others only name
-it. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
+A topic is read whole: every memory in it and under it, those elsewhere that are about it, and which others only
+name it. What does not fit into about 4,000 tokens is the next part, and every part says so. The program knows
 which version of a memory a chat read last. What it has not read whole, or what changed since, `rearrange` refuses, and answers
 with the memory as it is now. `remember` names what disagrees and up to six older memories that are close in meaning, and says
-which way fits which case. `forget` names what is left in the topic, if that is little, and `rearrange` what it left there.
+which way fits which case. `forget` names what is left in the topic, if that is little, and `rearrange` what it leaves out there.
 
 Not every chat can show a window. T3 Code does it for Claude and Codex and not for its other agents, a terminal never does, and nobody
 says so beforehand, except for a host that announces it when it connects. But whoever shows the map fetches it right after `show`. If

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::store::{
-    plans::tests::{go_back, undo},
+    plans::tests::{go_back, plans, undo},
     tests::{mark, note},
 };
 use proptest::prelude::*;
@@ -131,7 +131,7 @@ impl Told {
                 );
             }
             Act::Undo(at) => {
-                let mut plans = store.plans().unwrap();
+                let mut plans = plans(store);
                 plans.retain(|plan| plan.state == State::Applied);
                 if let Some(plan) = plans.get(at % plans.len().max(1)) {
                     // One in which everything was changed since cannot be taken back.
@@ -152,8 +152,7 @@ impl Told {
         let wish = serde_json::from_value(json!({"changes": [change]})).unwrap();
         // To move it where it is already is no change.
         let Ok(steps) = store.draft(&wish, "codex") else { return };
-        let (plan, _) = store.propose("chat", "codex", None, steps, false).unwrap();
-        store.apply_plan(plan.id.as_str(), &[1], &plan.mark).unwrap();
+        store.rearrange("codex", None, steps).unwrap();
     }
 
     /// Every fact stands, if nobody wanted it gone, and nothing disagrees that has nothing to do with each other.

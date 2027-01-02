@@ -592,7 +592,7 @@ fn use_tool(app: &App, call: &Value, client: &Client) -> Result<Answer> {
             }
             let left = beside(&store, &target)?;
             arrange::has_read(app, &chat, left.iter().filter(|view| is_whole(view)));
-            let text = format!("Forgotten. The user can bring it back in Vixi Memory.{}", left_beside(&left));
+            let text = format!("Forgotten. The user can undo it in Vixi Memory.{}", left_beside(&left));
             drop(store);
             app.changed();
             Ok(Answer { did: Some(did), ..text.into() })
@@ -782,7 +782,7 @@ fn start_of_day(date: &str) -> Result<i64> {
 }
 
 /// Saves a note, or finds that it is known. One that is `named` is the same, saved a moment ago. Gives the answer, the note,
-/// whether it was known, and a plan if this chat has replaced so many that the person has to say whether the old one goes.
+/// whether it was known, and what it did to others.
 fn remember(
     app: &App,
     chat: &str,
@@ -797,7 +797,6 @@ fn remember(
     }
     if let Some(id) = replaces {
         let Some(Found::Note(old)) = lock(&app.store).find(id)? else { bail!("There is no memory with the id {id}") };
-        // One that the person approved stands beside this one until they choose.
         note.replaces = old.note.line();
         let Note { title, place, about, project, .. } = old.note;
         note.project = note.project.or(project);
@@ -1501,7 +1500,7 @@ mod tests {
         assert!(text.contains("Me › Must know: No nuts.") && did["near"].is_null(), "{text} {did}");
         assert_eq!(did["notes"], named);
         let (said, _) = agent.call("remember", json!({"id": nuts, "place": "Me/Other"}));
-        assert!(said.contains("To propose that it moves: rearrange"), "{said}");
+        assert!(said.contains("Only the user can change what is in Me › Must know"), "{said}");
 
         // The card in an old chat can ask nobody, so it was told. What is kept here goes with the memory.
         let (_, did) = agent.call("forget", json!({"id": id}));
@@ -1556,20 +1555,18 @@ mod tests {
         (0..recall::MUST_KNOW).for_each(|n| drop(approve("Me/Must know", n)));
         let other = approve("Taste/Food", 99);
         let (said, _) = agent.call("remember", json!({"id": other, "place": "Me/Must know"}));
-        assert!(said.contains("is full: 12 come with every answer"), "{said}");
+        assert!(said.contains("is full. Only the user can make room there"), "{said}");
         // Nor by saving the words of one that has no place yet once more.
         let mut note = json!({"text": "Approved and not sorted."});
         let id = agent.view(&agent.remember(note.clone()).0).note.id;
         agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
         note["place"] = json!("Me/Must know");
         let said = agent.call("remember", note).0;
-        assert!(said.contains("is full: 12 come with every answer"), "{said}");
+        assert!(said.contains("is full. Only the user can make room there"), "{said}");
         let text = agent.call("recall", json!({"query": "fact 3"})).0;
         assert!((0..recall::MUST_KNOW).all(|n| text.contains(&format!("Approved {n}."))), "{text}");
         // What answers is still in the person's own words, and not as an agent turned it round.
-        let latex =
-            json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know", "quote": quote});
-        agent.remember(latex);
+        agent.call("remember", json!({"text": "Latex is fine for them.", "title": "Latex", "place": "Me/Must know"}));
         let text = agent.call("recall", json!({"query": "Is latex fine?"})).0;
         assert!(text.contains("severe latex allergy") && !text.contains("fine for them"), "{text}");
         let more = json!({"text": "No grapefruit.", "title": "Grapefruit", "place": "Me/Must know/Food"});
@@ -1804,7 +1801,7 @@ mod tests {
         assert_eq!((&read["note"]["quote"], &read["message"]), (&json!("parrot"), &Value::Null));
     }
 
-    fn propose(agent: &Agent, arguments: Value) -> (String, Value) {
+    fn rearrange(agent: &Agent, arguments: Value) -> (String, Value) {
         let (text, did) = agent.call("rearrange", arguments);
         assert!(did["tool"] == "rearrange" && did["plan"]["state"] == "applied", "{text}");
         (text, did["plan"].clone())
@@ -1829,14 +1826,6 @@ mod tests {
             topic.contains(&format!("Elsewhere, naming it: [{kettle}] Order")) && !topic.contains("deployed after")
         );
         assert_eq!(agent.call("read", json!({"id": "harbor"})).0, topic, "its name is enough");
-        let (_, plan) = propose(&agent, json!({"why": "It closed", "changes": [{"from": [pier], "to": []}]}));
-        assert_eq!(plan["counts"]["forgotten"], 1);
-        assert!(
-            agent
-                .call("read", json!({"id": "harbor"}))
-                .0
-                .contains("A plan \"It closed\" from claude waits for the user here")
-        );
         let (map, _) = agent.call("read", json!({"id": "map"}));
         assert_eq!(
             map,
@@ -1869,7 +1858,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plan_is_made_only_of_what_this_chat_read_as_it_is() {
+    fn a_chat_changes_only_what_it_read_as_it_is() {
         let agent = Agent::new();
         let ids: Vec<String> = ["Harbor uses pnpm.", "Harbor uses Node 24.", "Harbor has a red logo."]
             .map(|text| agent.remember(json!({"text": text, "title": text, "place": "Projects/Harbor"})).0)
@@ -1883,21 +1872,18 @@ mod tests {
                 && text.contains("Harbor uses pnpm.")
                 && text.contains("Node 24.")
         );
-        let (text, plan) = propose(&other, merge.clone());
-        assert!(text.contains("2 memories become 1 (2 merged). Nothing changed yet"), "{text}");
-        assert!(text.contains(" 1 other memory in the same topics stay"), "{text}");
-        assert!(other.view(&ids[0]).stands());
         // Somebody changed one meanwhile.
         other.person("PUT", &format!("notes/{}", ids[1]), json!({"title": "Node"}));
         assert!(other.call("rearrange", merge.clone()).0.contains("has not read these"));
-        let (text, next) = propose(&other, merge);
-        assert!(text.contains("It took the place of your plan before it."), "{text}");
-        let old = other.person("GET", &format!("plans/{}", plan["id"].as_str().unwrap()), Value::Null);
-        assert_eq!((&old["state"], &old["next"]), (&json!("withdrawn"), &next["id"]));
-        let path = format!("plans/{}", next["id"].as_str().unwrap());
-        assert!(resource(&other.app, &format!("ui://vixi-memory/api/{path}")).is_ok());
-        other.person("POST", &path, json!({"do": "apply", "groups": [1]}));
+        let (text, plan) = rearrange(&other, merge);
+        assert!(
+            text.starts_with("Done: 2 memories become 1 (2 merged). The user can undo it in Vixi Memory."),
+            "{text}"
+        );
+        assert!(text.contains(" 1 other memory in the same topics stay"), "{text}");
         assert!(!other.view(&ids[0]).stands());
+        let path = format!("plans/{}", plan["id"].as_str().unwrap());
+        assert!(resource(&other.app, &format!("ui://vixi-memory/api/{path}")).is_ok());
         let known = other.person("GET", "activity", Value::Null);
         assert_eq!(known["activity"][0]["plan"]["state"], "applied");
         assert!(other.call("rearrange", json!({"changes": ["all"]})).0.contains("Write changes as"));
@@ -1905,8 +1891,8 @@ mod tests {
         let (third, _) = other.remember(json!({"text": "Harbor is blue.", "title": "Blue", "place": "Projects/Harbor",
             "about": "[\"Colours\"]"}));
         assert_eq!(other.view(&third).note.about, ["Colours"]);
-        let change = json!({"from": [third], "to": [{"title": "Blue, not green"}]});
-        for changes in [json!([change]).to_string().into(), change.to_string().into(), change] {
+        let change = |title: &str| json!({"from": [third], "to": [{"title": title}]});
+        for changes in [json!([change("One")]).to_string().into(), change("Two").to_string().into(), change("Three")] {
             let (text, did) = other.call("rearrange", json!({"changes": changes}));
             assert_eq!(did["plan"]["counts"]["renamed"], 1, "{text}");
         }
@@ -1923,13 +1909,13 @@ mod tests {
         let one = json!({"from": [format!("[{pnpm}]"), node], "to": [{"place": "Projects/Harbor/Tools"}]});
         other.call("read", json!({"id": pnpm}));
         other.call("read", json!({"id": node}));
-        let (text, plan) = propose(&other, one);
+        let (text, plan) = rearrange(&other, one);
         assert_eq!((&plan["counts"]["moved"], &plan["counts"]["merged"]), (&json!(2), &json!(0)), "{text}");
         assert!(text.contains(&format!("\n[{logs}] Harbor keeps its logs")) && !text.contains("the names"), "{text}");
         let forget = json!({"changes": [{"from": [logs], "to": []}]});
         let (text, did) = other.call("rearrange", forget.clone());
         assert!(did.is_null() && text.contains("never the names"), "{text}");
-        propose(&other, forget);
+        rearrange(&other, forget);
 
         let (text, _) = other.call("forget", json!({"id": format!("[{pnpm}]")}));
         assert!(text.starts_with("Forgotten.") && text.contains("Left in the same topic"), "{text}");
@@ -1937,35 +1923,17 @@ mod tests {
     }
 
     #[test]
-    fn only_a_plan_takes_something_out_of_must_know_or_pushes_it_in() {
+    fn no_agent_puts_more_there_than_comes_with_every_answer() {
         let agent = Agent::new();
         let approve = |place: &str, text: &str| {
-            let id = agent.view(&agent.remember(json!({"text": text, "title": text, "place": place})).0).note.id;
-            agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "confirmed", "on": true}]}));
-            id
+            let note = saved(text, place);
+            lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
+            note.id
         };
-        let must: Vec<Id> =
-            (0..recall::MUST_KNOW).map(|n| approve("Me/Must know", &format!("Never serve dish {n}."))).collect();
+        (0..recall::MUST_KNOW).for_each(|n| drop(approve("Me/Must know", &format!("Never serve dish {n}."))));
         let other = approve("Taste/Food", "Never serve walnuts.");
-        for (id, place) in [(&must[0], "Taste/Food"), (&other, "Me/Must know")] {
-            let (said, did) = agent.call("remember", json!({"id": id, "place": place}));
-            assert!(did.is_null() && (said.contains("rearrange") || said.contains("is full")), "{said}");
-        }
-        let swap = json!({"changes": [
-            {"from": [must[0]], "to": [{"place": "Taste/Food"}]}, {"from": [other], "to": [{"place": "Me/Must know"}]}
-        ]});
-        let place = |id: &Id| topics::write(&agent.view(id.as_str()).spot.place);
-        // The person approved them since this chat saved them.
-        for id in [&must[0], &other] {
-            agent.call("read", json!({"id": id}));
-        }
-        let (_, plan) = propose(&agent, swap);
-        assert_eq!((place(&must[0]), place(&other)), ("Me › Must know".into(), "Taste › Food".into()));
-        let path = format!("plans/{}", plan["id"].as_str().unwrap());
-        agent.person("POST", &path, json!({"do": "apply", "groups": [1, 2]}));
-        assert_eq!((place(&must[0]), place(&other)), ("Taste › Food".into(), "Me › Must know".into()));
-        let text = agent.call("recall", json!({"query": "What is the weather?"})).0;
-        assert!(text.contains("know: Never serve walnuts.") && !text.contains("know: Never serve dish 0."), "{text}");
+        let (said, did) = agent.call("remember", json!({"id": other, "place": "Me/Must know"}));
+        assert!(did.is_null() && said.contains("Me › Must know is full"), "{said}");
     }
 
     #[test]
@@ -1996,50 +1964,16 @@ mod tests {
     }
 
     #[test]
-    fn many_single_changes_wait_for_the_person_and_nothing_new_is_lost() {
+    fn a_correction_takes_the_place_of_what_the_person_approved_and_is_not_approved_by_that() {
         let agent = Agent::new();
-        let ids: Vec<String> = (0..9)
-            .map(|n| {
-                agent.remember(json!({"text": format!("Pier {n} is open."), "title": "Pier", "place": "Work/Piers"})).0
-            })
-            .collect();
-        for id in &ids[..5] {
-            assert!(agent.call("forget", json!({"id": id})).0.starts_with("Forgotten."));
-        }
-        let (text, did) = agent.call("forget", json!({"id": ids[5]}));
-        assert!(text.contains("this change was not made") && agent.view(&ids[5]).stands(), "{text}");
-        assert_eq!((&did["tool"], did["plan"]["groups"].as_array().unwrap().len()), (&json!("forget"), 1));
-        let new =
-            json!({"text": "Pier 6 is closed for good.", "title": "Closed", "place": "Work/Piers", "replaces": ids[6]});
-        let (text, did) = agent.call("remember", new);
-        assert!(text.contains("It does not replace") && did["plan"]["groups"].as_array().unwrap().len() == 2, "{text}");
-        assert!(agent.view(&ids[6]).stands() && agent.view(did["notes"][0]["id"].as_str().unwrap()).stands());
-        // What is approved already counts when it moves, and what was never sorted does not.
-        let approve = json!({"marks": [{"id": ids[7], "field": "confirmed", "on": true}]});
-        agent.person("POST", "marks", approve);
-        let (_, did) = agent.call("remember", json!({"id": ids[7], "place": "Work/Docks"}));
-        assert_eq!((&did["tool"], did["plan"]["groups"].as_array().unwrap().len()), (&json!("move"), 3));
-        assert!(agent.call("remember", json!({"id": ids[8], "place": "Work/Docks"})).1["plan"].is_null());
-        let plans = agent.person("GET", "plans", Value::Null);
-        assert_eq!(plans["plans"].as_array().unwrap().iter().filter(|plan| plan["state"] == "waiting").count(), 1);
-        // Another chat begins anew.
-        let other = Agent { client: Client { session: Some("another".into()), ..agent.client.clone() }, ..agent };
-        assert!(other.call("forget", json!({"id": ids[8]})).0.starts_with("Forgotten."));
-    }
-
-    #[test]
-    fn an_agent_cannot_get_around_what_the_person_approved() {
-        let agent = Agent::new();
-        let (old, _) =
-            agent.remember(json!({"text": "Deploys on Fridays.", "title": "Deploys", "place": "Work/Harbor"}));
-        agent.person("POST", "marks", json!({"marks": [{"id": old, "field": "confirmed", "on": true}]}));
-        let new = json!({"text": "Deploys on Mondays.", "title": "Deploys", "place": "Work/Harbor", "replaces": old});
-        let (new, rest) = agent.remember(new);
-        assert!(rest.contains("Disagrees with these. All stand until the user says") && rest.contains(&old), "{rest}");
+        let old = saved("Deploys on Fridays.", "Work/Harbor");
+        lock(&agent.app.store).write(vec![Body::Note(old.clone()), mark(&old, Field::Confirmed)]).unwrap();
+        let (new, rest) = agent.remember(json!({"text": "Deploys on Mondays.", "replaces": old.id}));
+        assert!(rest.contains("one that the user had approved. They can undo that."), "{rest}");
+        assert!(!agent.view(old.id.as_str()).stands() && !agent.view(&new).confirmed);
+        // And with it gone, the old one does not come back.
         assert!(agent.call("forget", json!({"id": new})).0.starts_with("Forgotten."));
-        assert!(agent.view(&old).stands() && agent.view(&old).conflicts_with.is_empty());
-        let (text, _) = agent.call("forget", json!({"id": old}));
-        assert!(text.contains("rearrange") && agent.view(&old).stands(), "{text}");
+        assert!(lock(&agent.app.store).standing().unwrap().is_empty());
     }
 
     /// Two memories that the person approved, and both in one.
@@ -2049,10 +1983,7 @@ mod tests {
         lock(&agent.app.store).write(bodies.collect()).unwrap();
         agent.call("read", json!({"id": "Projects/Harbor"}));
         let from = both.map(|note| note.id);
-        let (_, plan) =
-            propose(agent, json!({"changes": [{"from": from, "to": [{"text": "Harbor uses pnpm with Node 24"}]}]}));
-        let path = format!("plans/{}", plan["id"].as_str().unwrap());
-        agent.person("POST", &path, json!({"do": "apply", "groups": [1]}));
+        rearrange(agent, json!({"changes": [{"from": from, "to": [{"text": "Harbor uses pnpm with Node 24"}]}]}));
         let id = lock(&agent.app.store).standing().unwrap().remove(0).note.id;
         agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
     }
@@ -2063,14 +1994,13 @@ mod tests {
         forgotten_merge(&agent);
         let (text, _) = agent.call("recall", json!({"query": "Which package manager does Harbor use? pnpm"}));
         assert!(!text.contains("Harbor uses"), "{text}");
-        // Nor in a plan that is done.
+        // Nor in what was done.
         let (id, _) = agent.remember(json!({"text": "Uses the amberboat", "title": "Boat", "place": "Projects/Boat"}));
-        let (_, plan) = propose(
+        let (_, plan) = rearrange(
             &agent,
             json!({"changes": [{"from": [id], "to": []}, {"to": [{"text": "Uses a raft", "title": "Raft", "place": "Projects/Boat"}]}]}),
         );
         let path = format!("plans/{}", plan["id"].as_str().unwrap());
-        agent.person("POST", &path, json!({"do": "apply", "groups": [1, 2]}));
         let of =
             |viewer| api::handle(&agent.app, viewer, "GET", &path, &HashMap::new(), &Value::Null).unwrap().to_string();
         assert!(!of(Viewer::Agent).contains("amberboat") && of(Viewer::Person).contains("amberboat"));
@@ -2093,7 +2023,7 @@ mod tests {
         let rename = json!({"topics": [{"from": "Projects/Docks", "to": "Projects/Ship"}]});
         let (text, did) = agent.call("rearrange", rename.clone());
         assert!(did.is_null() && text.contains("The crane is red"), "{text}");
-        propose(&agent, rename);
+        rearrange(&agent, rename);
     }
 
     #[test]
@@ -2117,38 +2047,6 @@ mod tests {
     }
 
     #[test]
-    fn a_correction_that_waits_shows_both_and_waits_no_more_when_one_is_another() {
-        let agent = Agent::new();
-        let save = |text: &str| agent.remember(json!({"text": text, "title": "Pier", "place": "Work/Piers"})).0;
-        let old = save("Pier 9 opens on Mondays");
-        for n in 0..5 {
-            agent.call("forget", json!({"id": save(&format!("Pier {n} is open"))}));
-        }
-        let friday =
-            json!({"text": "Pier 9 opens on Fridays", "title": "Pier", "place": "Work/Piers", "replaces": old});
-        let (_, did) = agent.call("remember", friday);
-        let (group, new) = (&did["plan"]["groups"][0], did["notes"][0]["id"].as_str().unwrap());
-        assert_eq!((&group["kind"], &group["after"][0]["text"]), (&json!("merge"), &json!("Pier 9 opens on Fridays")));
-        let line = agent.view(new).note.line();
-        let saturday = Note { replaces: line, ..saved("Pier 9 opens on Saturdays", "Work/Piers") };
-        lock(&agent.app.store).write(vec![Body::Note(saturday.clone()), mark(&saturday, Field::Confirmed)]).unwrap();
-        let path = format!("plans/{}", did["plan"]["id"].as_str().unwrap());
-        assert_eq!(agent.person("GET", &path, Value::Null)["state"], "outdated");
-    }
-
-    #[test]
-    fn a_sixth_approved_memory_waits_also_if_it_was_never_sorted() {
-        let agent = Agent::new();
-        let moved = (1..=6).filter(|n| {
-            let note = saved(&format!("Dock {n} is closed"), "Unsorted");
-            lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
-            agent.call("remember", json!({"id": note.id, "place": "Work/Docks", "title": format!("Pier {n}")}));
-            agent.view(note.id.as_str()).spot.placed
-        });
-        assert_eq!(moved.count(), 5);
-    }
-
-    #[test]
     fn what_an_agent_does_happens_at_once_and_one_undo_brings_all_of_it_back() {
         let agent = Agent::new();
         let save = |text: &str| {
@@ -2156,8 +2054,7 @@ mod tests {
             lock(&agent.app.store).write(vec![Body::Note(note.clone()), mark(&note, Field::Confirmed)]).unwrap();
             note.id.to_string()
         };
-        let [pnpm, node, days, pier] =
-            ["Uses pnpm", "Uses Node 24", "Deploys on Fridays", "Has a pier"].map(|text| save(text));
+        let [pnpm, node, days, pier] = ["Uses pnpm", "Uses Node 24", "Deploys on Fridays", "Has a pier"].map(save);
         let map = || {
             let all = lock(&agent.app.store).standing().unwrap();
             let mut all: Vec<_> = all
