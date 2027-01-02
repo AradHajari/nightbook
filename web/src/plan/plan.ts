@@ -1,5 +1,5 @@
 import type { Group, Note, Seen } from "../api/types"
-import type { Kind, Look } from "../map/look"
+import type { Look } from "../map/look"
 import { topicId, treeOf, type Ground, type Tree } from "../map/tree"
 
 export type Changes = NonNullable<Look["changes"]>
@@ -10,13 +10,6 @@ export const ALONE = { also: [], with: [], undone: false, outdated: false }
 /** Whether it only went somewhere else, perhaps with another title. */
 export const isMoved = ({ kind, before: [old], after: [next] }: Group) =>
   kind === "move" && topicId(old.place) !== topicId(next.place)
-
-/** As what it is shown: a memory that stays where it is only has another name, or is about something else too. */
-export function lookOf(group: Group): Kind {
-  const { kind, before, after } = group
-  if (kind !== "move" || isMoved(group)) return kind
-  return before[0].title === after[0].title ? "about" : "topic"
-}
 
 /** What stops standing with a group, without being one of those that it is about. */
 export const goesWith = ({ also }: Group) => also.filter(({ goes }) => goes)
@@ -160,12 +153,12 @@ function groundOf(before: Note[], groups: Group[]) {
 /** What these groups touch, on both maps. */
 export function marksOf(groups: Group[]): [Changes, Changes] {
   const marks = (idsOf: (group: Group) => string[]) =>
-    new Map(groups.flatMap((group) => idsOf(group).map((id) => [id, lookOf(group)] as const)))
+    new Map(groups.flatMap((group) => idsOf(group).map((id) => [id, group.kind === "forget"] as const)))
   const idsBefore = (one: Group) => [
     ...one.before.map(({ id }) => id),
     ...(one.from ? [topicId(one.from)] : []),
   ]
   const idsAfter = (one: Group) => [...one.after.map(({ id }) => id), ...(one.to ? [topicId(one.to)] : [])]
-  const gone = groups.flatMap(goesWith).map(({ id }) => [id, "forget"] as const)
+  const gone = groups.flatMap(goesWith).map(({ id }) => [id, true] as const)
   return [new Map([...gone, ...marks(idsBefore)]), marks(idsAfter)]
 }

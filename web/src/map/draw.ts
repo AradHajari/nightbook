@@ -1,9 +1,8 @@
 // One picture of the map: links, branches, light, dots and names, from the back to the front.
 
 import { needsYou } from "../needs-you"
-import { kindColour } from "./colours"
 import { curveOf, hanging, straight, swung } from "./curves"
-import { css, mix, rgbOf, type Rgb } from "./ink"
+import { css, mix, type Rgb } from "./ink"
 import { boxAt, touch, type Placed } from "./labels"
 import { nameOf } from "./names"
 import { disc, glowOf, hooked, stemmed, tapered, thin, writeName } from "./paint"
@@ -179,11 +178,11 @@ function drawDot(paint: Paint, scene: Scene, spot: Spot, pair: ReadonlySet<strin
     paint.strokeStyle = css(isByKeys && spot === pointed ? ink.text : colour)
     paint.stroke()
   }
-  const change = look.changes?.get(id)
-  if (change) {
+  // The same for all: what became of each is said in words beside the map.
+  if (look.changes?.has(id)) {
     disc(paint, spot, r + min(4, 1.5 + r * 0.45))
-    paint.lineWidth = min(1.75, 0.9 + r * 0.15)
-    paint.strokeStyle = css(rgbOf(kindColour(change)[ink.theme]))
+    paint.lineWidth = 1.5
+    paint.strokeStyle = css(mix(ink.ground, ink.text, 0.85))
     paint.stroke()
   }
   paint.globalAlpha = 1

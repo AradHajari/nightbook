@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test, vi } from "vitest"
 import { madeUpMemory, memoryOf } from "../../mock/memory"
-import { onScreen, wholeOf, type Box } from "../../src/map/camera"
+import { onScreen, centred, wholeOf, type Box } from "../../src/map/camera"
 import { inkFor } from "../../src/map/ink"
 import { EVEN, HIGH, layoutOf, OPEN, WIDE, type Point } from "../../src/map/layout"
 import { touch } from "../../src/map/labels"
@@ -61,14 +61,22 @@ function firstLook(w: number, h: number, notes = mara()) {
 const wideOf = (w: number, h: number) => (w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE)
 
 /** The map of a plan as it comes up, before or after. */
-function lookAtPlan(w: number, h: number, { tree, changes }: Side) {
+function lookAtPlan(w: number, h: number, { tree, changes }: Side, topic?: Topic) {
   const ground = tree.ground!
   const { places } = layoutOf(ground.tree, wideOf(w, h), undefined, OPEN)
   for (const node of [...tree.topics, ...tree.leaves]) places.set(node.id, places.get(ground.seatOf(node))!)
-  return look(w, h, { tree, changes }, places, [{ x: w / 2 - 97, y: 14, w: 194, h: 40 }])
+  return look(w, h, { tree, changes }, places, [{ x: w / 2 - 97, y: 14, w: 194, h: 40 }], topic)
 }
 
-function look(w: number, h: number, { tree, changes }: Side, places: Map<string, Point>, bars: Box[]) {
+/** `topic`: somebody went so near that it fills the map. */
+function look(
+  w: number,
+  h: number,
+  { tree, changes }: Side,
+  places: Map<string, Point>,
+  bars: Box[],
+  topic?: Topic,
+) {
   const size = { w, h }
   const free = { x: 0, y: 66, w, h: h - 66 }
   const byId = new Map<string, Spot>()
@@ -77,7 +85,8 @@ function look(w: number, h: number, { tree, changes }: Side, places: Map<string,
       node.id,
       newSpot(node, node.up ? byId.get(node.up.id)! : null, [90, 90, 90], places.get(node.id)!),
     )
-  const camera = wholeOf([...places.values()], free, size)
+  const at = topic && places.get(topic.id)
+  const camera = at ? centred(at, free, size, 2) : wholeOf([...places.values()], free, size)
   const scene: Scene = {
     ...{
       tree,
@@ -89,7 +98,7 @@ function look(w: number, h: number, { tree, changes }: Side, places: Map<string,
       grown: 1,
       stem: 0,
     },
-    ...{ linked: [], ink: inkFor("dark", "#08080e"), size, camera, aimed: camera, named: 2, pointed: null },
+    ...{ linked: [], ink: inkFor("dark", "#08080e"), size, camera, aimed: camera, named: 1.4, pointed: null },
     ...{ rests: false, isByKeys: false, isStill: false },
     covered: [...bars, { x: 14, y: h - 150, w: 34, h: 136 }],
   }
@@ -181,6 +190,33 @@ describe("the whole map at first sight", () => {
     expect(left).toBeCloseTo(right)
     expect(top).toBeCloseTo(bottom)
     expect(Math.min(left, top)).toBeGreaterThan(50)
+  })
+})
+
+describe("the crowded map of a plan from near", () => {
+  // The last one is a phone. There a few find no room, until somebody goes nearer still.
+  test.each([
+    [820, 900, 0],
+    [594, 720, 0],
+    [360, 434, 0.08],
+  ])("%d × %d: what changes in a topic has its name", (w, h, most) => {
+    const [all, nameless]: [string[], string[]] = [[], []]
+    for (const seed of range(8)) {
+      const { notes, groups } = crowded(seed)
+      for (const side of sidesOf(groups, notes, false)(groups))
+        for (const topic of side.tree.topics) {
+          const changed = side.tree.leaves.filter(({ id, up }) => up === topic && side.changes!.has(id))
+          if (!changed.length) continue
+          const { scene, on } = lookAtPlan(w, h, side, topic)
+          for (const { id } of changed) {
+            const { x, y } = on(id)
+            if (x < 30 || y < 80 || x > w - 30 || y > h - 30) continue
+            all.push(id)
+            if (!scene.byId.get(id)!.name) nameless.push(`${id} in ${seed}`)
+          }
+        }
+    }
+    expect(nameless.length, String(nameless)).toBeLessThanOrEqual(most * all.length)
   })
 })
 

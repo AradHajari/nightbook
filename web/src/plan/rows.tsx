@@ -47,7 +47,16 @@ function One({ row, onNear, controlOf, insideOf }: Shown & { row: Row }) {
       onPointerLeave={() => onNear?.(null)}
     >
       {canOpen ? (
-        <button className="row-head" data-n={n} aria-expanded={isShown} onClick={() => setOpen(!isShown)}>
+        <button
+          className="row-head"
+          data-n={n}
+          aria-expanded={isShown}
+          onClick={({ isTrusted }) => {
+            setOpen(!isShown)
+            // Not where a press on the map opened it: there all stay marked.
+            if (isTrusted) onNear?.(isShown ? null : n)
+          }}
+        >
           {head}
         </button>
       ) : (

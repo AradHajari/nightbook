@@ -62,7 +62,7 @@ export function nameOf(scene: Scene, node: Node, room?: number): Name {
     line: round(size * 1.32),
     colour: colourFor(node, byId.get(node.id)!.colour, scene),
     fromRight: readsFromRight(text),
-    isStruck: look.changes?.get(node.id) === "forget",
+    isStruck: look.changes?.get(node.id) ?? false,
   }
   const most = room ?? (node === open ? OWN_NAME : LINES[isSection ? "section" : node.kind])
   if (most !== Infinity) name.lines = linesOf(text, fontOf(name), most)
@@ -95,7 +95,7 @@ function rankOf(
 type Asked = Wish & { rank: number; name: Name }
 
 function wishesOf(scene: Scene, on: (at: Point) => Point) {
-  const { open, rows, size, aimed } = scene
+  const { open, rows, size, aimed, named } = scene
   const { lit, changes } = scene.look
   const found = lit ? [...lit].slice(0, MOST_FOUND) : []
   const wishes: Asked[] = []
@@ -110,6 +110,8 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
     const name = nameOf(scene, node, row?.lines.length === 1 ? Infinity : undefined)
     if (row) name.lines = row.lines
     const isChanged = changes?.has(id) ?? false
+    // Somebody came near to see what changed there.
+    const isLookedAt = isChanged && aimed.k >= named
     const wish: Asked = {
       rank,
       name,
@@ -117,8 +119,8 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       dot: { id, ...at, r: radiusOf(node, aimed.k) + (isChanged ? RING : 0) },
       size: sizeOf(name),
       // On the maps of a plan each topic has its name: without it a place says nothing.
-      must: node.kind === "topic" && (node.depth === 1 || scene.tree.ground !== undefined),
-      alone: changes !== null && node.kind === "leaf",
+      must: isLookedAt || (node.kind === "topic" && (node.depth === 1 || scene.tree.ground !== undefined)),
+      alone: changes !== null && node.kind === "leaf" && !isLookedAt,
       worth: node.kind === "topic" ? sqrt(node.count) : 1,
       clear: node.kind === "leaf" && !lit && !isChanged && scene.tree.leaves.length > FEW,
       found: lit !== null || (isChanged && changes!.size <= ONE),

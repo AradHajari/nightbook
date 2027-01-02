@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { Group, Seen } from "../../src/api/types"
 import { EVEN, layoutOf } from "../../src/map/layout"
-import { ALONE, lookOf, sidesOf } from "../../src/plan/plan"
+import { ALONE, sidesOf } from "../../src/plan/plan"
 import { note } from "./make"
 
 const seen = (id: string, place: string, more: Partial<Seen> = {}): Seen => ({
@@ -53,9 +53,9 @@ describe("the two maps", () => {
       "Title of e": "Projects/Port/Tides",
     })
     expect([...after.changes!]).toEqual([
-      ["/projects/port", "topic"],
-      ["new", "merge"],
-      ["c", "move"],
+      ["/projects/port", false],
+      ["new", false],
+      ["c", false],
     ])
   })
 
@@ -81,7 +81,7 @@ describe("the two maps", () => {
     const also = [{ ...seen("f", "Taste", { state: "approved" }), goes: true }]
     const all = [rename, { ...merge, also }]
     const [before, after] = sidesOf(all, notes, false)(all)
-    expect(before.changes!.get("f")).toBe("forget")
+    expect(before.changes!.get("f")).toBe(true)
     expect(before.tree.byId.has("f")).toBe(true)
     expect(after.tree.byId.has("f")).toBe(false)
   })
@@ -115,10 +115,4 @@ describe("the two maps", () => {
     expect(places(before)).toEqual(places(sides(groups)[0]))
     expect(places(now)).toEqual(places(after))
   })
-})
-
-test("a memory that is only about something else too has its own mark", () => {
-  const old = seen("f", "Taste", { about: ["Harbour"] })
-  const about = group(3, "move", { before: [old], after: [{ ...old, about: ["Harbour", "Rules"] }] })
-  expect(lookOf(about)).toBe("about")
 })
