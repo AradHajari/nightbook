@@ -576,6 +576,8 @@ test("a plan waits behind a new memory that waits for an answer", async ({ page 
   await page.getByRole("button", { name: "Approve" }).click()
   await page.clock.runFor(8000)
   await expect(page.locator(".plan-card")).toContainText("The wind is in knots from now on")
+  // Half shown, its words are too pale.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations).toEqual([])
 })
