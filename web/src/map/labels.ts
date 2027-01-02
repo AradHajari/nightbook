@@ -1,20 +1,23 @@
 // Which names are seen, and on which side of its dot each stands. Those that matter most choose first. A name never lies
 // on another one, on a dot or a branch that is not its own, on what covers the map, or over an edge. That of a memory
-// does not even lie on its own branch.
+// does not even lie on its own branch. What has to be seen does without some of that, and last without being near.
 
 import type { Box, Size } from "./camera"
 import type { Point } from "./layout"
 
 const { abs, max, min } = Math
 
-/** `of`: the topic that it belongs to. `isMeant`: it is what the map is about now, so no name lies on it. */
-export type Dot = Point & { id: string; r: number; of?: string; isMeant?: boolean }
+/**
+ * `of`: the topic that it belongs to. `isMeant`: it is what the map is about now, so no name lies on it. `isHub`: one does
+ * only if it has to be seen and there is no other place at all.
+ */
+export type Dot = Point & { id: string; r: number; of?: string; isMeant?: boolean; isHub?: boolean }
 /** A piece of the branch that leads to the dot `id`. `r`: how wide it is. */
 export type Piece = { id: string; of?: string; from: Point; to: Point; r: number }
 export type Wish = {
   dot: Dot
   size: Size
-  /** It has to be seen: if there is no good place, one over the smallest dots. */
+  /** It has to be seen: if there is no good place, one over the smallest dots, or one that is farther away. */
   must?: boolean
   /** How much is lost without it, where not all have room. */
   worth?: number
@@ -30,12 +33,16 @@ export type Wish = {
   gap?: number
 }
 export const SIDES = ["right", "left", "below", "above", "se", "sw", "ne", "nw", "low", "high"] as const
-export type Side = (typeof SIDES)[number]
+/** Only for what has to be seen and has no room elsewhere: between the middle and a corner. */
+const SLID = ["low left", "low right", "high left", "high right"] as const
+export type Side = (typeof SIDES)[number] | (typeof SLID)[number]
 /** So near that nobody doubts whose name it is, among so many dots. */
 const BESIDE = SIDES.slice(0, 8)
 export type Placed = { side: Side; box: Box; gap: number }
 
 const GAP = 8
+/** So far beside the dot is the name of what has to be seen, if it has no room near it. */
+const GAPS = [GAP, 14, 20, 28, 38]
 const EDGE = 10
 const CELL = 64
 const COST: Record<Side, number> = {
@@ -49,6 +56,10 @@ const COST: Record<Side, number> = {
   nw: 0.5,
   low: 1.6,
   high: 1.6,
+  "low left": 2,
+  "low right": 2,
+  "high left": 2,
+  "high right": 2,
 }
 /** A name stays on its side until another one is clearly better. */
 const STAYS = 0.7
@@ -56,9 +67,10 @@ const STAYS = 0.7
 const LINE = 0.35
 /** For each piece of another branch. Only a section may have one, where it has no better place. */
 const ACROSS = 15
-/** For each dot under the name: one that grows from the topic itself, and any other. */
+/** For each dot under the name: one that grows from the topic itself, any other, and that of a topic in a plan. */
 const OWN = 5
 const FOREIGN = 60
+const HIDDEN = 400
 /** That of a section rather takes the room of others than that it costs so much more. */
 const HARM = 8
 /** One piece is so long. */
@@ -68,17 +80,22 @@ const ROUNDS = 9
 
 export function boxAt(side: Side, { x, y, r }: Point & { r: number }, { w, h }: Size, gap = GAP): Box {
   const slant = r * 0.72 + 2
+  const more = gap - GAP
   const at: Record<Side, [number, number]> = {
     right: [x + r + gap, y - h / 2],
     left: [x - r - gap - w, y - h / 2],
-    below: [x - w / 2, y + r + 3],
-    above: [x - w / 2, y - r - 3 - h],
-    se: [x + slant, y + slant - 2],
-    sw: [x - slant - w, y + slant - 2],
-    ne: [x + slant, y - slant + 2 - h],
-    nw: [x - slant - w, y - slant + 2 - h],
-    low: [x - w / 2, y + r + 17],
-    high: [x - w / 2, y - r - 17 - h],
+    below: [x - w / 2, y + r + 3 + more],
+    above: [x - w / 2, y - r - 3 - h - more],
+    se: [x + slant, y + slant - 2 + more],
+    sw: [x - slant - w, y + slant - 2 + more],
+    ne: [x + slant, y - slant + 2 - h - more],
+    nw: [x - slant - w, y - slant + 2 - h - more],
+    low: [x - w / 2, y + r + 17 + more],
+    high: [x - w / 2, y - r - 17 - h - more],
+    "low left": [x - 0.75 * w, y + r + 3 + more],
+    "low right": [x - 0.25 * w, y + r + 3 + more],
+    "high left": [x - 0.75 * w, y - r - 3 - h - more],
+    "high right": [x - 0.25 * w, y - r - 3 - h - more],
   }
   return { x: at[side][0], y: at[side][1], w, h }
 }
@@ -155,34 +172,43 @@ export function placeNames(
   last: (id: string) => Side | undefined,
 ): Map<string, Placed> {
   const choicesOf = choicesIn(around, last)
-  const known = new Map<Wish, Choice[]>()
   let best = new Map<string, Placed>()
   let least = Infinity
-  let order = wishes
-  for (let round = 0; round < ROUNDS; round++) {
-    const names = new Grid<Box>()
-    const placed = new Map<string, Placed>()
-    const left = new Set<Wish>()
-    let lost = 0
-    for (const wish of order) {
-      let choices = known.get(wish)
-      if (!choices) known.set(wish, (choices = choicesOf(wish)))
-      const choice = choices.find(
-        ({ box }) => !names.some(wide(box, wish), (other) => touch(other, wide(box, wish))),
-      )
-      if (choice) {
-        names.add(choice.box, choice.box)
-        placed.set(wish.dot.id, choice)
-        if (wish.must) lost += choice.cost / HARM
-      } else if (choices.length && !wish.clear) {
-        left.add(wish)
-        lost += wish.must ? 1000 : (wish.worth ?? 1)
+  // What has to be seen goes farther away only if it cannot be seen otherwise.
+  for (const isLast of [false, true]) {
+    if (isLast && wishes.every(({ must, dot }) => !must || best.has(dot.id))) break
+    const known = new Map<Wish, Choice[]>()
+    let order = wishes
+    for (let round = 0; round < ROUNDS; round++) {
+      const names = new Grid<Box>()
+      const placed = new Map<string, Placed>()
+      const left = new Set<Wish>()
+      let lost = 0
+      for (const wish of order) {
+        let choices = known.get(wish)
+        if (!choices) known.set(wish, (choices = choicesOf(wish, isLast)))
+        const choice = choices.find(
+          ({ box }) => !names.some(wide(box, wish), (other) => touch(other, wide(box, wish))),
+        )
+        if (choice) {
+          names.add(choice.box, choice.box)
+          placed.set(wish.dot.id, choice)
+          if (wish.must) lost += choice.cost / HARM
+          // Perhaps there is a better one if it chooses first.
+          if (isLast && choice.cost >= HIDDEN) left.add(wish)
+        } else if (wish.must) {
+          left.add(wish)
+          lost += 1000
+        } else if (choices.length && !wish.clear) {
+          left.add(wish)
+          lost += wish.worth ?? 1
+        }
       }
+      if (lost < least) [best, least] = [placed, lost]
+      if (!left.size) break
+      // Who would have had room without the others chooses before them next time.
+      order = [...left, ...order.filter((wish) => !left.has(wish))]
     }
-    if (lost < least) [best, least] = [placed, lost]
-    if (!left.size) break
-    // Who would have had room without the others chooses before them next time.
-    order = [...left, ...order.filter((wish) => !left.has(wish))]
   }
   return best
 }
@@ -205,17 +231,19 @@ function choicesIn({ size, dots, branches, covered }: Around, last: (id: string)
   }
   const isInside = (box: Box) =>
     box.x >= EDGE && box.y >= EDGE && box.x + box.w <= size.w - EDGE && box.y + box.h <= size.h - EDGE
-  return ({ dot, size: own, must, alone, clear, found, side: only, gap = GAP }: Wish): Choice[] => {
+  const choicesAt = (wish: Wish, gap: number, isLast: boolean): Choice[] => {
+    const { dot, size: own, must, alone, clear, found, side: only } = wish
     const before = last(dot.id)
     const choices: Choice[] = []
-    for (const side of only ? [only] : clear ? BESIDE : SIDES) {
-      let cost = COST[side] - (side === before ? STAYS : 0)
+    for (const side of only ? [only] : clear ? BESIDE : isLast ? [...SIDES, ...SLID] : SIDES) {
+      let cost = COST[side] - (side === before ? STAYS : 0) + (isLast ? gap - GAP : 0)
       const box = boxAt(side, dot, own, gap)
       if (!isInside(box) || covered.some((one) => touch(one, box, 4))) continue
       const isBad = grid.some(box, (other) => {
         if (other.id === dot.id || !isUnder(other, box)) return false
-        cost += other.of === dot.id ? OWN : FOREIGN
-        return alone || other.isMeant || (other.of !== dot.id && !must)
+        cost += other.of === dot.id ? OWN : other.isHub ? HIDDEN : FOREIGN
+        if (alone || other.isMeant || (other.isHub && !isLast)) return true
+        return other.of !== dot.id && !must
       })
       if (isBad) continue
       const isCrossed =
@@ -228,6 +256,10 @@ function choicesIn({ size, dots, branches, covered }: Around, last: (id: string)
         })
       if (!isCrossed) choices.push({ side, box, gap, cost })
     }
-    return choices.sort((a, b) => a.cost - b.cost)
+    return choices
+  }
+  return (wish: Wish, isLast: boolean) => {
+    const gaps = isLast && wish.must && !wish.side ? GAPS : [wish.gap ?? GAP]
+    return gaps.flatMap((gap) => choicesAt(wish, gap, gaps === GAPS)).sort((a, b) => a.cost - b.cost)
   }
 }

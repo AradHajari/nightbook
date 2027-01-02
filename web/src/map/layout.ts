@@ -107,6 +107,11 @@ function seating(count: number, most: number) {
   return seats
 }
 
+/** How wide the fan of the memories in a topic is at most, in degrees. */
+const ROUND = 236
+/** Behind this one there is room for the name of the topic, whichever way it grows, and also if it may cover no dot. */
+export const OPEN = 140
+
 /** The memories of a topic, in a fan so wide at most. By themselves they get one round room, beside topics a slice. */
 function fanOf({ leaves }: Topic, most: number, isAlone: boolean): Shape {
   const seats = seating(stepOf(leaves.length), most)
@@ -428,9 +433,10 @@ const fanWays = (topic: Topic, most: number): Way[] => [
 ]
 
 /** A topic with all that grows from it. */
-function shapeOf(topic: Topic): Shape {
-  if (!topic.topics.length) return shapeWith(topic, fanWays(topic, 236))
-  return shapeWith(topic, spreadOut(topic, topic.topics.map(shapeOf), 1)!.ways)
+function shapeOf(topic: Topic, fan: number): Shape {
+  if (!topic.topics.length) return shapeWith(topic, fanWays(topic, fan))
+  const inner = topic.topics.map((one) => shapeOf(one, fan))
+  return shapeWith(topic, spreadOut(topic, inner, 1)!.ways)
 }
 
 /** How far the longest branch goes before anything of its topic is there. */
@@ -448,6 +454,7 @@ function sectionOf(
   scale: number,
   wide: number,
   others: number[],
+  fan: number,
 ) {
   let best: Spread & { trunk: number } = { ways: [], cost: Infinity, trunk: 0 }
   const farthest = (wide < EVEN ? 3.2 : 1.5) * TRUNK * scale
@@ -460,7 +467,7 @@ function sectionOf(
     }
     if (inner.length) keep(spreadOut(section, inner, scale, best.cost - trunk * NEAR, slice))
     else
-      for (const most of [236, 180, 130, 90, 60, 36]) {
+      for (const most of [fan, 180, 130, 90, 60, 36].filter((one) => one <= fan)) {
         const ways = fanWays(section, most)
         const { discs } = ways[0].shape
         if (discs.every((disc) => isInside(disc, slice)))
@@ -511,14 +518,14 @@ export type Layout = { places: Places; sectors: Map<string, Sector>; scale: numb
 
 /**
  * `wide`: more than 1 for a wide window, less for a high one. `before`: how everything stood until now. Whoever looks at
- * the map sees only the section move that got something new.
+ * the map sees only the section move that got something new. `fan`: how wide that of each topic may be.
  */
-export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout): Layout {
+export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout, fan = ROUND): Layout {
   const between = [...BETWEEN]
   const sections = root.topics.map((section) => {
     const { id, name, since, leaves } = section
     const side = SIDES.get(name.toLowerCase()) ?? degrees(between.shift() ?? since % 360)
-    const inner = section.topics.map(shapeOf)
+    const inner = section.topics.map((topic) => shapeOf(topic, fan))
     const areas = inner.map((shape) => (sideOf(shape.discs) + 10) ** 2)
     const area = areas.reduce((a, b) => a + b, 900 + 300 * stepOf(leaves.length))
     // In steps, so that one more in a section hardly ever moves the others.
@@ -533,7 +540,7 @@ export function layoutOf({ root }: Tree, wide = WIDE, before?: Layout): Layout {
   for (const { section, id, inner } of sections) {
     const sector = sectors.get(id)!
     const others = [...sectors].flatMap(([other, { turn }]) => (other === id ? [] : [turn]))
-    const { spots: own, trunk } = sectionOf(section, inner, sector, scale, wide, others)
+    const { spots: own, trunk } = sectionOf(section, inner, sector, scale, wide, others, fan)
     const [c, s] = [cos(sector.turn), sin(sector.turn)]
     for (const [id, { x, y }] of own)
       spots.push([id, { x: (x + trunk) * c - y * s, y: (x + trunk) * s + y * c }])

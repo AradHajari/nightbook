@@ -1,5 +1,5 @@
 import { seeded } from "../../mock/seeded"
-import type { Note } from "../../src/api/types"
+import type { Group, Note, Seen } from "../../src/api/types"
 
 let made = 0
 
@@ -61,4 +61,58 @@ export function anyMap(seed: number) {
     if (place.length === 2 && chance() < inner) place.push(`Part ${one(parts)}`)
     return note(`n${i}`, place.join("/"))
   })
+}
+
+const CROWDED = [
+  "Projects/Tidemark",
+  "Projects/Tidemark/Charts",
+  "Projects/Loopstation",
+  "Projects/Fernleaf shop",
+  "Projects/Fernleaf shop/Shipping",
+  "How I work/Rules",
+  "How I work/Writing",
+  "How I work/Testing",
+  "Work/Reviews",
+  "Taste/Quiet screens",
+  "Me/Must know",
+  "Devices & tools/MacBook Pro",
+]
+/** Beside those with 10 to 15 memories there are some with few. */
+const SMALL = [
+  "Projects/Tidemark/Tide data",
+  "Projects/Tidemark/Anchor alarm",
+  "Projects/Tidemark/Releases",
+  "Projects/Tidemark/Watch app",
+]
+const TITLES = [
+  "Wind in knots",
+  "Works without a connection",
+  "Noor reviews the design",
+  "One sentence per line",
+  "No releases on Fridays",
+  "Old forecasts are grey, with their age",
+  "Loops are saved as WAV",
+]
+
+/** A crowded map, and a plan with 30 changes in it, 12 of them into a topic in a topic that is new. */
+export function crowded(seed: number) {
+  const chance = seeded(`crowded ${seed}`)
+  const one = <T>(all: T[]) => all[Math.floor(chance() * all.length)]
+  const notes = [...CROWDED, ...SMALL].flatMap((place, i) =>
+    range(i < CROWDED.length ? 10 + Math.floor(chance() * 6) : 3).map((k) =>
+      note(`n${i} ${k}`, place, { title: one(TITLES), strength: chance() }),
+    ),
+  )
+  const mixed = [...notes].sort(() => chance() - 0.5)
+  const groups = mixed.slice(0, 30).map((from, n): Group => {
+    const { id, title, place, text, about } = from
+    const old: Seen = { id, title, place, text, about, state: "approved" }
+    const kind = n < 12 || n % 3 ? "move" : n % 2 ? "reword" : "forget"
+    const to =
+      n < 12 ? "Projects/Tidemark/Harbour guide" : one(CROWDED.filter((to) => to !== place.join("/")))
+    const next = { title, text, about, place: kind === "move" ? to.split("/") : place }
+    const after = kind === "forget" ? [] : [kind === "reword" ? { ...next, text: `${text}, always` } : next]
+    return { n, kind, before: [old], after, also: [], with: [], outdated: false }
+  })
+  return { notes, groups }
 }

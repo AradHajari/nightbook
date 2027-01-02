@@ -82,6 +82,8 @@ function rankOf(
   if (rows?.rows.has(id)) return 1
   if (rows?.above.has(id) || rows?.below.has(id)) return 2
   if (isSection || (node.kind === "topic" && look.changes?.has(id))) return 3 - node.count / 1e5
+  // In a plan all topics come before the memories.
+  if (node.kind === "topic" && tree.ground) return 3 + node.depth / 10 - node.count / 1e5
   if (node.kind === "topic") return 5 + node.depth - node.count / 1e5
   if (look.changes?.has(id)) return 4
   const nth = found.indexOf(id)
@@ -114,8 +116,8 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       // The ring around what changes needs room too.
       dot: { id, ...at, r: radiusOf(node, aimed.k) + (isChanged ? RING : 0) },
       size: sizeOf(name),
-      // Where something is going to stand says nothing without the name of the topic.
-      must: node.kind === "topic" && (node.depth === 1 || changes !== null),
+      // On the maps of a plan each topic has its name: without it a place says nothing.
+      must: node.kind === "topic" && (node.depth === 1 || scene.tree.ground !== undefined),
       alone: changes !== null && node.kind === "leaf",
       worth: node.kind === "topic" ? sqrt(node.count) : 1,
       clear: node.kind === "leaf" && !lit && !isChanged && scene.tree.leaves.length > FEW,
@@ -159,6 +161,7 @@ function piecesOf({ rows, aimed: { k }, size, spots }: Scene, on: (at: Point) =>
 export function nameAll(scene: Scene, areNew: boolean) {
   const { spots, byId, size, aimed, tree } = scene
   const { changes } = scene.look
+  const isPlan = tree.ground !== undefined
   const on = (at: Point) => onScreen(aimed, size, at)
   const wishes = wishesOf(scene, on)
   const dots = spots
@@ -169,6 +172,7 @@ export function nameAll(scene: Scene, areNew: boolean) {
       r: radiusOf(node, aimed.k) + (changes?.has(id) ? RING : 0),
       of: node.kind === "leaf" ? up!.id : undefined,
       isMeant: node.kind === "leaf" && (changes?.has(id) ?? false),
+      isHub: node.kind === "topic" && isPlan,
     }))
     .filter(({ x, y }) => x > -50 && y > -50 && x < size.w + 50 && y < size.h + 50)
   const covered = [...scene.covered, wordOf(on(byId.get(tree.root.id)!.to))]

@@ -1,13 +1,14 @@
 import { beforeAll, describe, expect, test, vi } from "vitest"
 import { madeUpMemory, memoryOf } from "../../mock/memory"
-import { onScreen, wholeOf } from "../../src/map/camera"
+import { onScreen, wholeOf, type Box } from "../../src/map/camera"
 import { inkFor } from "../../src/map/ink"
-import { EVEN, HIGH, layoutOf, WIDE } from "../../src/map/layout"
+import { EVEN, HIGH, layoutOf, OPEN, WIDE, type Point } from "../../src/map/layout"
 import { touch } from "../../src/map/labels"
 import { AT_REST } from "../../src/map/look"
-import { newSpot, type Scene, type Spot } from "../../src/map/scene"
+import { newSpot, radiusOf, type Scene, type Spot } from "../../src/map/scene"
 import { treeOf, type Topic } from "../../src/map/tree"
-import { anyMap, note, range } from "./make"
+import { sidesOf, type Side } from "../../src/plan/plan"
+import { anyMap, crowded, note, range } from "./make"
 
 /** How wide the letters of Inter Tight are, in hundredths of their size. */
 const LETTERS = Object.entries({
@@ -49,9 +50,26 @@ const mara = (memory = madeUpMemory()) =>
 /** A whole map in a window, as it comes up: that of the made-up person, or another one. */
 function firstLook(w: number, h: number, notes = mara()) {
   const tree = treeOf(notes)
-  const { places } = layoutOf(tree, w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE)
-  const size = { w, h }
+  const { places } = layoutOf(tree, wideOf(w, h))
   const bar = { x: 14, y: 14, h: 38 }
+  return look(w, h, { tree, changes: null }, places, [
+    { ...bar, w: 300 },
+    { ...bar, x: w - 228, w: 214 },
+  ])
+}
+
+const wideOf = (w: number, h: number) => (w < h * 0.65 ? HIGH : w < h * 1.1 ? EVEN : WIDE)
+
+/** The map of a plan as it comes up, before or after. */
+function lookAtPlan(w: number, h: number, { tree, changes }: Side) {
+  const ground = tree.ground!
+  const { places } = layoutOf(ground.tree, wideOf(w, h), undefined, OPEN)
+  for (const node of [...tree.topics, ...tree.leaves]) places.set(node.id, places.get(ground.seatOf(node))!)
+  return look(w, h, { tree, changes }, places, [{ x: w / 2 - 97, y: 14, w: 194, h: 40 }])
+}
+
+function look(w: number, h: number, { tree, changes }: Side, places: Map<string, Point>, bars: Box[]) {
+  const size = { w, h }
   const free = { x: 0, y: 66, w, h: h - 66 }
   const byId = new Map<string, Spot>()
   for (const node of [...tree.topics, ...tree.leaves])
@@ -61,14 +79,19 @@ function firstLook(w: number, h: number, notes = mara()) {
     )
   const camera = wholeOf([...places.values()], free, size)
   const scene: Scene = {
-    ...{ tree, spots: [...byId.values()], byId, look: AT_REST, open: null, rows: null, grown: 1, stem: 0 },
+    ...{
+      tree,
+      spots: [...byId.values()],
+      byId,
+      look: { ...AT_REST, changes },
+      open: null,
+      rows: null,
+      grown: 1,
+      stem: 0,
+    },
     ...{ linked: [], ink: inkFor("dark", "#08080e"), size, camera, aimed: camera, named: 2, pointed: null },
     ...{ rests: false, isByKeys: false, isStill: false },
-    covered: [
-      { ...bar, w: 300 },
-      { ...bar, x: w - 228, w: 214 },
-      { x: 14, y: h - 150, w: 34, h: 136 },
-    ],
+    covered: [...bars, { x: 14, y: h - 150, w: 34, h: 136 }],
   }
   nameAll(scene, true)
   return { scene, on: (id: string) => onScreen(camera, size, places.get(id)!) }
@@ -158,5 +181,41 @@ describe("the whole map at first sight", () => {
     expect(left).toBeCloseTo(right)
     expect(top).toBeCloseTo(bottom)
     expect(Math.min(left, top)).toBeGreaterThan(50)
+  })
+})
+
+describe("the crowded map of a plan at first sight", () => {
+  // As wide as it is beside the list, in windows of 1440 × 900 and 1100 × 720.
+  test.each([
+    [820, 900],
+    [594, 720],
+  ])("%d × %d: every topic has its name, and no name lies on what changes", (w, h) => {
+    const [nameless, under, hidden]: [string[], string[], string[]] = [[], [], []]
+    for (const seed of range(40)) {
+      const { notes, groups } = crowded(seed)
+      sidesOf(
+        { state: "waiting", groups },
+        notes,
+      )(groups).forEach((side, i) => {
+        const at = `in ${seed}, ${i ? "after" : "before"}`
+        const { scene, on } = lookAtPlan(w, h, side)
+        const named = scene.spots.filter(({ name }) => name)
+        for (const { id, node, name } of scene.spots) {
+          const isTopic = node.kind === "topic"
+          if (isTopic && node.up && !name) nameless.push(`${id} ${at}`)
+          if (!side.changes!.has(id) && !isTopic) continue
+          const [{ x, y }, r] = [on(id), radiusOf(node, scene.aimed.k)]
+          const isOn = ({ x: left, y: top, w, h }: Box) =>
+            Math.hypot(Math.max(left - x, 0, x - left - w), Math.max(top - y, 0, y - top - h)) < r
+          for (const other of named)
+            if (other.id !== id && isOn(other.name!))
+              (isTopic ? hidden : under).push(`${id} under ${other.id} ${at}`)
+        }
+      })
+    }
+    expect(nameless).toEqual([])
+    expect(under).toEqual([])
+    // The dot of another topic is under a name only where there is no other place for it: hardly ever, on 80 maps.
+    expect(hidden.length).toBeLessThan(3)
   })
 })

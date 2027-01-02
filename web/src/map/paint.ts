@@ -121,7 +121,7 @@ export function writeName(
 ) {
   const { lines, count, line, colour, fromRight, isStruck } = name
   const isLeft = side === "left" || side === "sw" || side === "nw"
-  const isMiddle = side === "below" || side === "above" || side === "low" || side === "high"
+  const isMiddle = !isLeft && side !== "right" && side !== "se" && side !== "ne"
   const isOne = lines.length === 1
   const align = isMiddle ? "center" : (isLeft && isOne) || (fromRight && !isOne) || isLeft ? "right" : "left"
   const x = align === "center" ? box.x + box.w / 2 : align === "right" ? box.x + box.w : box.x
