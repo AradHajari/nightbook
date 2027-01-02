@@ -5,6 +5,7 @@ use crate::{
     record::{Added, LINE},
 };
 use proptest::prelude::*;
+use std::collections::BTreeSet;
 
 fn session(name: &str, project: &str) -> Session {
     let id = Session::id("claude", name);
@@ -804,7 +805,7 @@ fn a_note_in_the_place_of_a_message_replaces_all_of_it() {
 }
 
 /// Our folder as it would be with these files in it. Answers with what is loose then.
-fn hold(store: &mut Store, name: &str, texts: &[&Note]) -> std::collections::BTreeSet<String> {
+fn hold(store: &mut Store, name: &str, texts: &[&Note]) -> BTreeSet<String> {
     let records: Vec<_> = texts.iter().map(|note| store.record(note.id.as_str()).unwrap().unwrap()).collect();
     store.hold(name, name, 9, 9, &records).unwrap();
     store.loose().unwrap()
@@ -826,6 +827,23 @@ fn a_file_stays_until_all_that_is_in_it_is_in_another_one() {
     hold(&mut store, "second", &[&two]);
     store.forget_replaced().unwrap();
     assert!(!store.has_file("first").unwrap());
+}
+
+/// That something was hidden is kept when it is erased, so it has to be shared too, in whatever order the two come.
+#[test]
+fn what_is_kept_of_something_erased_is_shared() {
+    let one = note("one", &[]);
+    let hide = || Body::mark(one.id.clone(), Field::Hidden, true);
+    for bodies in [vec![hide(), erase(&one.id)], vec![erase(&one.id), hide()]] {
+        let mut store = Store::in_memory().unwrap();
+        store.enter(&Id::random(), &Id::random()).unwrap();
+        store.write(vec![Body::Note(one.clone())]).unwrap();
+        for body in bodies {
+            store.write(vec![body]).unwrap();
+        }
+        let all = [format!("{} hidden", one.id), format!("~{}", one.id)].into();
+        assert_eq!((store.loose().unwrap(), store.loose_ones().unwrap()), (BTreeSet::clone(&all), all));
+    }
 }
 
 /// What was read is written again under the key it had. Whoever has that one must not read what somebody writes here
@@ -1448,7 +1466,7 @@ pub fn conflicts(store: &Store, note: &Note) -> Vec<Id> {
 }
 
 pub fn standing<N: std::borrow::Borrow<Note>>(store: &Store, notes: impl IntoIterator<Item = N>) {
-    let texts = |ids: Vec<Id>| -> std::collections::BTreeSet<String> {
+    let texts = |ids: Vec<Id>| -> BTreeSet<String> {
         ids.iter().map(|id| format!("{:?}", store.find(id.as_str()).unwrap().map(|found| words(&found)))).collect()
     };
     let wanted = notes.into_iter().map(|note| note.borrow().id.clone()).collect();

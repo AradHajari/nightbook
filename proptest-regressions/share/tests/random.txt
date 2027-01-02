@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 27a8c0eea5c2136c64258d9a9f98e0e1c634b5bec470f83edc4ed207aef3fd20 # shrinks to acts = [Say(0), Mark(2, 7034766763538378479, Hidden, false), Crowd(2, 5573860898326787609)]
+cc 0df61eff63fedd65996ed4b25b7b3d920ad57373cee92bd3602dbef96bb4685e # shrinks to acts = [Full(0, 0), Mark(0, 63148168728673, Accepted, false), Stop(0, 6), Rewind(0, false), Change(1, 7693414937276038692), BackUp(0), Rewind(0, true), Sync(0), Change(0, 2328258333688001670), NoRoom(2, true), Wait(31), Part(2, 1), Say(0), Apart(1), Mark(2, 7426465929226490766, Hidden, true), Part(2, 1), Rivals(1, 2, 8010293838094287948), Correct(0, 7685699149378840862), Erase(1, 14848140807746338039)]
