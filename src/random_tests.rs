@@ -7,6 +7,7 @@
 use crate::{
     api::{self, Viewer},
     app::App,
+    card::{self, Did},
     home::Home,
     mcp::{self, Client},
     recall::{self, lock},
@@ -41,6 +42,7 @@ enum What {
     Erase,
     Silence,
     Rearrange,
+    Reconsider,
     Undo,
     GoBack,
     MoveTopic,
@@ -50,7 +52,7 @@ enum What {
 }
 
 /// So often, compared to the others.
-const OFTEN: [(What, u32); 20] = [
+const OFTEN: [(What, u32); 21] = [
     (What::Save, 6),
     (What::Write, 3),
     (What::Correct, 5),
@@ -65,6 +67,7 @@ const OFTEN: [(What, u32); 20] = [
     (What::Erase, 2),
     (What::Silence, 1),
     (What::Rearrange, 10),
+    (What::Reconsider, 2),
     (What::Undo, 6),
     (What::GoBack, 3),
     (What::MoveTopic, 1),
@@ -214,6 +217,13 @@ struct World {
     erased: BTreeMap<String, Id>,
     /// What the person typed and then erased with all that came of it.
     unsaid: BTreeMap<String, Id>,
+    /// The messages in which they said it, each with its chat.
+    typed: BTreeMap<String, Vec<[Id; 2]>>,
+    /// The sentences that an erasure left, as its question said, if there was no other since all knew all.
+    stays: BTreeSet<String>,
+    erasures: usize,
+    /// What the person wrote themselves.
+    own: BTreeSet<String>,
     /// The facts of the memory that an agent saved of what the person typed.
     rests: BTreeMap<String, BTreeSet<String>>,
     /// Which sentence the person corrected, and with what.
@@ -316,12 +326,18 @@ impl World {
                 if what == What::Write {
                     let place: Vec<&str> = to.split('/').collect();
                     pc.ask("POST", "notes", json!({"text": text, "title": title, "place": place}))?;
+                    self.own.extend(words(&text, 's'));
                 } else {
                     let about = if chance.random_bool(0.3) { vec!["Harbor"] } else { vec![] };
                     let mut new = json!({"text": text, "title": title, "place": to, "about": about});
                     if chance.random_bool(0.5) {
-                        let quote = self.types(pc);
-                        self.rests.extend(words(&quote, 't').into_iter().map(|said| (said, facts(&text))));
+                        let typed = pc.typed();
+                        let old = typed.get(chance.random_range(0..typed.len().max(1)));
+                        let quote =
+                            self.types(pc, old.filter(|_| chance.random_bool(0.3)).map(|old| old.text.as_str()));
+                        for said in words(&quote, 't') {
+                            self.rests.entry(said).or_default().extend(facts(&text));
+                        }
                         new["quote"] = json!(quote);
                     }
                     let said = pc.call(chat, "remember", new);
@@ -334,6 +350,7 @@ impl World {
                 let new = pc.ask("PUT", &format!("notes/{id}"), json!({"text": text}))?;
                 let new = Id::deserialize(&new["id"]).unwrap();
                 self.corrected.extend(words(&old.text, 's').into_iter().map(|said| (said, new.clone())));
+                self.own.extend(words(&text, 's'));
             }
             What::Approve | What::Doubt | What::Hide => {
                 let Some((id, old)) = pick(&mut chance) else { return Ok(()) };
@@ -384,13 +401,7 @@ impl World {
                 self.gone.extend(facts(&old.text));
                 let toll: Value = pc.get(&format!("erase?id={id}"), "");
                 let with_notes = chance.random_bool(0.5);
-                let before = lock(&pc.app.store).every_note().unwrap();
-                pc.ask("POST", "erase", json!({"id": id, "notes": with_notes, "state": toll["state"]}))?;
-                for NoteView { note, .. } in before {
-                    if pc.view(&note.id).is_none() {
-                        self.erased.extend(words(&note.text, 's').into_iter().map(|said| (said, note.id.clone())));
-                    }
-                }
+                self.erase(pc, &id, with_notes, &toll)?;
                 let now = pc.map();
                 for (gone, _) in map.iter().filter(|(id, _)| !now.contains_key(id)) {
                     // Or a correction of it came back, which had been merged.
@@ -404,6 +415,7 @@ impl World {
                 let said: BTreeSet<&str> = said.iter().filter_map(Value::as_str).collect();
                 must!(came == said, "Comes back: {came:?}, was shown: {said:?}");
             }
+            What::Reconsider => self.reconsider(pc, me, &map, &mut chance)?,
             What::Undo => self.undo(pc, me, &map, &mut chance)?,
             What::GoBack => self.go_back(pc, me, &map, &mut chance)?,
             What::MoveTopic => {
@@ -449,34 +461,61 @@ impl World {
         self.agents_read(pc, me, chat, text, &mut chance)
     }
 
-    /// The person says something in a chat. Each time it has a word of its own.
-    fn types(&mut self, pc: &Computer) -> String {
+    /// The person says something in a chat, which has a word of its own, or something `old` once more in another project.
+    fn types(&mut self, pc: &Computer, old: Option<&str>) -> String {
         self.said += 1;
-        let (n, text) = (self.said, format!("Please never forget t{}", self.said));
-        let [agent, native, project, title] = ["claude", "chat", "harbor", "Chat"].map(String::from);
+        let n = self.said;
+        let text = old.map_or_else(|| format!("Please never forget t{n}"), String::from);
+        let project = if old.is_some() { "kettle" } else { "harbor" };
+        let [agent, native, project, title] = ["claude", "chat", project, "Chat"].map(String::from);
         let session = Session { id: Id::of(&["chat", &n.to_string()]), agent, native, project, title, started: 1 };
         let (id, session_id) = (Id::of(&["typed", &n.to_string()]), session.id.clone());
-        let message = Message { id, session: session_id, seq: 1, who: Who::Person, said: 1, text: text.clone() };
+        for said in words(&text, 't') {
+            self.unsaid.remove(&said);
+            self.typed.entry(said).or_default().push([id.clone(), session_id.clone()]);
+        }
+        let message = Message { id, session: session_id, seq: 1, who: Who::Person, said: now(), text: text.clone() };
         lock(&pc.app.store).write(vec![Body::Session(session), Body::Message(message)]).unwrap();
         text
     }
 
-    /// The person erases what they typed once, with all that came of it.
+    /// What the person erases is what they were shown, and nothing else.
+    fn erase(&mut self, pc: &Computer, id: &Id, with_notes: bool, toll: &Value) -> Result<Vec<Note>, String> {
+        let mut gone = lock(&pc.app.store).every_note().unwrap();
+        pc.ask("POST", "erase", json!({"id": id, "notes": with_notes, "state": toll["state"]}))?;
+        gone.retain(|view| pc.view(&view.note.id).is_none());
+        let went: BTreeSet<&str> =
+            gone.iter().map(|view| &view.note).filter(|note| note.id != *id).map(|note| note.text.as_str()).collect();
+        let listed = toll["taken"].as_array().unwrap().iter().filter_map(Value::as_str).filter(|_| with_notes);
+        let listed: BTreeSet<&str> = listed.map(|text| text.trim_end_matches(" (replaced since)")).collect();
+        must!(went == listed, "Went for good: {went:?}, was shown: {listed:?}");
+        let alike = toll["alike"].as_array().unwrap().iter().filter_map(Value::as_str);
+        self.stays = alike.flat_map(|text| words(text, 's')).collect();
+        self.erasures += 1;
+        for NoteView { note, .. } in &gone {
+            self.erased.extend(words(&note.text, 's').into_iter().map(|said| (said, note.id.clone())));
+        }
+        Ok(gone.into_iter().map(|view| view.note).collect())
+    }
+
+    /// The person erases what they typed once, or the chat that it is in, with all that came of it or without.
     fn erase_said(&mut self, pc: &Computer, me: usize, chance: &mut StdRng) -> Checked {
         let typed = pc.typed();
         let Some(message) = typed.get(chance.random_range(0..typed.len().max(1))) else { return Ok(()) };
-        let before = lock(&pc.app.store).every_note().unwrap();
-        pc.ask("POST", "erase", json!({"id": message.id, "notes": true}))?;
-        for NoteView { note, .. } in before.into_iter().filter(|view| pc.view(&view.note.id).is_none()) {
-            self.erased.extend(words(&note.text, 's').into_iter().map(|said| (said, note.id.clone())));
+        let id = if chance.random_bool(0.5) { &message.id } else { &message.session };
+        let with_notes = chance.random_bool(0.7);
+        let toll: Value = pc.get(&format!("erase?id={id}"), "");
+        for note in self.erase(pc, id, with_notes, &toll)? {
             self.touch(me, &facts(&note.text));
             self.gone.extend(self.near.last().unwrap().0.clone());
         }
-        for said in words(&message.text, 't') {
+        for said in words(&message.text, 't').into_iter().filter(|_| with_notes) {
             // Also if the memory has not arrived here yet.
             self.touch(me, &self.rests[&said].clone());
             self.gone.extend(self.near.last().unwrap().0.clone());
-            self.unsaid.insert(said, message.id.clone());
+            if self.typed[&said].len() == 1 {
+                self.unsaid.insert(said, id.clone());
+            }
         }
         // Of a memory that arrived alone, without what it was made of, nobody knows yet that it goes.
         if self.heard_all[me] { self.is_unsaid(pc) } else { Ok(()) }
@@ -623,6 +662,60 @@ impl World {
         Ok(())
     }
 
+    /// An agent changes something, the person edits what is there then and takes that back, or approves the next change and
+    /// undoes that. Nobody has decided anything by that, so an Undo gives exactly what was there before.
+    fn reconsider(&mut self, pc: &Computer, me: usize, map: &Map, chance: &mut StdRng) -> Checked {
+        let mut notes: Vec<(&Id, &Shown)> = map.iter().collect();
+        notes.sort_by(|one, other| one.1.text.cmp(&other.1.text));
+        let Some((id, _)) = notes.get(chance.random_range(0..notes.len().max(1))) else { return Ok(()) };
+        let did = Did::saved(&pc.view(id).unwrap().note);
+        let card =
+            || card::handle(&pc.app, &did, "GET", "this", &HashMap::new(), &Value::Null).unwrap()["state"].clone();
+        let state = card();
+        let Some(first) = self.rearrange(pc, me, 9, &notes, chance).2 else { return Ok(()) };
+        self.happened(pc, me, map, &first)?;
+        self.plans[me].push(first.id.clone());
+        let after = pc.map();
+        let undo = |plan: &Id| {
+            pc.ask("POST", &format!("plans/{plan}"), json!({"do": "undo", "mark": pc.plan(plan).mark})).map(drop)
+        };
+        for _ in 0..chance.random_range(0..3) {
+            let mut notes: Vec<(&Id, &Shown)> = after.iter().collect();
+            notes.sort_by(|one, other| one.1.text.cmp(&other.1.text));
+            let Some((id, old)) = notes.get(chance.random_range(0..notes.len().max(1))) else { break };
+            let text = self.say(me, &facts(&old.text));
+            if chance.random_bool(0.5) {
+                let wish = if chance.random_bool(0.7) { json!({"text": text}) } else { json!({"title": text}) };
+                let edited = pc.ask("PUT", &format!("notes/{id}"), wish)?;
+                pc.ask("POST", "places", json!({"notes": edited["before"]}))?;
+            } else {
+                let wish = json!({"changes": [{"from": [id], "to": [{"text": text}]}]});
+                let Some(second) = pc.call(9, "rearrange", wish).2 else { continue };
+                let map = pc.map();
+                // Who approves one of two that disagree decides between them.
+                let new = second.groups.iter().flat_map(|group| &group.after);
+                for new in new.filter(|new| map[&new.id].rivals.is_empty()) {
+                    let yes = json!({"marks": [{"id": new.id, "field": "confirmed", "on": true}]});
+                    pc.ask("POST", "marks", yes)?;
+                }
+                undo(&second.id)?;
+                self.plans[me].push(second.id);
+            }
+            let now = pc.map();
+            must!(now == after, "It was taken back, and {after:#?} is {now:#?}");
+        }
+        undo(&first.id)?;
+        let now = pc.map();
+        must!(now == *map, "It was undone, and {map:#?} is {now:#?}");
+        let added = first.groups.iter().filter(|one| one.kind == Kind::Add).flat_map(|one| &one.after);
+        self.gone.extend(added.flat_map(|after| facts(&after.text)));
+        // Who brings back what was forgotten wants it.
+        let is_back =
+            first.groups.iter().any(|one| one.kind == Kind::Forget && one.before.iter().any(|old| old.id == **id));
+        must!(is_back || state != "done" || card() == state, "It is as it was, and its card says {}", card());
+        Ok(())
+    }
+
     fn undo(&mut self, pc: &Computer, me: usize, map: &Map, chance: &mut StdRng) -> Checked {
         let Some(id) = self.plans[me].get(chance.random_range(0..self.plans[me].len().max(1))) else { return Ok(()) };
         let plan = pc.plan(id);
@@ -684,10 +777,8 @@ impl World {
         let old = plan.groups.iter().flat_map(|one| one.before.iter().chain(one.also.iter().map(|one| &one.seen)));
         self.touch(me, &old.flat_map(|seen| facts(&seen.text)).collect());
         // What it added goes.
-        for group in plan.groups.iter().filter(|one| takes(one)) {
-            let all = |seen: BTreeSet<String>| (group.kind == Kind::Add).then_some(seen);
-            self.gone.extend(group.after.iter().filter_map(|after| all(facts(&after.text))).flatten());
-        }
+        let added = plan.groups.iter().filter(|one| takes(one) && one.kind == Kind::Add).flat_map(|one| &one.after);
+        self.gone.extend(added.flat_map(|after| facts(&after.text)));
         Ok(())
     }
 
@@ -813,7 +904,15 @@ impl World {
         must!(old == map_now, "An older version has another map, with {more:?}, without {less:?}");
         for pc in all {
             self.is_unsaid(pc)?;
+            // Of what the person wrote, only what they saw go.
+            let there: BTreeSet<String> =
+                lock(&pc.app.store).every_note().unwrap().iter().flat_map(|view| words(&view.note.text, 's')).collect();
+            let lost = self.own.iter().find(|said| !there.contains(*said) && !self.erased.contains_key(*said));
+            must!(lost.is_none(), "The person wrote {lost:?}, and nobody asked them whether it goes");
+            let lost = self.stays.iter().find(|said| self.erasures == 1 && !there.contains(*said));
+            must!(lost.is_none(), "{lost:?} went, and the person was told that it stays");
         }
+        (self.stays, self.erasures) = Default::default();
         for other in &all[1..] {
             must!(
                 other.map() == map,
@@ -872,6 +971,13 @@ impl World {
         if let Some(view) = every.get(chance.random_range(0..every.len().max(1))) {
             answers.push(pc.call(chat + 100, "read", json!({"id": view.note.id})).0);
         }
+        let store = lock(&pc.app.store);
+        let is_silent = |all: &Vec<[Id; 2]>| all.iter().all(|ids| ids.iter().any(|id| store.is_erased(id).unwrap()));
+        let silent: BTreeSet<&String> =
+            self.typed.iter().filter(|(_, all)| is_silent(all)).map(|(said, _)| said).collect();
+        drop(store);
+        let heard = answers.iter().flat_map(|answer| words(answer, 't')).find(|said| silent.contains(said));
+        must!(heard.is_none(), "An agent reads {heard:?}, of a message that was erased: {answers:#?}");
         let plans = &self.plans[me];
         if let Some(plan) = plans.get(chance.random_range(0..plans.len().max(1))) {
             let own = serde_json::to_string(&pc.plan(plan)).unwrap();

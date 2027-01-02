@@ -1058,3 +1058,128 @@ fn going_back_to_half_a_split_brings_back_all_of_it() {
     go_back(&mut store, point.as_str(), &[]).unwrap();
     assert!(parts.iter().all(|part| view(&store, part).stands()) && !view(&store, &pnpm).stands());
 }
+
+/// The message arrives after the merge, and the one of them that the person corrected is listed all the same.
+#[test]
+fn the_question_before_an_erasure_lists_all_that_goes() {
+    for is_known in [false, true] {
+        let mut store = Store::in_memory().unwrap();
+        let by = |text: &str, quote: &str| Note {
+            quote: Some(quote.into()),
+            agent: Some("claude".into()),
+            ..at(text, "Projects/Harbor")
+        };
+        let [flag, boat] = [by("Avoid the orange flag", "never the orange flag"), by("Ada has it", "Ada has the boat")];
+        store.write([&flag, &boat].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+        let type_it = |store: &mut Store| {
+            let id = crate::store::tests::typed(store, "Please never the orange flag on the river");
+            store.link_quotes().unwrap();
+            id
+        };
+        let early = is_known.then(|| type_it(&mut store));
+        let (plan, both) = merge(&mut store, &flag, &boat);
+        undo(&mut store, &plan.id).unwrap();
+        store.mark(&[(both.id.clone(), Field::Hidden, false)]).unwrap();
+        let mine = Note { place: both.place.clone(), ..note("A green flag on Sunday", &[&both]) };
+        let links = store.links_on(&both, std::slice::from_ref(&mine)).unwrap();
+        store.write(links).unwrap();
+        approved(&mut store, &mine);
+        let said = early.unwrap_or_else(|| type_it(&mut store));
+        let mut far = other(&store);
+        let toll = crate::api::would_erase(&mut store, said.as_str()).unwrap();
+        let listed: Vec<_> = toll["taken"].as_array().unwrap().iter().map(|text| text.as_str().unwrap()).collect();
+        assert_eq!(listed, ["A green flag on Sunday", "Both in one (replaced since)", "Avoid the orange flag"]);
+        crate::api::erase_all(&mut store, said.as_str(), true).unwrap();
+        let left: Vec<_> = store.every_note().unwrap().into_iter().map(|view| view.note.id).collect();
+        assert_eq!(left, std::slice::from_ref(&boat.id));
+        // And nothing that they wrote elsewhere before they heard of it.
+        let later = Note { place: mine.place.clone(), ..note("A blue flag on Monday", &[&mine]) };
+        far.write(far.links_on(&mine, std::slice::from_ref(&later)).unwrap()).unwrap();
+        approved(&mut far, &later);
+        store.apply(&far.records().unwrap()).unwrap();
+        far.apply(&store.records().unwrap()).unwrap();
+        for store in [&store, &far] {
+            let found = view(store, &later);
+            assert!(found.stands() && found.note.quote.is_none() && !found.hidden);
+        }
+    }
+}
+
+#[test]
+fn a_merge_that_was_undone_does_not_come_back_with_its_originals() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let point = store.keep("", None, &store.map().unwrap()).unwrap();
+    let (plan, both) = merge(&mut store, &pnpm, &node);
+    store.mark(&[(both.id.clone(), Field::Confirmed, true)]).unwrap();
+    undo(&mut store, &plan.id).unwrap();
+    let npm = Note { place: pnpm.place.clone(), ..note("Harbor uses npm", &[&pnpm]) };
+    let newer = Note { place: node.place.clone(), ..note("Harbor uses Node 26", &[&node]) };
+    approved(&mut store, &npm);
+    approved(&mut store, &newer);
+    // Nor does a correction of theirs that was undone keep the one before it away.
+    let plan = change(&mut store, json!({"changes": [{"from": [newer.id], "to": [{"text": "Harbor is on Node 26"}]}]}));
+    store.mark(&[(made(&store, &plan)[0].id.clone(), Field::Confirmed, true)]).unwrap();
+    undo(&mut store, &plan.id).unwrap();
+    store.mark(&[(npm.id.clone(), Field::Hidden, true)]).unwrap();
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    assert_eq!([&npm, &newer, &both].map(|note| view(&store, note).stands()), [true, true, false]);
+}
+
+/// What the person took back is no decision: neither an edit, nor the yes to a change that was undone after it.
+#[test]
+fn what_was_taken_back_keeps_nothing_from_being_undone() {
+    let (mut store, [pnpm, node, ..]) = harbor();
+    let (before, point) = (map(&store), store.keep("", None, &store.map().unwrap()).unwrap());
+    let (first, both) = merge(&mut store, &pnpm, &node);
+    let after = map(&store);
+    let edit = Note { place: both.place.clone(), ..note("Both in two", &[&both]) };
+    approved(&mut store, &edit);
+    store.write(vec![Body::taken_back(edit.id)]).unwrap();
+    assert_eq!(map(&store), after);
+    let second = change(
+        &mut store,
+        json!({"changes": [{"from": [both.id], "to": [{"text": "One for both", "title": "Both"}]}]}),
+    );
+    store.mark(&[(made(&store, &second)[0].id.clone(), Field::Confirmed, true)]).unwrap();
+    undo(&mut store, &second.id).unwrap();
+    assert_eq!(map(&store), after);
+    undo(&mut store, &first.id).unwrap();
+    assert_eq!(map(&store), before);
+    // Going back brings none of it either.
+    change(&mut store, json!({"changes": [{"from": [pnpm.id], "to": []}]}));
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    assert_eq!(map(&store), before);
+}
+
+/// Two computers corrected one memory, and then each of the two went into something else.
+#[test]
+fn of_two_corrections_that_disagree_going_back_loses_none() {
+    let (mut store, [pnpm, node, ada, _]) = harbor();
+    let point = store.keep("", None, &store.map().unwrap()).unwrap();
+    let [npm, yarn] =
+        ["Harbor uses npm", "Harbor uses yarn"].map(|text| Note { place: pnpm.place.clone(), ..note(text, &[&pnpm]) });
+    let mut far = other(&store);
+    approved(&mut store, &npm);
+    approved(&mut far, &yarn);
+    merge(&mut store, &npm, &node);
+    change(&mut far, json!({"changes": [{"from": [yarn.id, ada.id], "to": [{"text": "Ada uses yarn"}]}]}));
+    store.apply(&far.records().unwrap()).unwrap();
+    go_back(&mut store, point.as_str(), &[]).unwrap();
+    assert_eq!([&npm, &yarn, &pnpm].map(|note| view(&store, note).stands()), [true, true, false]);
+}
+
+/// One computer goes back to before the split, and another one to after it, which brings its memory and its parts together.
+#[test]
+fn a_split_of_which_a_part_was_undone_elsewhere_loses_nothing() {
+    let (mut store, [pnpm, ..]) = harbor();
+    let [one, two] = ["Harbor uses", "pnpm"].map(|text| Note { place: pnpm.place.clone(), ..note(text, &[]) });
+    let give = store.give_way(std::slice::from_ref(&pnpm.id), &[one.id.clone(), two.id.clone()]).unwrap();
+    store.write([&one, &two].map(|note| Body::Note(note.clone())).into_iter().chain(give).collect()).unwrap();
+    assert!(!view(&store, &pnpm).stands());
+    store.write(vec![Body::taken_back(two.id.clone())]).unwrap();
+    assert_eq!([&pnpm, &one, &two].map(|note| view(&store, note).stands()), [true, true, false]);
+    for on in [false, true, false] {
+        store.mark(&[(pnpm.id.clone(), Field::Hidden, on)]).unwrap();
+        assert_eq!(view(&store, &pnpm).stands(), !on);
+    }
+}

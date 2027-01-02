@@ -6,7 +6,7 @@ use crate::{
     app::{Activity, App},
     home::Home,
     recall::lock,
-    record::{Field, Id},
+    record::{Field, Id, Note},
     store::{NoteView, Store},
 };
 use anyhow::Result;
@@ -35,7 +35,7 @@ const STAYS: Duration = Duration::from_secs(24 * 60 * 60);
 pub enum Did {
     /// The card only shows memories.
     Nothing,
-    /// A new memory, its version then, and nothing else changed by it.
+    /// A new memory, how it was then, and nothing else changed by it.
     Saved(Id, String),
     Plan(Id),
 }
@@ -45,11 +45,20 @@ impl Did {
         Ok(match (activity, activity.notes.as_slice()) {
             (Activity { plan: Some(plan), .. }, _) => Did::Plan(plan.id.clone()),
             (Activity { tool: "remember", known: false, .. }, [saved]) => {
-                Did::Saved(saved.id.clone(), api::find_note(store, saved.id.as_str())?.changed.word())
+                Did::saved(&api::find_note(store, saved.id.as_str())?.note)
             }
             _ => Did::Nothing,
         })
     }
+
+    pub fn saved(note: &Note) -> Did {
+        Did::Saved(note.id.clone(), names(note))
+    }
+}
+
+/// What can change of a memory. It is the same again after a move that was undone, unlike its version.
+fn names(note: &Note) -> String {
+    Id::of(&["names", &json!([note.title, note.place, note.about]).to_string()]).to_string()
 }
 
 /// The way for the cards, as long as this process runs.
@@ -141,12 +150,12 @@ fn this(app: &App, did: &Did) -> Result<Value> {
     match did {
         Did::Nothing => Ok(Value::Null),
         Did::Plan(id) => person(app, "GET", &format!("plans/{id}"), &Value::Null),
-        Did::Saved(id, version) => {
+        Did::Saved(id, saved) => {
             let store = lock(&app.store);
             let view = api::find_note(&store, id.as_str())?;
             let state = match &view {
                 NoteView { hidden: true, .. } => "undone",
-                view if is_as_saved(&store, view, version)? => "done",
+                view if is_as_saved(&store, view, saved)? => "done",
                 _ => "changed",
             };
             Ok(json!({"state": state, "note": api::note(&store, Viewer::Person, &view)?}))
@@ -154,10 +163,11 @@ fn this(app: &App, did: &Did) -> Result<Value> {
     }
 }
 
-/// One that was forgotten, by this card or in the window, and brought back is as the person wants it.
-fn is_as_saved(store: &Store, view: &NoteView, version: &str) -> Result<bool> {
-    let is_same = view.replaced_by.is_none() && !view.confirmed && view.changed.word() == version;
-    Ok(is_same && store.marked(&view.note.id, Field::Hidden)?.is_none())
+/// One that was forgotten, by this card or in the window, and brought back is as the person wants it. The cards of 0.3 know
+/// its version.
+fn is_as_saved(store: &Store, view: &NoteView, saved: &str) -> Result<bool> {
+    let is_same = names(&view.note) == saved || view.changed.word() == saved;
+    Ok(is_same && view.replaced_by.is_none() && !view.confirmed && !store.was_brought_back(&view.note.id)?)
 }
 
 /// Takes it back, or only these groups of a plan, and gives what is left of it. Never what the person decided since: of a
@@ -169,10 +179,10 @@ fn undo(app: &App, did: &Did, body: &Value) -> Result<Value> {
             let wanted = json!({"do": "undo", "mark": body["mark"], "groups": body["groups"]});
             return person(app, "POST", &format!("plans/{id}"), &wanted);
         }
-        Did::Saved(id, version) => {
+        Did::Saved(id, saved) => {
             lock(&app.store).whole(|store| {
                 let view = api::find_note(store, id.as_str())?;
-                if !view.hidden && !is_as_saved(store, &view, version)? {
+                if !view.hidden && !is_as_saved(store, &view, saved)? {
                     return Err(api::stale());
                 }
                 store.mark(&[(view.note.id, Field::Hidden, true)])

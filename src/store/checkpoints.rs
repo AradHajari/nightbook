@@ -191,7 +191,9 @@ impl Store {
             }
             let family = self.family_then(&was.id, then)?;
             let mut decided = vec![];
-            for note in family.iter().filter_map(|id| now.get(id)).filter(|note| note.confirmed) {
+            // What was undone is not theirs any more.
+            let is_theirs = |note: &Memory| note.confirmed && note.into != [note.id.clone()];
+            for note in family.iter().filter_map(|id| now.get(id)).filter(|note| is_theirs(note)) {
                 if !old.get(&note.id).is_some_and(|was| was.confirmed || was.stands && !note.stands) {
                     decided.push(note);
                 }
@@ -199,8 +201,7 @@ impl Store {
             // Of several that the person wrote one after the other, the last, also if it was there then.
             for note in decided.clone() {
                 let later = self.later(&note.id)?;
-                let is_theirs = |id: &Id| *id != note.id && now.get(id).is_some_and(|other| other.confirmed);
-                if later.iter().any(is_theirs) {
+                if later.iter().any(|id| *id != note.id && now.get(id).is_some_and(is_theirs)) {
                     decided.retain(|other| other.id != note.id);
                 }
             }
@@ -218,9 +219,11 @@ impl Store {
                 goes.extend(since);
                 continue;
             }
-            for id in family.iter().filter(|id| now.get(id).is_some_and(|is| !is.stands)) {
+            // Of two that the person decided, neither gives way to the other.
+            let is_other = |id: &Id| decided.iter().all(|note| note.id != *id);
+            for id in family.iter().filter(|id| is_other(id) && now.get(id).is_some_and(|is| !is.stands)) {
                 let (past, mut new) = (self.past(id)?, vec![]);
-                for note in decided.iter().filter(|note| note.id != *id) {
+                for note in &decided {
                     if is_one_place(&past, &self.past(&note.id)?) {
                         new.push(note.id.clone());
                     }

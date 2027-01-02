@@ -30,8 +30,12 @@ pub fn note(text: &str, replaces: &[&Note]) -> Note {
     Note { id: Id::random(), text: text.into(), replaces, made: now(), ..Note::default() }
 }
 
+fn by_agent(text: &str) -> Note {
+    Note { agent: Some("claude".into()), ..note(text, &[]) }
+}
+
 fn quoting(quote: &str) -> Note {
-    Note { quote: Some(quote.into()), ..note("What it says", &[]) }
+    Note { quote: Some(quote.into()), ..by_agent("What it says") }
 }
 
 fn found(store: &Store, question: &str) -> Vec<String> {
@@ -292,6 +296,39 @@ fn a_quote_is_found_as_the_search_finds_it_and_the_same_everywhere() {
     }
     answers.dedup();
     assert_eq!(answers.len(), 1);
+}
+
+/// The words were typed in two projects, and the second time was before the memory got other words.
+#[test]
+fn what_the_question_says_stays_stays() {
+    for (agent, is_chat) in [(None, false), (Some("claude"), false), (Some("claude"), true)] {
+        let mut store = Store::in_memory().unwrap();
+        let words = "always use pnpm and never npm";
+        let (alpha, beta) = (session("a", "alpha"), session("b", "beta"));
+        let said = |session: &Session, at| Message { said: at, ..message(session, 1, Who::Person, words) };
+        let (first, second) = (said(&alpha, now() - 9), said(&beta, now() - 5));
+        let old = Note { made: now() - 7, ..quoting(words) };
+        store.write(vec![Body::Session(alpha), Body::Message(first.clone()), Body::Note(old.clone())]).unwrap();
+        store.link_quotes().unwrap();
+        store.write(vec![Body::Session(beta), Body::Message(second)]).unwrap();
+        let agent = agent.map(String::from);
+        let new = Note { quote: old.quote.clone(), agent, ..note("Installs with pnpm 10", &[&old]) };
+        let links = store.links_on(&old, std::slice::from_ref(&new)).unwrap();
+        store.write(links.into_iter().chain([Body::Note(new.clone())]).collect()).unwrap();
+        store.link_quotes().unwrap();
+        let mut far = Store::in_memory().unwrap();
+        far.apply(&store.records().unwrap()).unwrap();
+        let target = if is_chat { &first.session } else { &first.id };
+        let toll = crate::api::would_erase(&mut store, target.as_str()).unwrap();
+        assert_eq!((&toll["taken"], &toll["alike"]), (&json!(["What it says (replaced since)"]), &json!([new.text])));
+        crate::api::erase_all(&mut store, target.as_str(), true).unwrap();
+        far.apply(&store.records().unwrap()).unwrap();
+        for store in [&store, &far] {
+            assert!(store.find(old.id.as_str()).unwrap().is_none());
+            let left = view(store, &new);
+            assert!(left.stands() && left.note.quote == new.quote);
+        }
+    }
 }
 
 /// Found by the last audit: the note of one project was linked to the newer message of another, and went with it. Then by
@@ -678,7 +715,7 @@ fn a_session_without_a_title_shows_how_it_begins_until_that_goes() {
 fn notes_go_with_what_they_were_taken_from_whichever_comes_first() {
     let s = session("a", "app");
     let m = message(&s, 1, Who::Person, "I take 20 mg of it every day");
-    let dose = note("Takes 20 mg", &[]);
+    let dose = by_agent("Takes 20 mg");
     let taken = [record(5, "a", Body::Note(dose.clone())), record(6, "b", link(&dose, &m))];
     for target in [&m.id, &s.id] {
         let erased = [record(9, "a", erase(target)), record(9, "a", erase(&notes_of(target)))];
@@ -693,10 +730,34 @@ fn notes_go_with_what_they_were_taken_from_whichever_comes_first() {
 }
 
 #[test]
+fn what_the_person_wrote_stays_without_the_quote_whichever_comes_first() {
+    let s = session("a", "app");
+    let m = message(&s, 1, Who::Person, "I take 20 mg of it every day");
+    let dose = Note { quote: Some("I take 20 mg".into()), ..note("Takes 30 mg", &[]) };
+    let records = [
+        record(5, "a", Body::Note(dose.clone())),
+        record(6, "b", link(&dose, &m)),
+        record(9, "a", erase(&notes_of(&m.id))),
+    ];
+    for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+        let mut store = Store::in_memory().unwrap();
+        for n in order {
+            store.apply(&records[n..=n]).unwrap();
+        }
+        assert_eq!(view(&store, &dose).note, Note { quote: None, ..dose.clone() });
+        // What is made of it now is not from there any more.
+        let new = Note { replaces: dose.line(), ..by_agent("Takes 40 mg") };
+        let links = store.links_on(&view(&store, &dose).note, std::slice::from_ref(&new)).unwrap();
+        store.write(links.into_iter().chain([Body::Note(new.clone())]).collect()).unwrap();
+        assert_eq!(view(&store, &new).note, new);
+    }
+}
+
+#[test]
 fn a_note_goes_with_any_message_it_was_found_in() {
     let s = session("a", "app");
     let messages = [message(&s, 1, Who::Person, "Always use pnpm"), message(&s, 2, Who::Person, "always use pnpm!")];
-    let uses = note("Uses pnpm", &[]);
+    let uses = by_agent("Uses pnpm");
     // Two computers found its words in two places.
     let links = [record(5, "a", link(&uses, &messages[0])), record(6, "b", link(&uses, &messages[1]))];
     let records = [record(4, "a", Body::Note(uses.clone())), links[0].clone(), links[1].clone()];
@@ -1655,4 +1716,25 @@ fn a_note_is_found_by_what_it_was_called_before() {
     for name in ["tender", "dinghy", "harbor"] {
         assert_eq!(found(&store, name).len(), 1, "{name}");
     }
+}
+
+/// Another computer split a memory before it knew what that is from.
+#[test]
+fn what_was_made_of_a_note_is_let_go_with_what_that_is_from() {
+    let mut store = Store::in_memory().unwrap();
+    let words = "never the orange flag on the river";
+    let old = quoting(words);
+    let new = Note { quote: old.quote.clone(), ..by_agent("No orange flag") };
+    store.write(vec![Body::Note(old.clone())]).unwrap();
+    let made = store.links_on(&old, std::slice::from_ref(&new)).unwrap();
+    let give = store.give_way(std::slice::from_ref(&old.id), std::slice::from_ref(&new.id)).unwrap();
+    store.write(made.into_iter().chain(give).chain([Body::Note(new.clone())]).collect()).unwrap();
+    let mut far = Store::in_memory().unwrap();
+    let said = typed(&mut far, words);
+    let link = Link { note: old.id, source: said.clone(), session: session("typed", "app").id };
+    far.write(vec![Body::Link(link)]).unwrap();
+    store.apply(&far.records().unwrap()).unwrap();
+    assert!(!store.is_let_go(&new.id).unwrap());
+    store.write(vec![erase(&said)]).unwrap();
+    assert!(store.is_let_go(&new.id).unwrap());
 }

@@ -2135,10 +2135,16 @@ mod tests {
     /// The person said to pack it, and then that nobody should know what they said.
     #[test]
     fn what_an_agent_made_of_forgotten_words_is_in_no_answer() {
+        for way in ["forget", "message", "chat", "project"] {
+            forgotten_words_are_in_no_answer(way);
+        }
+    }
+
+    fn forgotten_words_are_in_no_answer(way: &str) {
         let agent = Agent::new();
         let session = chat("claude", "harbor");
         let words = "Always pack the amber whistle before going out";
-        let id = Message::id(&session.id, "1");
+        let (id, chat) = (Message::id(&session.id, "1"), session.id.clone());
         let message = Message {
             id: id.clone(),
             session: session.id.clone(),
@@ -2159,11 +2165,23 @@ mod tests {
         assert!(whistle()[0].contains("the user's own words"));
         // What no AI may miss rests on them, so only the person can let them go.
         let (text, did) = agent.call("forget", json!({"id": id}));
-        assert!(did.is_null() && text.contains("only the user can forget it"), "{text}");
+        assert!(did.is_null() && text.contains("only the user can forget it"), "{way}: {text}");
         assert!(whistle()[0].contains("the user's own words"));
-        agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
+        match way {
+            "forget" => {
+                agent.person("POST", "marks", json!({"marks": [{"id": id, "field": "hidden", "on": true}]}));
+            }
+            _ => {
+                let all = HashMap::from([
+                    ("message", id.clone()),
+                    ("chat", chat),
+                    ("project", crate::record::project_id("harbor")),
+                ]);
+                agent.person("POST", "erase", json!({"id": all[way], "notes": false}));
+            }
+        }
         for text in whistle() {
-            assert!(!text.contains("indoors") && text.contains("lamp"), "{text}");
+            assert!(!text.contains("indoors") && text.contains("lamp"), "{way}: {text}");
         }
         // Nor by its id, in what is left of its topic, or in the past of what the person wrote instead.
         let others = agent.call("rearrange", json!({"from": [lamp], "to": [{"title": "Light"}]})).0;
@@ -2183,7 +2201,7 @@ mod tests {
         let new = agent.person("PUT", &path, json!({"text": "Take the amber whistle along"}));
         let past = agent.call("read", json!({"id": new["id"]})).0;
         for text in all.into_iter().chain(pages).chain([past]).chain(whistle()) {
-            assert!(!text.contains("indoors") && !text.contains("Always pack"), "{text}");
+            assert!(!text.contains("indoors") && !text.contains("Always pack"), "{way}: {text}");
         }
         assert!(whistle()[0].contains("along"));
     }

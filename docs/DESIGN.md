@@ -42,7 +42,11 @@ dated.
 - *Erase* deletes the text and its index on each computer as soon as that computer hears of it, and from the shared
   copies. Only the person can, in the window or on the command line. The item's identity, a one-way hash, is kept so
   that no later import brings it back. The window shows which computers have not confirmed yet. The notes taken from it
-  go with it if the person wants that, also those that arrive later from another computer.
+  go with it if the person wants that, also those that arrive later from another computer. Which ones is tried out before,
+  by what does it afterwards, so exactly those go that the question names. A sentence that the person wrote or corrected
+  themselves goes only if it was named. Otherwise it stays, without the words that it quoted. A computer that still has 0.3 takes
+  it along. If the notes stay, no agent hears the words of what was erased, as if it was forgotten,
+  also of a whole chat or project.
 
 ### The map
 
@@ -113,7 +117,7 @@ How it works:
 - **Undo takes back one plan, or one group of it**, and nothing else. Later groups of the same plan that needed it or
   changed the same memories go with it, and the window says how many before. A group in which something was changed since
   stays as it is, and the person is told. What the person corrected on another computer since does not come back by it, also
-  if that correction was forgotten. Who undoes it says which state of it they saw. If it is another one by now, nothing is
+  if that correction was forgotten. An edit that they took back is no correction. Who undoes it says which state of it they saw. If it is another one by now, nothing is
   done, and they see that one.
 
 **Merging and splitting.** What came of several memories, or the parts of one, name nothing that they replace, because
@@ -127,7 +131,8 @@ it does not count. Older versions do not work that out, so the next time that th
 what came of it. What the person forgot before it was erased stays away with all that it was made of. If the
 person had corrected the merged one on another computer before it was erased here, their correction takes the place of
 what came back as soon as it arrives. A memory that an undo takes back is hidden with a mark that names itself, so that it does not count
-as something that the person forgot. If two computers rearrange the same memory at the same time, both results stand and
+as something that the person forgot, and so is the new sentence of an edit that they take back. If a split is undone on
+one computer while another one goes back to it, a part can be missing. Then the whole stands beside the rest. If two computers rearrange the same memory at the same time, both results stand and
 nothing is lost, but only the later one is known to come from it, so that is not always shown as a conflict.
 
 **Checkpoints.** Before everything that changes memories which do not belong together, also by an undo, the map is kept. A
@@ -135,7 +140,8 @@ correction or a merge is one change, and its own undo is enough. The checkpoint 
 place, subjects and marks, without their sentences, which never change. It is a few kilobytes, only on this computer,
 and the last 50 stay. What was merged, and is not any more, does not belong together. *Going back* makes the map as it was then. What was saved since is kept, unless the person leaves
 it out. What the person corrected or approved since stays, with all that belongs to it. If that correction was forgotten,
-it comes back, and not what it corrected, for each part of a split alone. Nor does anything come back from a merge
+it comes back, and not what it corrected, for each part of a split alone. If they took that back themselves, it does
+not. Nor does anything come back from a merge
 that the person decided against since. What an agent did and is still there can still be undone. Going back keeps a checkpoint too,
 and writes ordinary records, so the other computers follow.
 
@@ -514,8 +520,9 @@ words the agent sent, except those that it saves.
 - **Two buttons.** *Undo* takes back all that this call did, and then the card says "Undone". *View map* opens the map in the same
   chat, before and after, with the same rows, and there one of several can be undone alone. Where an app shows nothing larger,
   the card says what to run.
-- **Undo never reverses what the person decided since.** A memory that they approved, renamed, moved or edited stays, and its row
-  says "Changed since, stays". The card sends what it showed, so if that is another thing by now, nothing is done and it shows that.
+- **Undo never reverses unseen what the person decided since.** A memory that they renamed, moved or edited stays, and its row
+  says "Changed since, stays". One that only was approved since goes with the change that made it, but not before the card has shown
+  that: the first press does nothing then. The card sends what it showed, so if that is another thing by now, nothing is done and it shows that.
 - **On that map everything that changed has the same light ring.** What became of it is said in words and not in colours.
 - **Titles come first.** The sentence is there at once for a single memory, and with a click for each of several. Of more than
   seven, six are shown.

@@ -769,10 +769,14 @@ impl Store {
         Ok(all)
     }
 
-    /// What came of a memory, and is the person's.
+    /// What came of a memory, and is the person's. What they took back is no decision.
     fn decided_since(&self, id: &Id) -> Result<Vec<Id>> {
-        let mut all = self.later(id)?;
-        all.retain(|new| new != id && self.has_mark(new, Field::Confirmed).unwrap_or(true));
+        let mut all = vec![];
+        for new in self.later(id)? {
+            if new != *id && self.has_mark(&new, Field::Confirmed)? && !self.is_undone(&new)? {
+                all.push(new);
+            }
+        }
         Ok(all)
     }
 

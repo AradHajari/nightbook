@@ -334,11 +334,7 @@ pub fn readable(store: &Store, all: Vec<NoteView>) -> Result<Vec<NoteView>> {
 
 /// Whether the person let the words go that this quotes.
 pub fn is_quote_gone(store: &Store, view: &NoteView) -> Result<bool> {
-    let Some(source) = view.source.as_ref().filter(|_| view.note.quote.is_some()) else { return Ok(false) };
-    match store.find(source.as_str())? {
-        Some(Found::Message(message)) => store.is_message_hidden(&message),
-        _ => store.is_erased(source),
-    }
+    Ok(view.note.quote.is_some() && store.is_let_go(&view.note.id)?)
 }
 
 /// The piece around `at` that has room among what comes with every answer.

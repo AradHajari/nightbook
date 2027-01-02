@@ -109,6 +109,7 @@ CREATE INDEX IF NOT EXISTS uses_note ON uses(note);
 CREATE TABLE IF NOT EXISTS became(old TEXT, n INT, new TEXT, PRIMARY KEY(old, n)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS became_new ON became(new);
 CREATE INDEX IF NOT EXISTS replaces_new ON replaces(new);
+CREATE INDEX IF NOT EXISTS taken_note ON taken(note);
 CREATE TABLE IF NOT EXISTS void(target TEXT PRIMARY KEY) WITHOUT ROWID;
 PRAGMA temp_store=MEMORY;
 CREATE VIRTUAL TABLE temp.part USING fts5(text, tokenize='porter unicode61 remove_diacritics 2');
@@ -475,13 +476,6 @@ impl Store {
         let last: HashMap<_, usize> = bodies.iter().enumerate().map(|(n, body)| (body.identity(), n)).collect();
         let last: HashSet<usize> = last.into_values().collect();
         for (_, body) in bodies.into_iter().enumerate().filter(|(n, _)| last.contains(n)) {
-            let time = match &body {
-                // Later than the merge or split, also if the clock of the computer that made it is ahead.
-                Body::Mark { target, .. } if body.is_taken_back() => {
-                    time.max(self.time_made(target)?.saturating_add(1))
-                }
-                _ => time,
-            };
             let at = match self.stored(&body)? {
                 // Who says yes once more means it now, so nobody who takes back the first yes takes this one back.
                 Some(old) if old.body == body && !is_yes(&body) => continue,
@@ -696,6 +690,10 @@ impl Store {
                     self.db.prepare_cached(sql)?.execute([old.as_str(), note.id.as_str()])?;
                 }
                 self.refresh("id=?", &note.id)?;
+                let sql = "SELECT 1 FROM taken JOIN erased USING(target) WHERE note=?";
+                if self.db.prepare_cached(sql)?.exists([note.id.as_str()])? {
+                    self.bury(&note.id, applied)?;
+                }
             }
             Body::Link(Link { note, source, session }) => {
                 let link = params![note.as_str(), source.as_str(), session.as_str(), at, by];
@@ -761,14 +759,17 @@ impl Store {
         drop(query);
         for old in all {
             let mut is_void = false;
-            if let Some(Record { body: Body::Mark { on: true, into, .. }, stamp, .. }) =
+            if let Some(Record { body: Body::Mark { on: true, into, .. }, .. }) =
                 self.stored(&Body::mark(old.clone(), Field::Hidden, true))?
             {
                 let mut seen = HashSet::from([old.clone()]);
-                is_void = !into.is_empty() && !into.contains(&old);
+                let (mut is_over, mut is_half) = (true, false);
                 for new in &into {
-                    is_void = is_void && self.is_over(new, stamp.at, &mut seen)?;
+                    is_over = is_over && self.is_over(new, &mut seen)?;
+                    is_half |= self.is_undone(new)?;
                 }
+                // Of a split that somebody undid elsewhere at the same time, a part alone would say less.
+                is_void = !into.is_empty() && !into.contains(&old) && (is_over || is_half);
             }
             if is_void != self.db.prepare_cached("SELECT 1 FROM void WHERE target=?")?.exists([old.as_str()])? {
                 let (void, on) = match is_void {
@@ -787,13 +788,10 @@ impl Store {
         Ok(())
     }
 
-    /// Whether nothing is left of a note that others were merged or split into at this time: it was taken back after that,
-    /// or erased, and the same is true of all that came of it. What somebody forgot before it was erased, they forgot with
-    /// all that it was made of.
-    fn is_over(&self, id: &Id, at: i64, seen: &mut HashSet<Id>) -> Result<bool> {
-        let sql = "SELECT 1 FROM became JOIN mark ON target=old AND field='hidden' AND is_on
-                   WHERE old=?1 AND new=?1 AND at>?2";
-        if !seen.insert(id.clone()) || self.db.prepare_cached(sql)?.exists(params![id.as_str(), at])? {
+    /// Whether nothing is left of a note that others were merged or split into: it was taken back, or erased, and the same is
+    /// true of all that came of it. What somebody forgot before it was erased, they forgot with all that it was made of.
+    fn is_over(&self, id: &Id, seen: &mut HashSet<Id>) -> Result<bool> {
+        if !seen.insert(id.clone()) || self.is_undone(id)? {
             return Ok(true);
         }
         let newer = "SELECT new FROM replaces WHERE old=?1 UNION SELECT new FROM instead WHERE old=?1";
@@ -801,16 +799,15 @@ impl Store {
                          AND NOT EXISTS (SELECT 1 FROM became WHERE old=?1)";
         let mut is_over = self.is_erased(id)? && !self.db.prepare_cached(forgotten)?.exists([id.as_str()])?;
         for new in if is_over { self.ids(newer, id)? } else { vec![] } {
-            is_over = is_over && self.is_over(&new, at, seen)?;
+            is_over = is_over && self.is_over(&new, seen)?;
         }
         Ok(is_over)
     }
 
-    /// When something was last made of others, as far as this computer knows.
-    fn time_made(&self, id: &Id) -> Result<i64> {
-        let sql = "SELECT coalesce(max(at), 0) FROM (SELECT at FROM item WHERE id=?1 UNION ALL
-                   SELECT at FROM instead JOIN mark ON target=old AND field='hidden' WHERE new=?1)";
-        Ok(self.db.prepare_cached(sql)?.query_row([id.as_str()], |row| row.get(0))?)
+    /// Whether what made this note was undone.
+    fn is_undone(&self, id: &Id) -> Result<bool> {
+        let sql = "SELECT 1 FROM became JOIN mark ON target=old AND field='hidden' AND is_on WHERE old=?1 AND new=?1";
+        Ok(self.db.prepare_cached(sql)?.exists([id.as_str()])?)
     }
 
     /// Notes that a message, a note, or a session with everything in it is erased, and deletes it.
@@ -839,23 +836,40 @@ impl Store {
         self.ids("SELECT note FROM taken WHERE target=?", target)
     }
 
-    /// Erases a note because what it came from was erased. This computer says so, for those that do not know where the
-    /// note came from.
+    /// What a note came from was erased, so it goes, and this computer says so, for those that do not know where it came
+    /// from. What the person wrote themselves stays, without the words it quotes: they have not seen that it would go. Of a
+    /// note that has not arrived nobody knows whose it is.
     fn bury(&mut self, note: &Id, applied: &mut Applied) -> Result<()> {
-        // What was made of it where nobody knew yet what it came from goes too.
-        let made = notes_of(&origin(note));
-        for target in [note, &made] {
-            if !self.is_erased(target)? {
-                let at = self.next_time()?;
-                self.use_time(at)?;
-                let me = self.me.clone();
-                self.erase(target, at, me.as_str(), applied)?;
-                applied.changed += 1;
-                for new in if *target == made { self.taken_from(target)? } else { vec![] } {
-                    self.bury(&new, applied)?;
+        match self.note(note)? {
+            Some(old) if old.agent.is_none() => {
+                if old.quote.is_some() {
+                    for record in self.stamped(vec![Body::Note(Note { quote: None, ..old })])?.0 {
+                        self.use_time(record.stamp.at)?;
+                        applied.erased = true;
+                        self.apply_one(&record, applied)?;
+                    }
                 }
             }
+            Some(_) => self.erase_here(note, applied)?,
+            None => {}
         }
+        // What was made of it where nobody knew yet what it came from goes too.
+        let made = notes_of(&origin(note));
+        if !self.is_erased(&made)? {
+            self.erase_here(&made, applied)?;
+            for new in self.taken_from(&made)? {
+                self.bury(&new, applied)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn erase_here(&mut self, target: &Id, applied: &mut Applied) -> Result<()> {
+        let at = self.next_time()?;
+        self.use_time(at)?;
+        let me = self.me.clone();
+        self.erase(target, at, me.as_str(), applied)?;
+        applied.changed += 1;
         Ok(())
     }
 
@@ -1335,6 +1349,31 @@ impl Store {
         Ok(session.is_none_or(|session| session.hidden) || self.is_hidden(&[message.id.as_str()])?)
     }
 
+    /// Whether the person forgot or erased what this note is from, alone or with its chat or project, and did not say it
+    /// anywhere else.
+    pub fn is_let_go(&self, note: &Id) -> Result<bool> {
+        let (mut is_gone, mut all) = (false, self.all_links(note)?);
+        // Where it was made, perhaps nobody knew yet what the older one is from.
+        if all.iter().any(|link| link.source == link.session) {
+            for old in self.past(note)?.keys() {
+                if all.iter().any(|link| link.source == origin(old)) {
+                    all.extend(self.links_of(old)?);
+                }
+            }
+        }
+        for Link { source, session, .. } in all.into_iter().filter(|link| link.source != link.session) {
+            match self.find(source.as_str())? {
+                Some(Found::Message(message)) if !self.is_message_hidden(&message)? => return Ok(false),
+                Some(Found::Message(_)) => is_gone = true,
+                _ => {
+                    is_gone |= self.is_erased(&source)? || self.is_erased(&session)?;
+                    is_gone |= self.is_hidden(&[source.as_str(), session.as_str()])?;
+                }
+            }
+        }
+        Ok(is_gone)
+    }
+
     fn session_view(&self, record: Record) -> Result<SessionView> {
         let Body::Session(mut session) = record.body else { bail!("not a session") };
         if session.title.is_empty() {
@@ -1362,10 +1401,9 @@ impl Store {
             // One that was confirmed and still stands is no past.
             if before.is_none() && self.is_shown(old)? && self.replaced_by(old)?.as_ref() == Some(&note.id) {
                 // Nor is one of which the person let the words go.
-                let sql = "SELECT text FROM item WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM link WHERE note=?1 AND (
-                           EXISTS (SELECT 1 FROM mark WHERE target=source AND field='hidden' AND is_on) OR
-                           EXISTS (SELECT 1 FROM mark WHERE target=session AND field='hidden' AND is_on)))";
-                before = self.db.prepare_cached(sql)?.query_row([old.as_str()], |row| row.get(0)).optional()?;
+                if !self.is_let_go(old)? {
+                    before = self.note(old)?.map(|old| old.text);
+                }
             }
         }
         let confirmed = self.has_mark(&note.id, Field::Confirmed)?;
@@ -1482,6 +1520,13 @@ impl Store {
         Ok(self.db.prepare_cached(sql)?.exists([id.as_str(), field.name()])?)
     }
 
+    /// Whether somebody forgot this and brought it back. One that was merged or replaced, and then that was undone, was not:
+    /// its mark says what had become of it.
+    pub fn was_brought_back(&self, id: &Id) -> Result<bool> {
+        let mark = self.stored(&Body::mark(id.clone(), Field::Hidden, true))?;
+        Ok(mark.is_some_and(|mark| matches!(mark.body, Body::Mark { on: false, into, .. } if into.is_empty())))
+    }
+
     /// Which version of a mark is here, whether it is on or off. `None` if nobody ever made it.
     pub fn marked(&self, id: &Id, field: Field) -> Result<Option<Stamp>> {
         let mark = Body::mark(id.clone(), field, true);
@@ -1567,12 +1612,17 @@ impl Store {
             let became = || Ok(self.is_shown(id)? || self.gave_way(id.as_str())?);
             marked.map_or_else(became, |(.., hidden)| Ok(!hidden))
         };
+        // Of a split that was half undone the whole stands, and who forgets that forgets it.
+        let became = |into: &[Id]| -> Result<bool> {
+            let stand = into.iter().map(stands).collect::<Result<Vec<_>>>()?;
+            let undone = into.iter().map(|id| self.is_undone(id)).collect::<Result<Vec<_>>>()?;
+            Ok(stand.contains(&true) && !undone.contains(&true))
+        };
         let body = |(target, field, on): &(Id, Field, bool)| {
             let mark = Body::mark(target.clone(), *field, *on);
             Ok(match self.stored(&mark)?.map(|old| old.body) {
                 Some(Body::Mark { on: false, into, .. })
-                    if (*field, *on) == (Field::Hidden, true)
-                        && into.iter().map(stands).collect::<Result<Vec<_>>>()?.contains(&true) =>
+                    if (*field, *on) == (Field::Hidden, true) && became(&into)? =>
                 {
                     Body::Mark { target: target.clone(), field: *field, on: true, used: None, into }
                 }
@@ -1619,7 +1669,13 @@ impl Store {
     /// something, they also came from the note itself: perhaps another computer knows where that is from, see
     /// [`record::origin`].
     pub fn links_on(&self, old: &Note, new: &[Note]) -> Result<Vec<Body>> {
-        let mut links = self.all_links(&old.id)?;
+        let mut links = vec![];
+        for link in self.all_links(&old.id)? {
+            // What the person wrote is no longer from what was erased.
+            if !self.is_erased(&notes_of(&link.source))? && !self.is_erased(&notes_of(&link.session))? {
+                links.push(link);
+            }
+        }
         if old.quote.is_some() {
             let id = origin(&old.id);
             links.push(Link { note: old.id.clone(), source: id.clone(), session: id });
@@ -2123,13 +2179,20 @@ impl Store {
             let (from, doubtful) = self.notes_from(target)?;
             // What was made of a note that is from there has its words, also if nobody linked it.
             let made = self.made_of(&from)?;
-            along.taken.extend(from.iter().chain(&made).cloned());
-            if doubtful.is_empty() {
-                along.erasures.push(notes_of(target));
-            }
-            along.erasures.extend(from.into_iter().chain(made).flat_map(|id| [notes_of(&origin(&id)), id]));
+            along.taken.extend(from.into_iter().chain(made));
             along.alike.extend(doubtful);
         }
+        for one in targets.iter().cloned().chain(along.taken.iter().map(origin)) {
+            let all = notes_of(&one);
+            let mut stays = false;
+            for note in self.taken_from(&all)? {
+                stays |= !along.taken.contains(&note) && !targets.contains(&note) && self.note(&note)?.is_some();
+            }
+            if !stays {
+                along.erasures.push(all);
+            }
+        }
+        along.erasures.extend(along.taken.iter().cloned());
         // The words of the notes that go are among those that can still be read elsewhere.
         let (mut said, mut gone) = (vec![], text::Gone::default());
         let sql =
@@ -2190,6 +2253,14 @@ impl Store {
                 if !is_known && new.is_from(&old) && !out.contains(&new.id) && !notes.contains(&new.id) {
                     line.push(new.id.clone());
                     out.push(new.id);
+                }
+            }
+            // Also if that was undone, and something else came of it. One that is known to be from a message goes only with that.
+            for new in self.taken_from(&notes_of(&origin(&id)))? {
+                let is_known = self.note(&new)?.is_none() || !self.links_of(&new)?.is_empty();
+                if !is_known && !out.contains(&new) && !notes.contains(&new) {
+                    line.push(new.clone());
+                    out.push(new);
                 }
             }
         }

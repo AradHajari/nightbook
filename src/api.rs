@@ -1027,7 +1027,13 @@ fn each_to_its_place(store: &Store, list: &[Value], is_agent: bool, unplaced: bo
                 let before = Before::deserialize(one).context("This is not how a memory was before")?;
                 let mut undo = vec![];
                 for (target, field, on, version) in before.marks {
-                    if store.marked(&target, field)?.map(|stamp| stamp.word()) == version {
+                    if store.marked(&target, field)?.map(|stamp| stamp.word()) != version {
+                        continue;
+                    }
+                    // Nobody had marked it, so the edit made it: that is taken back, and not forgotten.
+                    if field == Field::Hidden && on && version.is_none() {
+                        marks.push(Body::taken_back(target));
+                    } else {
                         undo.push((target, field, on));
                     }
                 }
@@ -1083,19 +1089,17 @@ fn part_of(store: &Store, id: &str) -> Result<Vec<Id>> {
     }
 }
 
-/// What counts again when these are erased.
-fn comes_back(store: &mut Store, gone: &HashSet<Id>) -> Result<HashSet<Id>> {
-    let mut notes = vec![];
-    for id in gone {
-        if let Some(Found::Note(_)) = store.find(id.as_str())? {
-            notes.push(Body::Erased { target: id.clone() });
-        }
-    }
-    let (_, effect) = store.trial(|store| {
-        store.write(notes)?;
-        store.tell_older()
-    })?;
-    Ok(effect.came().map(|one| one.id.clone()).collect())
+/// What an erasure takes besides its `targets`, and what counts again then. It is done on trial, by what does it later.
+fn toll(store: &mut Store, targets: &[Id], along: &Along) -> Result<(HashSet<Id>, HashSet<Id>)> {
+    let (_, effect) = store.trial(|store| erase_these(store, targets, along))?;
+    let gone = effect.all.iter().filter(|one| one.is.is_none() && !targets.contains(&one.id));
+    Ok((gone.map(|one| one.id.clone()).collect(), effect.came().map(|one| one.id.clone()).collect()))
+}
+
+fn erase_these(store: &mut Store, targets: &[Id], along: &Along) -> Result<()> {
+    let erasures = targets.iter().chain(&along.erasures).cloned().map(|target| Body::Erased { target });
+    store.write(erasures.collect())?;
+    store.tell_older()
 }
 
 /// How much an erasure would take, for the question before it: whatever can still be read of it afterwards is named.
@@ -1111,10 +1115,11 @@ pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
             None => {}
         }
     }
-    let along = store.along(&targets)?;
+    let mut along = store.along(&targets)?;
+    let (alone, again) = toll(store, &targets, &Along::default())?;
+    let (taken, again_with_notes) = toll(store, &targets, &along)?;
+    along.alike.retain(|note| !taken.contains(note));
     let gone: HashSet<Id> = targets.into_iter().collect();
-    let again = comes_back(store, &gone)?;
-    let again_with_notes = comes_back(store, &(&gone | &along.taken))?;
     let texts = |ids: &HashSet<Id>, is_past: bool| -> Result<Vec<String>> {
         let found = ids.iter().map(|id| store.find(id.as_str())).collect::<Result<Vec<_>>>()?;
         let mut found: Vec<_> = found
@@ -1136,12 +1141,12 @@ pub fn would_erase(store: &mut Store, id: &str) -> Result<Value> {
         let version = if let Some(Found::Note(view)) = found { view.changed.word() } else { String::new() };
         Ok((id.clone(), version))
     };
-    let state = [&gone, &along.taken, &along.alike, &again, &again_with_notes];
+    let state = [&gone, &alone, &taken, &along.alike, &again, &again_with_notes];
     let state: Vec<BTreeSet<_>> =
         state.map(|ids| ids.iter().map(version).collect()).into_iter().collect::<Result<_>>()?;
     Ok(json!({
         "sessions": sessions, "messages": messages, "notes": notes,
-        "taken": texts(&along.taken, true)?, "alike": texts(&along.alike, true)?,
+        "taken": texts(&taken, true)?, "alike": texts(&along.alike, true)?,
         "again": texts(&again, false)?, "againWithNotes": texts(&again_with_notes, false)?,
         "state": text::number(&state).to_string(),
     }))
@@ -1153,9 +1158,7 @@ pub fn erase_all(store: &mut Store, id: &str, notes: bool) -> Result<()> {
         let targets = part_of(store, id)?;
         let along = if notes { store.along(&targets)? } else { Along::default() };
         let mut before = store.names()?;
-        let erasures = targets.into_iter().chain(along.erasures).map(|target| Body::Erased { target });
-        store.write(erasures.collect())?;
-        store.tell_older()?;
+        erase_these(store, &targets, &along)?;
         // A forgotten project of which nothing is left begins anew. Nobody could bring it back any more, and what comes
         // would be dropped unseen.
         let left = store.names()?;
@@ -1490,6 +1493,31 @@ mod tests {
         let read = view(&app, &note).changed.word();
         edit(json!({"text": "Two"})).unwrap();
         assert_eq!(status(&edit(json!({"title": "Lost", "changed": read})).unwrap_err()), 409);
+    }
+
+    #[test]
+    fn an_edit_that_is_taken_back_keeps_no_change_from_being_undone() {
+        let (_home, app) = open();
+        let [one, two] = ["Sails on Fridays", "Sails at noon"].map(|text| in_place(text, "Me/Boat"));
+        lock(&app.store).write([&one, &two].map(|note| Body::Note(note.clone())).to_vec()).unwrap();
+        let wish = json!({"changes": [{"from": [one.id, two.id], "to": [{"text": "Sails on Fridays at noon"}]}]});
+        let plan = {
+            let mut store = lock(&app.store);
+            let steps = store.draft(&serde_json::from_value(wish).unwrap(), "codex").unwrap();
+            store.rearrange("codex", None, steps).unwrap()
+        };
+        let both = plan.groups[0].after[0].id.clone();
+        let edited = ask(&app, "PUT", &format!("notes/{both}"), json!({"text": "Sails on Mondays"})).unwrap();
+        ask(&app, "POST", "places", json!({"notes": edited["before"]})).unwrap();
+        // It is among the forgotten ones, and can come back from there.
+        let hidden = HashMap::from([("hidden".into(), "true".into())]);
+        let forgotten = handle(&app, Viewer::Person, "GET", "notes", &hidden, &Value::Null).unwrap();
+        assert_eq!(forgotten["notes"][0]["text"], "Sails on Mondays");
+        let mark = ask(&app, "GET", &format!("plans/{}", plan.id), Value::Null).unwrap()["mark"].clone();
+        ask(&app, "POST", &format!("plans/{}", plan.id), json!({"do": "undo", "mark": mark})).unwrap();
+        let standing =
+            lock(&app.store).standing().unwrap().into_iter().map(|view| view.note.id).collect::<HashSet<_>>();
+        assert_eq!(standing, HashSet::from([one.id, two.id]));
     }
 
     #[test]

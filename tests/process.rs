@@ -1163,6 +1163,40 @@ fn a_card_never_takes_back_what_the_person_decided_since() {
     assert_eq!((late.0, standing()), (409, 7), "{}", late.1);
 }
 
+/// Whatever was undone since, also the person's own edit, is no decision.
+#[test]
+fn a_card_still_takes_back_what_is_again_as_it_was() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    save(&mut agent, "Bakes cakes.");
+    let other = save(&mut agent, "Has a dog.");
+    for wish in [
+        json!({"changes": [{"from": ["it", other], "to": [{"text": "Bakes for the dog."}]}]}),
+        json!({"changes": [{"from": ["it"], "to": [{"text": "Bakes rye bread."}]}]}),
+        json!({"changes": [{"from": ["it"], "to": [{"place": "Me/Kitchen", "title": "Oven"}]}]}),
+        json!({"topics": [{"from": "Me/Hobbies", "to": "Me/Free time"}]}),
+        json!({"text": "Bakes rye bread."}),
+        json!({"title": "Oven"}),
+    ] {
+        let new = json!({"text": "Bakes bread.", "title": "Bakes", "place": "Me/Hobbies"});
+        let (saved, did) = card_of(&mut agent, "remember", new);
+        let id = did["notes"][0]["id"].as_str().unwrap();
+        let this = || press(&saved, saved["key"].as_str().unwrap(), "GET", "/card/this").1["state"].clone();
+        if wish["changes"].is_array() || wish["topics"].is_array() {
+            agent.call("tools/call", json!({"name": "read", "arguments": {"id": "Me"}}));
+            let whole = wish.to_string().replace("\"it\"", &format!("\"{id}\""));
+            let (card, _) = card_of(&mut agent, "rearrange", serde_json::from_str(&whole).unwrap());
+            assert_eq!(undo(&card, Value::Null).0, 200, "{wish}");
+        } else {
+            let edited = ask(home.path(), "PUT", &format!("notes/{id}"), &wish.to_string()).1;
+            assert_eq!(this(), "changed");
+            let back = json!({"notes": edited["before"]}).to_string();
+            assert_eq!(ask(home.path(), "POST", "places", &back).0, 200);
+        }
+        assert_eq!((this(), undo(&saved, Value::Null).0, this()), (json!("done"), 200, json!("undone")), "{wish}");
+    }
+}
+
 /// What a card says then has to be true.
 #[test]
 fn of_a_change_that_is_too_old_only_what_was_removed_is_left() {
