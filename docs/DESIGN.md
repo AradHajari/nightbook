@@ -92,7 +92,8 @@ does not want to be asked back, and who is asked too often says yes without read
 **What that costs.** A web page or a file that fools an agent can make it change the memory. Nobody is asked first. What
 is there against it:
 
-- The person sees it, and undoes it. If they see it late, a checkpoint has the map from before.
+- The person sees it, and undoes it. If they see it late, what was removed is among the forgotten ones, and of a larger
+  change a checkpoint has the map from before.
 - Nothing that an agent writes counts as approved by that. So it does not get into the text that every chat gets at its
   start, and says "unconfirmed" in answers. What only moves keeps its approval.
 - An agent cannot change what the person approved in *Me › Must know*. It cannot erase, and cannot reach the settings

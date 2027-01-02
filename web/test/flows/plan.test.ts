@@ -336,12 +336,12 @@ test("what was saved after a checkpoint stays, unless the person says something 
 
 test("a checkpoint after which only more was saved has nothing to go back to", async ({ page }) => {
   await open(page, "demo")
-  await openPlan(page, { size: "one" })
+  await openPlan(page)
   await button(page, "Undo").click()
   await expect(title(page)).toHaveText("Undone")
   await ask(page, "POST", "/api/notes", { text: "The dog is called Pixel.", title: "The dog", place: ["Me"] })
   await page.goto("/#/checkpoints")
-  await page.getByRole("button", { name: /The wind is in knots/ }).click()
+  await page.getByRole("button", { name: new RegExp(`Before “${RENAMED}”`) }).click()
   await expect(page.locator(".compare-head")).toContainText("with")
   await expect(button(page, "Go back to this")).toHaveCount(0)
   await expect(page.getByRole("radio")).toHaveCount(0)
@@ -389,8 +389,13 @@ test("a checkpoint can be left as it is", async ({ page }) => {
   expect(await memories(page)).toEqual(before)
 })
 
-test("nothing was ever changed at once", async ({ page }) => {
+test("one change and its undo keep no map: there is none until several change at once", async ({ page }) => {
   await open(page, "empty", { started: true })
+  await ask(page, "POST", "/api/notes", { text: "The dog is called Pixel.", title: "The dog", place: ["Me"] })
+  const { id } = await titled(page, "The dog")
+  await openPlan(page, { changes: [{ from: [id], to: [{ place: "Me/Home" }] }] })
+  await button(page, "Undo").click()
+  await expect(title(page)).toHaveText("Undone")
   await page.goto("/#/checkpoints")
   await expect(page.locator(".page")).toContainText("There was none yet.")
 })

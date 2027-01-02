@@ -1072,18 +1072,28 @@ fn what_a_card_took_back_can_still_be_had() {
     assert_eq!(ask(home.path(), "POST", "marks", &back).0, 200);
     assert_eq!(&ask(home.path(), "GET", "map", "").1["notes"][0]["id"], id);
 
-    // Before an undo of a rearrangement the map is kept, and that leads back to it.
+    // One merge has its own way back, and what it made is then among the forgotten ones too.
     let saved = ["Harbor uses pnpm.", "Harbor uses Node 24."].map(|text| save(&mut agent, text));
     let change = json!({"from": saved, "to": [{"text": "Harbor uses pnpm with Node 24."}]});
-    let (card, _) = card_of(&mut agent, "rearrange", json!({"why": "One for both tools", "changes": [change]}));
+    let (card, did) = card_of(&mut agent, "rearrange", json!({"why": "One for both tools", "changes": [change]}));
     undo_all(&card);
     let standing = || ask(home.path(), "GET", "map", "").1["notes"].as_array().unwrap().len();
     assert_eq!(standing(), 3);
+    assert_eq!(ask(home.path(), "GET", "checkpoints", "").1, json!({"checkpoints": []}));
+    let hidden = ask(home.path(), "GET", "notes?hidden=true", "").1;
+    assert_eq!(hidden["notes"][0]["id"], did["plan"]["groups"][0]["after"][0]["id"], "{hidden}");
+
+    // Before an undo of several the map is kept, and that leads back to it.
+    let changes: Vec<_> = saved.iter().map(|id| json!({"from": [id], "to": []})).collect();
+    let (card, _) = card_of(&mut agent, "rearrange", json!({"why": "Harbor is gone", "changes": changes}));
+    undo_all(&card);
+    assert_eq!(standing(), 3);
     let all = ask(home.path(), "GET", "checkpoints", "").1;
+    assert_eq!(all["checkpoints"][0]["why"], "Before an undo");
     let path = format!("checkpoints/{}", all["checkpoints"][0]["id"].as_str().unwrap());
     let way = ask(home.path(), "GET", &path, "").1;
     assert_eq!(ask(home.path(), "POST", &path, &json!({"mark": way["mark"]}).to_string()).0, 200);
-    assert_eq!(standing(), 2);
+    assert_eq!(standing(), 1);
 
     // On the page that opens from a card one of several can be undone alone.
     let saved = ["Has a boat.", "Has a dog."].map(|text| save(&mut agent, text));
@@ -1091,7 +1101,7 @@ fn what_a_card_took_back_can_still_be_had() {
     let (card, _) = card_of(&mut agent, "rearrange", json!({"changes": changes}));
     let (_, answer) = undo(&card, json!([2]));
     assert_eq!((&answer["state"], &answer["groups"][0]["undone"]), (&json!("applied"), &json!(false)));
-    assert_eq!((&answer["groups"][1]["undone"], standing()), (&json!(true), 3));
+    assert_eq!((&answer["groups"][1]["undone"], standing()), (&json!(true), 2));
 }
 
 #[test]

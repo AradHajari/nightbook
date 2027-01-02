@@ -20,7 +20,7 @@ pub fn checkpoints(client: &Client, id: Option<&str>) -> Result<()> {
     let Some(id) = id else {
         let all = Vec::<Checkpoint>::deserialize(&client.ask("GET", "/api/checkpoints", None)?["checkpoints"])?;
         if all.is_empty() {
-            println!("There is none yet. One is kept before something changes many memories.");
+            println!("There is none yet. One is kept before each larger change.");
         }
         for Checkpoint { id, at, why, memories: many } in all {
             println!("{} {} {}, {}", id.short(), time(at), shown(&why), memories(many));

@@ -123,8 +123,8 @@ with every answer, up to 12 memories.
   shows the same, with the same buttons. It never takes the focus, and its menu can keep it out of
   screenshots and shared screens.
 - **Automatic approval.** Say nothing while that window shows a new memory, and it is approved.
-- **Checkpoints.** What you undid is not lost: a single memory is under **Settings → Forgotten**, and before several change at
-  once, also by an undo, the map is kept as it was. Go back with **Settings → Checkpoints** or
+- **Checkpoints.** What you undid is not lost: a single memory is under **Settings → Forgotten**, and before each larger
+  change, also by an undo, the map is kept as it was. Go back with **Settings → Checkpoints** or
   `vixi-memory checkpoints`.
 
 The small window and automatic approval are off until you turn them on under **Settings**.

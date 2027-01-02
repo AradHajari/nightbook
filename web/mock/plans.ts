@@ -97,7 +97,7 @@ export class Plans {
 
   private apply({ id, why, agent, groups }: Plan) {
     const before = structuredClone(this.ground.stored)
-    if (why) this.save(`Before “${why}”`)
+    if (isSeveral(groups)) this.save(why ? `Before “${why}”` : "Before a change")
     const { stored } = this.ground
     const places = new Map(this.ground.live().map(({ id, place }) => [id, place]))
     for (const { from, to } of groups)
@@ -146,7 +146,6 @@ export class Plans {
 
   /** Takes back all that is left, or these groups and what needs them. What was changed since stays. */
   undo(id: string, wanted?: number[]) {
-    this.save("Before an undo")
     const { before, after, now, isSame, groups } = this.left(id, this.one(id)!.groups)
     const named = groups
       .filter(({ group }) => wanted?.includes(group.n))
@@ -154,6 +153,8 @@ export class Plans {
     const isMeant = ({ n, undone }: Group) => !undone && (!wanted || named.includes(n))
     const stays = new Set(groups.flatMap(({ group, ids }) => (!isMeant(group) || group.outdated ? ids : [])))
     const topics = groups.flatMap(({ group }) => (isMeant(group) && group.to ? [group.to] : []))
+    if (isSeveral(groups.flatMap(({ group }) => (isMeant(group) && !group.outdated ? [group] : []))))
+      this.save("Before an undo")
     const mine = new Set(
       groups.flatMap(({ group, ids }) => (isMeant(group) ? [...ids, ...this.behind(group)] : [])),
     )
@@ -266,6 +267,11 @@ export class Plans {
 }
 
 const ALONE = { also: [], with: [], undone: false, outdated: false }
+
+/** One change has its own way back. The map is kept before several. */
+const isSeveral = (groups: Group[]) =>
+  groups.length > 1 ||
+  groups.some(({ count = 0, also }) => count + also.filter(({ goes }) => !goes).length > 1)
 
 /** Whether it changed the same memories after that one, or is in the topic that got its name with that one. */
 function needs({ before, after }: Group, one: Group) {
