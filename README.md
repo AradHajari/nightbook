@@ -104,7 +104,7 @@ lose all the others. Tailscale alone keeps no copy, so there one of your compute
 | `show` | Shows you the map: in the chat where that works, or in your browser |
 
 Each chat begins with an outline of your map and the memories that matter most there, in at most 400 tokens. With the
-descriptions of the tools that is about 1,350. Nothing else is added to your prompts.
+descriptions of the tools that is about 1,300. Nothing else is added to your prompts.
 
 What no AI may ever miss, such as an allergy, belongs in *Me › Must know*. What you approved there, or said in your own words, comes
 with every answer, up to 12 memories.

@@ -307,7 +307,7 @@ the topics in it. Nor does an approval if an agent moved the memory while the pe
 and the name is not. What these rules leave out is still on the map and can be found.
 
 For agents that ignore this text, the first `recall` of a session carries it, within that answer's budget. For all of them
-that answer ends with about 130 tokens that say when to save, correct, forget or rearrange before answering, because most
+that answer ends with about 120 tokens that say when to save, correct, forget or rearrange before answering, because most
 models that looked saved nothing of what was said in passing. Somebody who asks for a budget does not get them. `read` returns
 up to about 1,500 tokens. Both are estimated from the kinds of words, so the real numbers can be a little higher.
 

@@ -56,8 +56,8 @@ answer. This is the user's memory, shared by all their AI apps. Memories are rec
 const BEFORE_ANSWERING: &str = "Before you answer, read the user's message once more. Does it tell something about them, their \
 people or their work that is not here, or that makes one of these wrong, even in half a sentence (\"by the way, I quit smoking\")? \
 Then change the memory first. New: remember. Changed or no longer true: remember what is true now, with replaces. In the wrong \
-place: remember with id. Two memories say the same: forget one. Several at once, such as a new name or a change that touches more \
-than one: read the topic, then rearrange. If it only asks, save nothing.";
+place: remember with id. Two memories say the same: forget one. Several at once, such as a new name: rearrange. If it only \
+asks, save nothing.";
 /// A memory whose meaning is at least so near to a new one is named to the agent that saved that, and so many at most.
 const CLOSE: f32 = 0.35;
 const MOST_CLOSE: usize = 6;
@@ -185,11 +185,11 @@ pub fn tools(cards: bool) -> Value {
         },
         {
             "name": "rearrange",
-            "description": "Change several memories at once, or propose to change one that the user approved. They see it and say yes. Read the topic first. What you leave out stays.",
+            "description": "Propose several changes at once, or one to a memory that the user approved. Read the topic first.",
             "annotations": {"destructiveHint": false, "openWorldHint": false},
             "inputSchema": {"type": "object", "properties": {
-                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. To keep a text or title, leave it out. Two from: merge what says the same, and text keeps all that both said. Two to: split. No to: forget. No from: add."},
-                "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join whole places."},
+                "changes": {"type": "array", "items": {"type": "object"}, "description": "{from: [ids], to: [{text, title, place, about}]}. What you leave out stays. Two from: merge what says the same, text keeps all of both. Two to: split. No to: forget. No from: add."},
+                "topics": {"type": "array", "items": {"type": "object"}, "description": "{from, to}: rename, move or join places."},
                 "why": {"type": "string"}
             }}
         },

@@ -128,6 +128,7 @@ export const noteOf = (one: Omit<Seen, "id" | "state">, id: string, more: Partia
   strength: 0.5,
   project: null,
   quote: null,
+  heard: null,
   source: null,
   agent: null,
   computer: "",
