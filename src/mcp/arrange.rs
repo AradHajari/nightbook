@@ -6,7 +6,7 @@ use crate::{
     recall::{line_in_topic, lock, note_line},
     record::{Id, now},
     store::{
-        Effect, Found, Memory, NoteView, Store,
+        Found, NoteView, Store,
         plans::{Counts, Part, Plan, Wanted, Wish},
     },
     text,
@@ -15,15 +15,12 @@ use crate::{
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// So much of a topic or of the map comes at once.
 const PART: usize = 4000;
 /// So many others that only name a topic are listed.
 const NAMED: usize = 20;
-/// So many existing memories one chat may change one by one within an hour. The next ones wait in a plan: many small steps
-/// are no way around the person.
-const SINGLE: usize = 5;
 /// So many that a plan leaves out are named to the agent.
 const MOST_LEFT: usize = 12;
 pub const HOUR: i64 = 60 * 60 * 1000;
@@ -36,8 +33,6 @@ pub struct Chat {
     used: i64,
     /// Each memory as this chat last read it.
     read: HashMap<Id, String>,
-    /// When it changed something that was there before.
-    changed: VecDeque<i64>,
 }
 
 /// What names the chat that asks. Without a name of its own it is the program that the agent started for it.
@@ -65,56 +60,11 @@ fn with<T>(app: &App, name: &str, then: impl FnOnce(&mut Chat) -> T) -> T {
     then(chat)
 }
 
-// ---- one by one ----
-
-/// Makes what an agent wants, as one step, or nothing if the person has to say yes first: something that they approved would
-/// not stand any more, or this chat has changed too many already. What counts is what the change does, which is measured.
-/// That it puts its own `copy` away does not count.
-pub fn at_once<T>(
-    app: &App,
-    store: &mut Store,
-    chat: &str,
-    copy: Option<&Id>,
-    change: impl Fn(&mut Store) -> Result<T>,
-) -> Result<Option<T>> {
-    let (_, effect) = store.trial(&change)?;
-    if may_change(app, chat, &effect, copy) { store.keeping("Before a change", change).map(Some) } else { Ok(None) }
+/// Makes one change of an agent, and gives what it did.
+pub fn change(store: &mut Store, agent: &str, from: Vec<String>, to: Vec<Part>) -> Result<Plan> {
+    let steps = store.draft(&Wish { changes: vec![Wanted { from, to }], ..Wish::default() }, agent)?;
+    store.rearrange(agent, None, steps)
 }
-
-fn may_change(app: &App, chat: &str, effect: &Effect, copy: Option<&Id>) -> bool {
-    let was_approved = |was: &Option<Memory>| was.as_ref().is_some_and(|was| was.confirmed);
-    if effect.went().any(|one| was_approved(&one.was)) {
-        return false;
-    }
-    let names =
-        |one: &Option<Memory>| one.as_ref().map(|one| (one.title.clone(), one.place.clone(), one.about.clone()));
-    let moved = effect.all.iter().filter(|one| one.stood() && one.stands() && was_approved(&one.was));
-    let moved = moved.filter(|one| names(&one.was) != names(&one.is)).count();
-    let many = moved + effect.went().filter(|one| Some(&one.id) != copy).count();
-    with(app, chat, |chat| {
-        chat.changed.retain(|at| (0..HOUR).contains(&(now() - at)));
-        let may = many == 0 || chat.changed.len() + many <= SINGLE;
-        chat.changed.extend(std::iter::repeat_n(now(), if may { many } else { 0 }));
-        may
-    })
-}
-
-/// Puts one change more into the plan that waits for the changes of this chat.
-pub fn add_to_plan(store: &mut Store, chat: &str, agent: &str, change: Wanted) -> Result<(Plan, String)> {
-    let steps = store.draft(&Wish { changes: vec![change], ..Wish::default() }, agent)?;
-    let (plan, _) = store.propose(chat, agent, None, steps, true)?;
-    let text = format!(
-        "This chat changed {SINGLE} memories one by one within an hour, so this change was not made. It waits for the user in a plan [{}], with {}.",
-        plan.id.short(),
-        match plan.groups.len() {
-            1 => "the next ones".into(),
-            many => format!("{} others", many - 1),
-        }
-    );
-    Ok((plan, text))
-}
-
-// ---- several at once ----
 
 /// What the agent proposes waits for the person. Gives the answer and the plan.
 pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> Result<(String, Plan)> {
@@ -150,36 +100,33 @@ pub fn rearrange(app: &App, client: &Client, chat: &str, arguments: &Value) -> R
     });
     if inside.len() > NAMED {
         let names: Vec<String> = wish.topics.iter().map(|topic| format!("\"{}\"", topic.from)).collect();
-        bail!("Nothing was proposed: read {} first, and then send the same again", names.join(" and "));
+        bail!("Nothing was changed: read {} first, and then send the same again", names.join(" and "));
     }
     others.extend(inside);
     if !others.is_empty() {
         has_read(app, chat, &others);
         let lines: Vec<String> = others.iter().map(note_line).collect();
         bail!(
-            "Nothing was proposed: this chat has not read these as they are now. If it is still right, send the same again.\n{}",
+            "Nothing was changed: this chat has not read these as they are now. If it is still right, send the same again.\n{}",
             lines.join("\n")
         );
     }
     let steps = store.draft(&wish, &client.agent)?;
-    let (plan, before) = store.propose(chat, &client.agent, wish.why.as_deref(), steps, false)?;
-    let mut text = format!(
-        "Plan [{}] waits for the user's yes: {}. Nothing changed yet, and they can leave parts out.",
-        plan.id.short(),
-        in_short(&plan.counts)
-    );
-    let left = left_out(&store, &plan)?;
+    let plan = store.rearrange(&client.agent, wish.why.as_deref(), steps)?;
+    // What this chat wrote, it has read.
+    let new = plan.groups.iter().flat_map(|group| &group.after).map(|after| after.text.as_str());
+    let new: HashSet<&str> = new.collect();
+    has_read(app, chat, store.standing()?.iter().filter(|view| new.contains(view.note.text.as_str())));
+    let mut text = format!("Done: {}. The user can undo it in Vixi Memory.", in_short(&plan.counts));
+    let mut left = left_out(&store, &plan)?;
+    left.retain(|view| !new.contains(view.note.text.as_str()));
     if !left.is_empty() {
         text += &format!(" {} other {} in the same topics stay as they are.", left.len(), memories(left.len()));
     }
-    if before.is_some() {
-        text += " It took the place of your plan before it.";
-    }
-    // Whoever proposes three of twelve has mostly not looked at the others.
+    // Whoever changes three of twelve has mostly not looked at the others.
     if (1..=MOST_LEFT).contains(&left.len()) {
         let lines: Vec<String> = left.iter().map(close_line).collect();
-        text +=
-            &format!(" If one of these has to change too, send the whole plan again with it:\n{}", lines.join("\n"));
+        text += &format!(" If one of these has to change too, change it as well:\n{}", lines.join("\n"));
         has_read(app, chat, left.iter().filter(|view| is_whole(view)));
     }
     drop(store);

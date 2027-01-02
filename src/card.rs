@@ -3,10 +3,10 @@
 
 use crate::{
     api::{self, Viewer},
-    app::App,
+    app::{Activity, App},
     home::Home,
     recall::lock,
-    record::{Id, Note},
+    record::Id,
     store::Store,
 };
 use anyhow::{Result, bail};
@@ -35,39 +35,18 @@ const STAYS: Duration = Duration::from_secs(24 * 60 * 60);
 pub enum Did {
     /// The card only shows memories.
     Nothing,
-    Plan(Id),
+    /// A new memory, and nothing else changed by it.
     Saved(Id),
-    Changed {
-        id: Id,
-        old: Id,
-    },
-    Moved {
-        id: Id,
-        from: Names,
-        to: Names,
-    },
-    Removed(Id),
+    Plan(Id),
 }
 
-/// What a move can change.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Names {
-    title: String,
-    place: Vec<String>,
-    about: Vec<String>,
-    was: Vec<String>,
-}
-
-impl Names {
-    fn is_same(&self, other: &Names) -> bool {
-        (&self.title, &self.place, &self.about) == (&other.title, &other.place, &other.about)
-    }
-}
-
-impl From<&Note> for Names {
-    fn from(note: &Note) -> Names {
-        let Note { title, place, about, was, .. } = note.clone();
-        Names { title: title.unwrap_or_default(), place, about, was }
+impl Did {
+    pub fn of(activity: &Activity) -> Did {
+        match (activity, activity.notes.as_slice()) {
+            (Activity { plan: Some(plan), .. }, _) => Did::Plan(plan.id.clone()),
+            (Activity { tool: "remember", known: false, .. }, [saved]) => Did::Saved(saved.id.clone()),
+            _ => Did::Nothing,
+        }
     }
 }
 
@@ -154,33 +133,23 @@ pub fn handle(
     }
 }
 
-/// What the card shows, as it is now. `state` is `done`, `undone`, or `changed` if somebody has changed it since.
+/// What the card shows, as it is now: a plan, or a memory that was saved. That one cannot be taken back any more if another
+/// one took its place since.
 fn this(app: &App, did: &Did) -> Result<Value> {
-    let store = lock(&app.store);
-    let (id, old) = match did {
-        Did::Nothing => return Ok(Value::Null),
-        Did::Plan(id) => {
-            drop(store);
-            return person(app, "GET", &format!("plans/{id}"), &Value::Null);
+    match did {
+        Did::Nothing => Ok(Value::Null),
+        Did::Plan(id) => person(app, "GET", &format!("plans/{id}"), &Value::Null),
+        Did::Saved(id) => {
+            let store = lock(&app.store);
+            let view = api::find_note(&store, id.as_str())?;
+            let state = match (view.hidden, &view.replaced_by) {
+                (true, _) => "undone",
+                (_, Some(_)) => "changed",
+                _ => "done",
+            };
+            Ok(json!({"state": state, "note": api::note(&store, Viewer::Person, &view)?}))
         }
-        Did::Changed { id, old } => (id, Some(old)),
-        Did::Saved(id) | Did::Removed(id) | Did::Moved { id, .. } => (id, None),
-    };
-    let view = api::find_note(&store, id.as_str())?;
-    let names = Names::from(&view.note);
-    let state = match did {
-        Did::Removed(_) if view.hidden => "done",
-        Did::Removed(_) => "undone",
-        Did::Moved { from, .. } if !view.hidden && names.is_same(from) => "undone",
-        Did::Moved { to, .. } if view.hidden || !names.is_same(to) => "changed",
-        _ if view.hidden => "undone",
-        _ if view.replaced_by.is_some() => "changed",
-        _ => "done",
-    };
-    let old = old.and_then(|old| api::find_note(&store, old.as_str()).ok());
-    let old = old.map(|old| api::note(&store, Viewer::Person, &old)).transpose()?;
-    let from = if let Did::Moved { from, .. } = did { Some(from) } else { None };
-    Ok(json!({"state": state, "note": api::note(&store, Viewer::Person, &view)?, "old": old, "from": from}))
+    }
 }
 
 /// Takes it back, or does it again. What is so already stays so, and so does what somebody has changed since.
@@ -191,29 +160,22 @@ fn turn(app: &App, did: &Did, body: &Value) -> Result<Value> {
         _ => bail!("do is undo or redo"),
     };
     let now = this(app, did)?;
-    if let Did::Plan(id) = did {
-        return person(app, "POST", &format!("plans/{id}"), &json!({"do": body["do"], "mark": now["mark"]}));
-    }
-    if now["state"] != needed {
-        return Ok(now);
-    }
-    let hide = |id: &Id, on: bool| json!({"id": id, "field": "hidden", "on": on});
-    let marks = match did {
-        Did::Saved(id) => vec![hide(id, is_undo)],
-        Did::Removed(id) => vec![hide(id, !is_undo)],
-        // By name, or it would go with the one that took its place.
-        Did::Changed { id, old } if is_undo => vec![hide(id, true), hide(old, false)],
-        Did::Changed { id, .. } => vec![hide(id, false)],
-        Did::Moved { id, from, to } => {
-            let mut names = serde_json::to_value(if is_undo { from } else { to })?;
-            (names["id"], names["changed"]) = (json!(id), now["note"]["changed"].clone());
-            person(app, "POST", "places", &json!({"notes": [names]}))?;
-            return this(app, did);
+    match did {
+        Did::Nothing => bail!("There is nothing to take back"),
+        Did::Plan(id) => {
+            if now["state"] == (if is_undo { "undone" } else { "applied" }) {
+                return Ok(now);
+            }
+            person(app, "POST", &format!("plans/{id}"), &json!({"do": body["do"], "mark": now["mark"]}))
         }
-        Did::Nothing | Did::Plan(_) => bail!("There is nothing to take back"),
-    };
-    person(app, "POST", "marks", &json!({"marks": marks}))?;
-    this(app, did)
+        Did::Saved(id) => {
+            if now["state"] == needed {
+                let hide = json!({"id": id, "field": "hidden", "on": is_undo});
+                person(app, "POST", "marks", &json!({"marks": [hide]}))?;
+            }
+            this(app, did)
+        }
+    }
 }
 
 /// As the window asks.
