@@ -450,7 +450,7 @@ mod tests {
     fn a_vault_that_is_shared_under_the_former_name_stays_there() {
         let (home, old, new) = (tempfile::tempdir().unwrap(), Id::random(), Id::random());
         let place = Place::Folder { path: home.path().join("Dropbox") };
-        let (former, now) = (home.path().join("Dropbox/Nightbook"), home.path().join("Dropbox/Vixi Memory"));
+        let [former, now] = ["Nightbook", "Vixi Memory"].map(|name| home.path().join("Dropbox").join(name));
         std::fs::create_dir_all(former.join(old.as_str())).unwrap();
         let mut server = None;
         let mut host = Host { home: home.path(), folder: home.path(), serves: false, server: &mut server };
