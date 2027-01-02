@@ -347,7 +347,7 @@ memory does not notice, and the next call starts another one.
 **The way for the cards.** An app ends the program of a chat that is quiet, T3 Code after a few minutes, and then it passes
 nothing on. So a card asks the background process itself, at a port of its own, which it keeps in `card.json` so that older
 cards find it again. Only the cards are there. The process stays for a day after it made the last card that can need it, and
-later the card says what to run.
+later the card says how to start it again.
 
 - **A key for one card.** The result of a call has a key for its card, in its `_meta`. It names what the call did, and is signed
   with a secret that stays in the database of this computer and is in no answer. With it one can read what an agent may read,
@@ -505,7 +505,9 @@ words the agent sent, except those that it saves.
   seven, six are shown.
 - **Of what was used it says how it is now**: changed or removed since, or at odds with another.
 - **It stays.** The call names its memories itself, with title and place, so they are drawn at once, and also where
-  nobody answers any more. Then one line says what to run to undo it. One that was removed since is struck through.
+  nobody answers any more. Then one line says how to undo it: any call of an agent brings the process and the buttons back. Of
+  a change that is older than the last 200 it says so, and *View map* shows a memory of it that is still there. One that was
+  removed since is struck through.
 - Nothing found is one line without a frame. Older calls only have ids. For those, bones hold the room until the program has
   answered.
 

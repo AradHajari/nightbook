@@ -1077,6 +1077,36 @@ fn what_a_card_took_back_can_still_be_had() {
     assert_eq!((&answer["groups"][1]["undone"], standing()), (&json!(true), 3));
 }
 
+/// What a card says then has to be true.
+#[test]
+fn of_a_change_that_is_too_old_only_what_was_removed_is_left() {
+    let home = Home::new();
+    let mut agent = Agent::start(home.path());
+    let [tea, boat, dog] = ["Likes tea.", "Has a boat.", "Has a dog."].map(|text| save(&mut agent, text));
+    let to = |place: &str| -> Vec<Value> {
+        [&tea, &boat].iter().map(|id| json!({"from": [id], "to": [{"place": place}]})).collect()
+    };
+    let (several, _) = card_of(&mut agent, "rearrange", json!({"why": "The first", "changes": to("Me/First")}));
+    let (removed, _) = card_of(&mut agent, "forget", json!({"id": dog}));
+    let this = |card: &Value| press(card, card["key"].as_str().unwrap(), "GET", "/card/this").0;
+    assert_eq!([this(&several), this(&removed)], [200, 200]);
+    for n in 0..200 {
+        let (_, did) =
+            card_of(&mut agent, "rearrange", json!({"changes": to(&format!("Me/{}", ["One", "Two"][n % 2]))}));
+        assert_eq!(did["plan"]["state"], "applied", "{n}");
+    }
+
+    assert_eq!([this(&several), this(&removed)], [404, 404]);
+    let all = ask(home.path(), "GET", "checkpoints", "").1.to_string();
+    assert!(all.contains("Before a change") && !all.contains("The first"), "{all}");
+    let forgotten = ask(home.path(), "GET", "notes?hidden=true", "").1;
+    assert!(forgotten["notes"][0]["id"].as_str().unwrap().starts_with(&dog), "{forgotten}");
+    // Its map opens with a memory that is still there.
+    let key = several["key"].as_str().unwrap();
+    let left = |id: &str| press(&several, key, "GET", &format!("/card/around?ids={id}")).1["notes"].clone();
+    assert_eq!((left(&tea).as_array().unwrap().len(), left(&dog)), (1, json!([])));
+}
+
 #[test]
 fn nothing_that_can_be_read_has_the_secret_of_the_cards() {
     let home = Home::new();

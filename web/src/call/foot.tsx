@@ -4,21 +4,22 @@ import { api, asProblem } from "../api/client"
 import { useHost } from "../host/use-host"
 import { Command, OPEN } from "../parts/parts"
 
-export type State = "done" | "undone" | "changed"
-
 type Props = {
-  /** `wait`: not known yet. `null`: nobody here can say, and so nobody can undo it here. */
-  state: State | "wait" | null
-  /** Some of it was changed since, and so was not taken back. */
-  hasLeft: boolean
+  /** `wait`: not known yet. `over`: nothing is left to undo. `gone`: it is not kept any more. */
+  state: "wait" | "done" | "over" | "gone"
+  /** Nobody answers, and so nobody can undo it here. */
+  offline: boolean
+  /** What else there is to say about it. */
+  said: string | null
   ask: () => Promise<unknown>
-  onView: () => Promise<void>
+  /** Missing if none of it is on the map. */
+  onView?: () => Promise<void>
   /** The app did not show more. */
   isStuck: boolean
 }
 
 /** What can be done on a card that changed something. Its room is there from the start, so nothing jumps. */
-export function Foot({ state, hasLeft, ask, onView, isStuck }: Props) {
+export function Foot({ state, offline, said, ask, onView, isStuck }: Props) {
   const { canGrow } = useHost()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -35,30 +36,32 @@ export function Foot({ state, hasLeft, ask, onView, isStuck }: Props) {
     await ask()
     setBusy(false)
   }
-  const isKnown = state !== null && state !== "wait"
   const hasMap = canGrow && !isStuck
-  const said =
-    problem ??
-    (state === "changed" ? "It was changed since, and that stays." : null) ??
-    (hasLeft ? "What was changed since stays." : null)
+  const words = state === "gone" ? said : (problem ?? said)
   return (
     <div className="actions call-foot">
-      {state === "done" && (
+      {!offline && state === "done" && (
         <button className="button" aria-disabled={busy} onClick={() => void undo()}>
           Undo
         </button>
       )}
-      {isKnown && hasMap && (
+      {!offline && onView && hasMap && (
         <button className="button" onClick={() => void onView()}>
           View map
         </button>
       )}
-      {(state === null || (isKnown && !hasMap)) && (
+      {!offline && onView && !hasMap && (
         <p>
-          To {state ? "see the map" : "undo this"}, run <Command>{OPEN}</Command>
+          To see the map, run <Command>{OPEN}</Command>
         </p>
       )}
-      {said && <p role="status">{said}</p>}
+      {/* Any call of an agent starts the program again, and then the buttons are back. */}
+      {offline && (state === "wait" || state === "done") && (
+        <p>
+          To undo this, first ask your AI about your memory, or run <Command>{OPEN}</Command>
+        </p>
+      )}
+      {words && <p role="status">{words}</p>}
     </div>
   )
 }

@@ -304,7 +304,10 @@ test("a card stays as it is when nobody answers any more", async ({ page }) => {
     await isDrawn(n + 2)
     await expect(card(page, n).getByRole("button", { name: "View map" })).toHaveCount(0, { timeout: 5000 })
     for (const k of [n + 1, n + 2]) {
-      await expect(card(page, k)).toContainText("To undo this, run vixi-memory open", { timeout: 5000 })
+      await expect(card(page, k)).toContainText(
+        "To undo this, first ask your AI about your memory, or run vixi-memory open",
+        { timeout: 5000 },
+      )
       await expect(card(page, k).getByRole("button", { name: /Undo|View map/ })).toHaveCount(0)
     }
     await stands(page, n, ["Claude used 4 memories", "Projects › Tidemark › Charts", ...FOUND])
@@ -657,6 +660,41 @@ test("a card says what became of its change somewhere else", async ({ page }) =>
   await ask(page, "POST", "/api/marks", { marks: [{ id: notes[0].id, field: "hidden", on: true }] })
   await expect(head(page)).toHaveText("Undone", { timeout: 10_000 })
   await expect(buttons(page)).toHaveText(["View map"])
+})
+
+test("a card whose change is not kept any more says so, and still has the map", async ({ page }) => {
+  await openCalls(page)
+  const [milk, pnpm] = await Promise.all(
+    ["Coffee without milk", "Uses pnpm in every project"].map((title) => titled(page, title)),
+  )
+  // Only the last changes are kept.
+  await page.route("**/card/this", (one) =>
+    one.fulfill({
+      status: 404,
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { error: "This plan no longer exists" },
+    }),
+  )
+  await call(page, "remember", { id: milk.id, place: "Me/Food" })
+  await call(page, "forget", { id: pnpm.id })
+  await expect(card(page).getByRole("status")).toHaveText("This is too old to undo here.")
+  await expect(buttons(page)).toHaveText(["View map"])
+  await expect(card(page, 1).getByRole("status")).toHaveText(
+    "This is too old to undo here. What was removed may still be under Forgotten.",
+  )
+  await expect(buttons(page, 1)).toHaveCount(0)
+  for (const n of [0, 1]) await expect(card(page, n)).not.toContainText("vixi-memory open")
+  await act(page, "View map").click()
+  await expect(page.frameLocator("iframe").first().locator(".panel")).toContainText("Coffee without milk")
+})
+
+test("a card whose new memory was erased says so", async ({ page }) => {
+  await openCalls(page)
+  const { notes } = await call(page, "remember", BOAT)
+  await expect(act(page, "Undo")).toBeVisible()
+  await ask(page, "POST", "/api/erase", { id: notes[0].id, notes: false })
+  await expect(card(page).getByRole("status")).toHaveText("This memory was erased.", { timeout: 10_000 })
+  await expect(buttons(page)).toHaveCount(0)
 })
 
 test("what comes with every answer from now on is open from the start", async ({ page }) => {
