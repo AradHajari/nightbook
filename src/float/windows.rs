@@ -37,16 +37,16 @@ use windows::{
         UI::{
             HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext},
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
-            Shell::{QUNS_ACCEPTS_NOTIFICATIONS, SHQueryUserNotificationState},
+            Shell::{QUNS_ACCEPTS_NOTIFICATIONS, QUNS_BUSY, SHQueryUserNotificationState},
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowW, GW_OWNER, GWL_EXSTYLE,
-                GetCursorPos, GetMessageW, GetShellWindow, GetWindow, GetWindowLongW, GetWindowRect,
-                GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer, MA_NOACTIVATE,
-                MONITORINFOF_PRIMARY, MSG, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer,
-                SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage, ULW_ALPHA, UpdateLayeredWindow,
-                WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_TIMER, WNDCLASSW,
-                WS_CLIPCHILDREN, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-                WS_POPUP,
+                GetCursorPos, GetForegroundWindow, GetMessageW, GetShellWindow, GetWindow, GetWindowLongW,
+                GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer,
+                MA_NOACTIVATE, MONITORINFOF_PRIMARY, MSG, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+                SetTimer, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, TranslateMessage, ULW_ALPHA,
+                UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_EX_STYLE, WM_MOUSEACTIVATE, WM_TIMER,
+                WNDCLASSW, WS_CLIPCHILDREN, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_EX_TRANSPARENT, WS_POPUP,
             },
         },
     },
@@ -145,7 +145,7 @@ impl Panel for Window {
         f64::from(unsafe { GetDpiForWindow(self.card) }.max(96)) / 96.0
     }
 
-    fn screens(&self) -> Vec<Rect> {
+    fn screens(&self, _: Option<u32>) -> Vec<Rect> {
         unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, all: LPARAM) -> BOOL {
             let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
             if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
@@ -197,8 +197,13 @@ impl Panel for Window {
     }
 
     /// The system knows when it is a bad moment: full screen, a presentation, a game, or a locked screen.
-    fn is_away(&self) -> bool {
-        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state != QUNS_ACCEPTS_NOTIFICATIONS)
+    fn is_away(&self, app: Option<u32>) -> bool {
+        let is_ours = || app.is_some() && self.app_of(owner(unsafe { GetForegroundWindow() })) == app;
+        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| match state {
+            QUNS_ACCEPTS_NOTIFICATIONS => false,
+            QUNS_BUSY => !is_ours(),
+            _ => true,
+        })
     }
 
     fn is_pressed(&self) -> bool {

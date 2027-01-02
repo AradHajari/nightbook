@@ -484,7 +484,7 @@ view that is always there.
   in the background has none, so then it is the window in front. The card moves with that window, leaves when it is
   closed or minimised, and is narrower in a narrow one. The person can drag it to another corner. If the window is
   covered or too small, the card stands in the corner of the screen.
-- **It never disturbs.** It never takes the focus. It stays away while something fills the screen, the screen is
+- **It never disturbs.** It never takes the focus. It stays away while another app fills the screen, the screen is
   mirrored or locked, and, on macOS, while somebody types. It is in screenshots and shared screens like any other
   window. The person can keep it out of them, as far as the system allows that, in its menu.
 - **It makes room for a long draft** (macOS). The box for the words grows upward, under the card. So when the person types

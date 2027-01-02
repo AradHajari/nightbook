@@ -60,6 +60,7 @@ fn panel(main: MainThreadMarker) -> Retained<NSPanel> {
     panel.setLevel(NSFloatingWindowLevel);
     panel.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
             | NSWindowCollectionBehavior::Stationary
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
@@ -88,11 +89,10 @@ impl Panel for Window {
         1.0
     }
 
-    fn screens(&self) -> Vec<Rect> {
+    fn screens(&self, app: Option<u32>) -> Vec<Rect> {
         let windows = read(CGWindowListOption::OptionOnScreenOnly, kCGNullWindowID);
-        let is_filled = |screen: &Rect| windows.iter().any(|window| window.fills(screen));
         let screens = NSScreen::screens(self.card.mtm());
-        let free = screens.iter().filter(|screen| !is_filled(&self.down(screen.frame())));
+        let free = screens.iter().filter(|screen| is_free(&self.down(screen.frame()), &windows, app));
         free.map(|screen| self.down(screen.visibleFrame())).collect()
     }
 
@@ -102,7 +102,7 @@ impl Panel for Window {
         (at.x, at.y)
     }
 
-    fn is_away(&self) -> bool {
+    fn is_away(&self, _: Option<u32>) -> bool {
         let session = CGSessionCopyCurrentDictionary();
         let session = session.map(|all| unsafe { CFRetained::cast_unchecked::<CFDictionary<CFString, CFType>>(all) });
         let is_locked =
@@ -214,15 +214,20 @@ struct OnScreen {
     alpha: f64,
 }
 
-impl OnScreen {
-    /// A window in full screen has a backdrop of the system right above the wallpaper. A presentation or a game covers
-    /// the menu bar too.
-    fn fills(&self, screen: &Rect) -> bool {
-        let above_wallpaper = CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1;
-        let is_backdrop = self.layer == i64::from(above_wallpaper) && ["WindowManager", "Dock"].contains(&&*self.owner);
-        let is_normal = self.layer >= 0 && self.alpha > 0.0;
-        self.window.at.contains(screen) && (is_backdrop || is_normal && is_in_front(self.window.app))
-    }
+/// Nothing fills the screen, or only this app. A window in full screen has a backdrop of the system right above the
+/// wallpaper, which does not say whose it is, but then only windows in full screen can be seen there. A presentation or
+/// a game covers the menu bar too.
+fn is_free(screen: &Rect, windows: &[OnScreen], app: Option<u32>) -> bool {
+    let above_wallpaper = i64::from(CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1);
+    let is_ours = |window: &OnScreen| Some(window.window.app) == app;
+    let is_there =
+        |window: &OnScreen| window.layer == 0 && window.alpha > 0.0 && screen.holds(window.window.at.middle());
+    !windows.iter().filter(|window| window.window.at.contains(screen)).any(|window| {
+        let is_backdrop = window.layer == above_wallpaper && ["WindowManager", "Dock"].contains(&&*window.owner);
+        let is_normal = window.layer >= 0 && window.alpha > 0.0;
+        is_backdrop && !windows.iter().any(|window| is_ours(window) && is_there(window))
+            || is_normal && !is_ours(window) && is_in_front(window.window.app)
+    })
 }
 
 /// It has the keyboard.
@@ -282,5 +287,34 @@ impl Window {
 
     fn height(&self) -> f64 {
         NSScreen::screens(self.card.mtm()).firstObject().map_or(0.0, |main| main.frame().size.height)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: Rect = Rect { x: 0.0, y: 0.0, w: 1470.0, h: 956.0 };
+    const EDITOR: u32 = 4_000_001;
+
+    fn window(app: u32, owner: &str, layer: i64, at: Rect) -> OnScreen {
+        OnScreen { window: AppWindow { id: 1, app, at }, owner: owner.into(), name: None, layer, alpha: 1.0 }
+    }
+
+    #[test]
+    fn an_app_in_full_screen_is_in_the_way_of_the_others_only() {
+        let above_wallpaper = CGWindowLevelForKey(CGWindowLevelKey::DesktopWindowLevelKey) + 1;
+        let backdrop = window(4_000_002, "WindowManager", above_wallpaper.into(), SCREEN);
+        // Below the camera.
+        let editor = window(EDITOR, "Editor", 0, Rect { y: 33.0, h: 923.0, ..SCREEN });
+        let elsewhere = window(EDITOR, "Editor", 0, Rect { x: 1470.0, ..SCREEN });
+        assert!(is_free(&SCREEN, &[], None));
+        assert!(is_free(&SCREEN, std::slice::from_ref(&editor), None));
+        let all = [editor, backdrop];
+        assert!(is_free(&SCREEN, &all, Some(EDITOR)));
+        assert!(!is_free(&SCREEN, &all, Some(EDITOR + 5)));
+        assert!(!is_free(&SCREEN, &all, None));
+        let [_, backdrop] = all;
+        assert!(!is_free(&SCREEN, &[elsewhere, backdrop], Some(EDITOR)));
     }
 }

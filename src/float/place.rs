@@ -68,7 +68,7 @@ impl Default for Spot {
 }
 
 impl Rect {
-    fn middle(&self) -> (f64, f64) {
+    pub fn middle(&self) -> (f64, f64) {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
 
