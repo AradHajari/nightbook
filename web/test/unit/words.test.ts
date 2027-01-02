@@ -4,6 +4,7 @@ import {
   ago,
   count,
   day,
+  isOwnTitle,
   join,
   onDay,
   short,
@@ -48,6 +49,18 @@ describe("words", () => {
     expect(titleOf({ title: "" })).toBe("A chat without words")
     expect(titleOf({ title: "# Run `just release`" })).toBe("Run just release")
     expect([0, 1, 1500, 325_044_860].map(size)).toEqual(["0 KB", "1 KB", "2 KB", "325 MB"])
+  })
+
+  test("a sentence that is its own title is not said twice, with its full stop or without", () => {
+    const title = "Offline charts cover 10 kilometres"
+    for (const [name, text] of [
+      [title, title],
+      [title, `${title}.`],
+      [`${title}.`, title],
+      [`${title}.`, `${title}.`],
+    ])
+      expect(isOwnTitle({ title: name, text })).toBe(true)
+    expect(isOwnTitle({ title, text: `${title} around a harbour.` })).toBe(false)
   })
 
   test("a note is one sentence without the signs of Markdown", () => {

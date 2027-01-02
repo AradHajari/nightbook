@@ -81,9 +81,10 @@ export function size(bytes: number) {
 export const titleOf = ({ title }: { title: string }) => unmarked(title) || "A chat without words"
 export const messageOf = ({ text }: { text: string }) => unmarked(text) || "A message without words"
 
-/** A short sentence is its own title. */
+/** A short sentence is its own title, with its full stop or without. */
 export const isOwnTitle = ({ title, text }: { title: string; text: string }) =>
-  text.trim().replace(/\.$/, "") === title
+  withoutStop(text) === withoutStop(title)
+const withoutStop = (text: string) => text.trim().replace(/\.$/, "")
 
 /** Where a memory is, as people read it. */
 export const wayOf = (place: string[]) => place.join(" › ")
