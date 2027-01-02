@@ -1,5 +1,5 @@
 use super::{
-    place::{AppWindow, Rect, Spot, WIDTH},
+    place::{AppWindow, Rect, Screen, Spot, WIDTH, may_stand},
     system,
 };
 use crate::home::Home;
@@ -28,10 +28,8 @@ const LOOK: Duration = Duration::from_millis(500);
 pub trait Panel {
     /// How many units are one point of the page.
     fn scale(&self) -> f64;
-    /// The part of each screen that is free of the Dock, the menu bar and the taskbar, the main one first. One that
-    /// an app fills is left out.
-    /// Not one that is filled by anything else than this app, such as a film.
-    fn screens(&self, app: Option<u32>) -> Vec<Rect>;
+    /// The main one first. On one that is filled, only windows of this app count.
+    fn screens(&self, app: Option<u32>) -> Vec<Screen>;
     fn pointer(&self) -> (f64, f64);
     /// The app that a process runs in: the first of those it was started by that has windows of its own.
     fn app_of(&self, process: u32) -> Option<u32>;
@@ -42,9 +40,8 @@ pub trait Panel {
     /// The window of Vixi that shows what an agent does in a browser or on the screen. It keeps its place, and ours
     /// stands beside it.
     fn preview(&self) -> Option<Rect>;
-    /// The screen is locked, dark or shown to others, or the system says that this is no time for messages. That this
-    /// app fills the screen is no reason.
-    fn is_away(&self, app: Option<u32>) -> bool;
+    /// The screen is locked, dark or shown to others, or the system says that this is no time for messages.
+    fn is_away(&self) -> bool;
     /// A button of the mouse is held down.
     fn is_pressed(&self) -> bool;
     /// A key was pressed a moment ago, and if an app is named, in that one. Which key it was nobody asks.
@@ -108,7 +105,7 @@ struct Float<P> {
     /// The person was typing where it stands or wants to come.
     was_typing: Cell<bool>,
     looked: Cell<Option<Instant>>,
-    screens: RefCell<Vec<Rect>>,
+    screens: RefCell<Vec<Screen>>,
     preview: Cell<Option<Rect>>,
     /// The window of the app it stands in, or `None` for the corner of the screen.
     app: Cell<Option<AppWindow>>,
@@ -272,7 +269,12 @@ impl<P: Panel + 'static> Float<P> {
     fn look(self: &Rc<Self>, card: Card) {
         let app = card.process.and_then(|process| self.panel.app_of(process));
         self.screens.replace(self.panel.screens(app));
-        if self.panel.is_away(app) || self.screens.borrow().is_empty() {
+        self.preview.set(self.panel.preview());
+        if !self.is_shown.get() {
+            self.app.set(self.choose_app(card.process, card.height));
+        }
+        // Also when it is there already and its own screen was filled meanwhile.
+        if self.panel.is_away() || !self.has_place(card) {
             self.was_away.set(true);
             return self.hide(0.0);
         }
@@ -286,11 +288,9 @@ impl<P: Panel + 'static> Float<P> {
         if !self.is_shown.get() && is_back {
             return;
         }
-        self.preview.set(self.panel.preview());
         if self.is_shown.replace(true) {
             return;
         }
-        self.app.set(self.choose_app(card.process, card.height));
         // The screen it goes to can have another scale than the one it comes from.
         for _ in 0..2 {
             self.stand(card);
@@ -316,7 +316,7 @@ impl<P: Panel + 'static> Float<P> {
                 self.app.set(None);
                 self.tell("gone", "");
                 // With its desktop it slid out at the side, and on the next one nothing of the card may be seen.
-                let slid_out = !self.screens.borrow().iter().any(|screen| screen.spans(&app.at));
+                let slid_out = !self.screens.borrow().iter().any(|screen| screen.at.spans(&app.at));
                 return self.hide(if slid_out { 0.0 } else { card.fade });
             };
             self.app.set(Some(AppWindow { at, ..app }));
@@ -337,14 +337,22 @@ impl<P: Panel + 'static> Float<P> {
         }
     }
 
-    fn stand(&self, card: Card) {
+    /// Where it belongs: in its app, or in the corner of a screen.
+    fn corner(&self, card: Card) -> Option<Rect> {
         let (scale, spot, preview) = (self.panel.scale(), self.spot.get(), self.preview.get());
         let height = card.height * scale;
-        let to = match self.app.get() {
+        match self.app.get() {
             Some(app) => Some(spot.in_app(&app.at, height, preview, scale)),
             None => spot.on_screen(height, &self.screens.borrow(), preview, scale),
-        };
-        let Some(to) = to else { return };
+        }
+    }
+
+    fn has_place(&self, card: Card) -> bool {
+        self.corner(card).is_some_and(|at| may_stand(&at, self.app.get(), &self.screens.borrow()))
+    }
+
+    fn stand(&self, card: Card) {
+        let Some(to) = self.corner(card) else { return };
         // Without motion there is no fade either.
         let glide = self.left.get().filter(|_| card.fade > 0.0);
         let to = glide.map_or(to, |(from, since)| {
@@ -415,6 +423,9 @@ mod tests {
     use super::*;
 
     const EDITOR: AppWindow = AppWindow { id: 1, app: 7, at: Rect { x: 100.0, y: 100.0, w: 1000.0, h: 700.0 } };
+    const FIRST: Rect = Rect { x: 0.0, y: 0.0, w: 1500.0, h: 900.0 };
+    /// It has no app among those it was started by.
+    const BEHIND_TMUX: u32 = 9;
     const FADE: f64 = 0.16;
 
     type Work = Box<dyn Fn()>;
@@ -424,8 +435,11 @@ mod tests {
     struct Desk {
         /// In which app somebody is typing.
         typing: Cell<Option<u32>>,
-        /// Which app fills the screen.
+        /// Which app fills the first screen.
         filled_by: Cell<Option<u32>>,
+        /// There is a second one, on the right.
+        has_second: Cell<bool>,
+        at: Cell<Option<Rect>>,
         is_seen: Cell<bool>,
         waiting: RefCell<Vec<Work>>,
     }
@@ -434,15 +448,17 @@ mod tests {
         fn scale(&self) -> f64 {
             1.0
         }
-        fn screens(&self, app: Option<u32>) -> Vec<Rect> {
-            let is_free = self.filled_by.get().is_none_or(|by| app == Some(by));
-            Vec::from_iter(is_free.then_some(Rect { x: 0.0, y: 0.0, w: 1500.0, h: 900.0 }))
+        fn screens(&self, app: Option<u32>) -> Vec<Screen> {
+            let only = |by| if app == Some(by) { vec![EDITOR.id] } else { vec![] };
+            let first = Screen { at: FIRST, only: self.filled_by.get().map(only) };
+            let second = Screen { at: Rect { x: 1500.0, ..FIRST }, only: None };
+            [first].into_iter().chain(self.has_second.get().then_some(second)).collect()
         }
         fn pointer(&self) -> (f64, f64) {
             (0.0, 0.0)
         }
         fn app_of(&self, process: u32) -> Option<u32> {
-            Some(process)
+            (process != BEHIND_TMUX).then_some(process)
         }
         fn windows(&self) -> Vec<AppWindow> {
             vec![EDITOR]
@@ -453,7 +469,7 @@ mod tests {
         fn preview(&self) -> Option<Rect> {
             None
         }
-        fn is_away(&self, _: Option<u32>) -> bool {
+        fn is_away(&self) -> bool {
             false
         }
         fn is_pressed(&self) -> bool {
@@ -462,7 +478,9 @@ mod tests {
         fn is_typing(&self, app: Option<u32>) -> bool {
             self.typing.get().is_some_and(|typing| app.is_none_or(|app| app == typing))
         }
-        fn place(&self, _: Rect, _: bool) {}
+        fn place(&self, to: Rect, _: bool) {
+            self.at.set(Some(to));
+        }
         fn show(&self) {
             self.is_seen.set(true);
         }
@@ -543,6 +561,43 @@ mod tests {
         float.grant(card(), "");
         desk.goes_on();
         assert!(!desk.is_seen.get());
+    }
+
+    #[test]
+    fn it_leaves_a_screen_that_another_app_fills_also_when_another_one_is_free() {
+        let folder = tempfile::tempdir().unwrap();
+        let (desk, float) = float(&folder);
+        desk.has_second.set(true);
+        float.grant(card(), "");
+        assert!(EDITOR.at.contains(&desk.at.get().unwrap()));
+        desk.filled_by.set(Some(8));
+        float.looked.set(None);
+        desk.goes_on();
+        assert!(!desk.is_seen.get());
+        // It comes back where nothing is in its way. The first look only sees that there is such a place.
+        for _ in 0..2 {
+            float.looked.set(None);
+            desk.goes_on();
+        }
+        assert!(desk.is_seen.get());
+        assert!(desk.at.get().unwrap().x > FIRST.w);
+    }
+
+    #[test]
+    fn behind_tmux_any_app_in_full_screen_is_in_its_way() {
+        let folder = tempfile::tempdir().unwrap();
+        let (desk, float) = float(&folder);
+        let show = || {
+            float.grant(Wish::Show { process: Some(BEHIND_TMUX), height: 280.0, dark: true, fade: FADE }, "");
+            desk.goes_on();
+        };
+        desk.filled_by.set(Some(EDITOR.app));
+        show();
+        assert!(!desk.is_seen.get());
+        desk.filled_by.set(None);
+        show();
+        show();
+        assert!(desk.is_seen.get());
     }
 
     #[test]
