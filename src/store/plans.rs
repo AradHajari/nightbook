@@ -582,6 +582,7 @@ impl Store {
         let Some(mut plan) = self.kept("WHERE id>=?1 AND id<?1||'~'", [id])?.pop() else { return Ok(None) };
         if plan.state == State::Applied {
             let (undone, mut left): (Vec<_>, _) = plan.steps.into_iter().partition(|step| step.group.undone);
+            left.iter_mut().for_each(|step| step.group.outdated = false);
             plan.mark = self.look_at_undo(&mut left)?;
             plan.steps = in_order(undone, left);
         }
@@ -642,9 +643,8 @@ impl Store {
     }
 
     /// Undoes this on trial. It counts only if the map is then as it was: a group with which it is not is outdated, and
-    /// stays. Gives the word for what it does.
+    /// stays, as do those that are outdated already. Gives the word for what it does.
     fn look_at_undo(&mut self, steps: &mut [Step]) -> Result<String> {
-        steps.iter_mut().for_each(|step| step.group.outdated = false);
         loop {
             let same = self.still_same(steps)?;
             steps.iter_mut().zip(&same).for_each(|(step, same)| step.group.outdated = same.is_empty());

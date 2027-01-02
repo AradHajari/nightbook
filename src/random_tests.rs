@@ -726,6 +726,8 @@ fn whatever_several_do_on_three_computers_is_what_they_were_shown() {
     for seed in first..first + runs {
         let steps = steps(seed, many as usize);
         if let Err((at, error)) = run(&steps) {
+            // Looking for fewer can take long.
+            eprintln!("Seed {seed}, step {at}: {error}");
             let fewer = fewest(steps[..(at + 1).min(steps.len())].to_vec(), &error);
             let again = run(&fewer).err().map(|(_, error)| error);
             panic!("Seed {seed}, step {at}: {error}\n\nWith {} steps: {again:?}\n{fewer:#?}", fewer.len());

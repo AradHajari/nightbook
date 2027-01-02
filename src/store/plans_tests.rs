@@ -484,6 +484,25 @@ fn nothing_is_taken_back_under_a_correction_from_another_computer() {
     assert_eq!(map(&store), now);
 }
 
+/// What the undo left because something in it had changed stays as the person saw it, also when it could be undone by now.
+#[test]
+fn what_an_undo_left_is_not_undone_later() {
+    let (mut store, [pnpm, node, third, _]) = harbor();
+    let changes =
+        json!([{"from": [pnpm.id, node.id], "to": [{"text": "Uses pnpm with Node 24"}]}, {"from": [third.id]}]);
+    let plan = change(&mut store, json!({"changes": changes}));
+    let both = made(&store, &plan).remove(0);
+    let newer = note("Node 25 by now", &[&both]);
+    store.write(vec![Body::Note(newer.clone())]).unwrap();
+    let left = undo(&mut store, &plan.id).unwrap().unwrap();
+    assert!(left.state == State::Undone && left.groups[0].outdated && left.groups[1].undone);
+    assert!(view(&store, &third).stands());
+    store.write(vec![Body::taken_back(newer.id)]).unwrap();
+    let now = map(&store);
+    refused(store.undo_plan(plan.id.as_str(), Some(&[1]), &left.mark));
+    assert_eq!(map(&store), now);
+}
+
 #[test]
 fn an_undo_leaves_a_memory_that_was_forgotten_elsewhere_meanwhile() {
     let (mut store, [pnpm, ..]) = harbor();
