@@ -7,8 +7,8 @@ import type { Point } from "./layout"
 
 const { abs, max, min } = Math
 
-/** `of`: the topic that it belongs to. */
-export type Dot = Point & { id: string; r: number; of?: string }
+/** `of`: the topic that it belongs to. `isMeant`: it is what the map is about now, so no name lies on it. */
+export type Dot = Point & { id: string; r: number; of?: string; isMeant?: boolean }
 /** A piece of the branch that leads to the dot `id`. `r`: how wide it is. */
 export type Piece = { id: string; of?: string; from: Point; to: Point; r: number }
 export type Wish = {
@@ -215,7 +215,7 @@ function choicesIn({ size, dots, branches, covered }: Around, last: (id: string)
       const isBad = grid.some(box, (other) => {
         if (other.id === dot.id || !isUnder(other, box)) return false
         cost += other.of === dot.id ? OWN : FOREIGN
-        return alone || (other.of !== dot.id && !must)
+        return alone || other.isMeant || (other.of !== dot.id && !must)
       })
       if (isBad) continue
       const isCrossed =

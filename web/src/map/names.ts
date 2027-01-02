@@ -114,8 +114,9 @@ function wishesOf(scene: Scene, on: (at: Point) => Point) {
       // The ring around what changes needs room too.
       dot: { id, ...at, r: radiusOf(node, aimed.k) + (isChanged ? RING : 0) },
       size: sizeOf(name),
-      must: node.kind === "topic" && node.depth === 1 && !changes,
-      alone: changes !== null,
+      // Where something is going to stand says nothing without the name of the topic.
+      must: node.kind === "topic" && (node.depth === 1 || changes !== null),
+      alone: changes !== null && node.kind === "leaf",
       worth: node.kind === "topic" ? sqrt(node.count) : 1,
       clear: node.kind === "leaf" && !lit && !isChanged && scene.tree.leaves.length > FEW,
       found: lit !== null || (isChanged && changes!.size <= ONE),
@@ -167,6 +168,7 @@ export function nameAll(scene: Scene, areNew: boolean) {
       ...on(to),
       r: radiusOf(node, aimed.k) + (changes?.has(id) ? RING : 0),
       of: node.kind === "leaf" ? up!.id : undefined,
+      isMeant: node.kind === "leaf" && (changes?.has(id) ?? false),
     }))
     .filter(({ x, y }) => x > -50 && y > -50 && x < size.w + 50 && y < size.h + 50)
   const covered = [...scene.covered, wordOf(on(byId.get(tree.root.id)!.to))]
